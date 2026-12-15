@@ -1,0 +1,13 @@
+{
+  "name": "@game-kit/plugin-audio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in Web Audio engine plugin: 3-bus gain mixer, concurrent preloader, sample-first with automatic synth fallback, scene music crossfade, and sliding-window burst limiter.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

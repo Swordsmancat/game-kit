@@ -1,0 +1,33 @@
+{
+  "name": "game-kit",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Modular AI-native indie game framework: minimal core + Electron desktop shell + opt-in plugins, engineering guards, asset pipelines, and bundled game-design skill.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "templates/*"
+  ],
+  "scripts": {
+    "sync:paths": "node scripts/sync-workspace-paths.mjs",
+    "new:plugin": "node scripts/new-plugin.mjs",
+    "typecheck": "tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/desktop-host/tsconfig.json && tsc --noEmit -p packages/plugin-steam/tsconfig.json && tsc --noEmit -p packages/plugin-pixel-stage/tsconfig.json && tsc --noEmit -p packages/plugin-audio/tsconfig.json && tsc --noEmit -p packages/plugin-i18n/tsconfig.json && tsc --noEmit -p packages/plugin-ui-core/tsconfig.json && tsc --noEmit -p packages/plugin-steam-ghost/tsconfig.json && tsc --noEmit -p packages/plugin-meta-profile/tsconfig.json && tsc --noEmit -p packages/plugin-tutorial/tsconfig.json && tsc --noEmit -p packages/plugin-dev-workbench/tsconfig.json && tsc --noEmit -p packages/cli-guards/tsconfig.json && tsc --noEmit -p templates/starter-game/tsconfig.core.json && tsc --noEmit -p templates/starter-game/tsconfig.json && tsc --noEmit -p templates/starter-game/tsconfig.electron.json && tsc --noEmit -p tsconfig.tests.json",
+    "test": "vitest run",
+    "test:e2e": "npm --workspace @game-kit/starter-game run test:e2e",
+    "build:starter": "npm --workspace @game-kit/starter-game run build && npm --workspace @game-kit/starter-game run desktop:build",
+    "build:starter:standalone": "npm --workspace @game-kit/starter-game run build && npm --workspace @game-kit/starter-game run desktop:build:standalone"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.20.5",
+    "electron": "^45.6.1",
+    "esbuild": "^0.28.2",
+    "pixi.js": "^8.23.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}

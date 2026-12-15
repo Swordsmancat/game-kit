@@ -1,0 +1,17 @@
+{
+  "name": "@game-kit/plugin-steam-ghost",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in serverless async multiplayer (ghost pool) plugin over Steam Leaderboards + RemoteStorage UGC overflow, with local/memory/resilient/split providers.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./preload": "./src/preload.ts",
+    "./renderer": "./src/renderer.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/desktop-host": "0.1.0",
+    "@game-kit/plugin-steam": "0.1.0"
+  }
+}

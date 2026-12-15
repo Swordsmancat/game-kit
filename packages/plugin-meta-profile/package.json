@@ -1,0 +1,13 @@
+{
+  "name": "@game-kit/plugin-meta-profile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in cross-run meta-progression plugin: corrupt-safe profile store with verified legacy migration, declarative achievement engine, one-time hint tracking, and Steam achievement sync hook.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

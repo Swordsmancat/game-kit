@@ -1,0 +1,19 @@
+{
+  "name": "@game-kit/desktop-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reusable Electron desktop host shell with atomic user-data storage, display mode controller, sandboxed preload bridge, and plugin lifecycle.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./main": "./src/main.ts",
+    "./preload": "./src/preload.ts",
+    "./build": {
+      "types": "./src/buildElectron.d.ts",
+      "default": "./src/buildElectron.mjs"
+    }
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

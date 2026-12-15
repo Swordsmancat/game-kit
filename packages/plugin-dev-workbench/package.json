@@ -1,0 +1,14 @@
+{
+  "name": "@game-kit/plugin-dev-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in embedded dev workbench router (?stage= / ?sheet=) with built-in CC0 audio audition sheet and sprite atlas frame inspector.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

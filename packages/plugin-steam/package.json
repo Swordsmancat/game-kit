@@ -1,0 +1,25 @@
+{
+  "name": "@game-kit/plugin-steam",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in Steamworks plugin for @game-kit/desktop-host and @game-kit/core (lifecycle, offline fallback, leaderboards, and RemoteStorage UGC).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./preload": "./src/preload.ts",
+    "./renderer": "./src/renderer.ts",
+    "./patch": "./src/patchSteamworks.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/desktop-host": "0.1.0"
+  },
+  "peerDependencies": {
+    "steamworks-ffi-node": ">=0.11.0"
+  },
+  "peerDependenciesMeta": {
+    "steamworks-ffi-node": {
+      "optional": true
+    }
+  }
+}

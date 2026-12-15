@@ -1,0 +1,18 @@
+{
+  "name": "@game-kit/cli-guards",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engineering quality guards for games: TypeScript AST player-text vocabulary linter and Playwright E2E visual/seed helpers.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "typescript": ">=7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  }
+}

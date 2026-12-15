@@ -1,0 +1,10 @@
+{
+  "name": "@game-kit/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency core contracts, plugin host, storage bridge, display preferences, and validated settings store.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

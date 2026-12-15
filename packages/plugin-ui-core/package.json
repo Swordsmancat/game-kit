@@ -1,0 +1,14 @@
+{
+  "name": "@game-kit/plugin-ui-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in framework-free UI primitives: XSS-safe DOM builder, font-aware fitText, and adaptive hover/focus/pinned popover manager.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

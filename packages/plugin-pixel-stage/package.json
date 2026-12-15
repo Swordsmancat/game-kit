@@ -1,0 +1,17 @@
+{
+  "name": "@game-kit/plugin-pixel-stage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in HD-Pixel dual-track PixiJS v8 stage plugin: pixel/native layers, dynamic 2D lighting, emissive restoration, palette-indexed atlases, and 2D layout solvers.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  },
+  "peerDependencies": {
+    "pixi.js": "^8.0.0"
+  }
+}

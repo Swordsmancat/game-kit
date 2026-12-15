@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "paths": {
+      "@game-kit/core": ["../core/src/index.ts"],
+      "@game-kit/desktop-host": ["../desktop-host/src/index.ts"],
+      "@game-kit/plugin-steam": ["../plugin-steam/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

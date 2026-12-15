@@ -1,0 +1,14 @@
+{
+  "name": "@game-kit/plugin-tutorial",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in state-derived tutorial engine and DOM highlight coachmark overlay.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@game-kit/plugin-i18n",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in localization plugin: source-fallback t() interpolation, locale aliases, Intl list formatting, and lossless WeakMap in-place data-table localization.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

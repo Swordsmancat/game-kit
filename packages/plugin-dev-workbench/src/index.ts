@@ -1,0 +1,20 @@
+export * from './pure';
+export {
+  createDevWorkbench,
+  type DevWorkbench,
+  type DevWorkbenchOptions,
+  type WorkbenchCleanup,
+  type WorkbenchSurface,
+} from './router';
+export {
+  createAudioAuditionSurface,
+  type AudioAuditionSurfaceOptions,
+  type AudioCandidateManifest,
+  type AudioManifestRow,
+} from './audioAuditionView';
+export {
+  createAtlasInspectorSurface,
+  type AtlasInspectorEntry,
+  type AtlasInspectorSurfaceOptions,
+} from './atlasInspectorView';
+export { DEV_WORKBENCH_PLUGIN_ID, DEV_WORKBENCH_SERVICE, createDevWorkbenchPlugin } from './plugin';

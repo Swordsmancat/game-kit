@@ -1,0 +1,78 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@game-kit/plugin-steam-ghost/renderer": [
+        "./packages/plugin-steam-ghost/src/renderer.ts"
+      ],
+      "@game-kit/plugin-steam-ghost/preload": [
+        "./packages/plugin-steam-ghost/src/preload.ts"
+      ],
+      "@game-kit/plugin-dev-workbench/pure": [
+        "./packages/plugin-dev-workbench/src/pure.ts"
+      ],
+      "@game-kit/plugin-pixel-stage/pure": [
+        "./packages/plugin-pixel-stage/src/pure.ts"
+      ],
+      "@game-kit/plugin-steam/renderer": [
+        "./packages/plugin-steam/src/renderer.ts"
+      ],
+      "@game-kit/desktop-host/preload": [
+        "./packages/desktop-host/src/preload.ts"
+      ],
+      "@game-kit/plugin-dev-workbench": [
+        "./packages/plugin-dev-workbench/src/index.ts"
+      ],
+      "@game-kit/plugin-steam/preload": [
+        "./packages/plugin-steam/src/preload.ts"
+      ],
+      "@game-kit/plugin-tutorial/pure": [
+        "./packages/plugin-tutorial/src/pure.ts"
+      ],
+      "@game-kit/plugin-meta-profile": [
+        "./packages/plugin-meta-profile/src/index.ts"
+      ],
+      "@game-kit/plugin-ui-core/pure": [
+        "./packages/plugin-ui-core/src/pure.ts"
+      ],
+      "@game-kit/desktop-host/build": [
+        "./packages/desktop-host/src/buildElectron.d.ts"
+      ],
+      "@game-kit/plugin-pixel-stage": [
+        "./packages/plugin-pixel-stage/src/index.ts"
+      ],
+      "@game-kit/plugin-steam-ghost": [
+        "./packages/plugin-steam-ghost/src/index.ts"
+      ],
+      "@game-kit/plugin-steam/patch": [
+        "./packages/plugin-steam/src/patchSteamworks.ts"
+      ],
+      "@game-kit/desktop-host/main": [
+        "./packages/desktop-host/src/main.ts"
+      ],
+      "@game-kit/plugin-tutorial": [
+        "./packages/plugin-tutorial/src/index.ts"
+      ],
+      "@game-kit/plugin-ui-core": [
+        "./packages/plugin-ui-core/src/index.ts"
+      ],
+      "@game-kit/desktop-host": [
+        "./packages/desktop-host/src/index.ts"
+      ],
+      "@game-kit/plugin-audio": [
+        "./packages/plugin-audio/src/index.ts"
+      ],
+      "@game-kit/plugin-steam": [
+        "./packages/plugin-steam/src/index.ts"
+      ],
+      "@game-kit/plugin-i18n": [
+        "./packages/plugin-i18n/src/index.ts"
+      ],
+      "@game-kit/cli-guards": [
+        "./packages/cli-guards/src/index.ts"
+      ],
+      "@game-kit/core": [
+        "./packages/core/src/index.ts"
+      ]
+    }
+  }
+}

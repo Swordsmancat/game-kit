@@ -1,0 +1,40 @@
+export {
+  DEFAULT_AUDIO_SETTINGS,
+  createSoundBurstLimiter,
+  gainLevelsFromSettings,
+  mergedGainScale,
+  type AudioBusSettings,
+  type AudioGainLevels,
+  type SoundBurstLimiter,
+  type SoundBurstLimiterOptions,
+  type SoundBurstRule,
+  type SoundLimiterTrigger,
+} from './model';
+
+export {
+  createNoiseBuffer,
+  createPitchJitter,
+  scheduleNoiseBurst,
+  scheduleTone,
+  setGainSmooth,
+  type SoundAudioBuffer,
+  type SoundBufferSourceNode,
+  type SoundContextLike,
+  type SoundFilterNode,
+  type SoundGainNode,
+  type SoundNode,
+  type SoundOscNode,
+  type SoundOscType,
+  type SoundParam,
+} from './synth';
+
+export {
+  createAudioEngine,
+  type AudioEngine,
+  type AudioEngineConfig,
+  type AudioSceneSpec,
+  type PlaySfxOptions,
+  type SynthHelpers,
+} from './engine';
+
+export { AUDIO_PLUGIN_ID, AUDIO_SERVICE, createAudioPlugin, type AudioPluginOptions } from './plugin';

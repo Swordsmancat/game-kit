@@ -1,0 +1,17 @@
+export {
+  closedPopoverState,
+  computePopoverPosition,
+  popoverAfterBlur,
+  popoverAfterFocus,
+  popoverAfterHover,
+  popoverAfterLeave,
+  popoverAfterTogglePin,
+  type PopoverContentBase,
+  type PopoverLayout,
+  type PopoverPlacement,
+  type PopoverPositionOptions,
+  type PopoverState,
+  type PopoverTrigger,
+  type RectLike,
+  type SizeLike,
+} from './popoverModel';

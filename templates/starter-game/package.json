@@ -1,0 +1,23 @@
+{
+  "name": "@game-kit/starter-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test:e2e": "playwright test",
+    "desktop:build": "node scripts/build-electron.mjs",
+    "desktop:build:standalone": "node scripts/build-electron.mjs --standalone",
+    "desktop:dev": "npm run build && npm run desktop:build && electron .",
+    "desktop:dev:standalone": "npm run build && npm run desktop:build:standalone && electron ."
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/desktop-host": "0.1.0",
+    "@game-kit/plugin-i18n": "0.1.0",
+    "@game-kit/plugin-steam": "0.1.0",
+    "@game-kit/plugin-ui-core": "0.1.0"
+  }
+}
