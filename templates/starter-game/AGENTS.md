@@ -1,5 +1,14 @@
 # Project Notes for Agents (New Game Starter)
 
+## Global Engineering Principle: Modular & Compositional First (AI-Native)
+
+Always develop this game by **composing small, cleanly separated modules** rather than piling logic into monolithic files or god controllers:
+
+- **Single responsibility & small context**: Keep every system, view, and helper focused on one responsibility (typically ~100–350 lines) so AI agents can reason about and modify each module independently without breaking unrelated features.
+- **Compose instead of piling up**: Assemble gameplay and UI by combining small pure reducers/helpers and opt-in `@game-kit/plugin-*` modules via `createGameHost().use(...)`, avoiding deep inheritance and hidden shared mutable globals.
+- **Pure core vs. thin adapters**: Keep rules, state transitions, formulas, and layout calculations in pure side-effect-free modules (`src/core/` and `*Model.ts`) that unit-test in milliseconds; keep DOM, canvas, audio, and host I/O in thin outer views/adapters.
+- **Extract reusable capabilities cleanly**: When a non-game-specific capability emerges, isolate it with explicit inputs/outputs (or extract it into a standalone plugin) instead of tangling it into gameplay files.
+
 ## Verification
 
 - `tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.electron.json`

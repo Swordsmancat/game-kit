@@ -1,5 +1,15 @@
 # Agent Instructions (`game-kit`)
 
+## Global Engineering Principle: Modular & Compositional First (AI-Native)
+
+Always build and evolve this codebase—and every game created from it—through **small, cleanly separated, composable modules**, never by piling features into one monolithic file, god controller, or tangled mega-system:
+
+- **One module, one responsibility**: Keep each package, plugin, and source file focused on a single clear concern (typically ~100–350 lines) so any AI agent or human can understand and modify it safely within a tiny local context.
+- **Composition over monoliths & inheritance**: Assemble complex behavior by composing small pure functions, explicit `GamePlugin`s (`host.use(plugin)`), typed `ServiceToken`s, and structural Port interfaces—never via deep class hierarchies, hidden global state, or cross-feature coupling.
+- **Split pure logic from side effects**: Whenever a feature involves both rules/math/state and I/O (DOM, PixiJS, Web Audio, Electron IPC, Steam, filesystem), separate it into a pure, zero-side-effect module (`./pure` or `*Model.ts`) plus a thin outer adapter/view. Pure modules must be unit-testable in milliseconds without GUI.
+- **Prefer opt-in plugins over bloating core**: Never hardcode optional or game-specific capabilities into `@game-kit/core` or `@game-kit/desktop-host`. If another game or build channel could omit a capability, isolate it as an independent opt-in plugin (`npm run new:plugin -- <name>`) that leaves zero footprint when removed.
+- **Split before complexity piles up**: Before adding a new branch or subsystem to an existing file, check whether it crosses module boundaries. If a file starts mixing multiple responsibilities, decompose it into composable units first rather than bolting on more code.
+
 ## Verification
 
 Run these after modifying any package, plugin, or template:
