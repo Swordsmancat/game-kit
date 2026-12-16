@@ -46,6 +46,12 @@ This repository bundles the complete commercial-grade **`game-design`** skill at
 - **Skip `game-design`** for pure engineering work: coding finalized specs, refactoring plugins, routine bug fixes, or running established asset export pipelines.
 - Respect the skill's reading budget: load only the 1–2 directly relevant reference manuals for the task at hand (at most 3 per phase for large design + art direction alignment).
 
+## Visual Ground Truth & Art Hygiene (For All Games Built on `game-kit`)
+
+- **Live build beats doc mockups**: Never treat images under `docs/art/` or `docs/proposals/` as current in-game visuals—even if labeled "in-game", "实机", or "locked", or cited by another AI report. Before critiquing, comparing, or compositing over an "in-game" frame, verify against fresh E2E screenshots (`test-results/`, often gitignored) or capture from the running build (`npm run dev` / `npm run test:e2e`).
+- **Isolate or delete superseded mockups**: When a concept mockup or art direction is rejected or superseded, delete it (git history keeps it) or move it into `docs/art/_archive/` with a deprecation `README.md` (containing `已废弃` / `superseded` / `historical only` so `discover_anchors.py` ignores it). Never mix active asset-pipeline outputs with rejected mockups in the same folder.
+- **Keep one active art spec**: Mark superseded art direction docs with a deprecation header at line 1 and redirect to the active spec; keep committed reference shots synced after sprite/lighting/UI passes or replace them with a reproducible capture command.
+
 ## Offline Asset Pipelines
 
 Generic, CLI-driven Python pipelines live under `tools/asset-pipelines/` (see `tools/asset-pipelines/README.md`):

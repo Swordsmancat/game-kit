@@ -14,5 +14,6 @@
 先确定针对哪件作品。独立新作或无资料命题直接按题目创作，不因身在某个仓库就扫描或继承其规则；借用某作品时只借点名关系。必要假设须标为工作假设。
 
 - **从问题反查现状**：改机制只读会改变决策的现行规则并标清实现差异；换阶段或角色才出问题时先比两边实际带入的状态、缺省值与门槛。改画面分清认可目标、当前实景与本次结果，不把旧画面的非认可部分一并锁死。
+- **实机画面保鲜与防二手引用传染**：文档附图（哪怕标着「实机」「Locked」「定版」）默认只算历史快照或目标稿，**不等同于当前源码的实机画面**。做视觉诊断、审稿对照或同帧合成底图前，必须优先核对最新实机截图（如常被 `.gitignore` 忽略的 `test-results/`）或现跑构建截一帧，确认角色、光影与界面与现行资产一致；即使其他 AI 报告或上轮记录把某张 `docs/art/` 图标成“实机图”，也须独立核验，严禁二手引用传染。
 - **尊重既有边界与管线**：术语、已锁决策、废弃目录和现有美术／音频制作管线（色板、规格、工具链）先查清再动手；需要突破某条时说清换取的体验，不暗中违反。
-- **按需自动发现**：仅在目标项目明确、有本地目录且缺资料时运行 `python "<skill目录>/scripts/discover_anchors.py" --root "."`。已有 `game-studio.config.json` 时沿用其 `ssot_rules`、`glossary`、`adr_dir`、`art_bibles`、`style_anchors`、`ignore_as_authority`；发现结果只是可选索引，不为一次脑暴建配置。
+- **按需自动发现**：仅在目标项目明确、有本地目录且缺资料时运行 `python "<skill目录>/scripts/discover_anchors.py" --root "."`。脚本会自动过滤带废弃标记的文档、扫描 `live_screenshots`（含 `.gitignore` 下的实机图）并输出 `stale_anchor_warnings`；已有 `game-studio.config.json` 时沿用其 `ssot_rules`、`glossary`、`adr_dir`、`art_bibles`、`style_anchors`、`ignore_as_authority`。发现结果只是可选索引，不为一次脑暴建配置。

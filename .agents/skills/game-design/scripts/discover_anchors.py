@@ -9,8 +9,10 @@ and ignored legacy directories without imposing proposal-gate workflows.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,10 +26,14 @@ if hasattr(sys.stderr, "reconfigure"):
 
 DEPRECATION_MARKERS = (
     "不再是规则依据",
+    "不再是现行",
     "历史参考",
+    "历史归档",
     "非现行",
     "已废弃",
+    "已取代",
     "historical only",
+    "pipeline raw only",
     "deprecated",
     "no longer authoritative",
     "superseded",
@@ -35,6 +41,9 @@ DEPRECATION_MARKERS = (
 )
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+LIVE_SCREENSHOT_DIRS = ("test-results", "screenshots", "playwright-report")
+RUNTIME_VISUAL_ASSET_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+SKIP_SCAN_DIRS = {".git", "node_modules", "dist", "dist-electron", "release", "__pycache__"}
 ART_BIBLE_KEYWORDS = (
     "art_direction",
     "art-direction",
@@ -52,7 +61,161 @@ ART_BIBLE_KEYWORDS = (
 
 
 def read_text(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def is_deprecated_markdown(md_path: Path, head_lines: int = 30) -> bool:
+    """Return True when a markdown file's top section explicitly marks it as deprecated/superseded."""
+    if not md_path.is_file():
+        return False
+    lines = read_text(md_path).splitlines()[:head_lines]
+    head = "\n".join(lines).lower()
+    return any(marker in head for marker in DEPRECATION_MARKERS)
+
+
+def extract_date_key(name: str) -> int:
+    """Extract YYYYMMDD integer date from filename if present, else 0."""
+    m = re.search(r"(20\d{2})[-_]?(\d{2})[-_]?(\d{2})", name)
+    if not m:
+        return 0
+    return int(f"{m.group(1)}{m.group(2)}{m.group(3)}")
+
+
+def git_dirty_paths(root: Path) -> set[str]:
+    """Return POSIX relative paths with working-tree edits/untracked status."""
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=5,
+        )
+        if res.returncode != 0:
+            return set()
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    dirty: set[str] = set()
+    for line in res.stdout.splitlines():
+        if len(line) < 4:
+            continue
+        raw = line[3:].strip()
+        if " -> " in raw:
+            raw = raw.split(" -> ", 1)[1].strip()
+        dirty.add(raw.strip('"').replace("\\", "/"))
+    return dirty
+
+
+def git_last_commit_info(root: Path, rel_posix: str) -> tuple[int, str] | None:
+    """Return (unix_timestamp, short_sha) for the last git commit touching rel_posix."""
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(root), "log", "-1", "--format=%ct|%h", "--", rel_posix],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=5,
+        )
+        if res.returncode != 0 or not res.stdout.strip():
+            return None
+        ts_str, sha = res.stdout.strip().split("|", 1)
+        return int(ts_str), sha
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def find_live_screenshots(root: Path, limit: int = 15) -> tuple[int, list[dict[str, Any]], float]:
+    """Scan common runtime screenshot directories (including gitignored test-results/)."""
+    found: list[tuple[float, str]] = []
+    for rel_dir in LIVE_SCREENSHOT_DIRS:
+        base = root / rel_dir
+        if not base.is_dir():
+            continue
+        for p in base.rglob("*"):
+            if not p.is_file() or p.suffix.lower() not in IMAGE_EXTENSIONS:
+                continue
+            if any(part in SKIP_SCAN_DIRS for part in p.parts):
+                continue
+            try:
+                mtime = p.stat().st_mtime
+                rel = str(p.relative_to(root)).replace("\\", "/")
+            except (OSError, ValueError):
+                continue
+            found.append((mtime, rel))
+    found.sort(key=lambda item: item[0], reverse=True)
+    newest_ts = found[0][0] if found else 0.0
+    entries = [
+        {
+            "path": rel,
+            "mtime": datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        for mtime, rel in found[:limit]
+    ]
+    return len(found), entries, newest_ts
+
+
+def find_newest_runtime_visual_asset(root: Path, dirty: set[str]) -> tuple[float, str | None, str | None]:
+    """Find the newest runtime sprite/stage/asset image timestamp and commit sha."""
+    candidates: list[Path] = []
+    for rel_dir in ("src", "assets", "public"):
+        base = root / rel_dir
+        if not base.is_dir():
+            continue
+        for p in base.rglob("*"):
+            if not p.is_file() or p.suffix.lower() not in RUNTIME_VISUAL_ASSET_EXTS:
+                continue
+            if any(part in SKIP_SCAN_DIRS for part in p.parts):
+                continue
+            candidates.append(p)
+    if not candidates:
+        return 0.0, None, None
+
+    # Use git log over visual dirs first for speed; check dirty files by mtime.
+    newest_ts = 0.0
+    newest_path: str | None = None
+    newest_sha: str | None = None
+    try:
+        asset_pathspecs = [
+            f":(glob){d}/**/*{ext}"
+            for d in ("src", "assets", "public")
+            for ext in sorted(RUNTIME_VISUAL_ASSET_EXTS)
+        ]
+        res = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(root),
+                "log",
+                "-1",
+                "--format=%ct|%h",
+                "--",
+                *asset_pathspecs,
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=5,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            ts_str, sha = res.stdout.strip().split("|", 1)
+            newest_ts = float(int(ts_str))
+            newest_sha = sha
+            newest_path = "runtime visual assets"
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+
+    for p in candidates:
+        try:
+            rel = str(p.relative_to(root)).replace("\\", "/")
+            if rel in dirty or newest_ts == 0.0:
+                mtime = p.stat().st_mtime
+                if mtime > newest_ts:
+                    newest_ts = mtime
+                    newest_path = rel
+                    newest_sha = "working-tree"
+        except (OSError, ValueError):
+            continue
+    return newest_ts, newest_path, newest_sha
 
 
 def parse_glossary_avoid_terms(glossary_path: Path) -> list[str]:
@@ -178,7 +341,16 @@ def discover_anchors(root: Path | None) -> dict[str, Any]:
         "adrs": [],
         "art_bibles": [],
         "style_anchors": [],
+        "live_screenshot_count": 0,
+        "live_screenshots": [],
+        "stale_anchor_warnings": [],
+        "deprecated_docs": [],
         "ignore_as_authority": [],
+        "visual_ground_truth_note": (
+            "Committed images in style_anchors are doc references, not guaranteed current "
+            "live renders. Verify against live_screenshots (e.g. gitignored test-results/) "
+            "or capture the running build before citing or compositing."
+        ),
     }
     if not root or not root.exists():
         return result
@@ -200,18 +372,19 @@ def discover_anchors(root: Path | None) -> dict[str, Any]:
     if "ignore_as_authority" in config_data:
         ignored_dirs = list(config_data["ignore_as_authority"])
     else:
-        docs_dir = root / "docs"
-        if docs_dir.is_dir():
-            for child in sorted(docs_dir.iterdir()):
+        for scan_parent in (root / "docs", root / "docs" / "art"):
+            if not scan_parent.is_dir():
+                continue
+            for child in sorted(scan_parent.iterdir()):
                 if not child.is_dir():
                     continue
                 readme = child / "README.md"
                 if readme.is_file():
                     lower = read_text(readme).lower()
                     if any(marker in lower for marker in DEPRECATION_MARKERS):
-                        ignored_dirs.append(
-                            str(child.relative_to(root)).replace("\\", "/")
-                        )
+                        rel_dir = str(child.relative_to(root)).replace("\\", "/")
+                        if rel_dir not in ignored_dirs:
+                            ignored_dirs.append(rel_dir)
     result["ignore_as_authority"] = ignored_dirs
 
     def is_under_ignored(rel_posix: str) -> bool:
@@ -296,8 +469,13 @@ def discover_anchors(root: Path | None) -> dict[str, Any]:
                 rule_candidates.append(p)
         for p in rule_candidates:
             rel = str(p.relative_to(root)).replace("\\", "/")
-            if not is_under_ignored(rel):
-                result["ssot_rules"].append(rel)
+            if is_under_ignored(rel):
+                continue
+            if is_deprecated_markdown(p):
+                if rel not in result["deprecated_docs"]:
+                    result["deprecated_docs"].append(rel)
+                continue
+            result["ssot_rules"].append(rel)
 
     discovered_art_paths: list[Path] = []
     if "art_bibles" in config_data and isinstance(config_data["art_bibles"], list):
@@ -309,7 +487,8 @@ def discover_anchors(root: Path | None) -> dict[str, Any]:
     else:
         search_dirs = [root / "docs" / "art", root / "docs", root]
         seen_art: set[str] = set()
-        scored_art: list[tuple[int, str, Path]] = []
+        # Sort active art bibles by: has_date desc, date_key desc, locked/final priority asc, path asc.
+        scored_art: list[tuple[int, int, int, str, Path]] = []
         for sdir in search_dirs:
             if not sdir.is_dir():
                 continue
@@ -319,13 +498,19 @@ def discover_anchors(root: Path | None) -> dict[str, Any]:
                     continue
                 lname = md.name.lower()
                 if any(kw in lname for kw in ART_BIBLE_KEYWORDS):
-                    priority = 0 if any(
+                    seen_art.add(rel)
+                    if is_deprecated_markdown(md):
+                        if rel not in result["deprecated_docs"]:
+                            result["deprecated_docs"].append(rel)
+                        continue
+                    date_key = extract_date_key(md.name)
+                    has_date_rank = 0 if date_key > 0 else 1
+                    kw_priority = 0 if any(
                         pkw in lname for pkw in ("locked", "final", "bible")
                     ) else 1
-                    seen_art.add(rel)
-                    scored_art.append((priority, rel, md))
-        scored_art.sort(key=lambda item: (item[0], item[1]))
-        for _, rel, md in scored_art:
+                    scored_art.append((has_date_rank, -date_key, kw_priority, rel, md))
+        scored_art.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+        for _, _, _, rel, md in scored_art:
             result["art_bibles"].append(rel)
             discovered_art_paths.append(md)
 
@@ -340,6 +525,37 @@ def discover_anchors(root: Path | None) -> dict[str, Any]:
                 if anchor not in seen_anchors:
                     seen_anchors.add(anchor)
                     result["style_anchors"].append(anchor)
+
+    dirty = git_dirty_paths(root)
+    live_count, live_entries, newest_live_ts = find_live_screenshots(root)
+    result["live_screenshot_count"] = live_count
+    result["live_screenshots"] = live_entries
+
+    newest_asset_ts, newest_asset_label, newest_asset_sha = find_newest_runtime_visual_asset(root, dirty)
+    warnings: list[str] = []
+    for anchor in result["style_anchors"]:
+        anchor_path = root / anchor
+        if not anchor_path.is_file():
+            warnings.append(f"{anchor}: file missing on disk")
+            continue
+        is_dirty = anchor in dirty
+        commit_info = None if is_dirty else git_last_commit_info(root, anchor)
+        anchor_ts = anchor_path.stat().st_mtime if is_dirty or not commit_info else float(commit_info[0])
+        anchor_sha = "working-tree" if is_dirty else (commit_info[1] if commit_info else None)
+
+        reasons: list[str] = []
+        if newest_asset_ts > 0:
+            if anchor_ts + 60 < newest_asset_ts:
+                reasons.append(f"older than {newest_asset_label} ({newest_asset_sha})")
+            elif anchor_sha and newest_asset_sha and anchor_sha == newest_asset_sha and anchor_sha != "working-tree":
+                reasons.append(
+                    f"committed in same commit ({anchor_sha}) as runtime visual asset edits — verify it was captured AFTER final asset tweaks"
+                )
+        if newest_live_ts > 0 and anchor_ts + 60 < newest_live_ts:
+            reasons.append("older than newest live_screenshots capture")
+        if reasons:
+            warnings.append(f"{anchor}: {'; '.join(reasons)}")
+    result["stale_anchor_warnings"] = warnings
 
     return result
 
