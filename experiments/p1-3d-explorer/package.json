@@ -1,0 +1,18 @@
+{
+  "name": "@game-kit/experiment-p1-3d-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "P1 3D zone-exploration vertical slice sharing @game-kit/plugin-runtime fixed-step clock, ref-counted resources, versioned save, and unified repro.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "vite build",
+    "verify": "node scripts/verify-p1-3d.mjs"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0"
+  }
+}

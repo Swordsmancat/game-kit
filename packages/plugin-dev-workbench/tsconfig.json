@@ -1,11 +1,8 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": ["../../tsconfig.base.json", "../../tsconfig.paths.json"],
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": [],
-    "paths": {
-      "@game-kit/core": ["../core/src/index.ts"]
-    }
+    "types": []
   },
   "include": ["src/**/*.ts"]
 }

@@ -38,8 +38,12 @@ export function getHostBridge(globalKey = DEFAULT_HOST_GLOBAL_KEY): GameHostBrid
 export function activeStorage(globalKey = DEFAULT_HOST_GLOBAL_KEY): HostStorageBridge | null {
   const host = getHostBridge(globalKey);
   if (host) return host.storage;
-  const local = (globalThis as HostGlobalScope).localStorage;
-  return local && typeof local.getItem === 'function' ? local : null;
+  try {
+    const local = (globalThis as HostGlobalScope).localStorage;
+    return local && typeof local.getItem === 'function' ? local : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Reads an optional plugin API exposed by the native preload layer under `bridge.plugins[pluginId]`. */

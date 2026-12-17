@@ -21,10 +21,13 @@ startDesktopHost({
     preloadPath: join(__dirname, 'preload.cjs'),
     distIndexPath: join(__dirname, '..', 'dist', 'index.html'),
   },
-  // Opt-in desktop plugins: remove Steam plugin to build a zero-Steam standalone desktop app.
-  plugins: [
-    createSteamDesktopPlugin({
-      appId: STEAM_DEV_APP_ID,
-    }),
-  ],
+  // Compile-time channel gate: standalone builds omit the optional Steam plugin completely.
+  plugins:
+    __GAME_KIT_CHANNEL__ === 'standalone'
+      ? []
+      : [
+          createSteamDesktopPlugin({
+            appId: STEAM_DEV_APP_ID,
+          }),
+        ],
 });

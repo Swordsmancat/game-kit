@@ -5,5 +5,5 @@ declare const __GAME_KIT_CHANNEL__: string | undefined;
 
 exposeDesktopHostPreload({
   channel: typeof __GAME_KIT_CHANNEL__ !== 'undefined' ? __GAME_KIT_CHANNEL__ : 'dev',
-  plugins: [createSteamPreloadExtension()],
+  plugins: __GAME_KIT_CHANNEL__ === 'standalone' ? [] : [createSteamPreloadExtension()],
 });

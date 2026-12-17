@@ -4,7 +4,7 @@ export interface WorkbenchRouteMatch {
   readonly params: URLSearchParams;
 }
 
-export const DEFAULT_WORKBENCH_GROUPS = ['stage', 'sheet', 'workbench'] as const;
+export const DEFAULT_WORKBENCH_GROUPS = ['stage', 'sheet', 'repro', 'workbench'] as const;
 
 /**
  * Pure query-string matcher for embedded dev surfaces (`?stage=lookdev`, `?sheet=audio`, `?workbench=index`).

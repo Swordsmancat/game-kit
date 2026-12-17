@@ -1,0 +1,19 @@
+{
+  "name": "@game-kit/p1-2d-outpost",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-dev-workbench": "0.1.0",
+    "@game-kit/plugin-i18n": "0.1.0",
+    "@game-kit/plugin-meta-profile": "0.1.0",
+    "@game-kit/plugin-runtime": "0.1.0",
+    "@game-kit/plugin-ui-core": "0.1.0"
+  }
+}

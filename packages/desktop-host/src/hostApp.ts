@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   DEFAULT_HOST_GLOBAL_KEY,
@@ -76,7 +77,20 @@ export function startDesktopHost(config: DesktopHostConfig): void {
   const userDataEnv = config.userDataDirEnvVar ?? 'GAME_KIT_USER_DATA_DIR';
   const smokeEnv = config.smokeQuitEnvVar ?? 'GAME_KIT_SMOKE_QUIT_MS';
   const devUrlEnv = config.window.devUrlEnvVar ?? 'ELECTRON_DEV_URL';
-  const log = config.log ?? ((msg: string) => console.warn(msg));
+  const baseLog = config.log ?? ((msg: string) => console.warn(msg));
+  const writeDiagnosticLine = (msg: string): void => {
+    try {
+      const dir = app.getPath('userData');
+      mkdirSync(dir, { recursive: true });
+      appendFileSync(join(dir, 'diagnostics.log'), `[${new Date().toISOString()}] ${msg}\n`, 'utf8');
+    } catch {
+      // Never crash desktop boot if log dir is read-only.
+    }
+  };
+  const log = (msg: string): void => {
+    baseLog(msg);
+    writeDiagnosticLine(msg);
+  };
   const defaultDisplay: DisplayPrefs = config.window.defaultDisplay ?? {
     windowMode: DEFAULT_WINDOW_MODE,
     resolution: { ...DEFAULT_RESOLUTION },
@@ -251,12 +265,14 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       Menu.setApplicationMenu(null);
     }
 
+    const userDataDir = app.getPath('userData');
+    log(`[desktop-host] startup appId=${config.appId} channel=${config.channel} userData=${userDataDir}`);
     const dedicatedFiles: Record<string, string> = {
       [settingsKey]: 'settings.json',
       ...(config.storageSlots ?? {}),
     };
     dataStore = createUserDataStore({
-      baseDir: app.getPath('userData'),
+      baseDir: userDataDir,
       dedicatedFiles,
       extraFileName: config.extraStorageFile,
       strictAllowlist: config.strictStorageAllowlist ?? true,
@@ -290,6 +306,7 @@ export function startDesktopHost(config: DesktopHostConfig): void {
   });
 
   app.on('will-quit', () => {
+    log(`[desktop-host] shutdown appId=${config.appId} channel=${config.channel}`);
     void mountedPlugins?.shutdown();
     mountedPlugins = null;
   });

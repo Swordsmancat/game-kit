@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>P1 3D Zone Explorer Slice</title>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0c1018; color: #e6edf3; font-family: system-ui, sans-serif; }
+      #stage { width: 100%; height: 100%; display: block; }
+      #hud { position: fixed; top: 12px; left: 12px; background: rgba(12, 16, 24, 0.85); padding: 10px 14px; border-radius: 8px; border: 1px solid #2b3445; font-size: 12px; max-width: 390px; }
+      #hud button { margin: 4px 4px 0 0; padding: 4px 8px; cursor: pointer; }
+      #metrics { margin: 6px 0 0; white-space: pre-wrap; font-family: monospace; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" data-testid="explorer-canvas"></canvas>
+    <div id="hud" data-testid="explorer-hud">
+      <div><strong>P1 3D Zone Explorer (Three.js + Shared Runtime)</strong></div>
+      <div>WASD: Move · Q/E: Camera · F: Interact</div>
+      <div>
+        <button id="btn-quality" data-testid="btn-quality">Toggle Quality</button>
+        <button id="btn-save" data-testid="btn-save">Save Run</button>
+        <button id="btn-reset" data-testid="btn-reset">Reset</button>
+      </div>
+      <pre id="metrics" data-testid="explorer-metrics">Booting...</pre>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -38,3 +38,13 @@ python tools/asset-pipelines/build_icon.py \
   --bg "#050609" \
   --resample nearest
 ```
+
+## 4. 资产来源清单与 2D/3D 质量校验 (`validate_asset_manifest.py`)
+
+校验导入清单中的来源、许可、原文件、导入参数与产物映射，以及 2D（透明边缘、锚点、动画帧/片段）与 3D（尺度、材质、纹理、骨骼、片段名、碰撞代理）质量门禁，并可核对打包产物仅包含已选中资产：
+
+```bash
+python tools/asset-pipelines/validate_asset_manifest.py \
+  --manifest assets/asset-provenance.json \
+  --dist-dir dist/assets
+```

@@ -17,4 +17,8 @@ export {
   type AtlasInspectorEntry,
   type AtlasInspectorSurfaceOptions,
 } from './atlasInspectorView';
+export {
+  createReproInspectorSurface,
+  type ReproInspectorSurfaceOptions,
+} from './reproInspectorView';
 export { DEV_WORKBENCH_PLUGIN_ID, DEV_WORKBENCH_SERVICE, createDevWorkbenchPlugin } from './plugin';

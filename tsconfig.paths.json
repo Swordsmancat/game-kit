@@ -31,6 +31,9 @@
       "@game-kit/plugin-meta-profile": [
         "./packages/plugin-meta-profile/src/index.ts"
       ],
+      "@game-kit/plugin-runtime/pure": [
+        "./packages/plugin-runtime/src/pure.ts"
+      ],
       "@game-kit/plugin-ui-core/pure": [
         "./packages/plugin-ui-core/src/pure.ts"
       ],
@@ -51,6 +54,9 @@
       ],
       "@game-kit/plugin-tutorial": [
         "./packages/plugin-tutorial/src/index.ts"
+      ],
+      "@game-kit/plugin-runtime": [
+        "./packages/plugin-runtime/src/index.ts"
       ],
       "@game-kit/plugin-ui-core": [
         "./packages/plugin-ui-core/src/index.ts"

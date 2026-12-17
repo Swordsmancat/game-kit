@@ -14,7 +14,10 @@ export {
 
 export {
   seedInitialSettings,
+  verifySceneVisuals,
   waitVisualsReady,
   type PlaywrightPageLike,
+  type SceneVisualGuardOptions,
+  type SceneVisualGuardReport,
   type WaitVisualsOptions,
 } from './e2e';
