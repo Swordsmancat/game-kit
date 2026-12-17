@@ -21,4 +21,8 @@ export {
   createReproInspectorSurface,
   type ReproInspectorSurfaceOptions,
 } from './reproInspectorView';
+export {
+  createConsoleTuningSurface,
+  type ConsoleTuningSurfaceOptions,
+} from './consoleTuningView';
 export { DEV_WORKBENCH_PLUGIN_ID, DEV_WORKBENCH_SERVICE, createDevWorkbenchPlugin } from './plugin';

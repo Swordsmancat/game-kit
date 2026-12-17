@@ -41,3 +41,28 @@ export {
   type AssetProvenanceManifest,
   type ValidateAssetManifestOptions,
 } from './assetManifest';
+
+export {
+  runConstrainedSearch,
+  runPairedComparison,
+  runParameterSweep,
+  type BalanceAnomalyEvidence,
+  type BalanceExperimentOptions,
+  type BalanceMetricDistribution,
+  type BalanceMetricSpec,
+  type BalanceParamValue,
+  type BalancePolicy,
+  type CandidateComparisonResult,
+  type ConstrainedSearchOptions,
+  type ConstrainedSearchReport,
+  type ConstraintEvaluation,
+  type ConstraintOp,
+  type ExperimentCandidate,
+  type ExperimentConstraint,
+  type PairedComparisonReport,
+  type PairedMetricDelta,
+  type ParameterSweepOptions,
+  type ParameterSweepReport,
+  type PolicyRunSummary,
+  type SearchDimension,
+} from './balanceLab';

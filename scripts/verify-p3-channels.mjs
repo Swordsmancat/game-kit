@@ -96,6 +96,7 @@ async function verifyWebChannel() {
   for (const file of jsFiles) {
     const src = readFileSync(join(distDir, 'assets', file), 'utf8');
     assert(!src.includes('repro-inspector'), `Production Web bundle ${file} leaked repro-inspector`);
+    assert(!src.includes('dev-console-surface'), `Production Web bundle ${file} leaked dev-console-surface`);
     assert(!src.includes('Dev Workbench'), `Production Web bundle ${file} leaked Dev Workbench`);
   }
 

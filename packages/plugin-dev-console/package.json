@@ -1,0 +1,16 @@
+{
+  "name": "@game-kit/plugin-dev-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI-first self-describing game debug console protocol, restricted plan executor, isolated sessions, snapshots/forking, and unified command registry.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-tuning": "0.1.0",
+    "@game-kit/sim-tools": "0.1.0"
+  }
+}

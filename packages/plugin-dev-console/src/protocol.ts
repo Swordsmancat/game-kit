@@ -1,0 +1,189 @@
+/**
+ * Pure protocol definitions, error/exit code mappings, and GameAdapter contract
+ * shared by CLI, MCP, and human dev console surfaces.
+ * ZERO DOM / ZERO Node I/O.
+ */
+import type { HostStorageBridge, Rng } from '@game-kit/core';
+import type { ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
+
+export const CONSOLE_PROTOCOL_VERSION = 1 as const;
+
+export type ConsoleMode = 'headless' | 'replay' | 'visual' | 'full';
+export type OriginTag = 'gameplay' | 'synthetic' | 'replay';
+
+export type ConsoleErrorCode =
+  | 'ASSERTION_FAILED'
+  | 'VALIDATION_FAILED'
+  | 'INVALID_PLAN'
+  | 'INVALID_ACTION'
+  | 'INVALID_PATH'
+  | 'UNSUPPORTED_CAPABILITY'
+  | 'STALE_REVISION'
+  | 'REQUEST_CONFLICT'
+  | 'VERSION_MISMATCH'
+  | 'PARAMETER_VALIDATION_FAILED'
+  | 'GAME_NOT_FOUND'
+  | 'SCENARIO_NOT_FOUND'
+  | 'SESSION_NOT_FOUND'
+  | 'SNAPSHOT_NOT_FOUND'
+  | 'STEP_LIMIT_EXCEEDED'
+  | 'TIME_LIMIT_EXCEEDED'
+  | 'CANCELLED'
+  | 'INTERNAL_ERROR';
+
+export interface ConsoleError {
+  readonly code: ConsoleErrorCode;
+  readonly message: string;
+  readonly planStep?: number;
+  readonly actionIndex?: number;
+  readonly path?: string;
+  readonly expected?: unknown;
+  readonly actual?: unknown;
+  readonly details?: unknown;
+}
+
+export interface ConsoleResponse<TData = unknown> {
+  readonly protocolVersion: typeof CONSOLE_PROTOCOL_VERSION;
+  readonly requestId: string;
+  readonly ok: boolean;
+  readonly session?: string;
+  readonly revision?: number;
+  readonly data?: TData;
+  readonly error?: ConsoleError;
+  readonly artifacts?: Readonly<Record<string, string>>;
+  readonly truncated?: boolean;
+  readonly nextCursor?: string | number | null;
+}
+
+/**
+ * Standard CLI exit code contract:
+ * - 0: success
+ * - 1: game assertion or validation check failed
+ * - 2: bad arguments, unsupported capability, version/revision/parameter mismatch
+ * - 3: runtime error, timeout, or cancellation
+ */
+export function exitCodeForResponse(response: ConsoleResponse): 0 | 1 | 2 | 3 {
+  if (response.ok) return 0;
+  const code = response.error?.code;
+  if (code === 'ASSERTION_FAILED' || code === 'VALIDATION_FAILED') return 1;
+  if (
+    code === 'STEP_LIMIT_EXCEEDED' ||
+    code === 'TIME_LIMIT_EXCEEDED' ||
+    code === 'CANCELLED' ||
+    code === 'INTERNAL_ERROR'
+  ) {
+    return 3;
+  }
+  return 2;
+}
+
+export type AssertionOp = 'equals' | 'notEquals' | 'contains' | 'gte' | 'lte' | 'gt' | 'lt' | 'exists';
+
+export interface PlanAssertion {
+  readonly path: string;
+  readonly op: AssertionOp;
+  readonly value?: unknown;
+}
+
+export type PlanStep<TAction = Record<string, unknown>> =
+  | { readonly action: TAction }
+  | { readonly snapshot: string }
+  | { readonly assert: PlanAssertion }
+  | { readonly tune: Readonly<Record<string, ParameterValue>> };
+
+export interface ExecutionPlan<TAction = Record<string, unknown>> {
+  readonly protocolVersion?: number;
+  readonly scenario?: string;
+  readonly seed?: number;
+  readonly maxSteps?: number;
+  readonly timeoutMs?: number;
+  readonly overrides?: Readonly<Record<string, ParameterValue>>;
+  readonly steps: readonly PlanStep<TAction>[];
+}
+
+export interface ActionSpec {
+  readonly kind: string;
+  readonly description: string;
+  readonly example: Readonly<Record<string, unknown>>;
+  readonly validate?: (action: Readonly<Record<string, unknown>>) => string | null;
+}
+
+export interface ScenarioDefinition<TState = unknown> {
+  readonly id: string;
+  readonly description: string;
+  readonly origin: OriginTag;
+  readonly defaultSeed: number;
+  readonly createInitialState: (
+    seed: number,
+    params: Readonly<Record<string, ParameterValue>>,
+    storage: HostStorageBridge,
+  ) => TState;
+}
+
+export interface PolicyDefinition<TState = unknown, TAction = unknown> {
+  readonly id: string;
+  readonly description: string;
+  readonly decideAction: (state: TState, stepIndex: number, rng: Rng) => TAction | null;
+}
+
+export interface MetricDefinition<TState = unknown> {
+  readonly id: string;
+  readonly description: string;
+  readonly unit?: string;
+  readonly higherIsBetter?: boolean;
+  readonly extract: (finalState: TState, stepsExecuted: number, history: readonly TState[]) => number | null;
+}
+
+export interface DiagnosticCheckResult {
+  readonly id: string;
+  readonly status: 'pass' | 'fail' | 'uncovered';
+  readonly summary: string;
+  readonly details?: unknown;
+}
+
+export interface DiagnosticDefinition<TState = unknown> {
+  readonly id: string;
+  readonly description: string;
+  readonly run: (state: TState, params: Readonly<Record<string, ParameterValue>>) => DiagnosticCheckResult;
+}
+
+export interface CommandDescriptor {
+  readonly id: string;
+  readonly group: string;
+  readonly description: string;
+  readonly modes: readonly ConsoleMode[];
+  readonly access: 'read' | 'write';
+  readonly errorCodes: readonly ConsoleErrorCode[];
+  readonly example: Readonly<Record<string, unknown>>;
+}
+
+export interface GameAdapter<
+  TState = unknown,
+  TAction extends { readonly kind: string } = { readonly kind: string },
+  TEvent = unknown,
+  TCheckpoint = unknown,
+> {
+  readonly id: string;
+  readonly title: string;
+  readonly gameVersion: string;
+  readonly contentVersion: string;
+  readonly modes: readonly ConsoleMode[];
+  readonly defaultScenario: string;
+  readonly scenarios: readonly ScenarioDefinition<TState>[];
+  readonly actions: readonly ActionSpec[];
+  readonly parameters: ParameterSchema;
+  readonly policies: readonly PolicyDefinition<TState, TAction>[];
+  readonly metrics: readonly MetricDefinition<TState>[];
+  readonly diagnostics?: readonly DiagnosticDefinition<TState>[];
+  readonly applyAction: (
+    state: TState,
+    action: TAction,
+    params: Readonly<Record<string, ParameterValue>>,
+  ) => { readonly state: TState; readonly events: readonly TEvent[] };
+  readonly summarizeState: (state: TState) => Readonly<Record<string, unknown>>;
+  readonly extractCheckpoint: (state: TState) => TCheckpoint;
+  readonly detectAnomaly?: (state: TState, stepIndex: number) => string | null;
+  readonly extractVisitedContent?: (state: TState) => readonly string[];
+  readonly allContentIds?: readonly string[];
+  readonly validateContent?: () => DiagnosticCheckResult;
+}

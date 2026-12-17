@@ -23,7 +23,9 @@
     "test:e2e": "npm --workspace @game-kit/starter-game run test:e2e",
     "build:starter": "npm --workspace @game-kit/starter-game run build && npm --workspace @game-kit/starter-game run desktop:build",
     "build:starter:standalone": "npm --workspace @game-kit/starter-game run build && npm --workspace @game-kit/starter-game run desktop:build:standalone",
-    "verify:p3": "node scripts/verify-p3-channels.mjs"
+    "verify:p3": "node scripts/verify-p3-channels.mjs",
+    "game-kit": "node scripts/game-kit.mjs",
+    "game-kit:mcp": "node scripts/game-kit.mjs --mcp"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

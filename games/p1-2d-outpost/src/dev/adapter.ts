@@ -1,0 +1,320 @@
+/**
+ * Dev-only GameAdapter for `p1-2d-outpost`.
+ * Registers scenarios, validated actions, tuning parameters, Balance Lab policies,
+ * metrics, and content/asset diagnostics without polluting `src/core/`.
+ */
+import type { GameAdapter } from '@game-kit/plugin-dev-console/pure';
+import type { ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
+import { validateAssetManifest, validateContentPack } from '@game-kit/sim-tools';
+import {
+  buildOutpostContentPack,
+  EXISTING_OUTPOST_ASSETS,
+  OUTPOST_ASSET_MANIFEST,
+  OUTPOST_ITEMS,
+} from '../core/contentCatalog';
+import {
+  applyOutpostAction,
+  canPurchaseOffer,
+  createInitialOutpostState,
+  type OpeningDoctrine,
+  type OutpostAction,
+  type OutpostDomainEvent,
+  type OutpostRuleOverrides,
+  type OutpostState,
+} from '../core/outpostState';
+import { CONTENT_VERSION, GAME_VERSION } from '../gameConfig';
+
+export interface OutpostCheckpoint {
+  readonly phase: string;
+  readonly turn: number;
+  readonly gold: number;
+  readonly hull: number;
+  readonly score: number;
+  readonly bag: readonly string[];
+}
+
+export const OUTPOST_PARAMETER_SCHEMA: ParameterSchema = {
+  version: CONTENT_VERSION,
+  parameters: [
+    {
+      id: 'shop.relic-compass.cost',
+      description: 'Gold cost of Relic Compass in the outpost shop',
+      type: 'int',
+      unit: 'gold',
+      min: 1,
+      max: 50,
+      step: 1,
+      defaultValue: 15,
+      defaultSource: 'games/p1-2d-outpost/src/core/contentCatalog.ts#relic-compass',
+      group: 'shop',
+      tags: ['economy', 'compass'],
+      boundary: 'nextRun',
+    },
+    {
+      id: 'shop.ember-flask.cost',
+      description: 'Gold cost of Ember Flask in the outpost shop',
+      type: 'int',
+      unit: 'gold',
+      min: 1,
+      max: 60,
+      step: 1,
+      defaultValue: 20,
+      defaultSource: 'games/p1-2d-outpost/src/core/contentCatalog.ts#ember-flask',
+      group: 'shop',
+      tags: ['economy', 'flask'],
+      boundary: 'nextRun',
+    },
+    {
+      id: 'opening.baseGold',
+      description: 'Starting gold before doctrine bonus',
+      type: 'int',
+      unit: 'gold',
+      min: 5,
+      max: 50,
+      step: 1,
+      defaultValue: 20,
+      defaultSource: 'games/p1-2d-outpost/src/core/outpostState.ts#createInitialOutpostState',
+      group: 'opening',
+      tags: ['economy'],
+      boundary: 'nextRun',
+    },
+    {
+      id: 'opening.merchant.bonusGold',
+      description: 'Bonus gold granted when choosing Merchant doctrine',
+      type: 'int',
+      unit: 'gold',
+      min: 0,
+      max: 50,
+      step: 1,
+      defaultValue: 20,
+      defaultSource: 'games/p1-2d-outpost/src/core/outpostState.ts#choose_opening',
+      group: 'opening',
+      tags: ['economy', 'doctrine'],
+      boundary: 'nextAction',
+    },
+  ],
+  constraints: [
+    {
+      id: 'compass-not-more-expensive-than-flask',
+      description: 'Relic Compass must remain <= Ember Flask cost to preserve prerequisite progression',
+      validate: (values) => {
+        const compass = Number(values['shop.relic-compass.cost'] ?? 15);
+        const flask = Number(values['shop.ember-flask.cost'] ?? 20);
+        return compass <= flask ? null : `shop.relic-compass.cost (${compass}) > shop.ember-flask.cost (${flask})`;
+      },
+    },
+  ],
+};
+
+function toRuleOverrides(params: Readonly<Record<string, ParameterValue>>): OutpostRuleOverrides {
+  return {
+    shopCostOverrides: {
+      'relic-compass': Number(params['shop.relic-compass.cost'] ?? 15),
+      'ember-flask': Number(params['shop.ember-flask.cost'] ?? 20),
+    },
+    baseGold: Number(params['opening.baseGold'] ?? 20),
+    merchantBonusGold: Number(params['opening.merchant.bonusGold'] ?? 20),
+  };
+}
+
+function createDoctrinePolicy(doctrine: OpeningDoctrine) {
+  return {
+    id: `${doctrine}-first`,
+    description: `Choose ${doctrine} opening, prioritize relic-compass then ember-flask, accept convoy event, and harvest/scout deterministically.`,
+    decideAction: (state: OutpostState): OutpostAction | null => {
+      if (state.phase === 'settled') return null;
+      if (state.phase === 'opening') return { kind: 'choose_opening', doctrine };
+      if (state.activeEvent) return { kind: 'resolve_event', accept: true };
+      const priorityIds = ['relic-compass', 'ember-flask', 'aegis-plate'];
+      for (const id of priorityIds) {
+        const offer = state.shop.find((o) => o.id === id);
+        if (offer && canPurchaseOffer(state, offer)) {
+          return { kind: 'buy_item', itemId: offer.id };
+        }
+      }
+      return { kind: 'decide', decision: state.turn === 1 ? 'harvest' : 'scout' };
+    },
+  };
+}
+
+export function createOutpostDevAdapter(): GameAdapter<
+  OutpostState,
+  OutpostAction,
+  OutpostDomainEvent,
+  OutpostCheckpoint
+> {
+  return {
+    id: 'p1-2d-outpost',
+    title: 'P1 2D Outpost Expedition',
+    gameVersion: GAME_VERSION,
+    contentVersion: CONTENT_VERSION,
+    modes: ['headless', 'replay', 'visual'],
+    defaultScenario: 'outpost-opening',
+    scenarios: [
+      {
+        id: 'outpost-opening',
+        description: 'Official player-reachable opening state with blank meta profile',
+        origin: 'gameplay',
+        defaultSeed: 101,
+        createInitialState: (seed, params) =>
+          createInitialOutpostState(seed, { metaCompletedRuns: 0, overrides: toRuleOverrides(params) }),
+      },
+      {
+        id: 'outpost-meta1',
+        description: 'Opening state after 1 completed meta run (unlocks solar-astrolabe)',
+        origin: 'gameplay',
+        defaultSeed: 101,
+        createInitialState: (seed, params) =>
+          createInitialOutpostState(seed, { metaCompletedRuns: 1, overrides: toRuleOverrides(params) }),
+      },
+    ],
+    actions: [
+      {
+        kind: 'choose_opening',
+        description: 'Select opening doctrine (merchant | engineer | alchemist)',
+        example: { kind: 'choose_opening', doctrine: 'merchant' },
+        validate: (a) =>
+          a.doctrine === 'merchant' || a.doctrine === 'engineer' || a.doctrine === 'alchemist'
+            ? null
+            : 'doctrine must be merchant | engineer | alchemist',
+      },
+      {
+        kind: 'buy_item',
+        description: 'Purchase an available item offer from the outpost shop',
+        example: { kind: 'buy_item', itemId: 'relic-compass' },
+        validate: (a) => (typeof a.itemId === 'string' && a.itemId.length > 0 ? null : 'itemId must be a non-empty string'),
+      },
+      {
+        kind: 'decide',
+        description: 'Advance one turn with harvest | scout | fortify',
+        example: { kind: 'decide', decision: 'harvest' },
+        validate: (a) =>
+          a.decision === 'harvest' || a.decision === 'scout' || a.decision === 'fortify'
+            ? null
+            : 'decision must be harvest | scout | fortify',
+      },
+      {
+        kind: 'resolve_event',
+        description: 'Accept or decline the active expedition event',
+        example: { kind: 'resolve_event', accept: true },
+        validate: (a) => (typeof a.accept === 'boolean' ? null : 'accept must be boolean'),
+      },
+      {
+        kind: 'settle',
+        description: 'End the current run early and calculate settlement rewards',
+        example: { kind: 'settle' },
+      },
+      {
+        kind: 'confirm_settlement',
+        description: 'Clear pending settlement marker after meta profile commit',
+        example: { kind: 'confirm_settlement', settlementId: 'settle-run-101-1' },
+        validate: (a) => (typeof a.settlementId === 'string' ? null : 'settlementId must be string'),
+      },
+      {
+        kind: 'restart',
+        description: 'Start a fresh run with optional seed and metaCompletedRuns',
+        example: { kind: 'restart', seed: 101, metaCompletedRuns: 1 },
+      },
+    ],
+    parameters: OUTPOST_PARAMETER_SCHEMA,
+    policies: [
+      createDoctrinePolicy('merchant'),
+      createDoctrinePolicy('engineer'),
+      createDoctrinePolicy('alchemist'),
+    ],
+    metrics: [
+      {
+        id: 'flaskPurchaseByTurn2',
+        description: '1 if ember-flask was purchased by end of turn 2, else 0',
+        unit: 'ratio',
+        higherIsBetter: true,
+        extract: (_finalState, _steps, history) => {
+          const boughtByT2 = history.some((s) => s.turn <= 2 && s.bag.includes('ember-flask'));
+          return boughtByT2 ? 1 : 0;
+        },
+      },
+      {
+        id: 'firstFlaskTurn',
+        description: 'Turn number when ember-flask first entered the bag (null if never bought)',
+        unit: 'turn',
+        higherIsBetter: false,
+        extract: (_finalState, _steps, history) => {
+          const hit = history.find((s) => s.bag.includes('ember-flask'));
+          return hit ? hit.turn : null;
+        },
+      },
+      {
+        id: 'finalScore',
+        description: 'Final run score at completion',
+        unit: 'points',
+        higherIsBetter: true,
+        extract: (finalState) => finalState.score,
+      },
+      {
+        id: 'finalGold',
+        description: 'Remaining gold at end of run',
+        unit: 'gold',
+        higherIsBetter: true,
+        extract: (finalState) => finalState.gold,
+      },
+    ],
+    applyAction: (state, action, params) => applyOutpostAction(state, action, toRuleOverrides(params)),
+    summarizeState: (state) => ({
+      phase: state.phase,
+      doctrine: state.doctrine,
+      turn: state.turn,
+      maxTurns: state.maxTurns,
+      gold: state.gold,
+      hull: state.hull,
+      score: state.score,
+      bag: state.bag,
+      activeEvent: state.activeEvent?.id ?? null,
+      shop: state.shop.map((o) => ({ id: o.id, cost: o.cost, sold: o.sold, requires: o.requires })),
+    }),
+    extractCheckpoint: (state) => ({
+      phase: state.phase,
+      turn: state.turn,
+      gold: state.gold,
+      hull: state.hull,
+      score: state.score,
+      bag: state.bag,
+    }),
+    detectAnomaly: (state) =>
+      state.gold < 0 || state.hull < 0 ? `invalid_resource:gold=${state.gold},hull=${state.hull}` : null,
+    extractVisitedContent: (state) => [...state.bag, ...(state.activeEvent ? [state.activeEvent.id] : [])],
+    allContentIds: OUTPOST_ITEMS.slice(0, 4).map((i) => i.id),
+    validateContent: () => {
+      const contentReport = validateContentPack(buildOutpostContentPack());
+      const assetReport = validateAssetManifest(OUTPOST_ASSET_MANIFEST, {
+        packagedPaths: EXISTING_OUTPOST_ASSETS,
+      });
+      const ok = contentReport.ok && assetReport.ok;
+      return {
+        id: 'content-and-assets',
+        status: ok ? 'pass' : 'fail',
+        summary: ok
+          ? `Content pack (${contentReport.totalEntries} entries) and asset manifest valid`
+          : `Content issues=${contentReport.issues.length}, asset issues=${assetReport.issues.length}`,
+        details: { contentIssues: contentReport.issues, assetIssues: assetReport.issues },
+      };
+    },
+    diagnostics: [
+      {
+        id: 'shop-compass-affordable-merchant',
+        description: 'Verify relic-compass is affordable on turn 1 for merchant opening',
+        run: (_state, params) => {
+          const start = createInitialOutpostState(101, { overrides: toRuleOverrides(params) });
+          const afterOpen = applyOutpostAction(start, { kind: 'choose_opening', doctrine: 'merchant' }, toRuleOverrides(params)).state;
+          const compass = afterOpen.shop.find((o) => o.id === 'relic-compass');
+          if (!compass) return { id: 'shop-compass-affordable-merchant', status: 'fail', summary: 'relic-compass missing from shop' };
+          const ok = canPurchaseOffer(afterOpen, compass);
+          return {
+            id: 'shop-compass-affordable-merchant',
+            status: ok ? 'pass' : 'fail',
+            summary: ok ? `Merchant gold=${afterOpen.gold} >= compass cost=${compass.cost}` : `Merchant cannot afford compass (${compass.cost})`,
+          };
+        },
+      },
+    ],
+  };
+}

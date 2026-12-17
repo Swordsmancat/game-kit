@@ -10,6 +10,9 @@
       "@game-kit/plugin-dev-workbench/pure": [
         "./packages/plugin-dev-workbench/src/pure.ts"
       ],
+      "@game-kit/plugin-dev-console/pure": [
+        "./packages/plugin-dev-console/src/pure.ts"
+      ],
       "@game-kit/plugin-pixel-stage/pure": [
         "./packages/plugin-pixel-stage/src/pure.ts"
       ],
@@ -40,6 +43,9 @@
       "@game-kit/desktop-host/build": [
         "./packages/desktop-host/src/buildElectron.d.ts"
       ],
+      "@game-kit/plugin-dev-console": [
+        "./packages/plugin-dev-console/src/index.ts"
+      ],
       "@game-kit/plugin-pixel-stage": [
         "./packages/plugin-pixel-stage/src/index.ts"
       ],
@@ -48,6 +54,9 @@
       ],
       "@game-kit/plugin-steam/patch": [
         "./packages/plugin-steam/src/patchSteamworks.ts"
+      ],
+      "@game-kit/plugin-tuning/pure": [
+        "./packages/plugin-tuning/src/pure.ts"
       ],
       "@game-kit/desktop-host/main": [
         "./packages/desktop-host/src/main.ts"
@@ -63,6 +72,9 @@
       ],
       "@game-kit/sim-tools/pure": [
         "./packages/sim-tools/src/index.ts"
+      ],
+      "@game-kit/plugin-tuning": [
+        "./packages/plugin-tuning/src/index.ts"
       ],
       "@game-kit/desktop-host": [
         "./packages/desktop-host/src/index.ts"
@@ -81,6 +93,12 @@
       ],
       "@game-kit/sim-tools": [
         "./packages/sim-tools/src/index.ts"
+      ],
+      "@game-kit/game-cli": [
+        "./packages/game-cli/src/index.ts"
+      ],
+      "@game-kit/game-mcp": [
+        "./packages/game-mcp/src/index.ts"
       ],
       "@game-kit/core": [
         "./packages/core/src/index.ts"

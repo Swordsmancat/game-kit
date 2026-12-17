@@ -1,0 +1,16 @@
+{
+  "name": "@game-kit/game-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI-first unified game-kit CLI, local IPC/NDJSON persistent session daemon, and Balance Lab experiment runner.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-dev-console": "0.1.0",
+    "@game-kit/plugin-tuning": "0.1.0",
+    "@game-kit/sim-tools": "0.1.0"
+  }
+}

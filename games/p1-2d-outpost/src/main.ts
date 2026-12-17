@@ -1,6 +1,8 @@
 import { createGameHost, createSettingsStore } from '@game-kit/core';
 import { AUDIO_SERVICE, createAudioPlugin } from '@game-kit/plugin-audio';
+import type { GameAdapter } from '@game-kit/plugin-dev-console/pure';
 import {
+  createConsoleTuningSurface,
   createDevWorkbench,
   createReproInspectorSurface,
 } from '@game-kit/plugin-dev-workbench';
@@ -41,6 +43,7 @@ import {
   SAVE_FORMAT_VERSION,
   SETTINGS_STORAGE_KEY,
 } from './gameConfig';
+import { createOutpostDevAdapter } from './dev/adapter';
 import { renderOutpostView } from './ui/outpostView';
 import { createStressStageRenderer } from './ui/stressStage';
 
@@ -137,6 +140,11 @@ async function boot(): Promise<void> {
     const workbench = createDevWorkbench({
       enabled: true,
       surfaces: [
+        createConsoleTuningSurface({
+          id: 'outpost',
+          title: '2D Outpost Dev Console & Tuning',
+          adapter: createOutpostDevAdapter() as unknown as GameAdapter,
+        }),
         createReproInspectorSurface({
           id: 'outpost-buy',
           title: '2D Outpost Bag-Item Repro',

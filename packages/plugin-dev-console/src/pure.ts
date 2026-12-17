@@ -1,0 +1,57 @@
+export {
+  CONSOLE_PROTOCOL_VERSION,
+  exitCodeForResponse,
+  type ActionSpec,
+  type AssertionOp,
+  type CommandDescriptor,
+  type ConsoleError,
+  type ConsoleErrorCode,
+  type ConsoleMode,
+  type ConsoleResponse,
+  type DiagnosticCheckResult,
+  type DiagnosticDefinition,
+  type ExecutionPlan,
+  type GameAdapter,
+  type MetricDefinition,
+  type OriginTag,
+  type PlanAssertion,
+  type PlanStep,
+  type PolicyDefinition,
+  type ScenarioDefinition,
+} from './protocol';
+
+export {
+  VALID_ASSERTION_OPS,
+  computeStateDiff,
+  deepEqual,
+  evaluateAssertion,
+  getByPath,
+  parsePathSegments,
+  selectFields,
+  type StateDiffEntry,
+  type StateDiffResult,
+} from './query';
+
+export {
+  executeValidatedPlan,
+  validateExecutionPlan,
+  type ExecutePlanRuntimeOptions,
+  type PlanExecutionResult,
+  type PlanValidationResult,
+} from './planExecutor';
+
+export {
+  createSessionManager,
+  type ExecuteSessionOptions,
+  type SessionLogEntry,
+  type SessionManager,
+  type SessionSnapshotRecord,
+  type SessionSummary,
+  type StartSessionOptions,
+} from './sessionManager';
+
+export {
+  BUILTIN_COMMANDS,
+  inspectGameAdapter,
+  type InspectGameData,
+} from './registry';

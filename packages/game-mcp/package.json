@@ -1,0 +1,14 @@
+{
+  "name": "@game-kit/game-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP JSON-RPC 2.0 stdio adapter over @game-kit/game-cli shared command registry.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game-kit/game-cli": "0.1.0",
+    "@game-kit/plugin-dev-console": "0.1.0"
+  }
+}

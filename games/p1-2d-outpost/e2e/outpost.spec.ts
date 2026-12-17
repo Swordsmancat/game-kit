@@ -116,4 +116,19 @@ test('P1 2D slice: full loop, mid-animation save/exit, modal exclusivity, long-t
   const summary = JSON.parse((await page.getByTestId('repro-summary').textContent()) ?? '{}') as { ok: boolean };
   expect(summary.ok).toBe(true);
   await expect(page.getByTestId('repro-scene-bag')).toContainText('relic-compass');
+
+  // 9. Dev workbench human console & parameter tuning surface shares adapter and records repro.
+  await page.goto('/?console=outpost');
+  await expect(page.getByTestId('dev-console-surface')).toBeVisible();
+  await page.getByTestId('tune-input-shop.relic-compass.cost').fill('12');
+  await page.getByTestId('tune-apply-shop.relic-compass.cost').click();
+  await page.getByTestId('console-reset-session').click();
+  await page.getByTestId('console-action-choose_opening').click();
+  await page.getByTestId('console-action-buy_item').click();
+  const consoleState = JSON.parse((await page.getByTestId('console-state').textContent()) ?? '{}') as {
+    gold?: number;
+    bag?: string[];
+  };
+  expect(consoleState.gold).toBe(28);
+  expect(consoleState.bag).toEqual(['relic-compass']);
 });

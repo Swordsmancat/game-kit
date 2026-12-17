@@ -20,7 +20,7 @@
    - **预加载层 (`@game-kit/desktop-host/preload`)**：`exposeDesktopHostPreload()` 保持严格沙箱（`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`），只暴露 `storage`、`display` 和显式注册的 `plugins[id]`。
    - **构建层 (`@game-kit/desktop-host/build`)**：`buildElectronEntries()` 统一打包 `main.cjs` 与 `preload.cjs` 并注入渠道宏 `__GAME_KIT_CHANNEL__`。
 
-3. **10 个按需可选运行时插件（零强绑定）**
+3. **12 个按需可选运行时/开发期插件（零强绑定）**
    - **`@game-kit/plugin-runtime`**（`.` + `./pure`）：2D/3D 共享运行时原语——场景生命周期与输入焦点栈（弹窗独占/单次触发/失焦清键/异常全量回滚）、固定步进时钟与事件播放队列、引用计数资源作用域、版本化防覆写存档、以及跨槽幂等结算账本（`reconcileCrossSlotSettlement`）。
    - **`@game-kit/plugin-steam`**（Main + Preload + Renderer）：Steamworks 生命周期、离线降级、`standalone` 零加载裁剪、成就解锁、Leaderboard/UGC Port、FFI 补丁。
    - **`@game-kit/plugin-steam-ghost`**（Main + Preload + Renderer）：消费 `@game-kit/plugin-steam` 的 `SteamLeaderboardPort`，将快照泛型化为 `SnapshotCodec<TSnapshot>`，提供零服务器 Steam 异步 PvP。
@@ -30,10 +30,13 @@
    - **`@game-kit/plugin-ui-core`**（`.` + `./pure`）：XSS 安全 DOM 构造器、`fitText` 自动缩字、四方向自适应防误触浮层控制器。
    - **`@game-kit/plugin-meta-profile`**：坏档拒覆盖跨局档案库、验证回读的旧档迁移、声明式成就结算（可同步 Steam 成就）与一次性提示追踪。
    - **`@game-kit/plugin-tutorial`**（`.` + `./pure`）：状态推导式新手引导引擎（自动纠偏退步 + 确认卡）与 DOM 高亮/引导卡遮罩。
-   - **`@game-kit/plugin-dev-workbench`**（`.` + `./pure`）：`?stage=` / `?sheet=` 内嵌验收路由（生产环境一键关闭）、音频盲听对比页、像素图集帧检视页。
+   - **`@game-kit/plugin-tuning`**（`.` + `./pure`）：参数 Schema、原子校验、生效边界（`immediate` / `nextAction` / `nextRun` / `reload`）、不可变快照哈希与差异导出。
+   - **`@game-kit/plugin-dev-console`**（`.` + `./pure`）：AI 优先的自描述游戏控制台协议、受限计划执行器、隔离会话、快照/分叉与幂等并发护栏。
+   - **`@game-kit/plugin-dev-workbench`**（`.` + `./pure`）：`?stage=` / `?sheet=` / `?repro=` / `?console=` 内嵌验收路由（生产环境一键关闭）、音频盲听对比页、像素图集帧检视页与人工调参控制台。
 
-4. **纯模拟/校验工具、工程守卫与离线资产工具链**
-   - **`@game-kit/sim-tools`**（`.` + `./pure`，零 DOM/Electron/渲染依赖）：统一无界面复现器（`repro`）、纯内容跨表校验器（`contentValidator`）、2D/3D 资产来源清单双向校验器（`assetManifest`）与无界面批量模拟器（`batchSim`）。
+4. **纯模拟/校验工具、CLI/MCP 入口、工程守卫与离线资产工具链**
+   - **`@game-kit/sim-tools`**（`.` + `./pure`，零 DOM/Electron/渲染依赖）：统一无界面复现器（`repro`）、纯内容跨表校验器（`contentValidator`）、2D/3D 资产来源清单双向校验器（`assetManifest`）、无界面批量模拟器（`batchSim`）与 Balance Lab 配对比较/参数扫描/约束搜索（`balanceLab`）。
+   - **`@game-kit/game-cli` 与 `@game-kit/game-mcp`**（`npm run game-kit` / `npm run game-kit:mcp`）：统一 JSON/退出码 CLI、本地常驻 IPC/NDJSON 会话守护进程与 MCP JSON-RPC 2.0 适配器，共用同一命令注册表。
    - **`@game-kit/cli-guards`**：TypeScript 7 AST 玩家可见文案禁用词检查器 + Playwright 视觉解码等待与测试配置种子夹具。
    - **`tools/asset-pipelines/`**：参数化的 `import_cc0_audio.py`、`build_indexed_atlas.py`、`build_icon.py`、`validate_asset_manifest.py`。
 

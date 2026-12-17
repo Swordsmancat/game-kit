@@ -71,16 +71,32 @@ export interface OutpostOutcome {
   readonly events: readonly OutpostDomainEvent[];
 }
 
+export interface OutpostRuleOverrides {
+  readonly shopCostOverrides?: Readonly<Record<string, number>>;
+  readonly baseGold?: number;
+  readonly merchantBonusGold?: number;
+}
+
 export interface CreateOutpostOptions {
   readonly metaCompletedRuns?: number;
   readonly runIndex?: number;
+  readonly overrides?: OutpostRuleOverrides;
 }
 
 const CORE_SHOP_IDS: readonly string[] = ['relic-compass', 'ember-flask', 'aegis-plate'];
 
-export function buildShopFromCatalog(seed: number, metaCompletedRuns = 0): readonly ShopOffer[] {
+export function buildShopFromCatalog(
+  seed: number,
+  metaCompletedRuns = 0,
+  shopCostOverrides?: Readonly<Record<string, number>>,
+): readonly ShopOffer[] {
   const offers: ShopOffer[] = [];
   const seen = new Set<string>();
+
+  const resolveCost = (id: string, defaultCost: number): number => {
+    const override = shopCostOverrides?.[id];
+    return typeof override === 'number' && Number.isFinite(override) && override >= 0 ? override : defaultCost;
+  };
 
   // Core Batch 1 offers from catalog
   for (const id of CORE_SHOP_IDS) {
@@ -90,7 +106,7 @@ export function buildShopFromCatalog(seed: number, metaCompletedRuns = 0): reado
     offers.push({
       id: def.id,
       nameKey: def.nameKey,
-      cost: def.cost,
+      cost: resolveCost(def.id, def.cost),
       scoreBonus: def.scoreBonus,
       requires: def.requires,
       sold: false,
@@ -151,11 +167,11 @@ export function createInitialOutpostState(seed = 101, options: CreateOutpostOpti
     doctrine: null,
     turn: 1,
     maxTurns: 4,
-    gold: 20,
+    gold: options.overrides?.baseGold ?? 20,
     hull: 10,
     score: 0,
     bag: [],
-    shop: buildShopFromCatalog(normalizedSeed, metaRuns),
+    shop: buildShopFromCatalog(normalizedSeed, metaRuns, options.overrides?.shopCostOverrides),
     activeEvent: null,
     settledRewardGranted: false,
     pendingSettlement: null,
@@ -165,11 +181,15 @@ export function createInitialOutpostState(seed = 101, options: CreateOutpostOpti
   };
 }
 
-export function applyOutpostAction(state: OutpostState, action: OutpostAction): OutpostOutcome {
+export function applyOutpostAction(
+  state: OutpostState,
+  action: OutpostAction,
+  overrides?: OutpostRuleOverrides,
+): OutpostOutcome {
   switch (action.kind) {
     case 'choose_opening': {
       if (state.phase !== 'opening') return { state, events: [] };
-      const bonusGold = action.doctrine === 'merchant' ? 20 : 0;
+      const bonusGold = action.doctrine === 'merchant' ? (overrides?.merchantBonusGold ?? 20) : 0;
       const bonusHull = action.doctrine === 'engineer' ? 4 : 0;
       const starterBag = action.doctrine === 'alchemist' ? ['starter-vial'] : [];
       const next: OutpostState = {
