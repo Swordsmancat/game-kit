@@ -22,6 +22,8 @@ export interface PixelStageOptions<TLayer extends string = DefaultStageLayerName
   readonly maxDevicePixelRatio?: number;
   readonly reducedMotion?: boolean;
   readonly testId?: string;
+  /** Keep WebGL drawing buffer between frames (needed for synchronous canvas pixel reads / E2E visual guards). Default: `false`. */
+  readonly preserveDrawingBuffer?: boolean;
 }
 
 export type StageTickHandler = (dtSec: number, elapsedSec: number, layout: StageLayout) => void;
@@ -92,6 +94,7 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
     resolution: Math.min(window.devicePixelRatio || 1, options.maxDevicePixelRatio ?? 2),
     autoDensity: true,
     resizeTo: host,
+    preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
   });
 
   if (options.testId) app.canvas.dataset.testid = options.testId;

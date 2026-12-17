@@ -410,7 +410,7 @@ function discoverBoundaryTargets(repoRoot) {
     }
   }
 
-  for (const group of ['templates', 'games']) {
+  for (const group of ['templates', 'games', 'experiments']) {
     const groupDir = join(rootAbs, group);
     if (!existsSync(groupDir)) continue;
     const dirs = readdirSync(groupDir, { withFileTypes: true })

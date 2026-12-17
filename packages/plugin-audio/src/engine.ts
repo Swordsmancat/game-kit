@@ -91,6 +91,7 @@ export interface AudioEngine<
   TFxKind extends string = string,
 > {
   unlockFromGesture(): void;
+  isUnlocked(): boolean;
   getSettings(): AudioBusSettings;
   applySettings(next: AudioBusSettings): void;
   setMuted(muted: boolean): void;
@@ -552,6 +553,10 @@ export function createAudioEngine<
 
     resetFxLimiter() {
       fxLimiter.reset();
+    },
+
+    isUnlocked() {
+      return unlocked;
     },
 
     sfxPlayedWithin(ms) {

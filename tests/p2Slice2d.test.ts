@@ -4,7 +4,7 @@ import {
   runBatchSimulation,
   validateAssetManifest,
   validateContentPack,
-} from '@game-kit/plugin-runtime/pure';
+} from '@game-kit/sim-tools';
 import {
   applyOutpostAction,
   canPurchaseOffer,

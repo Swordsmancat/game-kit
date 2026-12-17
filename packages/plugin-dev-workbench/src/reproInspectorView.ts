@@ -4,7 +4,7 @@ import {
   type ReproRecord,
   type ReproReducer,
   type ReproReplayResult,
-} from '@game-kit/plugin-runtime/pure';
+} from '@game-kit/sim-tools';
 import type { WorkbenchSurface } from './router';
 
 export interface ReproInspectorSurfaceOptions<TState, TInput, TCheckpoint = TState, TExternal = unknown> {

@@ -45,6 +45,11 @@ export function discoverTypecheckConfigs(repoRoot) {
     }
   }
 
+  const p13dConfig = join(rootAbs, 'experiments', 'p1-3d-explorer', 'tsconfig.json');
+  if (existsSync(p13dConfig)) {
+    configs.push(p13dConfig);
+  }
+
   const rootTestsConfig = join(rootAbs, 'tsconfig.tests.json');
   if (existsSync(rootTestsConfig)) {
     configs.push(rootTestsConfig);

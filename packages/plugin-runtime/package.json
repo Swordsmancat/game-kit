@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Opt-in shared runtime primitives for 2D & 3D games: scene/input focus stack, fixed-step clock & event playback, ref-counted resource scopes, versioned save store, and unified headless repro.",
+  "description": "Opt-in shared runtime primitives for 2D & 3D games: scene/input focus stack, fixed-step clock & event playback, ref-counted resource scopes, versioned save store, and cross-slot settlement ledger.",
   "exports": {
     ".": "./src/index.ts",
     "./pure": "./src/pure.ts"

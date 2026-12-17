@@ -1,4 +1,5 @@
 import { createGameHost, createSettingsStore } from '@game-kit/core';
+import { AUDIO_SERVICE, createAudioPlugin } from '@game-kit/plugin-audio';
 import {
   createDevWorkbench,
   createReproInspectorSurface,
@@ -10,14 +11,17 @@ import {
   type MetaProfileService,
   type MetaProfileState,
 } from '@game-kit/plugin-meta-profile';
+import { createPixelStagePlugin, PIXEL_STAGE_SERVICE } from '@game-kit/plugin-pixel-stage';
 import {
   createEventPlaybackQueue,
   createRuntimePlugin,
+  reconcileCrossSlotSettlement,
+  recordAppliedSettlementId,
   RUNTIME_SERVICE,
-  type ReproRecord,
   type RuntimeService,
 } from '@game-kit/plugin-runtime';
 import { createUiCorePlugin, UI_CORE_SERVICE } from '@game-kit/plugin-ui-core';
+import type { ReproRecord } from '@game-kit/sim-tools';
 import { buildOutpostLocales } from './core/contentCatalog';
 import {
   applyOutpostAction,
@@ -38,6 +42,7 @@ import {
   SETTINGS_STORAGE_KEY,
 } from './gameConfig';
 import { renderOutpostView } from './ui/outpostView';
+import { createStressStageRenderer } from './ui/stressStage';
 
 interface OutpostSettings {
   readonly language: 'zh-CN' | 'en-US';
@@ -151,6 +156,10 @@ async function boot(): Promise<void> {
     if (wbMatch.matched) return;
   }
 
+  const stressStageHost = document.createElement('div');
+  stressStageHost.style.width = '640px';
+  stressStageHost.style.height = '360px';
+
   let settings = settingsStore.load();
   const host = createGameHost({ appId: GAME_APP_ID })
     .use(
@@ -162,6 +171,31 @@ async function boot(): Promise<void> {
       }),
     )
     .use(createUiCorePlugin())
+    .use(
+      createAudioPlugin<'buy' | 'decide' | 'settle' | 'modal', 'strategy' | 'stress'>({
+        assets: { buy: '', decide: '', settle: '', modal: '' },
+        initialScene: 'strategy',
+        scenes: {
+          strategy: { bgmKey: null },
+          stress: { bgmKey: null },
+        },
+        synthSfx: (key, synth) => {
+          if (key === 'buy') synth.tone(0, 520, 780, 0.08, 'triangle', 0.14);
+          else if (key === 'settle') synth.tone(0, 440, 880, 0.14, 'sine', 0.16);
+          else if (key === 'modal') synth.tone(0, 320, 260, 0.06, 'sine', 0.1);
+          else synth.tone(0, 380, 440, 0.05, 'triangle', 0.1);
+        },
+      }),
+    )
+    .use(
+      createPixelStagePlugin({
+        host: stressStageHost,
+        testId: 'stress-canvas',
+        viewport: { artWidth: 640, artHeight: 360 },
+        backgroundColor: 0x0b1220,
+        preserveDrawingBuffer: true,
+      }),
+    )
     .use(
       createMetaProfilePlugin<OutpostMetaProfile, { completedRuns: number }, 'first_settlement', 'shop_hint'>({
         key: META_PROFILE_STORAGE_KEY,
@@ -199,6 +233,8 @@ async function boot(): Promise<void> {
   await host.start();
   const i18n = host.require(I18N_SERVICE);
   const ui = host.require(UI_CORE_SERVICE);
+  const audio = host.require(AUDIO_SERVICE);
+  const pixelStage = host.require(PIXEL_STAGE_SERVICE);
   const meta = host.require(META_PROFILE_SERVICE) as unknown as MetaProfileService<
     OutpostMetaProfile,
     { completedRuns: number },
@@ -206,6 +242,7 @@ async function boot(): Promise<void> {
     'shop_hint'
   >;
   const runtime = host.require(RUNTIME_SERVICE) as unknown as RuntimeService<OutpostIntent>;
+  const stressRenderer = createStressStageRenderer(pixelStage.stage);
 
   const saveStore = createOutpostSaveStore({
     key: RUN_SAVE_STORAGE_KEY,
@@ -220,42 +257,9 @@ async function boot(): Promise<void> {
   let gameIntentHits = 0;
   let modalIntentHits = 0;
   let savedBanner = '';
-  let audioUnlocked = false;
   let blurCount = 0;
   let focusCount = 0;
   const storageAvailable = Boolean(host.storage);
-  let audioCtx: AudioContext | null = null;
-
-  const unlockAudio = (): void => {
-    if (audioUnlocked) return;
-    try {
-      const AudioCtor =
-        window.AudioContext ??
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtor) {
-        audioUnlocked = true;
-        return;
-      }
-      audioCtx ??= new AudioCtor();
-      if (audioCtx.state === 'running') {
-        audioUnlocked = true;
-        return;
-      }
-      void audioCtx
-        .resume()
-        .then(() => {
-          if (audioCtx?.state === 'running') {
-            audioUnlocked = true;
-            render();
-          }
-        })
-        .catch(() => {});
-    } catch {
-      // Keep gameplay unblocked if AudioContext is restricted.
-    }
-  };
-  window.addEventListener('pointerdown', unlockAudio, { passive: true });
-  window.addEventListener('keydown', unlockAudio, { passive: true });
 
   const initialLoad = saveStore.load();
   const saveStatus = initialLoad.status;
@@ -269,28 +273,28 @@ async function boot(): Promise<void> {
   }
 
   let stressState: RealtimeStressState = createRealtimeStressState(2026, 120);
-  let stressCanvas: HTMLCanvasElement | null = null;
+  stressRenderer.draw(stressState);
 
-  /** Idempotent cross-slot settlement: commits meta reward once per settlementId, then clears pending marker. */
+  /** Idempotent cross-slot settlement via shared `@game-kit/plugin-runtime` ledger primitive. */
   const reconcilePendingSettlement = (): void => {
-    const pending = state.pendingSettlement;
-    if (!pending) return;
-    const profile = meta.getProfile();
-    const alreadyApplied = profile.appliedSettlementIds.includes(pending.settlementId);
-    let committed = alreadyApplied;
-    if (!alreadyApplied) {
-      committed = meta.update((cur) => ({
-        ...cur,
-        completedRuns: cur.completedRuns + 1,
-        totalMetaTokens: cur.totalMetaTokens + pending.metaTokens,
-        appliedSettlementIds: [...cur.appliedSettlementIds, pending.settlementId],
-      }));
-    }
-    if (committed) {
-      void meta.settleAchievements({ completedRuns: meta.getProfile().completedRuns });
-      state = applyOutpostAction(state, { kind: 'confirm_settlement', settlementId: pending.settlementId }).state;
-      saveStore.save(state);
-    }
+    reconcileCrossSlotSettlement({
+      pending: state.pendingSettlement,
+      isApplied: (settlementId) => meta.getProfile().appliedSettlementIds.includes(settlementId),
+      applyToMeta: (pending) =>
+        meta.update((cur) => ({
+          ...cur,
+          completedRuns: cur.completedRuns + 1,
+          totalMetaTokens: cur.totalMetaTokens + pending.metaTokens,
+          appliedSettlementIds: recordAppliedSettlementId(cur.appliedSettlementIds, pending.settlementId),
+        })),
+      onCommitted: () => {
+        void meta.settleAchievements({ completedRuns: meta.getProfile().completedRuns });
+      },
+      confirmInRun: (settlementId) => {
+        state = applyOutpostAction(state, { kind: 'confirm_settlement', settlementId }).state;
+        return saveStore.save(state);
+      },
+    });
   };
   reconcilePendingSettlement();
 
@@ -350,36 +354,18 @@ async function boot(): Promise<void> {
     }
     for (const ev of outcome.events) {
       if (ev.kind === 'item_bagged') {
+        audio.playSfx('buy');
         playback.enqueue(ev, 1200);
         lastToast = `Animating bag: ${ev.itemId}`;
       } else if (ev.kind === 'run_settled') {
+        audio.playSfx('settle');
         reconcilePendingSettlement();
         playback.enqueue(ev, 800);
+      } else {
+        audio.playSfx('decide');
       }
     }
     render();
-  };
-
-  const drawStressCanvas = (): void => {
-    if (!stressCanvas) return;
-    const ctx = stressCanvas.getContext('2d');
-    if (!ctx) return;
-    ctx.fillStyle = '#0b1220';
-    ctx.fillRect(0, 0, stressState.width, stressState.height);
-    ctx.fillStyle = '#4ea8de';
-    for (const sp of stressState.sprites) {
-      ctx.beginPath();
-      ctx.arc(sp.x, sp.y, sp.radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#ffd166';
-    for (const p of stressState.particles) {
-      ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
-    }
-    ctx.fillStyle = '#80ffdb';
-    ctx.beginPath();
-    ctx.arc(stressState.playerX, stressState.playerY, stressState.playerRadius, 0, Math.PI * 2);
-    ctx.fill();
   };
 
   const render = (): void => {
@@ -404,10 +390,11 @@ async function boot(): Promise<void> {
         metaTokens: metaProfile.totalMetaTokens,
         gameIntentHits,
         modalIntentHits,
-        audioUnlocked,
+        audioUnlocked: audio.isUnlocked(),
         blurCount,
         focusCount,
         storageAvailable,
+        stressStageHost,
         gameVersion: GAME_VERSION,
         contentVersion: CONTENT_VERSION,
         saveFormatVersion: SAVE_FORMAT_VERSION,
@@ -423,7 +410,10 @@ async function boot(): Promise<void> {
           settings = settingsStore.update({ longTextMode: !settings.longTextMode });
           render();
         },
-        onOpenModal: openModal,
+        onOpenModal: () => {
+          audio.playSfx('modal');
+          openModal();
+        },
         onCloseModal: closeModal,
         onSkipAnim: () => {
           const skipped = playback.skipAll();
@@ -432,6 +422,8 @@ async function boot(): Promise<void> {
         },
         onToggleStress: () => {
           activeView = activeView === 'stress' ? 'strategy' : 'stress';
+          audio.setScene(activeView === 'stress' ? 'stress' : 'strategy');
+          if (activeView === 'stress') stressRenderer.draw(stressState);
           render();
         },
         onSaveExit: () => {
@@ -459,10 +451,6 @@ async function boot(): Promise<void> {
           render();
         },
         onDispatch: dispatch,
-        onMountStressCanvas: (canvas) => {
-          stressCanvas = canvas;
-          if (canvas) drawStressCanvas();
-        },
       },
     );
   };
@@ -486,7 +474,7 @@ async function boot(): Promise<void> {
       const res = runtime.clock.advance(dtMs, (_step, stepSec) => {
         stressState = stepRealtimeStress(stressState, { moveX, moveY }, stepSec);
       });
-      if (res.stepsExecuted > 0) drawStressCanvas();
+      if (res.stepsExecuted > 0) stressRenderer.draw(stressState);
     }
     requestAnimationFrame(tickLoop);
   };

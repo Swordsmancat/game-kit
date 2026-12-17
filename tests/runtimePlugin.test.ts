@@ -9,12 +9,14 @@ import {
   createRuntimePlugin,
   createSceneManager,
   createVersionedSaveStore,
+  type RuntimeService,
+} from '@game-kit/plugin-runtime';
+import {
   parseRepro,
   replayRepro,
   serializeRepro,
   type ReproRecord,
-  type RuntimeService,
-} from '@game-kit/plugin-runtime';
+} from '@game-kit/sim-tools';
 
 describe('@game-kit/plugin-runtime shared P1 capabilities', () => {
   it('routes device input to semantic intents with modal exclusivity, press-once, and blur cleanup', () => {

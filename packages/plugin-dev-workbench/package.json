@@ -10,6 +10,6 @@
   },
   "dependencies": {
     "@game-kit/core": "0.1.0",
-    "@game-kit/plugin-runtime": "0.1.0"
+    "@game-kit/sim-tools": "0.1.0"
   }
 }

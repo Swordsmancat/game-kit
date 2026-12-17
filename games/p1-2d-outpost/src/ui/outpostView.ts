@@ -23,6 +23,7 @@ export interface OutpostViewModel {
   readonly blurCount: number;
   readonly focusCount: number;
   readonly storageAvailable: boolean;
+  readonly stressStageHost: HTMLElement;
   readonly gameVersion: string;
   readonly contentVersion: string;
   readonly saveFormatVersion: number;
@@ -39,7 +40,6 @@ export interface OutpostViewHandlers {
   readonly onContinue: () => void;
   readonly onTogglePause: () => void;
   readonly onDispatch: (action: OutpostAction) => void;
-  readonly onMountStressCanvas: (canvas: HTMLCanvasElement | null) => void;
 }
 
 export function renderOutpostView(
@@ -97,7 +97,6 @@ export function renderOutpostView(
 
   let body: HTMLElement;
   if (vm.activeView === 'exited') {
-    handlers.onMountStressCanvas(null);
     body = ui.el(
       'div',
       { class: 'panel', testId: 'exited-panel' },
@@ -105,11 +104,6 @@ export function renderOutpostView(
       ui.button({ testId: 'btn-continue', onClick: handlers.onContinue }, i18n.t('btn.continue', '继续上次进度')),
     );
   } else if (vm.activeView === 'stress') {
-    const canvas = document.createElement('canvas');
-    canvas.width = stressState.width;
-    canvas.height = stressState.height;
-    canvas.dataset.testid = 'stress-canvas';
-    handlers.onMountStressCanvas(canvas);
     body = ui.el(
       'div',
       { class: 'panel', testId: 'stress-panel' },
@@ -119,10 +113,9 @@ export function renderOutpostView(
         { class: 'actions-row' },
         ui.button({ testId: 'btn-stress-pause', onClick: handlers.onTogglePause }, vm.clockPaused ? 'Resume' : 'Pause'),
       ),
-      canvas,
+      vm.stressStageHost,
     );
   } else {
-    handlers.onMountStressCanvas(null);
     body = ui.el(
       'div',
       { class: 'panel', testId: 'strategy-panel' },

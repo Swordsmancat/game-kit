@@ -3,9 +3,11 @@ import { createMemoryStorage } from '@game-kit/core';
 import {
   createFixedStepClock,
   createVersionedSaveStore,
+} from '@game-kit/plugin-runtime/pure';
+import {
   replayRepro,
   type ReproRecord,
-} from '@game-kit/plugin-runtime/pure';
+} from '@game-kit/sim-tools';
 import {
   createInitialExplorerState,
   stepExplorer,

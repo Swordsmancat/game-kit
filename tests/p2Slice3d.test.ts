@@ -3,7 +3,7 @@ import { createMemoryStorage } from '@game-kit/core';
 import {
   validateAssetManifest,
   type AssetProvenanceManifest,
-} from '@game-kit/plugin-runtime/pure';
+} from '@game-kit/sim-tools';
 import {
   createExplorerSaveStore,
   createInitialExplorerState,

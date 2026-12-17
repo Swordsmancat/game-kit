@@ -5,7 +5,7 @@
  * - Asset provenance manifest with 2D sprites & audio.
  * Pure, deterministic, ZERO DOM / ZERO Node I/O.
  */
-import type { AssetProvenanceManifest, ContentPackSpec } from '@game-kit/plugin-runtime/pure';
+import type { AssetProvenanceManifest, ContentPackSpec } from '@game-kit/sim-tools';
 
 export interface OutpostItemDef {
   readonly id: string;

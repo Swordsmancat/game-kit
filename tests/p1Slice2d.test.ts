@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createFixedStepClock, replayRepro, type ReproRecord } from '@game-kit/plugin-runtime/pure';
+import { createFixedStepClock } from '@game-kit/plugin-runtime/pure';
+import { replayRepro, type ReproRecord } from '@game-kit/sim-tools';
 import {
   applyOutpostAction,
   createInitialOutpostState,

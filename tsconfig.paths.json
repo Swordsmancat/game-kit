@@ -61,6 +61,9 @@
       "@game-kit/plugin-ui-core": [
         "./packages/plugin-ui-core/src/index.ts"
       ],
+      "@game-kit/sim-tools/pure": [
+        "./packages/sim-tools/src/index.ts"
+      ],
       "@game-kit/desktop-host": [
         "./packages/desktop-host/src/index.ts"
       ],
@@ -75,6 +78,9 @@
       ],
       "@game-kit/cli-guards": [
         "./packages/cli-guards/src/index.ts"
+      ],
+      "@game-kit/sim-tools": [
+        "./packages/sim-tools/src/index.ts"
       ],
       "@game-kit/core": [
         "./packages/core/src/index.ts"

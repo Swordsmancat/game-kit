@@ -4,11 +4,15 @@ import {
   createResourceRegistry,
   createSceneManager,
   createVersionedSaveStore,
+  reconcileCrossSlotSettlement,
+  recordAppliedSettlementId,
+} from '@game-kit/plugin-runtime/pure';
+import {
   runBatchSimulation,
   validateAssetManifest,
   validateContentPack,
   type AssetProvenanceManifest,
-} from '@game-kit/plugin-runtime/pure';
+} from '@game-kit/sim-tools';
 import { createInitialState, createStarterSaveStore } from '../templates/starter-game/src/core/state';
 
 describe('P2 shared content validator, asset provenance validator, batch simulator & save migration', () => {
@@ -261,5 +265,67 @@ describe('P2 shared content validator, asset provenance validator, batch simulat
     expect(store.load().status).toBe('corrupt');
     expect(store.save(createInitialState(42))).toBe(false);
     expect(storage.getItem('starter.save.v1')).toBe('{corrupt-json');
+  });
+
+  it('reconciles cross-slot settlements idempotently across meta failure, run-confirm failure, and bounded history', () => {
+    let applied: readonly string[] = [];
+    let metaTokens = 0;
+    let pending: { readonly settlementId: string; readonly tokens: number } | null = {
+      settlementId: 'run-1:settle',
+      tokens: 15,
+    };
+
+    // 1. Meta write fails (e.g. corrupt meta slot) -> run remains pending, zero reward granted
+    const failedMeta = reconcileCrossSlotSettlement({
+      pending,
+      isApplied: (id) => applied.includes(id),
+      applyToMeta: () => false,
+      confirmInRun: () => {
+        pending = null;
+        return true;
+      },
+    });
+    expect(failedMeta.status).toBe('meta_write_failed');
+    expect(pending).not.toBeNull();
+    expect(metaTokens).toBe(0);
+
+    // 2. Meta succeeds, run confirm fails -> meta committed once, run still pending for retry
+    const failedConfirm = reconcileCrossSlotSettlement({
+      pending,
+      isApplied: (id) => applied.includes(id),
+      applyToMeta: (s) => {
+        metaTokens += s.tokens;
+        applied = recordAppliedSettlementId(applied, s.settlementId, 3);
+        return true;
+      },
+      confirmInRun: () => false,
+    });
+    expect(failedConfirm.status).toBe('run_confirm_failed');
+    expect(metaTokens).toBe(15);
+    expect(pending).not.toBeNull();
+
+    // 3. Retry after restart -> already_applied skips applyToMeta and clears pending without double-granting
+    const retried = reconcileCrossSlotSettlement({
+      pending,
+      isApplied: (id) => applied.includes(id),
+      applyToMeta: (s) => {
+        metaTokens += s.tokens;
+        return true;
+      },
+      confirmInRun: () => {
+        pending = null;
+        return true;
+      },
+    });
+    expect(retried.status).toBe('already_applied');
+    expect(metaTokens).toBe(15);
+    expect(pending).toBeNull();
+
+    // 4. Bounded settlement history keeps most recent entries
+    let hist: readonly string[] = [];
+    for (const id of ['s1', 's2', 's3', 's4', 's3']) {
+      hist = recordAppliedSettlementId(hist, id, 3);
+    }
+    expect(hist).toEqual(['s2', 's3', 's4']);
   });
 });

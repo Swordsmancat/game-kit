@@ -1,0 +1,14 @@
+{
+  "name": "@game-kit/sim-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure offline validation, asset provenance checking, headless batch simulation, and deterministic repro tools for game-kit.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}
