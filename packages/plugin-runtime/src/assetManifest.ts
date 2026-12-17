@@ -149,6 +149,7 @@ export function validateAssetManifest(
   }
 
   if (options.packagedPaths) {
+    const packagedSet = new Set(options.packagedPaths);
     for (const p of options.packagedPaths) {
       if (unselectedOutputs.has(p)) {
         issues.push({
@@ -161,6 +162,15 @@ export function validateAssetManifest(
           assetId: '__package__',
           field: 'packagedPaths',
           message: `Undeclared asset '${p}' found in packaged build`,
+        });
+      }
+    }
+    for (const selectedPath of selectedOutputs) {
+      if (!packagedSet.has(selectedPath)) {
+        issues.push({
+          assetId: '__package__',
+          field: 'packagedPaths',
+          message: `Selected asset '${selectedPath}' missing from packaged build`,
         });
       }
     }

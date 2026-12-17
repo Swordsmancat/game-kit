@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage } from '@game-kit/core';
 import {
-  createVersionedSaveStore,
   runBatchSimulation,
   validateAssetManifest,
   validateContentPack,
 } from '@game-kit/plugin-runtime/pure';
 import {
   applyOutpostAction,
+  canPurchaseOffer,
   createInitialOutpostState,
   type OutpostAction,
   type OutpostState,
@@ -20,9 +20,8 @@ import {
   OUTPOST_ITEMS,
 } from '../games/p1-2d-outpost/src/core/contentCatalog';
 import {
-  migrateOutpostSaveV1ToV2,
-  OUTPOST_SAVE_FORMAT_VERSION,
-  validateOutpostStateV2,
+  createOutpostSaveStore,
+  OUTPOST_GAME_VERSION,
   type OutpostStateV2,
 } from '../games/p1-2d-outpost/src/core/saveMigration';
 
@@ -76,13 +75,8 @@ describe('P2 2D Outpost: 320-entry content pack, v1->v2 save migration, asset ma
     };
     storage.setItem('outpost.p2.save', JSON.stringify(legacyV1Blob));
 
-    const store = createVersionedSaveStore<OutpostStateV2>({
+    const store = createOutpostSaveStore({
       key: 'outpost.p2.save',
-      formatVersion: OUTPOST_SAVE_FORMAT_VERSION,
-      gameVersion: '0.2.0',
-      contentVersion: OUTPOST_CONTENT_VERSION,
-      migrations: { 1: migrateOutpostSaveV1ToV2 },
-      validate: validateOutpostStateV2,
       getStorage: () => storage,
     });
 
@@ -122,11 +116,11 @@ describe('P2 2D Outpost: 320-entry content pack, v1->v2 save migration, asset ma
   it('runs 50-seed headless batch simulation on real outpost rules with zero anomalies', () => {
     const seeds = Array.from({ length: 50 }, (_, i) => 1000 + i);
     const report = runBatchSimulation<OutpostState, OutpostAction, { phase: string; turn: number; score: number }>({
-      gameVersion: '0.2.0',
+      gameVersion: OUTPOST_GAME_VERSION,
       contentVersion: OUTPOST_CONTENT_VERSION,
       seeds,
       maxStepsPerRun: 20,
-      createInitialState: (seed) => createInitialOutpostState(seed),
+      createInitialState: (seed) => createInitialOutpostState(seed, { metaCompletedRuns: 1 }),
       applyAction: (state, action) => applyOutpostAction(state, action).state,
       decideAction: (state, _step, rng) => {
         if (state.phase === 'settled') return null;
@@ -137,8 +131,11 @@ describe('P2 2D Outpost: 320-entry content pack, v1->v2 save migration, asset ma
         if (state.activeEvent) {
           return { kind: 'resolve_event', accept: rng.chance(70) };
         }
-        const affordable = state.shop.find((o) => !o.sold && state.gold >= o.cost);
-        if (affordable) return { kind: 'buy_item', itemId: affordable.id };
+        const affordableList = state.shop.filter((o) => canPurchaseOffer(state, o));
+        if (affordableList.length > 0) {
+          const pick = affordableList[rng.range(0, affordableList.length - 1)]!;
+          return { kind: 'buy_item', itemId: pick.id };
+        }
         const decisions = ['harvest', 'scout', 'fortify'] as const;
         return { kind: 'decide', decision: decisions[rng.range(0, 2)]! };
       },
@@ -146,12 +143,32 @@ describe('P2 2D Outpost: 320-entry content pack, v1->v2 save migration, asset ma
       snapshotCheckpoint: (s) => ({ phase: s.phase, turn: s.turn, score: s.score }),
       extractMetrics: (s, steps) => ({ score: s.score, gold: s.gold, bagCount: s.bag.length, steps }),
       extractVisitedContent: (s) => [...s.bag, ...(s.activeEvent ? [s.activeEvent.id] : [])],
-      allContentIds: OUTPOST_ITEMS.slice(0, 4).map((i) => i.id),
+      allContentIds: [...OUTPOST_ITEMS.slice(0, 4).map((i) => i.id), 'solar-astrolabe'],
     });
 
     expect(report.runs).toBe(50);
     expect(report.anomalyCount).toBe(0);
     expect(report.metrics.score?.min).toBeGreaterThan(0);
     expect(report.unreachableContentIds).toEqual([]);
+    expect(report.visitedContentCount).toBeGreaterThan(10);
+  });
+
+  it('drives shop offers from contentCatalog (unlocks solar-astrolabe after 1 meta run) and tracks idempotent pendingSettlement', () => {
+    const fresh = createInitialOutpostState(101, { metaCompletedRuns: 0 });
+    expect(fresh.shop.some((o) => o.id === 'solar-astrolabe')).toBe(false);
+    const unlocked = createInitialOutpostState(101, { metaCompletedRuns: 1 });
+    expect(unlocked.shop.some((o) => o.id === 'solar-astrolabe')).toBe(true);
+
+    // Cannot buy solar-astrolabe before owning required relic-compass
+    const opened = applyOutpostAction(unlocked, { kind: 'choose_opening', doctrine: 'merchant' }).state;
+    const blockedBuy = applyOutpostAction(opened, { kind: 'buy_item', itemId: 'solar-astrolabe' });
+    expect(blockedBuy.events).toEqual([]);
+
+    // Pending settlement is created on settle and cleared only by matching confirm_settlement
+    const settled = applyOutpostAction(opened, { kind: 'settle' }).state;
+    expect(settled.pendingSettlement).not.toBeNull();
+    const sid = settled.pendingSettlement!.settlementId;
+    const confirmed = applyOutpostAction(settled, { kind: 'confirm_settlement', settlementId: sid }).state;
+    expect(confirmed.pendingSettlement).toBeNull();
   });
 });

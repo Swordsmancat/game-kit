@@ -165,8 +165,9 @@ async function verifyWebChannel() {
     const report = {
       channel: 'web',
       artifact: 'games/p1-2d-outpost/dist',
-      gameVersion: '0.2.0',
-      contentVersion: 'outpost-c2',
+      gameVersion: afterGesture.gameVersion,
+      contentVersion: afterGesture.contentVersion,
+      saveFormatVersion: afterGesture.saveFormatVersion,
       workbenchStrippedFromBundle: true,
       workbenchBlockedAtRuntime: true,
       assetsRequested: requestedAssets.length,
@@ -234,10 +235,15 @@ async function verifyDesktopStandaloneChannel() {
     assert(afterRestart.gameState.score === afterPlay1.gameState.score, 'Restart score mismatch');
     await app2.close();
 
-    // 3. Upgrade continuity: plant an older-version save payload and verify clean load + continue
+    // 3. Upgrade continuity: plant an older-version save envelope and verify clean load + continue
     writeFileSync(
       join(userDataDir, 'save.json'),
-      JSON.stringify({ seed: 42, turn: 5, score: 120, gold: 45, lastRoll: 4 }),
+      JSON.stringify({
+        formatVersion: 1,
+        gameVersion: '0.0.9',
+        contentVersion: 'starter-c1',
+        state: { seed: 42, turn: 5, score: 120, gold: 45, lastRoll: 4 },
+      }),
       'utf8',
     );
     const app3 = await electron.launch({

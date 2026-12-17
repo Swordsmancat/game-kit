@@ -9,6 +9,14 @@
  *   4. Exiting mid-pickup-animation preserves exact `bag` count = 1.
  */
 
+import type { HostStorageBridge } from '@game-kit/core';
+import { createVersionedSaveStore, type VersionedSaveStore } from '@game-kit/plugin-runtime/pure';
+
+export const EXPLORER_GAME_VERSION = '0.2.0';
+export const EXPLORER_CONTENT_VERSION = 'explorer-c2';
+export const EXPLORER_SAVE_FORMAT_VERSION = 2;
+export const EXPLORER_SAVE_KEY = 'p1.3d.explorer.save.v1';
+
 export type ExplorerZoneId = 'courtyard' | 'sanctum' | 'observatory';
 export type QualityTier = 'low' | 'high';
 
@@ -257,4 +265,19 @@ export function migrateExplorerSaveV1ToV2(rawV1: unknown): ExplorerState {
     objectiveCompleted: Boolean(r.objectiveCompleted),
     triggerCount: typeof r.triggerCount === 'number' ? r.triggerCount : 0,
   };
+}
+
+export function createExplorerSaveStore(options: {
+  readonly key?: string;
+  readonly getStorage?: () => HostStorageBridge | null;
+} = {}): VersionedSaveStore<ExplorerState> {
+  return createVersionedSaveStore<ExplorerState>({
+    key: options.key ?? EXPLORER_SAVE_KEY,
+    formatVersion: EXPLORER_SAVE_FORMAT_VERSION,
+    gameVersion: EXPLORER_GAME_VERSION,
+    contentVersion: EXPLORER_CONTENT_VERSION,
+    migrations: { 1: migrateExplorerSaveV1ToV2 },
+    validate: validateExplorerState,
+    getStorage: options.getStorage,
+  });
 }

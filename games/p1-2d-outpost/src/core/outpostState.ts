@@ -1,4 +1,5 @@
 import { mixSeed, Rng } from '@game-kit/core';
+import { OUTPOST_EVENTS, OUTPOST_ITEMS, OUTPOST_QUESTS } from './contentCatalog';
 
 export type OutpostPhase = 'opening' | 'playing' | 'settled';
 export type OpeningDoctrine = 'merchant' | 'engineer' | 'alchemist';
@@ -9,6 +10,7 @@ export interface ShopOffer {
   readonly nameKey: string;
   readonly cost: number;
   readonly scoreBonus: number;
+  readonly requires: readonly string[];
   readonly sold: boolean;
 }
 
@@ -17,9 +19,17 @@ export interface OutpostEventCard {
   readonly titleKey: string;
   readonly rewardGold: number;
   readonly hullDelta: number;
+  readonly rewardItemId?: string;
+}
+
+export interface PendingSettlement {
+  readonly settlementId: string;
+  readonly finalScore: number;
+  readonly metaTokens: number;
 }
 
 export interface OutpostState {
+  readonly runId: string;
   readonly seed: number;
   readonly phase: OutpostPhase;
   readonly doctrine: OpeningDoctrine | null;
@@ -32,6 +42,10 @@ export interface OutpostState {
   readonly shop: readonly ShopOffer[];
   readonly activeEvent: OutpostEventCard | null;
   readonly settledRewardGranted: boolean;
+  readonly pendingSettlement: PendingSettlement | null;
+  readonly sectorId: string;
+  readonly activeQuestId: string | null;
+  readonly migrationLog: readonly string[];
 }
 
 export type OutpostAction =
@@ -40,7 +54,8 @@ export type OutpostAction =
   | { readonly kind: 'buy_item'; readonly itemId: string }
   | { readonly kind: 'resolve_event'; readonly accept: boolean }
   | { readonly kind: 'settle' }
-  | { readonly kind: 'restart'; readonly seed?: number };
+  | { readonly kind: 'confirm_settlement'; readonly settlementId: string }
+  | { readonly kind: 'restart'; readonly seed?: number; readonly metaCompletedRuns?: number };
 
 export type OutpostDomainEvent =
   | { readonly kind: 'opening_selected'; readonly doctrine: OpeningDoctrine }
@@ -48,7 +63,7 @@ export type OutpostDomainEvent =
   | { readonly kind: 'item_bagged'; readonly itemId: string; readonly cost: number; readonly bagCount: number }
   | { readonly kind: 'event_triggered'; readonly eventId: string }
   | { readonly kind: 'event_resolved'; readonly eventId: string; readonly accepted: boolean }
-  | { readonly kind: 'run_settled'; readonly finalScore: number; readonly metaTokens: number }
+  | { readonly kind: 'run_settled'; readonly settlementId: string; readonly finalScore: number; readonly metaTokens: number }
   | { readonly kind: 'run_restarted'; readonly seed: number };
 
 export interface OutpostOutcome {
@@ -56,15 +71,82 @@ export interface OutpostOutcome {
   readonly events: readonly OutpostDomainEvent[];
 }
 
-const BASE_SHOP: readonly ShopOffer[] = [
-  { id: 'relic-compass', nameKey: 'item.compass', cost: 15, scoreBonus: 40, sold: false },
-  { id: 'ember-flask', nameKey: 'item.flask', cost: 20, scoreBonus: 55, sold: false },
-  { id: 'aegis-plate', nameKey: 'item.plate', cost: 25, scoreBonus: 70, sold: false },
-];
+export interface CreateOutpostOptions {
+  readonly metaCompletedRuns?: number;
+  readonly runIndex?: number;
+}
 
-export function createInitialOutpostState(seed = 101): OutpostState {
+const CORE_SHOP_IDS: readonly string[] = ['relic-compass', 'ember-flask', 'aegis-plate'];
+
+export function buildShopFromCatalog(seed: number, metaCompletedRuns = 0): readonly ShopOffer[] {
+  const offers: ShopOffer[] = [];
+  const seen = new Set<string>();
+
+  // Core Batch 1 offers from catalog
+  for (const id of CORE_SHOP_IDS) {
+    const def = OUTPOST_ITEMS.find((item) => item.id === id);
+    if (!def || def.unlockMetaRuns > metaCompletedRuns) continue;
+    seen.add(def.id);
+    offers.push({
+      id: def.id,
+      nameKey: def.nameKey,
+      cost: def.cost,
+      scoreBonus: def.scoreBonus,
+      requires: def.requires,
+      sold: false,
+    });
+  }
+
+  // Deterministically rotate 2 additional eligible items from the expanded catalog
+  const pool = OUTPOST_ITEMS.filter(
+    (item) => !seen.has(item.id) && item.cost > 0 && item.unlockMetaRuns <= metaCompletedRuns,
+  );
+  if (pool.length > 0) {
+    const rng = new Rng(mixSeed(seed, metaCompletedRuns + 1, 0x51a7));
+    for (let i = 0; i < Math.min(2, pool.length); i += 1) {
+      const pick = pool[rng.range(0, pool.length - 1)]!;
+      if (seen.has(pick.id)) continue;
+      seen.add(pick.id);
+      offers.push({
+        id: pick.id,
+        nameKey: pick.nameKey,
+        cost: pick.cost,
+        scoreBonus: pick.scoreBonus,
+        requires: pick.requires,
+        sold: false,
+      });
+    }
+  }
+
+  // Surface solar-astrolabe when permanently unlocked
+  const astrolabe = OUTPOST_ITEMS.find((item) => item.id === 'solar-astrolabe');
+  if (astrolabe && !seen.has(astrolabe.id) && astrolabe.unlockMetaRuns <= metaCompletedRuns) {
+    offers.push({
+      id: astrolabe.id,
+      nameKey: astrolabe.nameKey,
+      cost: astrolabe.cost,
+      scoreBonus: astrolabe.scoreBonus,
+      requires: astrolabe.requires,
+      sold: false,
+    });
+  }
+
+  return offers;
+}
+
+export function canPurchaseOffer(state: OutpostState, offer: ShopOffer): boolean {
+  if (offer.sold || state.gold < offer.cost) return false;
+  return offer.requires.every((reqId) => state.bag.includes(reqId));
+}
+
+export function createInitialOutpostState(seed = 101, options: CreateOutpostOptions = {}): OutpostState {
+  const normalizedSeed = seed >>> 0;
+  const metaRuns = options.metaCompletedRuns ?? 0;
+  const runIndex = options.runIndex ?? 1;
+  const quest = OUTPOST_QUESTS[normalizedSeed % OUTPOST_QUESTS.length] ?? null;
   return {
-    seed: seed >>> 0,
+    runId: `run-${normalizedSeed}-${runIndex}`,
+    seed: normalizedSeed,
     phase: 'opening',
     doctrine: null,
     turn: 1,
@@ -73,9 +155,13 @@ export function createInitialOutpostState(seed = 101): OutpostState {
     hull: 10,
     score: 0,
     bag: [],
-    shop: BASE_SHOP.map((offer) => ({ ...offer })),
+    shop: buildShopFromCatalog(normalizedSeed, metaRuns),
     activeEvent: null,
     settledRewardGranted: false,
+    pendingSettlement: null,
+    sectorId: 'frontier-alpha',
+    activeQuestId: quest?.id ?? null,
+    migrationLog: [],
   };
 }
 
@@ -101,7 +187,7 @@ export function applyOutpostAction(state: OutpostState, action: OutpostAction): 
     case 'buy_item': {
       if (state.phase !== 'playing') return { state, events: [] };
       const offer = state.shop.find((o) => o.id === action.itemId);
-      if (!offer || offer.sold || state.gold < offer.cost) return { state, events: [] };
+      if (!offer || !canPurchaseOffer(state, offer)) return { state, events: [] };
       const nextBag = [...state.bag, offer.id];
       const nextShop = state.shop.map((o) => (o.id === offer.id ? { ...o, sold: true } : o));
       const next: OutpostState = {
@@ -155,14 +241,25 @@ export function applyOutpostAction(state: OutpostState, action: OutpostAction): 
       const finished = nextTurn > state.maxTurns;
       let activeEvent: OutpostEventCard | null = null;
       if (!finished && state.turn === 2) {
+        const catalogEvent = OUTPOST_EVENTS[0]!;
         activeEvent = {
-          id: `convoy-t${state.turn}`,
-          titleKey: 'event.convoy',
-          rewardGold: 18,
-          hullDelta: -1,
+          id: catalogEvent.id,
+          titleKey: catalogEvent.titleKey,
+          rewardGold: catalogEvent.rewardGold,
+          hullDelta: catalogEvent.hullDelta,
+          rewardItemId: catalogEvent.rewardItemId,
         };
         events.push({ kind: 'event_triggered', eventId: activeEvent.id });
       }
+
+      const nextScore = state.score + scoreDelta;
+      const settlement: PendingSettlement | null = finished
+        ? {
+            settlementId: `settle-${state.runId}`,
+            finalScore: nextScore,
+            metaTokens: Math.max(1, Math.floor(nextScore / 25)),
+          }
+        : state.pendingSettlement;
 
       const next: OutpostState = {
         ...state,
@@ -170,15 +267,17 @@ export function applyOutpostAction(state: OutpostState, action: OutpostAction): 
         phase: finished ? 'settled' : 'playing',
         gold: state.gold + goldDelta,
         hull: state.hull + hullDelta,
-        score: state.score + scoreDelta,
+        score: nextScore,
         activeEvent,
         settledRewardGranted: finished ? true : state.settledRewardGranted,
+        pendingSettlement: settlement,
       };
-      if (finished) {
+      if (finished && settlement) {
         events.push({
           kind: 'run_settled',
-          finalScore: next.score,
-          metaTokens: Math.max(1, Math.floor(next.score / 25)),
+          settlementId: settlement.settlementId,
+          finalScore: settlement.finalScore,
+          metaTokens: settlement.metaTokens,
         });
       }
       return { state: next, events };
@@ -186,20 +285,50 @@ export function applyOutpostAction(state: OutpostState, action: OutpostAction): 
 
     case 'settle': {
       if (state.phase === 'opening' || state.settledRewardGranted) return { state, events: [] };
-      const metaTokens = Math.max(1, Math.floor(state.score / 25));
+      const settlement: PendingSettlement = {
+        settlementId: `settle-${state.runId}`,
+        finalScore: state.score,
+        metaTokens: Math.max(1, Math.floor(state.score / 25)),
+      };
       const next: OutpostState = {
         ...state,
         phase: 'settled',
         activeEvent: null,
         settledRewardGranted: true,
+        pendingSettlement: settlement,
       };
-      return { state: next, events: [{ kind: 'run_settled', finalScore: next.score, metaTokens }] };
+      return {
+        state: next,
+        events: [
+          {
+            kind: 'run_settled',
+            settlementId: settlement.settlementId,
+            finalScore: settlement.finalScore,
+            metaTokens: settlement.metaTokens,
+          },
+        ],
+      };
+    }
+
+    case 'confirm_settlement': {
+      if (!state.pendingSettlement || state.pendingSettlement.settlementId !== action.settlementId) {
+        return { state, events: [] };
+      }
+      return {
+        state: { ...state, pendingSettlement: null },
+        events: [],
+      };
     }
 
     case 'restart': {
       const seed = action.seed ?? state.seed;
+      const prevIndex = Number(state.runId.split('-').pop() ?? '1');
+      const nextRunIndex = Number.isInteger(prevIndex) && prevIndex >= 1 ? prevIndex + 1 : 2;
       return {
-        state: createInitialOutpostState(seed),
+        state: createInitialOutpostState(seed, {
+          metaCompletedRuns: action.metaCompletedRuns ?? 0,
+          runIndex: nextRunIndex,
+        }),
         events: [{ kind: 'run_restarted', seed }],
       };
     }
@@ -210,6 +339,7 @@ export function validateOutpostState(candidate: unknown): OutpostState | null {
   if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return null;
   const r = candidate as Record<string, unknown>;
   if (
+    typeof r.runId !== 'string' ||
     typeof r.seed !== 'number' ||
     (r.phase !== 'opening' && r.phase !== 'playing' && r.phase !== 'settled') ||
     typeof r.turn !== 'number' ||
@@ -219,7 +349,9 @@ export function validateOutpostState(candidate: unknown): OutpostState | null {
     typeof r.score !== 'number' ||
     !Array.isArray(r.bag) ||
     !Array.isArray(r.shop) ||
-    typeof r.settledRewardGranted !== 'boolean'
+    typeof r.settledRewardGranted !== 'boolean' ||
+    typeof r.sectorId !== 'string' ||
+    !Array.isArray(r.migrationLog)
   ) {
     return null;
   }

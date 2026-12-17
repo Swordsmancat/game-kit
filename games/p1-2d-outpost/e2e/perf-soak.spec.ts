@@ -52,10 +52,16 @@ test('P2 2D peak scene sampling and 20-switch soak report', async ({ page }) => 
   const p99 = sorted[Math.floor(0.99 * (sorted.length - 1))] ?? 0;
   const spikesOver50Ms = frameIntervals.filter((dt) => dt > 50).length;
 
+  const debug = JSON.parse((await page.getByTestId('outpost-debug').textContent()) ?? '{}') as {
+    gameVersion?: string;
+    contentVersion?: string;
+    saveFormatVersion?: number;
+  };
   const report = {
     game: 'p1-2d-outpost',
-    gameVersion: '0.2.0',
-    contentVersion: 'outpost-c2',
+    gameVersion: debug.gameVersion ?? 'unknown',
+    contentVersion: debug.contentVersion ?? 'unknown',
+    saveFormatVersion: debug.saveFormatVersion ?? 0,
     viewport: '1280x720',
     switchesCompleted: switchLatenciesMs.length,
     maxSwitchLatencyMs: Math.max(...switchLatenciesMs),

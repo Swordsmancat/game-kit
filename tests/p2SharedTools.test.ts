@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage } from '@game-kit/core';
 import {
+  createResourceRegistry,
+  createSceneManager,
   createVersionedSaveStore,
   runBatchSimulation,
   validateAssetManifest,
   validateContentPack,
   type AssetProvenanceManifest,
 } from '@game-kit/plugin-runtime/pure';
+import { createInitialState, createStarterSaveStore } from '../templates/starter-game/src/core/state';
 
 describe('P2 shared content validator, asset provenance validator, batch simulator & save migration', () => {
   it('validates unique IDs, cross-table refs, i18n, assets, deps/cycles, formatVersion, and stable IDs', () => {
@@ -137,6 +140,12 @@ describe('P2 shared content validator, asset provenance validator, batch simulat
     });
     expect(leaked.ok).toBe(false);
     expect(leaked.issues.some((i) => i.field === 'packagedPaths' && i.message.includes('audio/unused.aud'))).toBe(true);
+
+    const missingSelected = validateAssetManifest(manifest, {
+      packagedPaths: ['sprites/hero.png'],
+    });
+    expect(missingSelected.ok).toBe(false);
+    expect(missingSelected.issues.some((i) => i.message.includes('models/explorer.glb'))).toBe(true);
   });
 
   it('runs headless batch simulation, captures anomaly seeds/inputs/checkpoints, and flags unreachable content', () => {
@@ -199,5 +208,58 @@ describe('P2 shared content validator, asset provenance validator, batch simulat
     expect(store.load().status).toBe('incompatible_future');
     expect(store.save({ ok: true })).toBe(false);
     expect(storage.getItem('p2.save')).toBe(rawV9);
+  });
+
+  it('rolls back partial SceneManager enter() on error and drains all cleanups/resources even when one throws', async () => {
+    const sm = createSceneManager();
+    const cleaned: string[] = [];
+    await expect(
+      sm.enter({
+        id: 'failing-scene',
+        enter(ctx) {
+          ctx.onExit(() => {
+            cleaned.push('first');
+          });
+          ctx.onExit(() => {
+            cleaned.push('second');
+          });
+          throw new Error('enter failed');
+        },
+      }),
+    ).rejects.toThrow('enter failed');
+    expect(cleaned).toEqual(['second', 'first']);
+    expect(sm.currentSceneId()).toBeNull();
+
+    // ResourceScope releaseAll continues releasing remaining resources even if one dispose throws
+    const registry = createResourceRegistry();
+    const scope = registry.createScope('s1');
+    const disposedKeys: string[] = [];
+    await scope.acquire({
+      key: 'res-a',
+      load: () => 'A',
+      dispose: () => {
+        disposedKeys.push('res-a');
+      },
+    });
+    await scope.acquire({
+      key: 'res-b',
+      load: () => 'B',
+      dispose: () => {
+        disposedKeys.push('res-b');
+        throw new Error('dispose-b failed');
+      },
+    });
+    await expect(scope.releaseAll()).rejects.toThrow('dispose-b failed');
+    expect(disposedKeys).toEqual(['res-b', 'res-a']);
+    expect(registry.stats().liveKeys).toEqual([]);
+  });
+
+  it('protects corrupt saves in starter-game template save store', () => {
+    const storage = createMemoryStorage();
+    storage.setItem('starter.save.v1', '{corrupt-json');
+    const store = createStarterSaveStore({ key: 'starter.save.v1', getStorage: () => storage });
+    expect(store.load().status).toBe('corrupt');
+    expect(store.save(createInitialState(42))).toBe(false);
+    expect(storage.getItem('starter.save.v1')).toBe('{corrupt-json');
   });
 });

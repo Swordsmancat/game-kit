@@ -20,7 +20,8 @@
    - **预加载层 (`@game-kit/desktop-host/preload`)**：`exposeDesktopHostPreload()` 保持严格沙箱（`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`），只暴露 `storage`、`display` 和显式注册的 `plugins[id]`。
    - **构建层 (`@game-kit/desktop-host/build`)**：`buildElectronEntries()` 统一打包 `main.cjs` 与 `preload.cjs` 并注入渠道宏 `__GAME_KIT_CHANNEL__`。
 
-3. **9 个按需可选运行时插件（零强绑定）**
+3. **10 个按需可选运行时插件（零强绑定）**
+   - **`@game-kit/plugin-runtime`**（`.` + `./pure`）：2D/3D 共享运行时与开发工具原语——场景生命周期与输入焦点栈（弹窗独占/单次触发/失焦清键/异常全量回滚）、固定步进时钟与事件播放队列、引用计数资源作用域、版本化防覆写存档、统一无界面复现器、纯内容跨表校验器、2D/3D 资产来源清单校验器与无界面批量模拟器。
    - **`@game-kit/plugin-steam`**（Main + Preload + Renderer）：Steamworks 生命周期、离线降级、`standalone` 零加载裁剪、成就解锁、Leaderboard/UGC Port、FFI 补丁。
    - **`@game-kit/plugin-steam-ghost`**（Main + Preload + Renderer）：消费 `@game-kit/plugin-steam` 的 `SteamLeaderboardPort`，将快照泛型化为 `SnapshotCodec<TSnapshot>`，提供零服务器 Steam 异步 PvP。
    - **`@game-kit/plugin-pixel-stage`**（`.` + `./pure`）：HD-Pixel 双轨舞台、整倍/非整倍纹理缩放追踪、2D 动态光影与自发光还原、索引调色盘换色图集、`FloatingTextLayout` 与 `createBannerStagger`。
@@ -33,7 +34,7 @@
 
 4. **工程守卫与离线资产工具链**
    - **`@game-kit/cli-guards`**：TypeScript 7 AST 玩家可见文案禁用词检查器 + Playwright 视觉解码等待与测试配置种子夹具。
-   - **`tools/asset-pipelines/`**：参数化的 `import_cc0_audio.py`、`build_indexed_atlas.py`、`build_icon.py`。
+   - **`tools/asset-pipelines/`**：参数化的 `import_cc0_audio.py`、`build_indexed_atlas.py`、`build_icon.py`、`validate_asset_manifest.py`。
 
 ## 组合示例：下一款游戏按需选装
 

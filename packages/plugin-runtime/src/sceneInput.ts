@@ -170,15 +170,35 @@ export interface SceneManager {
  * registered via `ctx.onExit` is cleaned up in reverse order before the next scene enters.
  */
 export function createSceneManager(): SceneManager {
-  let activeId: string | null = null;  
+  let activeId: string | null = null;
   let cleanups: SceneCleanup[] = [];
   let transitionSeq = 0;
+  let pendingCleanup: Promise<void> = Promise.resolve();
 
   const runCleanups = async (list: SceneCleanup[]): Promise<void> => {
+    const errors: unknown[] = [];
     while (list.length > 0) {
       const fn = list.pop()!;
-      await fn();
+      try {
+        await fn();
+      } catch (err) {
+        errors.push(err);
+      }
     }
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) {
+      throw new AggregateError(errors, `${errors.length} scene cleanup(s) failed`);
+    }
+  };
+
+  const drainActive = (): Promise<void> => {
+    const toRun = cleanups;
+    cleanups = [];
+    activeId = null;
+    const prev = pendingCleanup;
+    const next = prev.catch(() => {}).then(() => runCleanups(toRun));
+    pendingCleanup = next.catch(() => {});
+    return next;
   };
 
   return {
@@ -188,34 +208,51 @@ export function createSceneManager(): SceneManager {
 
     async exitCurrent() {
       transitionSeq += 1;
-      const toRun = cleanups;
-      cleanups = [];
-      activeId = null;
-      await runCleanups(toRun);
+      await drainActive();
     },
 
     async enter(scene) {
       const seq = ++transitionSeq;
-      const prevCleanups = cleanups;
-      cleanups = [];
-      activeId = null;
-      await runCleanups(prevCleanups);
+      await drainActive();
 
       if (seq !== transitionSeq) return;
       const localCleanups: SceneCleanup[] = [];
+      const lateCleanups: Promise<void>[] = [];
       activeId = scene.id;
       cleanups = localCleanups;
 
-      await scene.enter({
-        sceneId: scene.id,
-        onExit(fn) {
-          if (seq !== transitionSeq) {
-            void Promise.resolve().then(() => fn());
-            return;
-          }
-          localCleanups.push(fn);
-        },
-      });
+      try {
+        await scene.enter({
+          sceneId: scene.id,
+          onExit(fn) {
+            if (seq !== transitionSeq) {
+              lateCleanups.push(Promise.resolve().then(() => fn()).catch(() => {}));
+              return;
+            }
+            localCleanups.push(fn);
+          },
+        });
+      } catch (err) {
+        if (cleanups === localCleanups) {
+          cleanups = [];
+          activeId = null;
+        }
+        try {
+          await runCleanups(localCleanups);
+        } catch (cleanupErr) {
+          throw new AggregateError([err, cleanupErr], `Scene "${scene.id}" enter and rollback both failed`);
+        }
+        throw err;
+      }
+
+      if (seq !== transitionSeq) {
+        if (cleanups === localCleanups) {
+          cleanups = [];
+          activeId = null;
+        }
+        await runCleanups(localCleanups);
+        if (lateCleanups.length > 0) await Promise.all(lateCleanups);
+      }
     },
   };
 }

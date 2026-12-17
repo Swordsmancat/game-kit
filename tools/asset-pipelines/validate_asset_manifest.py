@@ -77,11 +77,15 @@ def validate_manifest(manifest: dict, expected_version: int = 1, packaged_paths:
                     issues.append({"assetId": aid, "field": "meta3d.colliderProxy", "message": "Missing colliderProxy"})
 
     if packaged_paths is not None:
+        packaged_set = set(packaged_paths)
         for p in packaged_paths:
             if p in unselected_outputs:
                 issues.append({"assetId": "__package__", "field": "packagedPaths", "message": f"Unselected asset leaked: {p}"})
             elif p not in selected_outputs:
                 issues.append({"assetId": "__package__", "field": "packagedPaths", "message": f"Undeclared asset packaged: {p}"})
+        for sel in sorted(selected_outputs):
+            if sel not in packaged_set:
+                issues.append({"assetId": "__package__", "field": "packagedPaths", "message": f"Selected asset missing from package: {sel}"})
 
     return issues
 

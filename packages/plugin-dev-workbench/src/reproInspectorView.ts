@@ -36,14 +36,34 @@ export function createReproInspectorSurface<TState, TInput, TCheckpoint = TState
     description: options.description,
     mount(root, params) {
       const rawParam = params.get('record');
-      const parsed = rawParam ? parseRepro<TState, TInput, TCheckpoint, TExternal>(rawParam) : null;
-      const record = parsed ?? options.defaultRecord;
-      const replay = replayRepro(record, options.reducer, options.extractCheckpoint);
+      const hasExplicitRecord = rawParam !== null && rawParam.trim().length > 0;
+      const parsed = hasExplicitRecord ? parseRepro<TState, TInput, TCheckpoint, TExternal>(rawParam) : null;
 
       const wrap = document.createElement('div');
       wrap.dataset.testid = 'repro-inspector';
       wrap.dataset.sceneReady = 'false';
       wrap.style.cssText = 'padding:20px;font-family:monospace;color:#e6ecf5;background:#0e131d;min-height:100vh;';
+
+      if (hasExplicitRecord && !parsed) {
+        const heading = document.createElement('h1');
+        heading.textContent = `${options.title} (Invalid Record)`;
+        const errEl = document.createElement('pre');
+        errEl.dataset.testid = 'repro-error';
+        errEl.textContent = JSON.stringify(
+          { ok: false, error: 'Invalid repro record payload in ?record= parameter' },
+          null,
+          2,
+        );
+        wrap.append(heading, errEl);
+        root.replaceChildren(wrap);
+        wrap.dataset.sceneReady = 'true';
+        return () => {
+          root.replaceChildren();
+        };
+      }
+
+      const record = parsed ?? options.defaultRecord;
+      const replay = replayRepro(record, options.reducer, options.extractCheckpoint);
 
       const heading = document.createElement('h1');
       heading.textContent = `${options.title} (${record.sceneId})`;

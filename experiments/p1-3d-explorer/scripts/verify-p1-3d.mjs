@@ -23,13 +23,14 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
 };
 
-function runBin(binName, args, cwd) {
+function runBin(binName, args, cwd, extraEnv = {}) {
   const exe = process.platform === 'win32' ? `${binName}.cmd` : binName;
   const fullBin = join(repoRoot, 'node_modules', '.bin', exe);
   const res = spawnSync(fullBin, args, {
     cwd,
     encoding: 'utf8',
     shell: process.platform === 'win32',
+    env: { ...process.env, ...extraEnv },
   });
   if (res.status !== 0) {
     throw new Error(`${binName} ${args.join(' ')} failed:
@@ -65,7 +66,16 @@ function startStaticServer(rootDir) {
 
 async function main() {
   runBin('tsc', ['--noEmit', '-p', join(sliceRoot, 'tsconfig.json')], sliceRoot);
-  runBin('vite', ['build'], sliceRoot);
+  // 0. Verify plain production build strips __EXPLORER_3D__ test hook
+  runBin('vite', ['build'], sliceRoot, { VITE_ENABLE_TEST_API: '' });
+  const prodAssets = readFileSync(join(distDir, 'index.html'), 'utf8');
+  const jsMatch = prodAssets.match(/src="([^"]+\.js)"/);
+  assert(Boolean(jsMatch), '3D prod index.html missing JS entry');
+  const prodJs = readFileSync(join(distDir, jsMatch[1].replace(/^\.\//, '')), 'utf8');
+  assert(!prodJs.includes('__EXPLORER_3D__'), 'Production 3D bundle leaked __EXPLORER_3D__ debug handle');
+
+  // Build with test hook enabled for headless WebGL2 E2E
+  runBin('vite', ['build'], sliceRoot, { VITE_ENABLE_TEST_API: '1' });
 
   const { server, url } = await startStaticServer(distDir);
   const channel = process.env.E2E_CHANNEL ?? 'msedge';
@@ -206,8 +216,9 @@ async function main() {
       JSON.stringify(
         {
           game: 'p1-3d-explorer',
-          gameVersion: '0.2.0',
-          contentVersion: 'explorer-c2',
+          gameVersion: afterSoak.gameVersion,
+          contentVersion: afterSoak.contentVersion,
+          saveFormatVersion: afterSoak.saveFormatVersion,
           viewport: '1280x720',
           quality: afterSoak.quality,
           loadedZones: afterSoak.loadedZones,

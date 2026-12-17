@@ -1,15 +1,14 @@
 /**
- * Pure v1 -> v2 save migration for 2D Outpost.
- * Handles:
- * - Content renames (e.g. `old-compass` -> `relic-compass`)
- * - Deleted items (removed from bag + 10 gold compensation per removed item)
- * - Missing map/sector (falls back to `'frontier-alpha'`)
- * - Incomplete quests (normalized to valid quest ID or cleared)
+ * Single authoritative save store factory & v1 -> v2 migration for 2D Outpost.
+ * Shared by the real game (`src/main.ts`), unit tests, and E2E verification.
  */
-import { OUTPOST_ITEMS, OUTPOST_QUESTS } from './contentCatalog';
-import type { OutpostState } from './outpostState';
+import type { HostStorageBridge } from '@game-kit/core';
+import { createVersionedSaveStore, type VersionedSaveStore } from '@game-kit/plugin-runtime/pure';
+import { OUTPOST_CONTENT_VERSION, OUTPOST_ITEMS, OUTPOST_QUESTS } from './contentCatalog';
+import { validateOutpostState, type OutpostState, type ShopOffer } from './outpostState';
 
 export const OUTPOST_SAVE_FORMAT_VERSION = 2;
+export const OUTPOST_GAME_VERSION = '0.2.0';
 
 const ITEM_RENAMES: Readonly<Record<string, string>> = {
   'old-compass': 'relic-compass',
@@ -24,13 +23,9 @@ const VALID_SECTORS: Readonly<Record<string, true>> = {
 const VALID_ITEM_IDS = new Set(OUTPOST_ITEMS.map((i) => i.id));
 const VALID_QUEST_IDS = new Set(OUTPOST_QUESTS.map((q) => q.id));
 
-export interface OutpostStateV2 extends OutpostState {
-  readonly sectorId: string;
-  readonly activeQuestId: string | null;
-  readonly migrationLog: readonly string[];
-}
+export type OutpostStateV2 = OutpostState;
 
-export function migrateOutpostSaveV1ToV2(rawV1: unknown): OutpostStateV2 {
+export function migrateOutpostSaveV1ToV2(rawV1: unknown): OutpostState {
   if (typeof rawV1 !== 'object' || rawV1 === null || Array.isArray(rawV1)) {
     throw new Error('v1 save state is not an object');
   }
@@ -69,34 +64,47 @@ export function migrateOutpostSaveV1ToV2(rawV1: unknown): OutpostStateV2 {
     migrationLog.push(`incomplete_quest_rebound:${rawQuest}->quest-001`);
   }
 
+  const rawShop = Array.isArray(r.shop) ? r.shop : [];
+  const shop: ShopOffer[] = rawShop.map((o) => {
+    const rec = (typeof o === 'object' && o !== null ? o : {}) as Record<string, unknown>;
+    const id = typeof rec.id === 'string' ? rec.id : '';
+    const def = OUTPOST_ITEMS.find((item) => item.id === id);
+    return {
+      id,
+      nameKey: typeof rec.nameKey === 'string' ? rec.nameKey : (def?.nameKey ?? id),
+      cost: typeof rec.cost === 'number' ? rec.cost : (def?.cost ?? 0),
+      scoreBonus: typeof rec.scoreBonus === 'number' ? rec.scoreBonus : (def?.scoreBonus ?? 0),
+      requires: Array.isArray(rec.requires) ? (rec.requires as string[]) : (def?.requires ?? []),
+      sold: Boolean(rec.sold),
+    };
+  });
+
   return {
     ...(r as unknown as OutpostState),
+    runId: typeof r.runId === 'string' ? r.runId : `run-${r.seed >>> 0}-migrated`,
     gold,
     bag: nextBag,
+    shop,
+    pendingSettlement: null,
     sectorId,
     activeQuestId,
     migrationLog,
   };
 }
 
-export function validateOutpostStateV2(candidate: unknown): OutpostStateV2 | null {
-  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return null;
-  const r = candidate as Record<string, unknown>;
-  if (
-    typeof r.seed !== 'number' ||
-    (r.phase !== 'opening' && r.phase !== 'playing' && r.phase !== 'settled') ||
-    typeof r.turn !== 'number' ||
-    typeof r.maxTurns !== 'number' ||
-    typeof r.gold !== 'number' ||
-    typeof r.hull !== 'number' ||
-    typeof r.score !== 'number' ||
-    !Array.isArray(r.bag) ||
-    !Array.isArray(r.shop) ||
-    typeof r.settledRewardGranted !== 'boolean' ||
-    typeof r.sectorId !== 'string' ||
-    !Array.isArray(r.migrationLog)
-  ) {
-    return null;
-  }
-  return candidate as OutpostStateV2;
+export const validateOutpostStateV2 = validateOutpostState;
+
+export function createOutpostSaveStore(options: {
+  readonly key?: string;
+  readonly getStorage?: () => HostStorageBridge | null;
+} = {}): VersionedSaveStore<OutpostState> {
+  return createVersionedSaveStore<OutpostState>({
+    key: options.key ?? 'p1.outpost2d.run.v1',
+    formatVersion: OUTPOST_SAVE_FORMAT_VERSION,
+    gameVersion: OUTPOST_GAME_VERSION,
+    contentVersion: OUTPOST_CONTENT_VERSION,
+    migrations: { 1: migrateOutpostSaveV1ToV2 },
+    validate: validateOutpostState,
+    getStorage: options.getStorage,
+  });
 }

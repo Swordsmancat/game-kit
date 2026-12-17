@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage } from '@game-kit/core';
 import {
-  createVersionedSaveStore,
   validateAssetManifest,
   type AssetProvenanceManifest,
 } from '@game-kit/plugin-runtime/pure';
 import {
+  createExplorerSaveStore,
   createInitialExplorerState,
-  migrateExplorerSaveV1ToV2,
   stepExplorer,
-  validateExplorerState,
-  type ExplorerState,
 } from '../experiments/p1-3d-explorer/src/core/explorerState';
 
 describe('P2 3D Explorer: 3-zone traversal, v1->v2 save migration & 3D asset provenance manifest', () => {
@@ -49,13 +46,8 @@ describe('P2 3D Explorer: 3-zone traversal, v1->v2 save migration & 3D asset pro
     };
     storage.setItem('explorer.p2.save', JSON.stringify(v1Save));
 
-    const store = createVersionedSaveStore<ExplorerState>({
+    const store = createExplorerSaveStore({
       key: 'explorer.p2.save',
-      formatVersion: 2,
-      gameVersion: '0.2.0',
-      contentVersion: 'explorer-c2',
-      migrations: { 1: migrateExplorerSaveV1ToV2 },
-      validate: validateExplorerState,
       getStorage: () => storage,
     });
 

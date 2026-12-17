@@ -13,21 +13,21 @@ import {
 import {
   createEventPlaybackQueue,
   createRuntimePlugin,
-  createVersionedSaveStore,
   RUNTIME_SERVICE,
   type ReproRecord,
   type RuntimeService,
 } from '@game-kit/plugin-runtime';
 import { createUiCorePlugin, UI_CORE_SERVICE } from '@game-kit/plugin-ui-core';
+import { buildOutpostLocales } from './core/contentCatalog';
 import {
   applyOutpostAction,
   createInitialOutpostState,
-  validateOutpostState,
   type OutpostAction,
   type OutpostDomainEvent,
   type OutpostState,
 } from './core/outpostState';
 import { createRealtimeStressState, stepRealtimeStress, type RealtimeStressState } from './core/realtimeStress';
+import { createOutpostSaveStore } from './core/saveMigration';
 import {
   CONTENT_VERSION,
   GAME_APP_ID,
@@ -37,6 +37,7 @@ import {
   SAVE_FORMAT_VERSION,
   SETTINGS_STORAGE_KEY,
 } from './gameConfig';
+import { renderOutpostView } from './ui/outpostView';
 
 interface OutpostSettings {
   readonly language: 'zh-CN' | 'en-US';
@@ -46,9 +47,12 @@ interface OutpostSettings {
 interface OutpostMetaProfile extends MetaProfileState<'first_settlement', 'shop_hint'> {
   readonly completedRuns: number;
   readonly totalMetaTokens: number;
+  readonly appliedSettlementIds: readonly string[];
 }
 
+const CATALOG_LOCALES = buildOutpostLocales();
 const EN_MESSAGES: Readonly<Record<string, string>> = {
+  ...CATALOG_LOCALES['en-US'],
   'app.title': 'P1 2D Outpost Slice',
   'app.subtitle': 'Strategy loop + realtime stress scene + unified repro',
   'btn.lang': '中文',
@@ -61,10 +65,6 @@ const EN_MESSAGES: Readonly<Record<string, string>> = {
   'btn.skip_anim': 'Skip Animation',
   'btn.settle': 'Settle Run',
   'btn.restart': 'Restart Run',
-  'item.compass': 'Relic Compass (15g)',
-  'item.flask': 'Ember Flask (20g)',
-  'item.plate': 'Aegis Plate (25g)',
-  'event.convoy': 'Supply Convoy Arrived (+18g, -1 Hull)',
   'copy.long':
     'Long-text localization resilience verification banner: Expedition logistics and arcane relic inventory must wrap cleanly without overflowing or occluding primary controls across narrow and wide viewports.',
 };
@@ -81,6 +81,7 @@ const settingsStore = createSettingsStore<OutpostSettings>({
 const defaultMetaProfile = (): OutpostMetaProfile => ({
   completedRuns: 0,
   totalMetaTokens: 0,
+  appliedSettlementIds: [],
   achievements: [],
   seenHints: [],
 });
@@ -92,6 +93,7 @@ const parseMetaProfile = (raw: string): OutpostMetaProfile | null => {
     return {
       completedRuns: p.completedRuns,
       totalMetaTokens: p.totalMetaTokens,
+      appliedSettlementIds: Array.isArray(p.appliedSettlementIds) ? p.appliedSettlementIds : [],
       achievements: Array.isArray(p.achievements) ? p.achievements : [],
       seenHints: Array.isArray(p.seenHints) ? p.seenHints : [],
     };
@@ -100,7 +102,6 @@ const parseMetaProfile = (raw: string): OutpostMetaProfile | null => {
   }
 };
 
-/** Unified P1 repro sample: item bagged mid-animation then exited. */
 export const DEFAULT_OUTPOST_REPRO: ReproRecord<
   OutpostState,
   OutpostAction,
@@ -127,7 +128,6 @@ async function boot(): Promise<void> {
   const root = document.querySelector<HTMLElement>('#app');
   if (!root) throw new Error('Missing #app');
 
-  // Dev-only workbench mount (`?repro=outpost-buy`) is compile-time stripped in production builds.
   if (import.meta.env.DEV) {
     const workbench = createDevWorkbench({
       enabled: true,
@@ -207,12 +207,8 @@ async function boot(): Promise<void> {
   >;
   const runtime = host.require(RUNTIME_SERVICE) as unknown as RuntimeService<OutpostIntent>;
 
-  const saveStore = createVersionedSaveStore<OutpostState>({
+  const saveStore = createOutpostSaveStore({
     key: RUN_SAVE_STORAGE_KEY,
-    formatVersion: SAVE_FORMAT_VERSION,
-    gameVersion: GAME_VERSION,
-    contentVersion: CONTENT_VERSION,
-    validate: validateOutpostState,
     getStorage: () => host.storage,
   });
 
@@ -227,7 +223,7 @@ async function boot(): Promise<void> {
   let audioUnlocked = false;
   let blurCount = 0;
   let focusCount = 0;
-  let storageAvailable = Boolean(host.storage);
+  const storageAvailable = Boolean(host.storage);
   let audioCtx: AudioContext | null = null;
 
   const unlockAudio = (): void => {
@@ -236,22 +232,67 @@ async function boot(): Promise<void> {
       const AudioCtor =
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtor) {
-        audioCtx ??= new AudioCtor();
-        void audioCtx.resume().catch(() => {});
+      if (!AudioCtor) {
+        audioUnlocked = true;
+        return;
       }
-      audioUnlocked = true;
+      audioCtx ??= new AudioCtor();
+      if (audioCtx.state === 'running') {
+        audioUnlocked = true;
+        return;
+      }
+      void audioCtx
+        .resume()
+        .then(() => {
+          if (audioCtx?.state === 'running') {
+            audioUnlocked = true;
+            render();
+          }
+        })
+        .catch(() => {});
     } catch {
-      // AudioContext unavailable in restricted environments; keep gameplay unblocked.
+      // Keep gameplay unblocked if AudioContext is restricted.
     }
   };
   window.addEventListener('pointerdown', unlockAudio, { passive: true });
   window.addEventListener('keydown', unlockAudio, { passive: true });
 
   const initialLoad = saveStore.load();
-  let state: OutpostState = initialLoad.state ?? createInitialOutpostState(101);
+  const saveStatus = initialLoad.status;
+  let state: OutpostState =
+    initialLoad.state ??
+    createInitialOutpostState(101, { metaCompletedRuns: meta.getProfile().completedRuns });
+  if (initialLoad.status === 'migrated') {
+    saveStore.save(state);
+  } else if (initialLoad.status === 'corrupt' || initialLoad.status === 'incompatible_future') {
+    savedBanner = `Save protected (${initialLoad.status}): existing slot will not be overwritten.`;
+  }
+
   let stressState: RealtimeStressState = createRealtimeStressState(2026, 120);
   let stressCanvas: HTMLCanvasElement | null = null;
+
+  /** Idempotent cross-slot settlement: commits meta reward once per settlementId, then clears pending marker. */
+  const reconcilePendingSettlement = (): void => {
+    const pending = state.pendingSettlement;
+    if (!pending) return;
+    const profile = meta.getProfile();
+    const alreadyApplied = profile.appliedSettlementIds.includes(pending.settlementId);
+    let committed = alreadyApplied;
+    if (!alreadyApplied) {
+      committed = meta.update((cur) => ({
+        ...cur,
+        completedRuns: cur.completedRuns + 1,
+        totalMetaTokens: cur.totalMetaTokens + pending.metaTokens,
+        appliedSettlementIds: [...cur.appliedSettlementIds, pending.settlementId],
+      }));
+    }
+    if (committed) {
+      void meta.settleAchievements({ completedRuns: meta.getProfile().completedRuns });
+      state = applyOutpostAction(state, { kind: 'confirm_settlement', settlementId: pending.settlementId }).state;
+      saveStore.save(state);
+    }
+  };
+  reconcilePendingSettlement();
 
   runtime.input.pushLayer({
     id: 'gameplay',
@@ -263,12 +304,8 @@ async function boot(): Promise<void> {
     },
   });
 
-  window.addEventListener('keydown', (e) => {
-    runtime.input.pressDevice(e.code, e.repeat);
-  });
-  window.addEventListener('keyup', (e) => {
-    runtime.input.releaseDevice(e.code);
-  });
+  window.addEventListener('keydown', (e) => runtime.input.pressDevice(e.code, e.repeat));
+  window.addEventListener('keyup', (e) => runtime.input.releaseDevice(e.code));
   window.addEventListener('blur', () => {
     blurCount += 1;
     runtime.input.blur();
@@ -307,20 +344,16 @@ async function boot(): Promise<void> {
     const outcome = applyOutpostAction(state, action);
     if (outcome.state === state && outcome.events.length === 0) return;
     state = outcome.state;
-    saveStore.save(state);
-
+    const savedOk = saveStore.save(state);
+    if (!savedOk && storageAvailable) {
+      savedBanner = 'Warning: failed to persist run progress.';
+    }
     for (const ev of outcome.events) {
       if (ev.kind === 'item_bagged') {
-        // Intentionally long presentation animation (1200ms) so tests can exit mid-animation or skip.
         playback.enqueue(ev, 1200);
         lastToast = `Animating bag: ${ev.itemId}`;
       } else if (ev.kind === 'run_settled') {
-        meta.update((cur) => ({
-          ...cur,
-          completedRuns: cur.completedRuns + 1,
-          totalMetaTokens: cur.totalMetaTokens + ev.metaTokens,
-        }));
-        void meta.settleAchievements({ completedRuns: meta.getProfile().completedRuns });
+        reconcilePendingSettlement();
         playback.enqueue(ev, 800);
       }
     }
@@ -351,247 +384,87 @@ async function boot(): Promise<void> {
 
   const render = (): void => {
     const metaProfile = meta.getProfile();
-    const debugPayload = JSON.stringify(
+    renderOutpostView(
+      root,
+      ui,
+      i18n,
       {
-        view: activeView,
+        activeView,
+        state,
+        stressState,
         locale: i18n.getLocale(),
-        phase: state.phase,
-        turn: state.turn,
-        gold: state.gold,
-        hull: state.hull,
-        score: state.score,
-        bag: state.bag,
+        longTextMode: settings.longTextMode,
         pendingAnimCount: playback.pendingCount,
         modalOpen,
-        gameIntentHits,
-        modalIntentHits,
+        clockPaused: runtime.clock.paused,
+        lastToast,
+        savedBanner,
+        saveStatus,
         metaCompletedRuns: metaProfile.completedRuns,
         metaTokens: metaProfile.totalMetaTokens,
-        stressTick: stressState.tick,
-        stressCollisions: stressState.collisionCount,
+        gameIntentHits,
+        modalIntentHits,
         audioUnlocked,
         blurCount,
         focusCount,
         storageAvailable,
+        gameVersion: GAME_VERSION,
+        contentVersion: CONTENT_VERSION,
+        saveFormatVersion: SAVE_FORMAT_VERSION,
       },
-      null,
-      2,
+      {
+        onToggleLang: () => {
+          const nextLang = settings.language === 'zh-CN' ? 'en-US' : 'zh-CN';
+          settings = settingsStore.update({ language: nextLang });
+          i18n.setLocale(nextLang);
+          render();
+        },
+        onToggleLongText: () => {
+          settings = settingsStore.update({ longTextMode: !settings.longTextMode });
+          render();
+        },
+        onOpenModal: openModal,
+        onCloseModal: closeModal,
+        onSkipAnim: () => {
+          const skipped = playback.skipAll();
+          if (skipped.length > 0) lastToast = `Skipped ${skipped.length} animation(s)`;
+          render();
+        },
+        onToggleStress: () => {
+          activeView = activeView === 'stress' ? 'strategy' : 'stress';
+          render();
+        },
+        onSaveExit: () => {
+          const ok = saveStore.save(state);
+          if (!ok) {
+            savedBanner = 'Save failed: progress kept in memory.';
+            render();
+            return;
+          }
+          playback.clear();
+          savedBanner = 'Saved';
+          activeView = 'exited';
+          render();
+        },
+        onContinue: () => {
+          const loaded = saveStore.load();
+          if (loaded.state) state = loaded.state;
+          savedBanner = '';
+          activeView = 'strategy';
+          render();
+        },
+        onTogglePause: () => {
+          if (runtime.clock.paused) runtime.clock.resume();
+          else runtime.clock.pause();
+          render();
+        },
+        onDispatch: dispatch,
+        onMountStressCanvas: (canvas) => {
+          stressCanvas = canvas;
+          if (canvas) drawStressCanvas();
+        },
+      },
     );
-
-    const toolbar = ui.el(
-      'div',
-      { class: 'toolbar' },
-      ui.button(
-        {
-          testId: 'btn-lang',
-          onClick: () => {
-            const nextLang = settings.language === 'zh-CN' ? 'en-US' : 'zh-CN';
-            settings = settingsStore.update({ language: nextLang });
-            i18n.setLocale(nextLang);
-            render();
-          },
-        },
-        i18n.t('btn.lang', 'English'),
-      ),
-      ui.button(
-        {
-          testId: 'btn-longtext',
-          onClick: () => {
-            settings = settingsStore.update({ longTextMode: !settings.longTextMode });
-            render();
-          },
-        },
-        i18n.t('btn.longtext', '长文本测试'),
-      ),
-      ui.button({ testId: 'btn-open-modal', onClick: openModal }, i18n.t('btn.modal', '打开弹窗')),
-      ui.button(
-        {
-          testId: 'btn-skip-anim',
-          onClick: () => {
-            const skipped = playback.skipAll();
-            if (skipped.length > 0) lastToast = `Skipped ${skipped.length} animation(s)`;
-            render();
-          },
-        },
-        i18n.t('btn.skip_anim', '跳过动画'),
-      ),
-      ui.button(
-        {
-          testId: 'btn-toggle-stress',
-          onClick: () => {
-            activeView = activeView === 'stress' ? 'strategy' : 'stress';
-            render();
-          },
-        },
-        activeView === 'stress' ? i18n.t('btn.strategy', '返回策略') : i18n.t('btn.stress', '实时压力场景'),
-      ),
-      ui.button(
-        {
-          testId: 'btn-save-exit',
-          onClick: () => {
-            saveStore.save(state);
-            playback.clear();
-            savedBanner = 'Saved';
-            activeView = 'exited';
-            render();
-          },
-        },
-        i18n.t('btn.save_exit', '保存并退出'),
-      ),
-    );
-
-    let body: HTMLElement;
-    if (activeView === 'exited') {
-      body = ui.el(
-        'div',
-        { class: 'panel', testId: 'exited-panel' },
-        ui.el('p', null, savedBanner || 'Exited'),
-        ui.button(
-          {
-            testId: 'btn-continue',
-            onClick: () => {
-              const loaded = saveStore.load();
-              if (loaded.state) state = loaded.state;
-              activeView = 'strategy';
-              render();
-            },
-          },
-          i18n.t('btn.continue', '继续上次进度'),
-        ),
-      );
-    } else if (activeView === 'stress') {
-      const canvas = document.createElement('canvas');
-      canvas.width = stressState.width;
-      canvas.height = stressState.height;
-      canvas.dataset.testid = 'stress-canvas';
-      stressCanvas = canvas;
-      body = ui.el(
-        'div',
-        { class: 'panel', testId: 'stress-panel' },
-        ui.el('p', null, `120 sprites · tick=${stressState.tick} · collisions=${stressState.collisionCount}`),
-        ui.el(
-          'div',
-          { class: 'actions-row' },
-          ui.button(
-            {
-              testId: 'btn-stress-pause',
-              onClick: () => {
-                if (runtime.clock.paused) runtime.clock.resume();
-                else runtime.clock.pause();
-                render();
-              },
-            },
-            runtime.clock.paused ? 'Resume' : 'Pause',
-          ),
-        ),
-        canvas,
-      );
-      drawStressCanvas();
-    } else {
-      stressCanvas = null;
-      body = ui.el(
-        'div',
-        { class: 'panel', testId: 'strategy-panel' },
-        ui.el(
-          'div',
-          { class: 'stats-row' },
-          ui.el('span', { class: 'badge', testId: 'stat-phase' }, `Phase: ${state.phase}`),
-          ui.el('span', { class: 'badge', testId: 'stat-turn' }, `Turn ${state.turn}/${state.maxTurns}`),
-          ui.el('span', { class: 'badge', testId: 'stat-gold' }, `Gold ${state.gold}`),
-          ui.el('span', { class: 'badge', testId: 'stat-score' }, `Score ${state.score}`),
-          ui.el('span', { class: 'badge', testId: 'stat-bag' }, `Bag (${state.bag.length}): ${state.bag.join(', ') || '-'}`),
-          ui.el('span', { class: 'badge', testId: 'stat-meta' }, `Meta Runs ${metaProfile.completedRuns} · Tokens ${metaProfile.totalMetaTokens}`),
-        ),
-        settings.longTextMode
-          ? ui.el(
-              'p',
-              { class: 'long-text', testId: 'long-text-banner' },
-              i18n.t(
-                'copy.long',
-                '超长本地化文案与边界压测横幅：远征补给线、遗物背包与多回合策略决策面板必须在任意视口下正确换行且绝不遮挡主操作按钮。',
-              ),
-            )
-          : null,
-        lastToast ? ui.el('p', { testId: 'playback-toast' }, `${lastToast} (pending=${playback.pendingCount})`) : null,
-        state.phase === 'opening'
-          ? ui.el(
-              'div',
-              { class: 'actions-row', testId: 'opening-choices' },
-              ui.button({ testId: 'btn-open-merchant', onClick: () => dispatch({ kind: 'choose_opening', doctrine: 'merchant' }) }, 'Merchant (+20g)'),
-              ui.button({ testId: 'btn-open-engineer', onClick: () => dispatch({ kind: 'choose_opening', doctrine: 'engineer' }) }, 'Engineer (+4 Hull)'),
-              ui.button({ testId: 'btn-open-alchemist', onClick: () => dispatch({ kind: 'choose_opening', doctrine: 'alchemist' }) }, 'Alchemist (+Vial)'),
-            )
-          : null,
-        state.phase === 'playing' && !state.activeEvent
-          ? ui.el(
-              'div',
-              { class: 'actions-row', testId: 'turn-actions' },
-              ui.button({ testId: 'btn-harvest', onClick: () => dispatch({ kind: 'decide', decision: 'harvest' }) }, 'Harvest'),
-              ui.button({ testId: 'btn-scout', onClick: () => dispatch({ kind: 'decide', decision: 'scout' }) }, 'Scout'),
-              ui.button({ testId: 'btn-fortify', onClick: () => dispatch({ kind: 'decide', decision: 'fortify' }) }, 'Fortify'),
-              ui.button({ testId: 'btn-settle', onClick: () => dispatch({ kind: 'settle' }) }, i18n.t('btn.settle', '立即结算')),
-            )
-          : null,
-        state.phase === 'playing' && state.activeEvent
-          ? ui.el(
-              'div',
-              { class: 'actions-row', testId: 'event-actions' },
-              ui.el('span', null, i18n.t(state.activeEvent.titleKey, '补给车队事件 (+18 金币, -1 船体)')),
-              ui.button({ testId: 'btn-event-accept', onClick: () => dispatch({ kind: 'resolve_event', accept: true }) }, 'Accept'),
-              ui.button({ testId: 'btn-event-decline', onClick: () => dispatch({ kind: 'resolve_event', accept: false }) }, 'Decline'),
-            )
-          : null,
-        state.phase === 'playing'
-          ? ui.el(
-              'div',
-              { class: 'actions-row', testId: 'shop-row' },
-              ...state.shop.map((offer) =>
-                ui.button(
-                  {
-                    testId: `btn-buy-${offer.id}`,
-                    disabled: offer.sold || state.gold < offer.cost,
-                    onClick: () => dispatch({ kind: 'buy_item', itemId: offer.id }),
-                  },
-                  `${i18n.t(offer.nameKey, offer.id)} ${offer.sold ? '[SOLD]' : ''}`,
-                ),
-              ),
-            )
-          : null,
-        state.phase === 'settled'
-          ? ui.el(
-              'div',
-              { class: 'actions-row', testId: 'settled-actions' },
-              ui.button({ testId: 'btn-restart', onClick: () => dispatch({ kind: 'restart', seed: 101 }) }, i18n.t('btn.restart', '重开一局')),
-            )
-          : null,
-      );
-    }
-
-    const modalEl = modalOpen
-      ? ui.el(
-          'div',
-          { class: 'modal-backdrop', testId: 'exclusive-modal' },
-          ui.el(
-            'div',
-            { class: 'modal-card' },
-            ui.el('h2', null, 'Exclusive Modal'),
-            ui.el('p', null, 'Input is captured here until closed.'),
-            ui.button({ testId: 'btn-close-modal', onClick: closeModal }, 'Close'),
-          ),
-        )
-      : null;
-
-    const main = ui.el(
-      'main',
-      { testId: 'outpost-main' },
-      ui.el('h1', { testId: 'outpost-title' }, i18n.t('app.title', 'P1 2D 远征切片')),
-      toolbar,
-      body,
-      ui.el('pre', { testId: 'outpost-debug' }, debugPayload),
-      modalEl,
-    );
-    main.dataset.sceneReady = 'true';
-    root.replaceChildren(main);
   };
 
   let lastTs = performance.now();

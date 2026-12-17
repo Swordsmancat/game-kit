@@ -146,10 +146,19 @@ export function createResourceRegistry(): ResourceRegistry {
           if (disposed) return;
           disposed = true;
           scopes.delete(scope);
-          const keys = [...ownedKeys];
+          const keys = [...ownedKeys].reverse();
           ownedKeys.clear();
+          const errors: unknown[] = [];
           for (const key of keys) {
-            await releaseKey(key);
+            try {
+              await releaseKey(key);
+            } catch (err) {
+              errors.push(err);
+            }
+          }
+          if (errors.length === 1) throw errors[0];
+          if (errors.length > 1) {
+            throw new AggregateError(errors, `${errors.length} resource dispose(s) failed in scope "${id}"`);
           }
         },
       };
@@ -177,8 +186,17 @@ export function createResourceRegistry(): ResourceRegistry {
     },
 
     async disposeAll() {
-      for (const scope of [...scopes]) {
-        await scope.releaseAll();
+      const errors: unknown[] = [];
+      for (const scope of [...scopes].reverse()) {
+        try {
+          await scope.releaseAll();
+        } catch (err) {
+          errors.push(err);
+        }
+      }
+      if (errors.length === 1) throw errors[0];
+      if (errors.length > 1) {
+        throw new AggregateError(errors, `${errors.length} resource scope dispose(s) failed`);
       }
     },
   };

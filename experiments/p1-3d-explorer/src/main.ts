@@ -4,16 +4,18 @@ import {
   createFixedStepClock,
   createInputFocusStack,
   createResourceRegistry,
-  createVersionedSaveStore,
   type ResourceScope,
 } from '@game-kit/plugin-runtime/pure';
 import {
   COURTYARD_ALTAR_POS,
+  createExplorerSaveStore,
   createInitialExplorerState,
+  EXPLORER_CONTENT_VERSION,
+  EXPLORER_GAME_VERSION,
+  EXPLORER_SAVE_FORMAT_VERSION,
   OBSERVATORY_BEACON_POS,
   SANCTUM_SHRINE_POS,
   stepExplorer,
-  validateExplorerState,
   WORLD_ITEMS,
   type ExplorerDomainEvent,
   type ExplorerState,
@@ -21,10 +23,11 @@ import {
   type QualityTier,
 } from './core/explorerState';
 
-const SAVE_KEY = 'p1.3d.explorer.save.v1';
-
 interface ExplorerReport {
   readonly ready: boolean;
+  readonly gameVersion: string;
+  readonly contentVersion: string;
+  readonly saveFormatVersion: number;
   readonly state: ExplorerState;
   readonly quality: QualityTier;
   readonly cameraOccluded: boolean;
@@ -94,16 +97,13 @@ async function boot(): Promise<void> {
   };
   applyQuality('high');
 
-  const saveStore = createVersionedSaveStore<ExplorerState>({
-    key: SAVE_KEY,
-    formatVersion: 1,
-    gameVersion: '0.1.0',
-    contentVersion: 'explorer-c1',
-    validate: validateExplorerState,
-  });
+  const saveStore = createExplorerSaveStore();
 
   const loadedSave = saveStore.load();
   let state: ExplorerState = loadedSave.state ?? createInitialExplorerState(303);
+  if (loadedSave.status === 'migrated') {
+    saveStore.save(state);
+  }
 
   const clock = createFixedStepClock({ stepMs: 20, maxCatchUpSteps: 5 });
   const playback = createEventPlaybackQueue<ExplorerDomainEvent>();
@@ -271,6 +271,9 @@ async function boot(): Promise<void> {
 
   const getReport = (): ExplorerReport => ({
     ready: true,
+    gameVersion: EXPLORER_GAME_VERSION,
+    contentVersion: EXPLORER_CONTENT_VERSION,
+    saveFormatVersion: EXPLORER_SAVE_FORMAT_VERSION,
     state,
     quality,
     cameraOccluded,
@@ -357,7 +360,9 @@ async function boot(): Promise<void> {
       renderMetrics();
     },
   };
-  Object.assign(window, { __EXPLORER_3D__: api });
+  if (import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEST_API === '1') {
+    Object.assign(window, { __EXPLORER_3D__: api });
+  }
 
   let lastTs = performance.now();
   const loop = (now: number): void => {

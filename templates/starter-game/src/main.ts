@@ -13,7 +13,7 @@ import { createI18nPlugin, I18N_SERVICE } from '@game-kit/plugin-i18n';
 import { createSteamRendererPlugin, STEAM_SERVICE } from '@game-kit/plugin-steam/renderer';
 import { createUiCorePlugin, UI_CORE_SERVICE } from '@game-kit/plugin-ui-core';
 import { applyAction, type GameAction } from './core/actions';
-import { createInitialState, parseStarterGameState, type StarterGameState } from './core/state';
+import { createInitialState, createStarterSaveStore, type StarterGameState } from './core/state';
 import { GAME_APP_ID, SAVE_STORAGE_KEY, SETTINGS_STORAGE_KEY } from './gameConfig';
 
 interface StarterSettings extends DisplayPrefs {
@@ -82,21 +82,16 @@ async function boot(): Promise<void> {
   const ui = host.require(UI_CORE_SERVICE);
   const steam = host.require(STEAM_SERVICE);
 
-  const loadSavedState = (): StarterGameState => {
-    const raw = host.storage?.getItem(SAVE_STORAGE_KEY);
-    if (!raw) return createInitialState(42);
-    return parseStarterGameState(raw) ?? createInitialState(42);
-  };
-
+  const saveStore = createStarterSaveStore({
+    key: SAVE_STORAGE_KEY,
+    getStorage: () => host.storage,
+  });
+  const initialSave = saveStore.load();
+  const saveStatus = initialSave.status;
+  let gameState: StarterGameState = initialSave.state ?? createInitialState(42);
   const persistGameState = (state: StarterGameState): void => {
-    try {
-      host.storage?.setItem(SAVE_STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Keep playing in memory if storage is unavailable.
-    }
+    saveStore.save(state);
   };
-
-  let gameState: StarterGameState = loadSavedState();
   let actionEventCount = 0;
   let displayChangeCount = 0;
   const bootNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -126,6 +121,7 @@ async function boot(): Promise<void> {
         locale: i18n.getLocale(),
         plugins: host.listPlugins(),
         bootNonce,
+        saveStatus,
         actionEventCount,
         displayChangeCount,
         gameState,
