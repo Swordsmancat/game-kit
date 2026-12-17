@@ -35,6 +35,10 @@ export function createPixelStagePlugin<TLayer extends string = DefaultStageLayer
         ...options,
         host: mountHost,
       });
+      if (ctx.isDisposed) {
+        stage.destroy();
+        return;
+      }
 
       const service: PixelStageService<TLayer> = {
         stage,

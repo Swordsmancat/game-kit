@@ -17,7 +17,9 @@ export {
   META_PROFILE_PLUGIN_ID,
   META_PROFILE_SERVICE,
   createMetaProfilePlugin,
+  type AchievementSettlementResult,
   type MetaProfilePluginOptions,
   type MetaProfileService,
   type MetaProfileState,
+  type SteamSyncResult,
 } from './plugin';

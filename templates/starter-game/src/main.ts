@@ -13,8 +13,8 @@ import { createI18nPlugin, I18N_SERVICE } from '@game-kit/plugin-i18n';
 import { createSteamRendererPlugin, STEAM_SERVICE } from '@game-kit/plugin-steam/renderer';
 import { createUiCorePlugin, UI_CORE_SERVICE } from '@game-kit/plugin-ui-core';
 import { applyAction, type GameAction } from './core/actions';
-import { createInitialState, type StarterGameState } from './core/state';
-import { GAME_APP_ID, SETTINGS_STORAGE_KEY } from './gameConfig';
+import { createInitialState, parseStarterGameState, type StarterGameState } from './core/state';
+import { GAME_APP_ID, SAVE_STORAGE_KEY, SETTINGS_STORAGE_KEY } from './gameConfig';
 
 interface StarterSettings extends DisplayPrefs {
   readonly language: 'zh-CN' | 'en-US';
@@ -82,17 +82,40 @@ async function boot(): Promise<void> {
   const ui = host.require(UI_CORE_SERVICE);
   const steam = host.require(STEAM_SERVICE);
 
-  let gameState: StarterGameState = createInitialState(42);
+  const loadSavedState = (): StarterGameState => {
+    const raw = host.storage?.getItem(SAVE_STORAGE_KEY);
+    if (!raw) return createInitialState(42);
+    return parseStarterGameState(raw) ?? createInitialState(42);
+  };
+
+  const persistGameState = (state: StarterGameState): void => {
+    try {
+      host.storage?.setItem(SAVE_STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Keep playing in memory if storage is unavailable.
+    }
+  };
+
+  let gameState: StarterGameState = loadSavedState();
+  let actionEventCount = 0;
+  let displayChangeCount = 0;
+  const bootNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
   const dispatch = (action: GameAction): void => {
     const outcome = applyAction(gameState, action);
     gameState = outcome.state;
+    actionEventCount += outcome.events.length;
+    persistGameState(gameState);
     render();
   };
 
-  host.hostBridge?.display?.onChanged((nextDisplay) => {
+  const unsubDisplay = host.hostBridge?.display?.onChanged((nextDisplay) => {
+    displayChangeCount += 1;
     settings = { ...settings, ...nextDisplay };
     render();
+  });
+  window.addEventListener('beforeunload', () => {
+    unsubDisplay?.();
   });
 
   const render = (): void => {
@@ -102,6 +125,9 @@ async function boot(): Promise<void> {
         channel: host.hostBridge?.channel ?? 'web',
         locale: i18n.getLocale(),
         plugins: host.listPlugins(),
+        bootNonce,
+        actionEventCount,
+        displayChangeCount,
         gameState,
         settings,
         steam: steamStatus,

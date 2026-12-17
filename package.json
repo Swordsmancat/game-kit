@@ -9,12 +9,16 @@
   },
   "workspaces": [
     "packages/*",
-    "templates/*"
+    "templates/*",
+    "games/*"
   ],
   "scripts": {
     "sync:paths": "node scripts/sync-workspace-paths.mjs",
     "new:plugin": "node scripts/new-plugin.mjs",
-    "typecheck": "tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/desktop-host/tsconfig.json && tsc --noEmit -p packages/plugin-steam/tsconfig.json && tsc --noEmit -p packages/plugin-pixel-stage/tsconfig.json && tsc --noEmit -p packages/plugin-audio/tsconfig.json && tsc --noEmit -p packages/plugin-i18n/tsconfig.json && tsc --noEmit -p packages/plugin-ui-core/tsconfig.json && tsc --noEmit -p packages/plugin-steam-ghost/tsconfig.json && tsc --noEmit -p packages/plugin-meta-profile/tsconfig.json && tsc --noEmit -p packages/plugin-tutorial/tsconfig.json && tsc --noEmit -p packages/plugin-dev-workbench/tsconfig.json && tsc --noEmit -p packages/cli-guards/tsconfig.json && tsc --noEmit -p templates/starter-game/tsconfig.core.json && tsc --noEmit -p templates/starter-game/tsconfig.json && tsc --noEmit -p templates/starter-game/tsconfig.electron.json && tsc --noEmit -p tsconfig.tests.json",
+    "new:game": "node scripts/new-game.mjs",
+    "typecheck": "node scripts/typecheck-workspace.mjs",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check": "npm run typecheck && npm run check:boundaries",
     "test": "vitest run",
     "test:e2e": "npm --workspace @game-kit/starter-game run test:e2e",
     "build:starter": "npm --workspace @game-kit/starter-game run build && npm --workspace @game-kit/starter-game run desktop:build",

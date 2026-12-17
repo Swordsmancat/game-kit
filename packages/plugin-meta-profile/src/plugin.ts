@@ -15,6 +15,21 @@ export interface MetaProfileState<TAchievementId extends string = string, THintI
   readonly seenHints: readonly THintId[];
 }
 
+export interface AchievementSettlementResult<TContext, TAchievementId extends string = string, TReward = unknown>
+  extends AchievementEvaluation<TContext, TAchievementId, TReward> {
+  /** True when local persistence succeeded (or no write was needed); false when local storage rejected the write. */
+  readonly saved: boolean;
+  /** Steam achievement IDs successfully synced during this settlement call. */
+  readonly syncedSteamIds: readonly string[];
+  /** Steam achievement IDs still pending retry (e.g. platform offline). */
+  readonly pendingSteamIds: readonly string[];
+}
+
+export interface SteamSyncResult {
+  readonly synced: readonly string[];
+  readonly pending: readonly string[];
+}
+
 export interface MetaProfileService<
   TProfile extends MetaProfileState<TAchievementId, THintId>,
   TContext = unknown,
@@ -24,20 +39,27 @@ export interface MetaProfileService<
 > {
   readonly loadStatus: ProfileLoadResult<TProfile>['status'];
   getProfile(): TProfile;
-  /** Applies a pure transform to the profile and persists it (returns whether save succeeded). */
+  /** Applies a pure transform to the profile and commits it in memory only if persistence succeeds. */
   update(transform: (current: TProfile) => TProfile): boolean;
   save(): boolean;
   reset(): TProfile;
   hasSeenHint(hintId: THintId): boolean;
   markHintSeen(hintId: THintId): boolean;
   /**
-   * Evaluates declarative achievements, applies unlocked ids via `applyUnlock`, persists the profile,
-   * and forwards any `steamId`s to `onSyncSteamAchievement`.
+   * Evaluates declarative achievements, persists locally before mutating memory or syncing Steam,
+   * and queues failed Steam syncs for non-blocking retry.
    */
   settleAchievements(
     context: TContext,
     applyUnlock?: (current: TProfile, evaluation: AchievementEvaluation<TContext, TAchievementId, TReward>) => TProfile,
-  ): Promise<AchievementEvaluation<TContext, TAchievementId, TReward>>;
+  ): Promise<AchievementSettlementResult<TContext, TAchievementId, TReward>>;
+  /** Returns Steam achievement IDs queued for retry after an offline or failed platform sync. */
+  getPendingSteamSync(): readonly string[];
+  /**
+   * Retries pending Steam achievement syncs. Pass `{ includeUnlocked: true }` after restart/reconnect
+   * to idempotently reconcile all locally unlocked achievements with Steam.
+   */
+  syncPendingSteamAchievements(opts?: { readonly includeUnlocked?: boolean }): Promise<SteamSyncResult>;
 }
 
 export const META_PROFILE_SERVICE = createServiceToken<
@@ -79,6 +101,33 @@ export function createMetaProfilePlugin<
       if (initial.status === 'corrupt') options.onCorruptLoad?.('corrupt');
       let profile = initial.profile;
       const defs = options.achievements ?? [];
+      const pendingSteamSync = new Set<string>();
+
+      const flushPendingSteamSync = async (includeUnlocked = false): Promise<SteamSyncResult> => {
+        if (includeUnlocked) {
+          const unlocked = new Set<string>(profile.achievements);
+          for (const def of defs) {
+            if (def.steamId && unlocked.has(def.id)) {
+              pendingSteamSync.add(def.steamId);
+            }
+          }
+        }
+        const synced: string[] = [];
+        if (options.onSyncSteamAchievement && pendingSteamSync.size > 0) {
+          for (const steamId of [...pendingSteamSync]) {
+            try {
+              const ok = await options.onSyncSteamAchievement(steamId);
+              if (ok) {
+                pendingSteamSync.delete(steamId);
+                synced.push(steamId);
+              }
+            } catch {
+              // Keep queued for retry; platform failures never block local settlement.
+            }
+          }
+        }
+        return { synced, pending: [...pendingSteamSync] };
+      };
 
       const service: MetaProfileService<TProfile, TContext, TAchievementId, THintId, TReward> = {
         loadStatus: initial.status,
@@ -90,8 +139,9 @@ export function createMetaProfilePlugin<
         update(transform) {
           const next = transform(profile);
           if (next === profile) return true;
+          if (!store.save(next)) return false;
           profile = next;
-          return store.save(profile);
+          return true;
         },
 
         save() {
@@ -100,6 +150,7 @@ export function createMetaProfilePlugin<
 
         reset() {
           profile = store.reset();
+          pendingSteamSync.clear();
           return profile;
         },
 
@@ -110,28 +161,46 @@ export function createMetaProfilePlugin<
         markHintSeen(hintId) {
           const nextHints = markHintSeen(profile.seenHints, hintId);
           if (nextHints === profile.seenHints) return true;
-          profile = { ...profile, seenHints: nextHints };
-          return store.save(profile);
+          const next = { ...profile, seenHints: nextHints };
+          if (!store.save(next)) return false;
+          profile = next;
+          return true;
         },
 
         async settleAchievements(context, applyUnlock) {
           const evaluation = evaluateAchievements(defs, profile.achievements, context);
           if (evaluation.newlyUnlocked.length > 0) {
-            profile = applyUnlock
+            const next = applyUnlock
               ? applyUnlock(profile, evaluation)
               : { ...profile, achievements: evaluation.unlockedIds };
-            store.save(profile);
-            if (options.onSyncSteamAchievement) {
-              for (const steamId of evaluation.newSteamIds) {
-                try {
-                  await options.onSyncSteamAchievement(steamId);
-                } catch {
-                  // Platform achievement sync is best-effort and must never fail run settlement.
-                }
-              }
+            if (!store.save(next)) {
+              return {
+                ...evaluation,
+                saved: false,
+                syncedSteamIds: [],
+                pendingSteamIds: [...pendingSteamSync],
+              };
+            }
+            profile = next;
+            for (const steamId of evaluation.newSteamIds) {
+              pendingSteamSync.add(steamId);
             }
           }
-          return evaluation;
+          const syncResult = await flushPendingSteamSync(false);
+          return {
+            ...evaluation,
+            saved: true,
+            syncedSteamIds: syncResult.synced,
+            pendingSteamIds: syncResult.pending,
+          };
+        },
+
+        getPendingSteamSync() {
+          return [...pendingSteamSync];
+        },
+
+        syncPendingSteamAchievements(opts) {
+          return flushPendingSteamSync(opts?.includeUnlocked === true);
         },
       };
 

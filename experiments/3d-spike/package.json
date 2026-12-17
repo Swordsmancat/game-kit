@@ -1,0 +1,19 @@
+{
+  "name": "@game-kit/experiment-3d-spike",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated P0 3D technical verification spike (Three.js + rigged GLB + two-zone streaming). Not imported by 2D templates.",
+  "scripts": {
+    "generate:glb": "node scripts/generate-rigged-glb.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "vite build",
+    "verify": "node scripts/verify-3d.mjs"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0"
+  }
+}

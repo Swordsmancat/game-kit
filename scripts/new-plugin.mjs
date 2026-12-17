@@ -91,4 +91,4 @@ writeFileSync(
 );
 
 execFileSync(process.execPath, [join(repoRoot, 'scripts', 'sync-workspace-paths.mjs')], { stdio: 'inherit' });
-console.log(`[new:plugin] Created packages/${folderName}. Add its tsconfig to root package.json typecheck and run npm install.`);
+console.log(`[new:plugin] Created packages/${folderName}. It is automatically included in npm run check (typecheck + boundaries). Run npm install to link workspace.`);

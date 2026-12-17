@@ -1,8 +1,16 @@
 # game-kit
 
-面向独立游戏的模块化框架：**极简核心底座 + Electron 桌面宿主壳 + 按需挂载插件 + 工程与资产工具链**。
+game-kit 面向创作者与 AI 协作开发，目标覆盖**小体量游戏到中等体量 2D、3D 独立游戏**。当前提供 TypeScript 核心、Electron 桌面宿主、PixiJS 2D 舞台、按需插件和离线资产工具。3D 后端与中等体量验收属于规划范围。
 
-所有跨题材基础设施与具体玩法完全解耦；下一款游戏需要什么能力，就在底座上按需 `.use(plugin)` 挂载对应插件包。
+## 文档导航
+
+| 想了解的问题 | 入口 |
+| --- | --- |
+| 框架要支持什么规模，2D 与 3D 共用哪些能力？ | [框架方向与适用边界](docs/FRAMEWORK.md) |
+| 目前可以拿来做什么，还有哪些风险？ | [框架评估与风险基线](docs/ASSESSMENT.md) |
+| 先做什么，怎样验收每个阶段？ | [实施路线与验收](docs/ROADMAP.md) |
+| 当前如何装配插件、处理资源？ | [架构指南](docs/ARCHITECTURE.md) · [离线资产工具](tools/asset-pipelines/README.md) |
+| 如何区分小体量游戏与小游戏平台、局内存档与跨局档案？ | [项目术语](GLOSSARY.md) |
 
 ## 模块总览
 
@@ -22,7 +30,7 @@
 | **质量守卫包** | `@game-kit/cli-guards` | TypeScript 7 AST 玩家文案/禁用词静态检查器（跳过注释 + 白名单腐烂检测）与 Playwright E2E 视觉解码/设置种子夹具 |
 | **离线资产管线** | `tools/asset-pipelines/` | 参数化 Python 脚本：CC0 音频拉取归一化 + `LICENSES.txt`、索引调色盘像素图集构建、多尺寸 `.ico` 图标打包 |
 | **AI 研发规范 & 策划技能** | `AGENTS.md` + `.agents/skills/game-design/` | AI 架构红线、自动化脚手架（`sync:paths` / `new:plugin`）与内置商业级 `game-design` 全套策划/美术/音频技能 |
-| **模板工程** | `templates/starter-game` | 示范 `src/core/` 纯逻辑 vs `src/ui/` 插件装配、双渠道 Electron 壳与 Playwright 视觉截图烟测 |
+| **模板工程** | `templates/starter-game` | 示范 `src/core/` 纯逻辑与 `src/main.ts` 插件装配、双渠道 Electron 壳与 Playwright 视觉截图烟测 |
 
 ## 快速验证
 
@@ -35,5 +43,3 @@ npm run build:starter
 npm run build:starter:standalone
 npm run test:e2e
 ```
-
-详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与 [tools/asset-pipelines/README.md](tools/asset-pipelines/README.md)。

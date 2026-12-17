@@ -121,4 +121,84 @@ describe('@game-kit/core plugin host', () => {
     expect(host.storage).toBe(bridgeStorage);
     expect(host.storage?.getItem('k')).toBe('v');
   });
+
+  it('R3: converges dispose-during-start so subsequent plugins never run, services stay hidden, and resources dispose once', async () => {
+    const TOKEN_A = createServiceToken<string>('token-a');
+    const TOKEN_B = createServiceToken<string>('token-b');
+    let releaseSetupA!: () => void;
+    const setupAGate = new Promise<void>((resolve) => {
+      releaseSetupA = resolve;
+    });
+    const disposeA = vi.fn();
+    const setupB = vi.fn();
+    let observedDisposedInA = false;
+
+    const host = createGameHost({ appId: 'r3-mid-start', hostBridge: null, storage: null })
+      .use({
+        id: 'async-a',
+        async setup(ctx) {
+          await setupAGate;
+          observedDisposedInA = ctx.isDisposed;
+          ctx.provide(TOKEN_A, 'late-service-a');
+          ctx.onDispose(disposeA);
+        },
+      })
+      .use({
+        id: 'plugin-b',
+        setup(ctx) {
+          setupB();
+          ctx.provide(TOKEN_B, 'b');
+        },
+      });
+
+    const startPromise = host.start();
+    // Initiate two concurrent disposes while plugin A is still awaiting.
+    const dispose1 = host.dispose();
+    const dispose2 = host.dispose();
+    expect(host.disposed).toBe(true);
+    expect(host.started).toBe(false);
+
+    releaseSetupA();
+    await Promise.all([startPromise, dispose1, dispose2]);
+
+    expect(observedDisposedInA).toBe(true);
+    expect(setupB).not.toHaveBeenCalled();
+    expect(host.started).toBe(false);
+    expect(host.disposed).toBe(true);
+    expect(host.get(TOKEN_A)).toBeUndefined();
+    expect(host.get(TOKEN_B)).toBeUndefined();
+    expect(disposeA).toHaveBeenCalledTimes(1);
+  });
+
+  it('R3: cleans up late detached async resources arriving after dispose() already completed', async () => {
+    const LATE_TOKEN = createServiceToken<string>('late-token');
+    let resolveLate!: () => void;
+    const lateGate = new Promise<void>((resolve) => {
+      resolveLate = resolve;
+    });
+    const releaseLateResource = vi.fn();
+    let lateTask!: Promise<void>;
+
+    const host = createGameHost({ appId: 'r3-late-resource', hostBridge: null, storage: null }).use({
+      id: 'detached-loader',
+      setup(ctx) {
+        lateTask = lateGate.then(() => {
+          ctx.provide(LATE_TOKEN, 'should-not-publish');
+          ctx.onDispose(releaseLateResource);
+        });
+      },
+    });
+
+    await host.start();
+    await host.dispose();
+    expect(host.disposed).toBe(true);
+
+    // Now the detached async resource arrives after dispose() finished.
+    resolveLate();
+    await lateTask;
+    await Promise.resolve();
+
+    expect(host.get(LATE_TOKEN)).toBeUndefined();
+    expect(releaseLateResource).toHaveBeenCalledTimes(1);
+  });
 });

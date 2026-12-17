@@ -114,18 +114,19 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       persistDisplayPrefs(dataStore, settingsKey, patch);
       return;
     }
+    persistDisplayPrefs(dataStore, settingsKey, patch);
     if (needRecreate) {
+      if (recreatingWindow) return;
       recreatingWindow = true;
       mainWindow = createWindow(next, mainWindow);
     } else {
       applyWindowDisplayState(mainWindow, next);
+      notifyDisplayChanged();
     }
-    persistDisplayPrefs(dataStore, settingsKey, patch);
-    notifyDisplayChanged();
   };
 
   const createWindow = (prefs: DisplayPrefs, replacing: BrowserWindow | null = null): BrowserWindow => {
-    const frameless = prefs.windowMode !== 'windowed';
+    const frameless = prefs.windowMode === 'borderless';
     const win = new BrowserWindow({
       width: prefs.resolution.width,
       height: prefs.resolution.height,
@@ -145,16 +146,37 @@ export function startDesktopHost(config: DesktopHostConfig): void {
     });
     windowIsFrameless = frameless;
 
-    win.once('ready-to-show', () => {
+    win.on('closed', () => {
+      if (mainWindow === win) mainWindow = null;
+    });
+
+    let readyToShow = false;
+    let didFinishLoad = !replacing;
+    const finishPresentation = (): void => {
+      if (!readyToShow || !didFinishLoad || win.isDestroyed()) return;
       if (!process.env[smokeEnv]) {
         win.show();
       }
-      applyWindowDisplayState(win, prefs);
+      applyWindowDisplayState(win, displayPrefs);
       if (replacing && !replacing.isDestroyed()) {
         replacing.destroy();
       }
-      recreatingWindow = false;
+      if (recreatingWindow) {
+        recreatingWindow = false;
+        notifyDisplayChanged();
+      }
+    };
+
+    win.once('ready-to-show', () => {
+      readyToShow = true;
+      finishPresentation();
     });
+    if (replacing) {
+      win.webContents.once('did-finish-load', () => {
+        didFinishLoad = true;
+        finishPresentation();
+      });
+    }
 
     win.webContents.on('before-input-event', (event, input) => {
       if (input.type !== 'keyDown') return;
@@ -265,10 +287,6 @@ export function startDesktopHost(config: DesktopHostConfig): void {
     preFullscreenMode = displayPrefs.windowMode === 'fullscreen' ? 'windowed' : displayPrefs.windowMode;
 
     mainWindow = createWindow(displayPrefs);
-    const createdWindow = mainWindow;
-    createdWindow.on('closed', () => {
-      if (mainWindow === createdWindow) mainWindow = null;
-    });
   });
 
   app.on('will-quit', () => {

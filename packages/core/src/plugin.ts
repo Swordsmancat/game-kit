@@ -20,6 +20,8 @@ export interface GamePluginContext {
   readonly appId: string;
   readonly hostBridge: GameHostBridge | null;
   readonly storage: HostStorageBridge | null;
+  /** True once `host.dispose()` has been initiated; async plugins can bail early after awaits. */
+  readonly isDisposed: boolean;
   /** Publishes a typed service so the game or downstream plugins can consume it. */
   provide<T>(token: ServiceToken<T>, service: T): void;
   get<T>(token: ServiceToken<T>): T | undefined;
@@ -79,13 +81,16 @@ export function createGameHost(options: GameHostOptions): GameHost {
   let started = false;
   let starting: Promise<void> | null = null;
   let disposed = false;
+  let disposing: Promise<void> | null = null;
+  let disposeDrained = false;
 
   const get = <T>(token: ServiceToken<T>): T | undefined => {
+    if (disposed) return undefined;
     return services.get(token.id) as T | undefined;
   };
 
   const requireService = <T>(token: ServiceToken<T>): T => {
-    if (!services.has(token.id)) {
+    if (disposed || !services.has(token.id)) {
       throw new Error(`Missing required service "${token.description}". Register the plugin providing it before use.`);
     }
     return services.get(token.id) as T;
@@ -110,7 +115,12 @@ export function createGameHost(options: GameHostOptions): GameHost {
     appId: options.appId,
     hostBridge,
     storage,
+    get isDisposed() {
+      return disposed;
+    },
     provide(token, service) {
+      // Ignore late service publication after disposal has been initiated.
+      if (disposed) return;
       if (services.has(token.id)) {
         throw new Error(`Service "${token.description}" is already provided on host "${options.appId}".`);
       }
@@ -119,6 +129,13 @@ export function createGameHost(options: GameHostOptions): GameHost {
     get,
     require: requireService,
     onDispose(fn) {
+      // If disposal has already finished, clean up late async resources immediately.
+      if (disposeDrained) {
+        void Promise.resolve()
+          .then(() => fn())
+          .catch(() => {});
+        return;
+      }
       disposers.push(fn);
     },
   };
@@ -168,6 +185,7 @@ export function createGameHost(options: GameHostOptions): GameHost {
       starting = (async () => {
         try {
           for (const plugin of plugins) {
+            if (disposed) break;
             for (const dep of plugin.requires ?? []) {
               if (!services.has(dep.id)) {
                 throw new Error(
@@ -176,10 +194,19 @@ export function createGameHost(options: GameHostOptions): GameHost {
               }
             }
             await plugin.setup(ctx);
+            if (disposed) break;
           }
-          started = true;
+          if (!disposed) {
+            started = true;
+          } else {
+            services.clear();
+          }
         } catch (error) {
-          await runDisposers().catch(() => {});
+          if (!disposed) {
+            await runDisposers().catch(() => {});
+          } else {
+            services.clear();
+          }
           throw error;
         } finally {
           starting = null;
@@ -193,10 +220,23 @@ export function createGameHost(options: GameHostOptions): GameHost {
     require: requireService,
 
     async dispose() {
-      if (disposed) return;
+      if (disposing) return disposing;
+      if (disposed && disposeDrained) return;
       disposed = true;
       started = false;
-      await runDisposers();
+      services.clear();
+      disposing = (async () => {
+        try {
+          if (starting) {
+            await starting.catch(() => {});
+          }
+          await runDisposers();
+        } finally {
+          disposeDrained = true;
+          disposing = null;
+        }
+      })();
+      return disposing;
     },
   };
 

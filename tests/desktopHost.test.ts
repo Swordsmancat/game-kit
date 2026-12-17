@@ -7,6 +7,7 @@ import {
   createHostPreloadBridge,
   createUserDataStore,
   mountDesktopPlugins,
+  needsWindowRecreate,
   registerCoreDesktopIpc,
   resolveBuildChannel,
   type DesktopIpcMainLike,
@@ -77,6 +78,17 @@ describe('@game-kit/desktop-host IPC, preload bridge & plugins', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it('preserves renderer process across fullscreen toggles and only recreates when frame style changes', () => {
+    // Framed (windowed) <-> fullscreen never recreates the window.
+    expect(needsWindowRecreate('fullscreen', false)).toBe(false);
+    expect(needsWindowRecreate('windowed', false)).toBe(false);
+    // Frameless (borderless) <-> fullscreen never recreates the window.
+    expect(needsWindowRecreate('fullscreen', true)).toBe(false);
+    expect(needsWindowRecreate('borderless', true)).toBe(false);
+    // Only framed <-> borderless requires changing OS frame style.
+    expect(needsWindowRecreate('borderless', false)).toBe(true);
+    expect(needsWindowRecreate('windowed', true)).toBe(true);
+  });
   it('resolves build channels with CLI > injected > env > default priority', () => {
     expect(resolveBuildChannel({ argv: ['--standalone'], injectedChannel: 'steam' })).toBe('standalone');
     expect(resolveBuildChannel({ argv: ['--channel', 'preview'], injectedChannel: 'steam' })).toBe('preview');

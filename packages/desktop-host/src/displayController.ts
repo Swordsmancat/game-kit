@@ -74,8 +74,16 @@ export function applyWindowDisplayState(win: BrowserWindow, prefs: DisplayPrefs)
     return;
   }
   if (prefs.windowMode === 'borderless') {
-    if (win.isFullScreen()) win.setFullScreen(false);
-    if (!win.isMaximized()) win.maximize();
+    const maximizeBorderless = (): void => {
+      if (win.isDestroyed()) return;
+      if (!win.isMaximized()) win.maximize();
+    };
+    if (win.isFullScreen()) {
+      win.setFullScreen(false);
+      afterLeaveFullScreen(win, 700, maximizeBorderless);
+    } else {
+      maximizeBorderless();
+    }
     return;
   }
   const sizeWindowed = (): void => {
@@ -92,8 +100,14 @@ export function applyWindowDisplayState(win: BrowserWindow, prefs: DisplayPrefs)
   }
 }
 
+/**
+ * Returns true only when the OS window frame style (`frame: true` vs `frame: false`) must change.
+ * Fullscreen works natively on both framed and frameless BrowserWindows without recreating the
+ * renderer process, preserving in-memory gameplay state across F11 / Alt+Enter / settings toggles.
+ */
 export function needsWindowRecreate(nextMode: WindowMode, currentFrameless: boolean): boolean {
-  return (nextMode !== 'windowed') !== currentFrameless;
+  if (nextMode === 'fullscreen') return false;
+  return (nextMode === 'borderless') !== currentFrameless;
 }
 
 export function normalizeDisplayPatch(

@@ -25,7 +25,9 @@ Always develop this game by **composing small, cleanly separated modules** rathe
 
 ## Design Before Implementation
 
-When inventing gameplay, tuning curves, designing UI, or establishing art/audio direction for this game, read `../../.agents/skills/game-design/SKILL.md` (or copy `.agents/skills/game-design/` into this repo if detached) and lock the design before coding.
+- When inventing gameplay, tuning curves, designing UI, or establishing art/audio direction for this game, read `../../.agents/skills/game-design/SKILL.md` (or copy `.agents/skills/game-design/` into this repo if detached) and lock a ≤40-line design brief (`../../docs/FEATURE_BRIEF_TEMPLATE.md`) in a **no-code Design session** before coding.
+- **Fresh Build session & no invisible mechanics**: Implement from the approved brief in a clean session; delete superseded mechanics/UI listed in the brief rather than stacking layers, and always ship visible stage/UI feedback together with core rules (never treat text-log-only mechanics as done).
+- **10s motion capture & session hygiene**: Verify gameplay/VFX/UI feel changes with a short live capture in `test-results/` and a 5-minute human playtest; after ≥2 compactions or a major pivot, write a 10-line handoff and start a fresh session.
 
 ## Visual Ground Truth & Art Hygiene
 

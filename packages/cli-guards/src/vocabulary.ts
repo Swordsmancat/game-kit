@@ -1,14 +1,6 @@
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import {
-  isNoSubstitutionTemplateLiteral,
-  isStringLiteral,
-  isTemplateHead,
-  isTemplateMiddle,
-  isTemplateTail,
-  type Node,
-} from 'typescript/unstable/ast';
-import { API } from 'typescript/unstable/sync';
+import { createScanner, LanguageVariant, SyntaxKind } from 'typescript/unstable/ast';
 
 export const CJK_PATTERN = /[\u3400-\u9fff\uf900-\ufaff]/;
 
@@ -95,33 +87,45 @@ export function scanSourceStrings(options: ScanSourceStringsOptions): {
 
   if (files.length === 0) return { files, texts };
 
-  const api = new API({ cwd: rootNorm });
-  try {
-    const snapshot = api.updateSnapshot({ openFiles: files });
-    for (const file of files) {
-      const sourceFile = snapshot.getDefaultProjectForFile(file)?.program.getSourceFile(file);
-      if (!sourceFile) throw new Error(`No TypeScript syntax tree available for ${file}`);
-      const rel = relative(rootNorm, file).replace(/\\/g, '/');
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    const rel = relative(rootNorm, file).replace(/\\/g, '/');
+    const variant = file.endsWith('.tsx') ? LanguageVariant.JSX : LanguageVariant.Standard;
+    const scanner = createScanner(true, variant, source);
+    const templateBraceDepth: number[] = [];
 
-      const visit = (node: Node): void => {
-        if (
-          isStringLiteral(node) ||
-          isNoSubstitutionTemplateLiteral(node) ||
-          isTemplateHead(node) ||
-          isTemplateMiddle(node) ||
-          isTemplateTail(node)
-        ) {
-          if (!filter || filter.test(node.text)) {
-            const line = sourceFile.text.slice(0, node.end).split('\n').length;
-            texts.push({ file: rel, line, text: node.text });
+    const recordText = (text: string, endPos: number): void => {
+      if (!filter || filter.test(text)) {
+        const line = source.slice(0, endPos).split('\n').length;
+        texts.push({ file: rel, line, text });
+      }
+    };
+
+    let token = scanner.scan();
+    while (token !== SyntaxKind.EndOfFile) {
+      if (token === SyntaxKind.StringLiteral || token === SyntaxKind.NoSubstitutionTemplateLiteral) {
+        recordText(scanner.getTokenValue(), scanner.getTokenEnd());
+      } else if (token === SyntaxKind.TemplateHead) {
+        recordText(scanner.getTokenValue(), scanner.getTokenEnd());
+        templateBraceDepth.push(0);
+      } else if (token === SyntaxKind.OpenBraceToken && templateBraceDepth.length > 0) {
+        templateBraceDepth[templateBraceDepth.length - 1] = templateBraceDepth[templateBraceDepth.length - 1]! + 1;
+      } else if (token === SyntaxKind.CloseBraceToken && templateBraceDepth.length > 0) {
+        const depth = templateBraceDepth[templateBraceDepth.length - 1]!;
+        if (depth === 0) {
+          token = scanner.reScanTemplateToken(false);
+          if (token === SyntaxKind.TemplateMiddle || token === SyntaxKind.TemplateTail) {
+            recordText(scanner.getTokenValue(), scanner.getTokenEnd());
           }
+          if (token === SyntaxKind.TemplateTail) {
+            templateBraceDepth.pop();
+          }
+        } else {
+          templateBraceDepth[templateBraceDepth.length - 1] = depth - 1;
         }
-        node.forEachChild(visit);
-      };
-      visit(sourceFile);
+      }
+      token = scanner.scan();
     }
-  } finally {
-    api.close();
   }
 
   return { files, texts };

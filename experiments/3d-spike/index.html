@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Game Kit P0 3D Verification Spike</title>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0c1018; color: #e6edf3; font-family: system-ui, sans-serif; }
+      #stage { width: 100%; height: 100%; display: block; }
+      #hud { position: fixed; top: 12px; left: 12px; background: rgba(12, 16, 24, 0.82); padding: 10px 14px; border-radius: 8px; border: 1px solid #2b3445; font-size: 12px; line-height: 1.5; max-width: 360px; }
+      #hud button { margin: 4px 4px 0 0; padding: 4px 8px; cursor: pointer; }
+      #metrics { margin: 6px 0 0; white-space: pre-wrap; font-family: monospace; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div id="hud">
+      <div><strong>P0 3D Spike (Three.js + Rigged GLB + 2 Zones)</strong></div>
+      <div>WASD: Move · Q/E: Camera Orbit</div>
+      <div>
+        <button id="btn-zone-a">Load Zone A</button>
+        <button id="btn-zone-b">Load Zone B</button>
+        <button id="btn-exit-a">Exit Zone A</button>
+        <button id="btn-exit-b">Exit Zone B</button>
+      </div>
+      <pre id="metrics" data-testid="spike-metrics">Booting...</pre>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

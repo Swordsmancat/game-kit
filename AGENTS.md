@@ -46,6 +46,15 @@ This repository bundles the complete commercial-grade **`game-design`** skill at
 - **Skip `game-design`** for pure engineering work: coding finalized specs, refactoring plugins, routine bug fixes, or running established asset export pipelines.
 - Respect the skill's reading budget: load only the 1–2 directly relevant reference manuals for the task at hand (at most 3 per phase for large design + art direction alignment).
 
+## 3-Stage Feature Workflow (Design → Build → Play & Polish)
+
+Keep creative direction, engineering execution, and playfeel polish in **short, cleanly separated sessions** rather than one compacted mega-thread:
+
+1. **Design session (no `src/` edits, high-reasoning multimodal model + `/game-design`)**: Align on a ≤40-line brief using `docs/FEATURE_BRIEF_TEMPLATE.md` — core visual toy (no abstract event buses), 1-run arc, mandatory in-game visual/audio manifestation, and an **explicit deletion list** of superseded mechanics/UI.
+2. **Fresh Build session (coding model)**: Implement strictly from the approved brief. Physically delete superseded mechanics/UI first, ship stage visuals/audio together with sim rules (**no combat/build mechanic is complete if only visible in text reports**), and capture a **10-second live motion clip** (`test-results/`) alongside automated tests.
+3. **Play & Polish session (after a 5-minute human playtest)**: Fix concrete feel, visual, and copy issues spotted in live play without expanding scope.
+- **Compaction & telemetry rule**: After ≥2 compactions or a direction rejection, write a 10-line handoff and start a fresh session. For build/progression sims, track playfeel telemetry (*first-synergy timing*, *burst concentration*, *build divergence*, *pick/skip skew*) alongside win rate.
+
 ## Visual Ground Truth & Art Hygiene (For All Games Built on `game-kit`)
 
 - **Live build beats doc mockups**: Never treat images under `docs/art/` or `docs/proposals/` as current in-game visuals—even if labeled "in-game", "实机", or "locked", or cited by another AI report. Before critiquing, comparing, or compositing over an "in-game" frame, verify against fresh E2E screenshots (`test-results/`, often gitignored) or capture from the running build (`npm run dev` / `npm run test:e2e`).
