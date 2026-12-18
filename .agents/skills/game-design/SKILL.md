@@ -3,11 +3,7 @@ name: game-design
 description: >-
   Create, diagnose, critique or refine commercial-grade games across genres, platforms,
   and business models (游戏策划、爆款玩法原理、系统、关卡、战斗、数值、3Cs手感、叙事、多人、新手引导、商业化与小游戏变现、美术统筹与免费资源采购、UI、动画、特效与音效).
-  Covers core fun, playtesting, loops, feel, narrative, co-op/PvP, FTUE, balance, economy,
-  monetization, holistic art direction, curated free asset sourcing (e.g. itch.io/Kenney)
-  and unification, UI, VFX and sound.
-  Not for coding finalized specs, routine bug fixes, batch asset export along an
-  established pipeline, or engineering tooling.
+  Covers core fun, playtesting, loops, feel, narrative, co-op/PvP, FTUE, balance, economy, monetization, holistic art direction, curated free asset sourcing (e.g. itch.io/Kenney) and unification, UI, VFX and sound. Use for design handoffs and reviewing playable builds for lost gameplay or visual quality. Not for coding finalized specs, routine bug fixes, batch asset export along an established pipeline, or engineering tooling.
 ---
 
 # Game Design · 一位主笔，商业级作品
@@ -26,6 +22,13 @@ description: >-
   2. **先拍板再动代码与止损**：方向未锁、重大玩法重构或刚被否定时，**先交无代码轻量方案拍板**（玩法给核心玩具＋1 局爽点推演与画面表现；美术给 1 张实机并排方向卡），严禁未确认先改代码；免费资源过**3 秒风格一票否决**，1–2 批未中即转「免费配件＋定制管线」，脚本合成 >3 次违和即止损。
   3. **海选不重复**：跨站搜素材派给子代理后主笔绝不重复搜索；筛选阶段每包限 1 张实机并排拼板。
   4. **实证媒介与反 AI Web 味**：造型有工具直接出图；引图或合成实机必核现跑构建或最新实测截图；UI 优先交单文件 HTML/SVG 并在目标分辨率实看（**严禁 1px 细框＋CSS 渐变悬停的网页后台味**）；多步数值与尾部概率用短脚本复算；外部免费资源必核真链与授权。游戏内禁保姆横幅、后台词（“权重”“单机”）、Tooltip 免责与全零堆砌及中点长串（`A · B · C`），定稿前过「50% 删字测验」。
+
+## 从设计到制作
+
+适用于设计交接、重大改版与验收。沿用用户已确认的决定，局部修补不套整套流程。交接时区分**设计意图、确定规则、解释性示例、正式内容、品质底线**。说明原理的功能词、示意图和候选清单不能自动成为正式命名、美术或首发范围。明确指定的成品要求照办。
+
+- **改版先分清删除、继承、升级。** 对照改前实机，查清旧规则与角色造型、动作、声音、反馈共用哪些能力。删掉旧操作仍须保住已认可的品质。主笔负责看整段体验。
+- **先验证最有辨识度的一次变化，再批量制作。** 在正常游玩里做到成品品质。构筑要看新东西如何改变已有打法、何时值得改回去。美术要在实际视角和运动中认得出变化。若只剩名称、数字、通用特效，或旧版关键细节消失，先修这一段。测试通过和录到画面各自只证明已检查的事。
 
 ## 专业路由（只读会改变判断的那 1–2 份）
 
