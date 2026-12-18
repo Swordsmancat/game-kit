@@ -96,7 +96,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       return { request: null, human, parseError: `Missing subcommand for "${cmd0}"` };
     }
     command = `${cmd0}.${cmd1}`;
-  } else if (cmd0 === 'state' || cmd0 === 'diff' || cmd0 === 'events' || cmd0 === 'logs') {
+  } else if (cmd0 === 'state' || cmd0 === 'actions' || cmd0 === 'diff' || cmd0 === 'events' || cmd0 === 'logs') {
     command = `query.${cmd0}`;
   }
 
@@ -135,6 +135,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       mode: flags.get('mode') as ConsoleMode | undefined,
       expectedRevision: flags.has('expected-revision') ? Number(flags.get('expected-revision')) : undefined,
       plan,
+      includeRepro: boolFlags.has('include-repro') || boolFlags.has('trace'),
       fields,
       full: boolFlags.has('full'),
       fromSnapshot: flags.get('from-snapshot'),
@@ -156,6 +157,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       param: flags.get('param'),
       values,
       budget: flags.has('budget') ? Number(flags.get('budget')) : undefined,
+      analyzer: flags.get('analyzer') as DispatchRequest['analyzer'],
+      field: flags.get('field'),
+      metric: flags.get('metric'),
       artifactDir: flags.get('artifact-dir') ?? 'test-results/game-kit',
     };
 

@@ -2,9 +2,6 @@
  * Unified command dispatcher shared by CLI, local IPC/NDJSON daemon, and MCP server.
  * Guarantees identical rules, validation, error codes, and JSON envelope across all transports.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { createMemoryStorage } from '@game-kit/core';
 import {
   CONSOLE_PROTOCOL_VERSION,
   createSessionManager,
@@ -15,37 +12,12 @@ import {
   type GameAdapter,
   type SessionManager,
 } from '@game-kit/plugin-dev-console/pure';
-import {
-  validateParameterOverrides,
-  type ParameterBoundary,
-  type ParameterValue,
-} from '@game-kit/plugin-tuning/pure';
-import {
-  runConstrainedSearch,
-  runPairedComparison,
-  runParameterSweep,
-  type BalanceParamValue,
-  type ExperimentCandidate,
-  type ExperimentConstraint,
-  type ReproRecord,
-  type SearchDimension,
-} from '@game-kit/sim-tools';
+import type { ParameterBoundary, ParameterValue } from '@game-kit/plugin-tuning/pure';
+import type { BalanceParamValue, ReproRecord } from '@game-kit/sim-tools';
+import { createUniqueRequestId, writeArtifactJson } from './artifactStore';
+import { runSimulationCommand, type ExperimentSpec } from './simulationCommands';
 
-export interface ExperimentSpec {
-  readonly protocolVersion?: number;
-  readonly game: string;
-  readonly scenario?: string;
-  readonly base?: 'default' | Readonly<Record<string, BalanceParamValue>>;
-  readonly candidates?: readonly ExperimentCandidate[];
-  readonly policies: readonly string[];
-  readonly seeds: Readonly<Record<string, readonly number[]>> | readonly number[];
-  readonly metrics: readonly string[];
-  readonly constraints?: readonly ExperimentConstraint[];
-  readonly maxStepsPerRun?: number;
-  readonly space?: readonly SearchDimension[];
-  readonly objectives?: readonly { readonly metric: string; readonly direction: 'max' | 'min' }[];
-  readonly budget?: number;
-}
+export type { ExperimentSpec } from './simulationCommands';
 
 export interface DispatchRequest {
   readonly command: string;
@@ -57,6 +29,7 @@ export interface DispatchRequest {
   readonly mode?: ConsoleMode;
   readonly expectedRevision?: number;
   readonly plan?: ExecutionPlan<Record<string, unknown>>;
+  readonly includeRepro?: boolean;
   readonly fields?: readonly string[];
   readonly full?: boolean;
   readonly fromSnapshot?: string;
@@ -78,6 +51,9 @@ export interface DispatchRequest {
   readonly param?: string;
   readonly values?: readonly BalanceParamValue[];
   readonly budget?: number;
+  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow';
+  readonly field?: string;
+  readonly metric?: string;
   readonly artifactDir?: string;
 }
 
@@ -100,22 +76,6 @@ function makeErr(
   };
 }
 
-function resolveSeeds(seeds: ExperimentSpec['seeds'], split?: string): readonly number[] | null {
-  if (Array.isArray(seeds)) return seeds;
-  const record = seeds as Readonly<Record<string, readonly number[]>>;
-  const key = split ?? 'tuning';
-  return record[key] ?? null;
-}
-
-function writeArtifactJson(baseDir: string, requestId: string, filename: string, payload: unknown): string {
-  const dir = join(baseDir, requestId);
-  mkdirSync(dir, { recursive: true });
-  const fullPath = join(dir, filename);
-  writeFileSync(fullPath, `${JSON.stringify(payload, null, 2)}
-`, 'utf8');
-  return fullPath.replace(/\\/g, '/');
-}
-
 export function createGameCliDispatcher(options: {
   readonly adapters: readonly GameAdapter[];
   readonly defaultArtifactDir?: string;
@@ -125,127 +85,11 @@ export function createGameCliDispatcher(options: {
     manager.registerAdapter(adapter);
   }
   const defaultArtifactDir = options.defaultArtifactDir;
-  let reqCounter = 0;
-
-  const runSimCommand = (
-    kind: 'sim.compare' | 'sim.sweep' | 'sim.search' | 'sim.run',
-    req: DispatchRequest,
-    requestId: string,
-  ): ConsoleResponse => {
-    const exp = req.experiment;
-    if (!exp) {
-      return makeErr(requestId, 'INVALID_PLAN', `${kind} requires an experiment payload`);
-    }
-    const adapter = manager.getAdapter(req.game ?? exp.game);
-    if (!adapter) {
-      return makeErr(requestId, 'GAME_NOT_FOUND', `Unknown game "${req.game ?? exp.game}"`);
-    }
-    const scenarioId = exp.scenario ?? adapter.defaultScenario;
-    const scenario = adapter.scenarios.find((s) => s.id === scenarioId);
-    if (!scenario) {
-      return makeErr(requestId, 'SCENARIO_NOT_FOUND', `Unknown scenario "${scenarioId}"`);
-    }
-    const seeds = resolveSeeds(exp.seeds, req.split);
-    if (!seeds || seeds.length === 0) {
-      return makeErr(requestId, 'INVALID_PLAN', `No seeds found for split "${req.split ?? 'tuning'}"`);
-    }
-
-    const policies = [];
-    for (const pid of exp.policies) {
-      const pol = adapter.policies.find((p) => p.id === pid);
-      if (!pol) return makeErr(requestId, 'INVALID_PLAN', `Unknown policy "${pid}" for game "${adapter.id}"`);
-      policies.push(pol);
-    }
-    const metrics = [];
-    for (const mid of exp.metrics) {
-      const met = adapter.metrics.find((m) => m.id === mid);
-      if (!met) return makeErr(requestId, 'INVALID_PLAN', `Unknown metric "${mid}" for game "${adapter.id}"`);
-      metrics.push(met);
-    }
-
-    const baseValues: Record<string, ParameterValue> = {};
-    for (const p of adapter.parameters.parameters) baseValues[p.id] = p.defaultValue;
-    const baseOverrides = exp.base && exp.base !== 'default' ? exp.base : {};
-    if (Object.keys(baseOverrides).length > 0) {
-      const check = validateParameterOverrides(adapter.parameters, baseValues, baseOverrides);
-      if (!check.ok) {
-        return makeErr(requestId, 'PARAMETER_VALIDATION_FAILED', check.issues.map((i) => i.message).join('; '), check.issues);
-      }
-    }
-
-    const common = {
-      gameVersion: adapter.gameVersion,
-      contentVersion: adapter.contentVersion,
-      baseOverrides,
-      policies,
-      seeds,
-      maxStepsPerRun: exp.maxStepsPerRun ?? 64,
-      metrics,
-      constraints: exp.constraints,
-      createInitialState: (seed: number, overrides: Readonly<Record<string, BalanceParamValue>>) =>
-        scenario.createInitialState(seed, { ...baseValues, ...overrides }, createMemoryStorage()),
-      applyAction: (
-        state: unknown,
-        action: { readonly kind: string },
-        overrides: Readonly<Record<string, BalanceParamValue>>,
-      ) => adapter.applyAction(state, action, { ...baseValues, ...overrides }).state,
-      detectAnomaly: adapter.detectAnomaly,
-      extractCheckpoint: adapter.extractCheckpoint,
-    };
-
-    if (kind === 'sim.sweep') {
-      const param = req.param;
-      const values = req.values;
-      if (!param || !values || values.length === 0) {
-        return makeErr(requestId, 'INVALID_PLAN', 'sim.sweep requires param and non-empty values');
-      }
-      for (const v of values) {
-        const check = validateParameterOverrides(adapter.parameters, { ...baseValues, ...baseOverrides }, { [param]: v });
-        if (!check.ok) {
-          return makeErr(requestId, 'PARAMETER_VALIDATION_FAILED', check.issues.map((i) => i.message).join('; '), check.issues);
-        }
-      }
-      const report = runParameterSweep({ ...common, param, values });
-      return { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId, ok: true, data: report };
-    }
-
-    if (kind === 'sim.search') {
-      const space = exp.space ?? [];
-      if (space.length === 0) {
-        return makeErr(requestId, 'INVALID_PLAN', 'sim.search requires non-empty experiment.space');
-      }
-      for (const dim of space) {
-        for (const v of dim.values) {
-          const check = validateParameterOverrides(adapter.parameters, { ...baseValues, ...baseOverrides }, { [dim.param]: v });
-          if (!check.ok) {
-            return makeErr(requestId, 'PARAMETER_VALIDATION_FAILED', check.issues.map((i) => i.message).join('; '), check.issues);
-          }
-        }
-      }
-      const report = runConstrainedSearch({
-        ...common,
-        space,
-        objectives: exp.objectives ?? [],
-        budget: req.budget ?? exp.budget ?? 16,
-      });
-      return { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId, ok: true, data: report };
-    }
-
-    const candidates = kind === 'sim.run' ? [] : (exp.candidates ?? []);
-    for (const cand of candidates) {
-      const check = validateParameterOverrides(adapter.parameters, { ...baseValues, ...baseOverrides }, cand.overrides);
-      if (!check.ok) {
-        return makeErr(requestId, 'PARAMETER_VALIDATION_FAILED', check.issues.map((i) => i.message).join('; '), check.issues);
-      }
-    }
-    const report = runPairedComparison({ ...common, candidates });
-    return { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId, ok: true, data: report };
-  };
 
   return {
     manager,
     dispatch(req) {
-      const requestId = req.requestId ?? `cli-${++reqCounter}`;
+      const requestId = req.requestId ?? createUniqueRequestId('cli');
       const artifactDir = req.artifactDir ?? defaultArtifactDir;
 
       switch (req.command) {
@@ -294,7 +138,7 @@ export function createGameCliDispatcher(options: {
         }
         case 'session.stop': {
           if (!req.session) return makeErr(requestId, 'INVALID_PLAN', 'session.stop requires session');
-          return manager.stopSession(req.session, requestId);
+          return manager.stopSession(req.session, requestId, req.expectedRevision);
         }
         case 'pause': {
           if (!req.session) return makeErr(requestId, 'INVALID_PLAN', 'pause requires session');
@@ -326,6 +170,7 @@ export function createGameCliDispatcher(options: {
             session: sessionId,
             plan: req.plan,
             expectedRevision: req.expectedRevision,
+            includeRepro: req.includeRepro,
             requestId,
           });
           if (ephemeral) {
@@ -344,6 +189,10 @@ export function createGameCliDispatcher(options: {
         case 'query.state': {
           if (!req.session) return makeErr(requestId, 'INVALID_PLAN', 'query.state requires session');
           return manager.queryState({ session: req.session, fields: req.fields, full: req.full, requestId });
+        }
+        case 'query.actions': {
+          if (!req.session) return makeErr(requestId, 'INVALID_PLAN', 'query.actions requires session');
+          return manager.queryActions({ session: req.session, requestId });
         }
         case 'query.diff': {
           if (!req.session) return makeErr(requestId, 'INVALID_PLAN', 'query.diff requires session');
@@ -408,6 +257,7 @@ export function createGameCliDispatcher(options: {
           return manager.replayRecord({
             game: req.game,
             record: req.record,
+            mode: req.mode,
             allowVersionMismatch: req.allowVersionMismatch,
             overrides: req.overrides,
             requestId,
@@ -417,14 +267,25 @@ export function createGameCliDispatcher(options: {
         case 'sim.compare':
         case 'sim.sweep':
         case 'sim.search':
-          return runSimCommand(req.command, req, requestId);
-        case 'analyze':
-        case 'validate': {
-          if (!req.game) return makeErr(requestId, 'INVALID_PLAN', `${req.command} requires game`);
+          return runSimulationCommand(manager, req.command, req, requestId);
+        case 'analyze': {
+          if (req.experiment) {
+            return runSimulationCommand(manager, 'analyze.lab', req, requestId);
+          }
+          if (!req.game) return makeErr(requestId, 'INVALID_PLAN', 'analyze requires game or experiment');
           return manager.runDiagnostics({
             game: req.game,
             session: req.session,
-            kind: req.command,
+            kind: 'analyze',
+            requestId,
+          });
+        }
+        case 'validate': {
+          if (!req.game) return makeErr(requestId, 'INVALID_PLAN', 'validate requires game');
+          return manager.runDiagnostics({
+            game: req.game,
+            session: req.session,
+            kind: 'validate',
             requestId,
           });
         }

@@ -84,33 +84,46 @@ export interface TuningSession {
 export function createTuningSession(
   schema: ParameterSchema,
   initialOverrides?: Readonly<Record<string, ParameterValue>>,
+  initialPendingOverrides?: Readonly<Record<string, ParameterValue>>,
 ): TuningSession {
   const defaults = buildDefaultValues(schema);
   const byId = indexParameterSchema(schema);
   const activeOverrides = new Map<string, ParameterValue>();
   const pendingOverrides = new Map<string, ParameterValue>();
 
-  const computeEffectiveValues = (): Record<string, ParameterValue> => {
+  let cachedValues: Readonly<Record<string, ParameterValue>> | null = null;
+  let cachedSnapshot: TuningSnapshot | null = null;
+
+  const invalidateCache = (): void => {
+    cachedValues = null;
+    cachedSnapshot = null;
+  };
+
+  const getEffectiveValues = (): Readonly<Record<string, ParameterValue>> => {
+    if (cachedValues) return cachedValues;
     const merged: Record<string, ParameterValue> = { ...defaults };
     for (const [k, v] of activeOverrides) merged[k] = v;
-    return merged;
+    cachedValues = Object.freeze(merged);
+    return cachedValues;
   };
 
   const computeTargetValues = (): Record<string, ParameterValue> => {
-    const merged = computeEffectiveValues();
+    const merged: Record<string, ParameterValue> = { ...getEffectiveValues() };
     for (const [k, v] of pendingOverrides) merged[k] = v;
     return merged;
   };
 
   const makeSnapshot = (): TuningSnapshot => {
-    const values = computeEffectiveValues();
-    return {
+    if (cachedSnapshot) return cachedSnapshot;
+    const values = getEffectiveValues();
+    cachedSnapshot = Object.freeze({
       schemaVersion: schema.version,
       values,
-      activeOverrides: Object.fromEntries(activeOverrides),
-      pendingOverrides: Object.fromEntries(pendingOverrides),
+      activeOverrides: Object.freeze(Object.fromEntries(activeOverrides)),
+      pendingOverrides: Object.freeze(Object.fromEntries(pendingOverrides)),
       hash: computeConfigHash(values),
-    };
+    });
+    return cachedSnapshot;
   };
 
   if (initialOverrides && Object.keys(initialOverrides).length > 0) {
@@ -124,6 +137,16 @@ export function createTuningSession(
       }
     }
   }
+  if (initialPendingOverrides && Object.keys(initialPendingOverrides).length > 0) {
+    const check = validateParameterOverrides(schema, getEffectiveValues(), initialPendingOverrides);
+    if (!check.ok) {
+      throw new Error(`Invalid initial pending overrides: ${check.issues.map((i) => i.message).join('; ')}`);
+    }
+    for (const [id, val] of Object.entries(initialPendingOverrides)) {
+      pendingOverrides.set(id, val);
+    }
+  }
+  invalidateCache();
 
   const session: TuningSession = {
     schema,
@@ -142,7 +165,7 @@ export function createTuningSession(
       return defaults[id] as T | undefined;
     },
     getValues() {
-      return computeEffectiveValues();
+      return getEffectiveValues();
     },
     snapshot: makeSnapshot,
     set(overrides, options) {
@@ -181,6 +204,7 @@ export function createTuningSession(
         }
       }
 
+      invalidateCache();
       return {
         ok: true,
         issues: [],
@@ -202,6 +226,7 @@ export function createTuningSession(
           committed.push(id);
         }
       }
+      if (committed.length > 0) invalidateCache();
       return committed;
     },
     reset(ids, options) {
@@ -253,7 +278,7 @@ export function createTuningSession(
       }
       return {
         schemaVersion: schema.version,
-        hash: computeConfigHash(computeEffectiveValues()),
+        hash: makeSnapshot().hash,
         active,
         pending,
       };
@@ -286,11 +311,11 @@ export function createTuningSession(
       };
     },
     fork() {
-      const cloned = createTuningSession(schema, Object.fromEntries(activeOverrides));
-      if (pendingOverrides.size > 0) {
-        cloned.set(Object.fromEntries(pendingOverrides), { boundary: 'immediate' });
-      }
-      return cloned;
+      return createTuningSession(
+        schema,
+        Object.fromEntries(activeOverrides),
+        Object.fromEntries(pendingOverrides),
+      );
     },
   };
 

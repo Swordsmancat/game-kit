@@ -53,7 +53,7 @@ export function createExplorerDevAdapter(): GameAdapter<
     title: 'P1 3D Zone Explorer',
     gameVersion: EXPLORER_GAME_VERSION,
     contentVersion: EXPLORER_CONTENT_VERSION,
-    modes: ['headless', 'replay', 'visual'],
+    modes: ['headless', 'replay'],
     defaultScenario: 'explorer-courtyard',
     scenarios: [
       {
@@ -140,6 +140,17 @@ export function createExplorerDevAdapter(): GameAdapter<
       shrineActivated: state.shrineActivated,
       objectiveCompleted: state.objectiveCompleted,
       triggerCount: state.triggerCount,
+    }),
+    isTerminal: (state) => state.objectiveCompleted,
+    listAvailableActions: (state) => ({
+      availableActions: [
+        { kind: 'step', action: { kind: 'step', moveX: 1, moveZ: 0, yawDelta: 0, stepSec: 0.05 }, label: 'Move +X' },
+        { kind: 'step', action: { kind: 'step', moveX: -1, moveZ: 0, yawDelta: 0, stepSec: 0.05 }, label: 'Move -X' },
+        { kind: 'interact', action: { kind: 'interact' }, label: 'Interact at current position' },
+      ],
+      blockedActions: state.objectiveCompleted
+        ? [{ kind: 'interact', action: { kind: 'interact' }, reason: 'OBJECTIVE_ALREADY_COMPLETED' }]
+        : [],
     }),
     detectAnomaly: (state) =>
       state.bag.length !== new Set(state.bag).size ? `duplicate_bag_item:${state.bag.join(',')}` : null,

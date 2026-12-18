@@ -13,6 +13,8 @@ export interface ReproStep<TInput, TExternal = unknown> {
   readonly input: TInput;
   /** Declared external outcomes (e.g. physics raycast/platform result) injected deterministically on replay. */
   readonly external?: TExternal;
+  /** Effective parameter overrides active for this step when mid-run tuning changed. */
+  readonly tuningOverrides?: Readonly<Record<string, unknown>>;
 }
 
 export interface ReproRecord<TState, TInput, TCheckpoint = unknown, TExternal = unknown> {
@@ -23,6 +25,9 @@ export interface ReproRecord<TState, TInput, TCheckpoint = unknown, TExternal = 
   readonly initialState: TState;
   readonly steps: readonly ReproStep<TInput, TExternal>[];
   readonly checkpoints: readonly ReproCheckpoint<TCheckpoint>[];
+  readonly configHash?: string;
+  readonly initialOverrides?: Readonly<Record<string, unknown>>;
+  readonly origin?: string;
 }
 
 export interface ReproDivergence<TCheckpoint = unknown> {

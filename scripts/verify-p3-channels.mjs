@@ -117,6 +117,10 @@ async function verifyWebChannel() {
     await page.goto(`${url}?workbench=index`, { waitUntil: 'networkidle' });
     assert(await page.getByTestId('outpost-title').isVisible(), '?workbench=index blocked normal game in production');
 
+    await page.goto(`${url}?console=outpost`, { waitUntil: 'networkidle' });
+    assert((await page.getByTestId('dev-console-surface').count()) === 0, '?console=outpost mounted in production');
+    assert(await page.getByTestId('outpost-title').isVisible(), 'Normal game did not boot on ?console= in production');
+
     const tagBefore = await page.evaluate(() => document.documentElement.dataset.releaseTag);
     assert(tagBefore === '0.2.0', `Expected initial release tag 0.2.0, got ${tagBefore}`);
 

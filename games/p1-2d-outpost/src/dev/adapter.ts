@@ -3,7 +3,12 @@
  * Registers scenarios, validated actions, tuning parameters, Balance Lab policies,
  * metrics, and content/asset diagnostics without polluting `src/core/`.
  */
-import type { GameAdapter } from '@game-kit/plugin-dev-console/pure';
+import type {
+  AvailableActionEntry,
+  AvailableActionsReport,
+  BlockedActionEntry,
+  GameAdapter,
+} from '@game-kit/plugin-dev-console/pure';
 import type { ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
 import { validateAssetManifest, validateContentPack } from '@game-kit/sim-tools';
 import {
@@ -106,8 +111,12 @@ export const OUTPOST_PARAMETER_SCHEMA: ParameterSchema = {
   ],
 };
 
+const ruleOverridesCache = new WeakMap<Readonly<Record<string, ParameterValue>>, OutpostRuleOverrides>();
+
 function toRuleOverrides(params: Readonly<Record<string, ParameterValue>>): OutpostRuleOverrides {
-  return {
+  const cached = ruleOverridesCache.get(params);
+  if (cached) return cached;
+  const resolved: OutpostRuleOverrides = {
     shopCostOverrides: {
       'relic-compass': Number(params['shop.relic-compass.cost'] ?? 15),
       'ember-flask': Number(params['shop.ember-flask.cost'] ?? 20),
@@ -115,6 +124,98 @@ function toRuleOverrides(params: Readonly<Record<string, ParameterValue>>): Outp
     baseGold: Number(params['opening.baseGold'] ?? 20),
     merchantBonusGold: Number(params['opening.merchant.bonusGold'] ?? 20),
   };
+  ruleOverridesCache.set(params, resolved);
+  return resolved;
+}
+
+function listOutpostAvailableActions(state: OutpostState): AvailableActionsReport {
+  const availableActions: AvailableActionEntry[] = [];
+  const blockedActions: BlockedActionEntry[] = [];
+
+  if (state.phase === 'opening') {
+    for (const doctrine of ['merchant', 'engineer', 'alchemist'] as const) {
+      availableActions.push({
+        kind: 'choose_opening',
+        action: { kind: 'choose_opening', doctrine },
+        label: `Choose ${doctrine} opening`,
+      });
+    }
+    blockedActions.push({
+      kind: 'buy_item',
+      action: { kind: 'buy_item', itemId: 'relic-compass' },
+      reason: 'WRONG_PHASE',
+      details: { phase: state.phase },
+    });
+    return { availableActions, blockedActions };
+  }
+
+  if (state.phase === 'settled') {
+    availableActions.push({
+      kind: 'restart',
+      action: { kind: 'restart', seed: state.seed },
+      label: 'Start a fresh run',
+    });
+    if (state.pendingSettlement) {
+      availableActions.push({
+        kind: 'confirm_settlement',
+        action: { kind: 'confirm_settlement', settlementId: state.pendingSettlement.settlementId },
+        label: 'Confirm pending settlement',
+      });
+    }
+    return { availableActions, blockedActions };
+  }
+
+  if (state.activeEvent) {
+    availableActions.push(
+      { kind: 'resolve_event', action: { kind: 'resolve_event', accept: true }, label: `Accept ${state.activeEvent.id}` },
+      { kind: 'resolve_event', action: { kind: 'resolve_event', accept: false }, label: `Decline ${state.activeEvent.id}` },
+    );
+    blockedActions.push({
+      kind: 'decide',
+      action: { kind: 'decide', decision: 'harvest' },
+      reason: 'EVENT_PENDING',
+      details: { activeEvent: state.activeEvent.id },
+    });
+    return { availableActions, blockedActions };
+  }
+
+  for (const offer of state.shop) {
+    const act = { kind: 'buy_item', itemId: offer.id };
+    if (canPurchaseOffer(state, offer)) {
+      availableActions.push({
+        kind: 'buy_item',
+        action: act,
+        label: `Buy ${offer.id}`,
+        details: { cost: offer.cost },
+      });
+    } else if (offer.sold) {
+      blockedActions.push({ kind: 'buy_item', action: act, reason: 'ALREADY_SOLD' });
+    } else if (offer.requires.some((req) => !state.bag.includes(req))) {
+      blockedActions.push({
+        kind: 'buy_item',
+        action: act,
+        reason: 'MISSING_REQUIREMENT',
+        details: { requires: offer.requires.filter((req) => !state.bag.includes(req)) },
+      });
+    } else {
+      blockedActions.push({
+        kind: 'buy_item',
+        action: act,
+        reason: 'INSUFFICIENT_GOLD',
+        details: { required: offer.cost, available: state.gold },
+      });
+    }
+  }
+
+  for (const decision of ['harvest', 'scout', 'fortify'] as const) {
+    availableActions.push({
+      kind: 'decide',
+      action: { kind: 'decide', decision },
+      label: `Turn decision: ${decision}`,
+    });
+  }
+  availableActions.push({ kind: 'settle', action: { kind: 'settle' }, label: 'Settle run early' });
+  return { availableActions, blockedActions };
 }
 
 function createDoctrinePolicy(doctrine: OpeningDoctrine) {
@@ -148,7 +249,7 @@ export function createOutpostDevAdapter(): GameAdapter<
     title: 'P1 2D Outpost Expedition',
     gameVersion: GAME_VERSION,
     contentVersion: CONTENT_VERSION,
-    modes: ['headless', 'replay', 'visual'],
+    modes: ['headless', 'replay'],
     defaultScenario: 'outpost-opening',
     scenarios: [
       {
@@ -248,6 +349,7 @@ export function createOutpostDevAdapter(): GameAdapter<
         description: 'Final run score at completion',
         unit: 'points',
         higherIsBetter: true,
+        requireCompleted: true,
         extract: (finalState) => finalState.score,
       },
       {
@@ -255,6 +357,7 @@ export function createOutpostDevAdapter(): GameAdapter<
         description: 'Remaining gold at end of run',
         unit: 'gold',
         higherIsBetter: true,
+        requireCompleted: true,
         extract: (finalState) => finalState.gold,
       },
     ],
@@ -279,6 +382,8 @@ export function createOutpostDevAdapter(): GameAdapter<
       score: state.score,
       bag: state.bag,
     }),
+    isTerminal: (state) => state.phase === 'settled',
+    listAvailableActions: (state) => listOutpostAvailableActions(state),
     detectAnomaly: (state) =>
       state.gold < 0 || state.hull < 0 ? `invalid_resource:gold=${state.gold},hull=${state.hull}` : null,
     extractVisitedContent: (state) => [...state.bag, ...(state.activeEvent ? [state.activeEvent.id] : [])],

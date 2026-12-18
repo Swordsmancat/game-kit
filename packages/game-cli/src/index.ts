@@ -1,4 +1,9 @@
-export { loadBuiltinGameAdapters } from './adapters';
+export {
+  discoverWorkspaceAdapterManifests,
+  loadBuiltinGameAdapters,
+  type DiscoveredAdapterManifest,
+} from './adapters';
+export { createUniqueRequestId, writeArtifactJson } from './artifactStore';
 export {
   createGameCliDispatcher,
   type DispatchRequest,

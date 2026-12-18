@@ -165,6 +165,7 @@ export function validateParameterOverrides(
   schema: ParameterSchema,
   currentValues: Readonly<Record<string, ParameterValue>>,
   overrides: Readonly<Record<string, unknown>>,
+  options?: { readonly skipConstraints?: boolean },
 ): ParameterValidationResult {
   const byId = indexParameterSchema(schema);
   const issues: ParameterValidationIssue[] = [];
@@ -188,7 +189,7 @@ export function validateParameterOverrides(
     candidate[id] = value as ParameterValue;
   }
 
-  if (issues.length === 0 && schema.constraints) {
+  if (issues.length === 0 && !options?.skipConstraints && schema.constraints) {
     for (const constraint of schema.constraints) {
       const error = constraint.validate(candidate);
       if (error) {

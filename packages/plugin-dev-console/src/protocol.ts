@@ -131,7 +131,27 @@ export interface MetricDefinition<TState = unknown> {
   readonly description: string;
   readonly unit?: string;
   readonly higherIsBetter?: boolean;
+  readonly requireCompleted?: boolean;
   readonly extract: (finalState: TState, stepsExecuted: number, history: readonly TState[]) => number | null;
+}
+
+export interface AvailableActionEntry {
+  readonly kind: string;
+  readonly action: Readonly<Record<string, unknown>>;
+  readonly label?: string;
+  readonly details?: Readonly<Record<string, unknown>>;
+}
+
+export interface BlockedActionEntry {
+  readonly kind: string;
+  readonly action: Readonly<Record<string, unknown>>;
+  readonly reason: string;
+  readonly details?: Readonly<Record<string, unknown>>;
+}
+
+export interface AvailableActionsReport {
+  readonly availableActions: readonly AvailableActionEntry[];
+  readonly blockedActions: readonly BlockedActionEntry[];
 }
 
 export interface DiagnosticCheckResult {
@@ -182,6 +202,11 @@ export interface GameAdapter<
   ) => { readonly state: TState; readonly events: readonly TEvent[] };
   readonly summarizeState: (state: TState) => Readonly<Record<string, unknown>>;
   readonly extractCheckpoint: (state: TState) => TCheckpoint;
+  readonly isTerminal?: (state: TState) => boolean;
+  readonly listAvailableActions?: (
+    state: TState,
+    params: Readonly<Record<string, ParameterValue>>,
+  ) => AvailableActionsReport;
   readonly detectAnomaly?: (state: TState, stepIndex: number) => string | null;
   readonly extractVisitedContent?: (state: TState) => readonly string[];
   readonly allContentIds?: readonly string[];
