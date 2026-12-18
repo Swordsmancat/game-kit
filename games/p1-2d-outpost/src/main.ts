@@ -8,6 +8,7 @@ import {
   createDevWorkbench,
   createReproInspectorSurface,
 } from '@game-kit/plugin-dev-workbench';
+import { createFeelPlugin, FEEL_SERVICE } from '@game-kit/plugin-feel';
 import { createI18nPlugin, I18N_SERVICE } from '@game-kit/plugin-i18n';
 import {
   createMetaProfilePlugin,
@@ -15,7 +16,7 @@ import {
   type MetaProfileService,
   type MetaProfileState,
 } from '@game-kit/plugin-meta-profile';
-import { createPixelStagePlugin, PIXEL_STAGE_SERVICE } from '@game-kit/plugin-pixel-stage';
+import { createAtmospherePass, createPixelStagePlugin, PIXEL_STAGE_SERVICE } from '@game-kit/plugin-pixel-stage';
 import {
   createEventPlaybackQueue,
   createRuntimePlugin,
@@ -226,6 +227,31 @@ async function boot(): Promise<void> {
       }),
     )
     .use(
+      createFeelPlugin({
+        recipes: [
+          {
+            kind: 'item_bagged',
+            cascadeStaggerMs: 80,
+            cameraPulsePx: 2,
+            lightPulseIntensity: 0.16,
+            audio: { sfxKey: 'buy', comboScale: 'pentatonic' },
+          },
+          {
+            kind: 'run_settled',
+            cascadeStaggerMs: 100,
+            cameraPulsePx: 4,
+            lightPulseIntensity: 0.24,
+            audio: { sfxKey: 'settle', duckMusicScale: 0.5 },
+          },
+          {
+            kind: 'decision',
+            cascadeStaggerMs: 65,
+            audio: { sfxKey: 'decide', comboScale: 'pentatonic' },
+          },
+        ],
+      }),
+    )
+    .use(
       createRuntimePlugin<OutpostIntent>({
         bindings: {
           KeyW: 'move_up',
@@ -247,7 +273,34 @@ async function boot(): Promise<void> {
   const i18n = host.require(I18N_SERVICE);
   const ui = host.require(UI_CORE_SERVICE);
   const audio = host.require(AUDIO_SERVICE);
+  const feel = host.require(FEEL_SERVICE);
   const pixelStage = host.require(PIXEL_STAGE_SERVICE);
+  const atmosphere = createAtmospherePass(pixelStage.stage, {
+    tintColor: 0x0f1a2e,
+    tintAlpha: 0.08,
+    vignetteAlpha: 0.24,
+  });
+  let cameraPulseRemainingMs = 0;
+  feel.setPort({
+    onAudio(cue, stepIndex) {
+      audio.playSfx(cue.sfxKey as 'buy' | 'decide' | 'settle' | 'modal', {
+        volume: cue.volume,
+        pitchJitter: cue.pitchJitter,
+        comboStep: cue.comboScale ? stepIndex : undefined,
+        comboScale: cue.comboScale,
+      });
+      if (cue.duckMusicScale !== undefined) audio.duckMusic(cue.duckMusicScale);
+      if (cue.lowpassCutoffHz !== undefined) audio.setLowpassDip(cue.lowpassCutoffHz, cue.lowpassDurationMs);
+    },
+    onCameraPulse(impulsePx, intensity) {
+      if (activeView !== 'stress') return;
+      cameraPulseRemainingMs = 90;
+      pixelStage.stage.setCameraOffset(Math.round(impulsePx * intensity), 0);
+    },
+    onLightPulse(intensity) {
+      if (activeView === 'stress') atmosphere.pulseTint(0xf5c869, Math.min(0.25, intensity), 140);
+    },
+  });
   const meta = host.require(META_PROFILE_SERVICE) as unknown as MetaProfileService<
     OutpostMetaProfile,
     { completedRuns: number },
@@ -362,6 +415,7 @@ async function boot(): Promise<void> {
   const present = (next: OutpostState, events: readonly OutpostDomainEvent[], restored: boolean): void => {
     if (restored) {
       playback.clear();
+      feel.clear();
       activeView = 'strategy';
       closeModal();
       lastToast = savedBanner = '';
@@ -371,19 +425,21 @@ async function boot(): Promise<void> {
     if (!savedOk && storageAvailable) {
       savedBanner = 'Warning: failed to persist run progress.';
     }
+    const feelEvents: { kind: string; sourceId?: string }[] = [];
     for (const ev of events) {
       if (ev.kind === 'item_bagged') {
-        audio.playSfx('buy');
+        feelEvents.push({ kind: 'item_bagged', sourceId: ev.itemId });
         playback.enqueue(ev, 1200);
         lastToast = `Animating bag: ${ev.itemId}`;
       } else if (ev.kind === 'run_settled') {
-        audio.playSfx('settle');
+        feelEvents.push({ kind: 'run_settled' });
         if (!live?.paused) reconcilePendingSettlement();
         playback.enqueue(ev, 800);
       } else {
-        audio.playSfx('decide');
+        feelEvents.push({ kind: 'decision' });
       }
     }
+    if (feelEvents.length > 0) feel.emitCascade(feelEvents);
     render();
   };
 
@@ -442,6 +498,7 @@ async function boot(): Promise<void> {
         onCloseModal: closeModal,
         onSkipAnim: () => {
           const skipped = playback.skipAll();
+          feel.skipCascade();
           if (skipped.length > 0) lastToast = `Skipped ${skipped.length} animation(s)`;
           render();
         },
@@ -556,6 +613,11 @@ async function boot(): Promise<void> {
   const tickLoop = (now: number): void => {
     const dtMs = now - lastTs;
     lastTs = now;
+    feel.tick(dtMs);
+    if (cameraPulseRemainingMs > 0) {
+      cameraPulseRemainingMs = Math.max(0, cameraPulseRemainingMs - dtMs);
+      if (cameraPulseRemainingMs === 0) pixelStage.stage.setCameraOffset(0, 0);
+    }
     const finished = playback.tick(dtMs);
     if (finished.length > 0) {
       lastToast = `Finished ${finished[finished.length - 1]!.kind}`;

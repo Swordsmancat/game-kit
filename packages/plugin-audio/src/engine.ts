@@ -1,8 +1,10 @@
 import {
   DEFAULT_AUDIO_SETTINGS,
+  computeComboPitchRate,
   createSoundBurstLimiter,
   gainLevelsFromSettings,
   type AudioBusSettings,
+  type ComboScaleName,
   type SoundBurstLimiterOptions,
   type SoundLimiterTrigger,
 } from './model';
@@ -15,6 +17,7 @@ import {
   type SoundAudioBuffer,
   type SoundBufferSourceNode,
   type SoundContextLike,
+  type SoundFilterNode,
   type SoundGainNode,
   type SoundOscType,
 } from './synth';
@@ -55,6 +58,9 @@ export interface PlaySfxOptions {
   readonly volume?: number;
   readonly playbackRate?: number;
   readonly pitchJitter?: number;
+  /** Optional combo/chain index (0, 1, 2...) to step pitch up along `comboScale`. */
+  readonly comboStep?: number;
+  readonly comboScale?: ComboScaleName;
 }
 
 export interface AudioEngineConfig<
@@ -102,6 +108,13 @@ export interface AudioEngine<
   playSfx(key: TAssetKey, options?: PlaySfxOptions): void;
   playFxBatch(kinds: readonly TFxKind[], nowMs?: number): void;
   resetFxLimiter(): void;
+  /** Smoothly ducks BGM bus gain for high-impact feedback and restores it automatically. */
+  duckMusic(targetScale?: number, holdMs?: number, releaseMs?: number): void;
+  /**
+   * Temporarily applies a low-pass filter dip on the BGM bus (crisis / hitstop feel).
+   * Capability-detected: degrades cleanly to a gentle BGM duck on runtimes without `createBiquadFilter`.
+   */
+  setLowpassDip(cutoffHz?: number, durationMs?: number): void;
   /** True if any SFX was attempted within the last `ms` (useful to prevent double UI click sounds). */
   sfxPlayedWithin(ms: number): boolean;
   isDecoded(key: TAssetKey): boolean;
@@ -152,9 +165,13 @@ export function createAudioEngine<
   let ctx: SoundContextLike | null = null;
   let masterBus: SoundGainNode | null = null;
   let musicBus: SoundGainNode | null = null;
+  let musicFilter: SoundFilterNode | null = null;
+  let musicDuckGain: SoundGainNode | null = null;
   let sceneLayerGain: SoundGainNode | null = null;
   let sfxBus: SoundGainNode | null = null;
   let noiseBuffer: SoundAudioBuffer | null = null;
+  let duckTimer: ReturnType<typeof setTimeout> | undefined;
+  let filterTimer: ReturnType<typeof setTimeout> | undefined;
 
   let unlocked = false;
   let destroyed = false;
@@ -210,8 +227,38 @@ export function createAudioEngine<
       if (!ctx) return null;
       masterBus = ctx.createGain();
       musicBus = ctx.createGain();
+      musicDuckGain = ctx.createGain();
+      if (typeof musicDuckGain.gain.setValueAtTime === 'function') {
+        musicDuckGain.gain.setValueAtTime(1, ctx.currentTime);
+      } else {
+        musicDuckGain.gain.value = 1;
+      }
       sfxBus = ctx.createGain();
-      musicBus.connect(masterBus);
+      if (typeof ctx.createBiquadFilter === 'function') {
+        try {
+          musicFilter = ctx.createBiquadFilter();
+          musicFilter.type = 'lowpass';
+          if (typeof musicFilter.frequency.setValueAtTime === 'function') {
+            musicFilter.frequency.setValueAtTime(20000, ctx.currentTime);
+          } else {
+            musicFilter.frequency.value = 20000;
+          }
+          if (typeof musicFilter.Q.setValueAtTime === 'function') {
+            musicFilter.Q.setValueAtTime(0.7, ctx.currentTime);
+          } else {
+            musicFilter.Q.value = 0.7;
+          }
+          musicBus.connect(musicFilter);
+          musicFilter.connect(musicDuckGain);
+        } catch {
+          musicFilter = null;
+          musicBus.connect(musicDuckGain);
+        }
+      } else {
+        musicFilter = null;
+        musicBus.connect(musicDuckGain);
+      }
+      musicDuckGain.connect(masterBus);
       sfxBus.connect(masterBus);
       masterBus.connect(ctx.destination);
       syncBusGains();
@@ -524,9 +571,21 @@ export function createAudioEngine<
       try {
         const soundCtx = ensureContext(unlocked);
         if (!soundCtx || !sfxBus) return;
-        const rate = options.playbackRate ?? nextPitch(options.pitchJitter ?? 0.02);
+        const baseRate = options.playbackRate ?? nextPitch(options.pitchJitter ?? 0.02);
+        const comboMult =
+          options.comboStep !== undefined ? computeComboPitchRate(options.comboStep, options.comboScale) : 1;
+        const rate = baseRate * comboMult;
         if (playDecoded(soundCtx, sfxBus, key, options.volume ?? 0.48, rate)) return;
-        config.synthSfx?.(key, makeSynth(soundCtx, sfxBus));
+        const baseSynth = makeSynth(soundCtx, sfxBus);
+        const synth =
+          comboMult === 1
+            ? baseSynth
+            : {
+                ...baseSynth,
+                tone: (offset: number, f0: number, f1: number, dur: number, type: SoundOscType, peak: number) =>
+                  baseSynth.tone(offset, f0 * comboMult, f1 * comboMult, dur, type, peak),
+              };
+        config.synthSfx?.(key, synth);
       } catch {
         // Ignore audio errors in restricted runtimes.
       }
@@ -555,6 +614,42 @@ export function createAudioEngine<
       fxLimiter.reset();
     },
 
+    duckMusic(targetScale = 0.45, holdMs = 180, releaseMs = 320) {
+      if (destroyed || settings.muted) return;
+      const soundCtx = ensureContext(unlocked);
+      if (!soundCtx || !musicDuckGain) return;
+      const clamped = Math.max(0.05, Math.min(1, targetScale));
+      const now = soundCtx.currentTime;
+      setGainSmooth(musicDuckGain.gain, clamped, now, 0.025);
+      clearTimeout(duckTimer);
+      const hold = Math.max(20, holdMs);
+      const releaseSec = Math.max(0.04, releaseMs / 1000);
+      duckTimer = setTimeout(() => {
+        duckTimer = undefined;
+        if (destroyed || !ctx || !musicDuckGain) return;
+        setGainSmooth(musicDuckGain.gain, 1, ctx.currentTime, releaseSec / 3);
+      }, hold);
+    },
+
+    setLowpassDip(cutoffHz = 900, durationMs = 260) {
+      if (destroyed || settings.muted) return;
+      const soundCtx = ensureContext(unlocked);
+      if (!soundCtx) return;
+      if (!musicFilter) {
+        // Graceful fallback for mini-game / degraded runtimes without BiquadFilterNode.
+        this.duckMusic(0.7, durationMs, 240);
+        return;
+      }
+      const targetHz = Math.max(180, Math.min(18000, cutoffHz));
+      setGainSmooth(musicFilter.frequency, targetHz, soundCtx.currentTime, 0.03);
+      clearTimeout(filterTimer);
+      filterTimer = setTimeout(() => {
+        filterTimer = undefined;
+        if (destroyed || !ctx || !musicFilter) return;
+        setGainSmooth(musicFilter.frequency, 20000, ctx.currentTime, 0.08);
+      }, Math.max(30, durationMs));
+    },
+
     isUnlocked() {
       return unlocked;
     },
@@ -581,6 +676,14 @@ export function createAudioEngine<
         clearTimeout(musicTimer);
         musicTimer = undefined;
       }
+      if (duckTimer !== undefined) {
+        clearTimeout(duckTimer);
+        duckTimer = undefined;
+      }
+      if (filterTimer !== undefined) {
+        clearTimeout(filterTimer);
+        filterTimer = undefined;
+      }
       if (ctx) {
         stopActiveBgm(ctx);
         for (const ch of ambiences.values()) {
@@ -600,6 +703,8 @@ export function createAudioEngine<
       ctx = null;
       masterBus = null;
       musicBus = null;
+      musicFilter = null;
+      musicDuckGain = null;
       sceneLayerGain = null;
       sfxBus = null;
     },

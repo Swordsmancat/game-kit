@@ -225,7 +225,7 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
   },
   {
     id: 'analyze', group: 'diagnostics', access: 'read', mcp: kind('game_validate', 'analyze'),
-    description: 'Run game diagnostics or a dominant-strategy, dead-stat, economy-flow, sensitivity, action-entropy, skill-gap or tension analysis.',
+    description: 'Run game diagnostics or a balance/pacing analysis (dominant-strategy, dead-stat, economy-flow, sensitivity, action-entropy, skill-gap, tension, pacing-curve, synergy-lift, archetype-envelopes).',
     inputSchema: alternatives([
       input(['game'], ['session']),
       input(['experiment'], ['game', 'split', 'analyzer', 'metric'], { analyzer: 'dominant-strategy' }),
@@ -235,6 +235,9 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
       input(['experiment', 'analyzer'], ['game', 'split'], { analyzer: 'action-entropy' }),
       input(['experiment', 'analyzer'], ['game', 'split', 'metric', 'baselinePolicy', 'targetPolicy'], { analyzer: 'skill-gap' }),
       input(['experiment', 'analyzer'], ['game', 'split', 'field', 'lowThreshold'], { analyzer: 'tension' }),
+      input(['experiment', 'analyzer'], ['game', 'split', 'field', 'metric'], { analyzer: 'pacing-curve' }),
+      input(['experiment', 'analyzer'], ['game', 'split', 'field', 'metric'], { analyzer: 'synergy-lift' }),
+      input(['experiment', 'analyzer'], ['game', 'split', 'field', 'metric'], { analyzer: 'archetype-envelopes' }),
     ]),
     errorCodes: ['GAME_NOT_FOUND', 'SESSION_NOT_FOUND', 'VALIDATION_FAILED', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
     example: { command: 'analyze', analyzer: 'sensitivity', experiment, param: price, values, metric: 'finalScore' },

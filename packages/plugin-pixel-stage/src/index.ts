@@ -2,6 +2,7 @@ export * from './pure';
 
 export { createPixelStage, type PixelStage, type PixelStageOptions, type StageTickHandler } from './stage';
 export { createLightPass, type LightPass, type LightPassOptions, type PointLight } from './lightPass';
+export { createAtmospherePass, type AtmospherePass, type AtmospherePassOptions } from './atmospherePass';
 export {
   createEmissiveCanvas,
   createEmissiveOverlay,

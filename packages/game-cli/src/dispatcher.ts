@@ -55,7 +55,7 @@ export interface DispatchRequest {
   readonly values?: readonly BalanceParamValue[];
   readonly budget?: number;
   readonly strategy?: 'grid' | 'adaptive';
-  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity' | 'action-entropy' | 'skill-gap' | 'tension';
+  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity' | 'action-entropy' | 'skill-gap' | 'tension' | 'pacing-curve' | 'synergy-lift' | 'archetype-envelopes';
   readonly field?: string;
   readonly metric?: string;
   readonly baselinePolicy?: string;

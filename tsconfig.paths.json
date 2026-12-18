@@ -19,6 +19,9 @@
       "@game-kit/plugin-steam/renderer": [
         "./packages/plugin-steam/src/renderer.ts"
       ],
+      "@game-kit/plugin-telemetry/pure": [
+        "./packages/plugin-telemetry/src/pure.ts"
+      ],
       "@game-kit/desktop-host/preload": [
         "./packages/desktop-host/src/preload.ts"
       ],
@@ -61,6 +64,12 @@
       "@game-kit/desktop-host/main": [
         "./packages/desktop-host/src/main.ts"
       ],
+      "@game-kit/plugin-feel/pure": [
+        "./packages/plugin-feel/src/pure.ts"
+      ],
+      "@game-kit/plugin-telemetry": [
+        "./packages/plugin-telemetry/src/index.ts"
+      ],
       "@game-kit/plugin-tutorial": [
         "./packages/plugin-tutorial/src/index.ts"
       ],
@@ -84,6 +93,9 @@
       ],
       "@game-kit/plugin-steam": [
         "./packages/plugin-steam/src/index.ts"
+      ],
+      "@game-kit/plugin-feel": [
+        "./packages/plugin-feel/src/index.ts"
       ],
       "@game-kit/plugin-i18n": [
         "./packages/plugin-i18n/src/index.ts"

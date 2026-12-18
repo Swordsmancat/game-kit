@@ -1,0 +1,14 @@
+{
+  "name": "@game-kit/plugin-feel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in feel plugin for @game-kit/core.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

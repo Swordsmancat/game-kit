@@ -13,8 +13,11 @@ import {
 import { validateParameterOverrides, type ParameterValue } from '@game-kit/plugin-tuning/pure';
 import {
   analyzeActionEntropy,
+  analyzeArchetypeEnvelopes,
   analyzeDominantStrategy,
+  analyzePacingCurve,
   analyzeSkillGap,
+  analyzeSynergyLift,
   analyzeTension,
   parseBalanceExperiment,
   runPairedComparison,
@@ -51,6 +54,19 @@ function readField(state: unknown, field: string): number | null {
   if (typeof state !== 'object' || state === null || !Object.hasOwn(state, field)) return null;
   const value = (state as Record<string, unknown>)[field];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function readStringField(state: unknown, field: string): string | null {
+  if (typeof state !== 'object' || state === null || !Object.hasOwn(state, field)) return null;
+  const value = (state as Record<string, unknown>)[field];
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
+function readStringArray(state: unknown, field: string): readonly string[] {
+  if (typeof state !== 'object' || state === null || !Object.hasOwn(state, field)) return [];
+  const value = (state as Record<string, unknown>)[field];
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
 }
 
 export function runAuditCommand(
@@ -183,6 +199,31 @@ export function runAuditCommand(
     extractResource: (state) => readField(state, tensionField),
   });
 
+  // Advisory-only ceiling diagnostics (never affect hardFail / gateStatuses)
+  const primarySpec = metrics.find((m) => m.id === primaryMetric);
+  const pacingCurve = analyzePacingCurve({
+    ...common,
+    extractPressure: (state) => readField(state, tensionField),
+    extractOutput: (state) => readField(state, 'score') ?? (primarySpec ? primarySpec.extract(state, 0, [state]) : null),
+  });
+  const synergyLift = analyzeSynergyLift({
+    ...common,
+    extractTags: (state) => {
+      const bag = readStringArray(state, 'bag');
+      if (bag.length > 0) return bag;
+      return adapter.extractVisitedContent ? adapter.extractVisitedContent(state) : [];
+    },
+    extractScore: (state) => readField(state, 'score') ?? (primarySpec ? primarySpec.extract(state, 0, [state]) : null),
+  });
+  const archetypeEnvelopes = exp.archetypeEnvelopes
+    ? analyzeArchetypeEnvelopes({
+        ...common,
+        envelopes: exp.archetypeEnvelopes,
+        classifyArchetype: (state) => readStringField(state, 'doctrine'),
+        isWin: (state) => (readField(state, 'score') ?? 0) > 0,
+      })
+    : null;
+
   // 3. Optional whitebox variant negative-filter evaluation (surviving variants go to human selection)
   let variantsReport: {
     readonly total: number;
@@ -277,6 +318,11 @@ export function runAuditCommand(
         dominantStrategy: dominant,
         skillGap,
         tension,
+      },
+      advisoryDiagnostics: {
+        pacingCurve,
+        synergyLift,
+        archetypeEnvelopes,
       },
       variants: variantsReport,
     },

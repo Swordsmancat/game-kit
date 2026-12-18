@@ -1,10 +1,12 @@
 export {
   DEFAULT_AUDIO_SETTINGS,
+  computeComboPitchRate,
   createSoundBurstLimiter,
   gainLevelsFromSettings,
   mergedGainScale,
   type AudioBusSettings,
   type AudioGainLevels,
+  type ComboScaleName,
   type SoundBurstLimiter,
   type SoundBurstLimiterOptions,
   type SoundBurstRule,

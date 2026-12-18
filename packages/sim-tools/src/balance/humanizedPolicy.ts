@@ -34,6 +34,55 @@ export interface HumanizedPolicyOptions<TState, TAction> {
   readonly isActionValid?: (state: TState, action: TAction) => boolean;
   /** Optional continuous perturbation hook (e.g. aim/movement jitter). */
   readonly perturbAction?: (action: TAction, state: TState, rng: Rng) => TAction;
+  /** Turn-based/strategy mode: scores candidate actions for noisy Softmax sampling. */
+  readonly scoreActions?: (
+    state: TState,
+    stepIndex: number,
+    rng: Rng,
+  ) => readonly { readonly action: TAction; readonly score: number }[];
+  /** Softmax temperature (> 0) for `scoreActions` sampling; higher values flatten preferences. */
+  readonly softmaxTemperature?: number;
+  /** Optional Gaussian evaluation noise stdDev added to each candidate score before selection. */
+  readonly evalNoiseStdDev?: number;
+}
+
+function sampleScoredAction<TAction>(
+  scored: readonly { readonly action: TAction; readonly score: number }[],
+  temperature: number,
+  evalNoiseStdDev: number,
+  rng: Rng,
+): TAction {
+  const perturbed = scored.map((entry) => ({
+    action: entry.action,
+    score: evalNoiseStdDev > 0 ? entry.score + sampleGaussian(rng, 0, evalNoiseStdDev) : entry.score,
+  }));
+  if (temperature <= 0) {
+    let best = perturbed[0]!;
+    for (let i = 1; i < perturbed.length; i += 1) {
+      if (perturbed[i]!.score > best.score) best = perturbed[i]!;
+    }
+    return best.action;
+  }
+  let maxScore = -Infinity;
+  for (const entry of perturbed) {
+    if (entry.score > maxScore) maxScore = entry.score;
+  }
+  const weights: number[] = [];
+  let total = 0;
+  for (const entry of perturbed) {
+    const w = Math.exp((entry.score - maxScore) / temperature);
+    weights.push(w);
+    total += w;
+  }
+  if (!(total > 0) || !Number.isFinite(total)) {
+    return rng.pick(perturbed).action;
+  }
+  let cursor = (rng.nextU32() / 0x1_0000_0000) * total;
+  for (let i = 0; i < perturbed.length; i += 1) {
+    cursor -= weights[i]!;
+    if (cursor <= 0) return perturbed[i]!.action;
+  }
+  return perturbed[perturbed.length - 1]!.action;
 }
 
 function defaultActionKey<TAction>(action: TAction): string {
@@ -50,6 +99,8 @@ export function createHumanizedPolicy<TState, TAction>(
   const delaySteps = Math.max(0, Math.floor(options.delaySteps ?? 0));
   const mistakeRate = Math.min(1, Math.max(0, options.mistakeRate ?? 0));
   const minInterval = Math.max(1, Math.floor(options.minActionIntervalSteps ?? 1));
+  const softmaxTemp = Math.max(0, options.softmaxTemperature ?? 0);
+  const evalNoiseStdDev = Math.max(0, options.evalNoiseStdDev ?? 0);
   const keyOf = options.actionKey ?? defaultActionKey;
 
   let queue: TAction[] = [];
@@ -70,6 +121,12 @@ export function createHumanizedPolicy<TState, TAction>(
       if (intended === null) return null;
 
       let chosen: TAction = intended;
+      if (options.scoreActions && (softmaxTemp > 0 || evalNoiseStdDev > 0)) {
+        const scored = options.scoreActions(state, stepIndex, rng);
+        if (scored.length > 0) {
+          chosen = sampleScoredAction(scored, softmaxTemp, evalNoiseStdDev, rng);
+        }
+      }
       if (mistakeRate > 0 && options.listAlternatives) {
         const roll = rng.nextU32() / 0x1_0000_0000;
         if (roll < mistakeRate) {

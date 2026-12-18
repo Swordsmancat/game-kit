@@ -16,3 +16,4 @@ export * from './balance/humanizedPolicy';
 export * from './balance/telemetryAnalyzers';
 export * from './balance/diagnosis';
 export * from './balance/adaptiveSearch';
+export * from './balance/pacingDiagnostics';

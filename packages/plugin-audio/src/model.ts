@@ -11,6 +11,26 @@ export interface AudioGainLevels {
   readonly sfx: number;
 }
 
+export type ComboScaleName = 'pentatonic' | 'major' | 'chromatic';
+
+const COMBO_SCALE_SEMITONES: Readonly<Record<ComboScaleName, readonly number[]>> = {
+  pentatonic: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24],
+  major: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19],
+  chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+};
+
+/** Computes a deterministic musical pitch multiplier for chained/combo SFX events. */
+export function computeComboPitchRate(
+  stepIndex: number,
+  scale: ComboScaleName = 'pentatonic',
+  maxStep?: number,
+): number {
+  const notes = COMBO_SCALE_SEMITONES[scale];
+  const cap = maxStep !== undefined ? Math.min(notes.length - 1, Math.max(0, Math.floor(maxStep))) : notes.length - 1;
+  const idx = Math.max(0, Math.min(cap, Math.floor(stepIndex)));
+  return Math.pow(2, notes[idx]! / 12);
+}
+
 export const DEFAULT_AUDIO_SETTINGS: AudioBusSettings = {
   masterVolume: 80,
   musicVolume: 65,

@@ -46,14 +46,23 @@ This repository bundles the complete commercial-grade **`game-design`** skill at
 - **Skip `game-design`** for pure engineering work: coding finalized specs, refactoring plugins, routine bug fixes, or running established asset export pipelines.
 - Respect the skill's reading budget: load only the 1–2 directly relevant reference manuals for the task at hand (at most 3 per phase for large design + art direction alignment).
 
-## 3-Stage Feature Workflow (Design → Build → Play & Polish)
+## Production Workflow: 3 Taste Gates + 1 Blind-Test Loop
 
-Keep creative direction, engineering execution, and playfeel polish in **short, cleanly separated sessions** rather than one compacted mega-thread:
+Keep creative direction, engineering execution, and playfeel polish in **short, cleanly separated sessions** rather than one compacted mega-thread (full spec in `docs/CEILING_UPGRADE_BLUEPRINT.md`):
 
-1. **Design session (no `src/` edits, high-reasoning multimodal model + `/game-design`)**: Align on a ≤40-line brief using `docs/FEATURE_BRIEF_TEMPLATE.md` — core visual toy (no abstract event buses), 1-run arc, mandatory in-game visual/audio manifestation, and an **explicit deletion list** of superseded mechanics/UI.
-2. **Fresh Build session (coding model)**: Implement strictly from the approved brief. Physically delete superseded mechanics/UI first, ship stage visuals/audio together with sim rules (**no combat/build mechanic is complete if only visible in text reports**), and capture a **10-second live motion clip** (`test-results/`) alongside automated tests.
-3. **Play & Polish session (after a 5-minute human playtest)**: Fix concrete feel, visual, and copy issues spotted in live play without expanding scope.
-- **Compaction & telemetry rule**: After ≥2 compactions or a direction rejection, write a 10-line handoff and start a fresh session. For build/progression sims, track playfeel telemetry (*first-synergy timing*, *burst concentration*, *build divergence*, *pick/skip skew*) alongside win rate.
+1. **Phase 1 — Minimal Single-Loop Whitebox & Taste Gate 1 (3 min human)**:
+   - For new games, incubate 2–3 mechanically distinct zero-art whitebox prototypes under `experiments/<id>-v1..v3` (auto-discovered by `scripts/workspaceAdapters.mjs`, no shop/meta/dialogue/multi-chapter). Each must deliver its core climax within 60 seconds and pass P0-1 floor gates (`action-entropy`, `skill-gap`, `tension`, `humanizedPolicy`).
+   - **Taste Gate 1**: Human playtests passing whiteboxes, picks **1 soul** to promote into `games/<id>`, and physically deletes losing prototypes.
+   - For features on existing games, run a no-code Design session (`≤40`-line brief via `docs/FEATURE_BRIEF_TEMPLATE.md`) with an explicit deletion list.
+2. **Phase 2 — Subtractive Visual Container & Taste Gate 2 (2 min human)**:
+   - Only after locking mechanics, produce 2 `visual-bible.json` (6–8 palette tokens) + live static container samples passing `audit_visual_readability.py` (pixel + Local Halo Contrast).
+   - **Taste Gate 2**: Human locks 1 visual palette/lighting container; no style drift thereafter.
+3. **Phase 3 — Full Systems, Feel & Taste Gate 3 (10 min human)**:
+   - Fresh Build session: physically delete superseded mechanics/UI first, implement anti-parallel synergy content & role-based waves, run `game-kit audit` (floor gates Pass + 5-frame event Contact Sheet + pacing/synergy diagnostics report — **diagnostics are report-only, never hard gates**), and wire `@game-kit/plugin-feel` / `@game-kit/plugin-audio`.
+   - **Taste Gate 3**: Human playtests full build and issues high-level director notes (cascade cadence, audio tension, inflection-point tuning) without expanding scope.
+4. **Phase 4 — Blind-Test Polish**:
+   - Build a playtest bundle with opt-in `@game-kit/plugin-telemetry` enabled, collect 5–10 stranger-player 60-second timelines (`idleGaps >= 10s`, first core action, exit snapshot), and fix onboarding/clarity friction before release.
+- **Compaction & telemetry rule**: After ≥2 compactions or a direction rejection, write a 10-line handoff and start a fresh session. For build/progression sims, track playfeel telemetry (*first-synergy timing*, *burst concentration*, *build divergence*, *pick/skip skew*, *progressBucket pacing*, *co-occurrence synergy lift*) alongside win rate.
 
 ## Visual Ground Truth & Art Hygiene (For All Games Built on `game-kit`)
 

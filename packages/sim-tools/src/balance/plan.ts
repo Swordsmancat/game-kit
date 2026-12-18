@@ -1,3 +1,4 @@
+import type { ArchetypeEnvelopeSpec } from './pacingDiagnostics';
 import type {
   BalanceParamValue, ExperimentCandidate, ExperimentConstraint, SearchDimension, SearchObjective,
 } from './types';
@@ -17,11 +18,12 @@ export interface ExperimentSpec {
   readonly objectives?: readonly SearchObjective[];
   readonly budget?: number;
   readonly searchSeed?: number;
+  readonly archetypeEnvelopes?: Readonly<Record<string, ArchetypeEnvelopeSpec>>;
 }
 
 const experimentKeys = [
   'protocolVersion', 'game', 'scenario', 'base', 'candidates', 'policies', 'seeds', 'metrics',
-  'constraints', 'maxStepsPerRun', 'space', 'objectives', 'budget', 'searchSeed',
+  'constraints', 'maxStepsPerRun', 'space', 'objectives', 'budget', 'searchSeed', 'archetypeEnvelopes',
 ];
 const operators = ['equals', 'notEquals', 'gte', 'lte', 'gt', 'lt'];
 
@@ -113,6 +115,28 @@ function validateEntries(input: ExperimentSpec): string | null {
       const key = JSON.stringify([c.metric, c.op, c.value]);
       if (seen.has(key)) return `Duplicate constraint on "${c.metric}"`;
       seen.add(key);
+    }
+  }
+  if (input.archetypeEnvelopes !== undefined) {
+    if (!record(input.archetypeEnvelopes)) return 'archetypeEnvelopes must be an object map';
+    for (const [arch, spec] of Object.entries(input.archetypeEnvelopes)) {
+      if (!name(arch) || !record(spec, ['tier', 'targetFormedWinRate', 'maxGlobalExpectedWinRate'])) {
+        return 'Each archetypeEnvelope needs tier, targetFormedWinRate [min, max], and maxGlobalExpectedWinRate';
+      }
+      if (spec.tier !== 'baseline' && spec.tier !== 'highroll') {
+        return `Invalid archetypeEnvelope tier for "${arch}"`;
+      }
+      const band = spec.targetFormedWinRate;
+      if (!Array.isArray(band) || band.length !== 2 ||
+          typeof band[0] !== 'number' || typeof band[1] !== 'number' ||
+          !Number.isFinite(band[0]) || !Number.isFinite(band[1]) ||
+          band[0] < 0 || band[1] > 1 || band[0] > band[1]) {
+        return `Invalid targetFormedWinRate band for "${arch}"`;
+      }
+      if (typeof spec.maxGlobalExpectedWinRate !== 'number' || !Number.isFinite(spec.maxGlobalExpectedWinRate) ||
+          spec.maxGlobalExpectedWinRate < 0 || spec.maxGlobalExpectedWinRate > 1) {
+        return `Invalid maxGlobalExpectedWinRate for "${arch}"`;
+      }
     }
   }
   return null;

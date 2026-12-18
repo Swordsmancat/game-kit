@@ -374,6 +374,28 @@ export function createOutpostDevAdapter(): GameAdapter<
         }),
         description: 'Humanized merchant policy with 25% controlled decision noise to measure fairness tolerance.',
       },
+      {
+        ...createHumanizedPolicy(createDoctrinePolicy('merchant'), {
+          id: 'softmax-merchant',
+          softmaxTemperature: 4,
+          evalNoiseStdDev: 1,
+          scoreActions: (state) => {
+            const actions = listOutpostAvailableActions(state)
+              .availableActions
+              .filter((entry) => entry.kind !== 'settle')
+              .map((entry) => entry.action as OutpostAction);
+            return actions.map((action) => {
+              let score = 0;
+              if (action.kind === 'choose_opening') score = action.doctrine === 'merchant' ? 8 : 3;
+              else if (action.kind === 'buy_item') score = action.itemId === 'ember-flask' ? 10 : 7;
+              else if (action.kind === 'decide') score = action.decision === 'scout' ? 6 : action.decision === 'harvest' ? 4 : 3;
+              else if (action.kind === 'resolve_event') score = action.accept ? 5 : 4;
+              return { action, score };
+            });
+          },
+        }),
+        description: 'Turn-based Softmax noisy merchant policy simulating intuitive human sub-optimal evaluation.',
+      },
     ],
     metrics: [
       {

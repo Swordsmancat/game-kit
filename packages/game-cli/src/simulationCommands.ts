@@ -8,11 +8,14 @@ import {
 import { validateParameterOverrides, type ParameterValue } from '@game-kit/plugin-tuning/pure';
 import {
   analyzeActionEntropy,
+  analyzeArchetypeEnvelopes,
   analyzeDeadStat,
   analyzeDominantStrategy,
   analyzeEconomyFlow,
+  analyzePacingCurve,
   analyzeSensitivity,
   analyzeSkillGap,
+  analyzeSynergyLift,
   analyzeTension,
   isBalanceValueList,
   parseBalanceExperiment,
@@ -35,7 +38,7 @@ export interface SimCommandRequest {
   readonly values?: readonly BalanceParamValue[];
   readonly budget?: number;
   readonly strategy?: 'grid' | 'adaptive';
-  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity' | 'action-entropy' | 'skill-gap' | 'tension';
+  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity' | 'action-entropy' | 'skill-gap' | 'tension' | 'pacing-curve' | 'synergy-lift' | 'archetype-envelopes';
   readonly field?: string;
   readonly metric?: string;
   readonly baselinePolicy?: string;
@@ -49,6 +52,19 @@ function readField(state: unknown, field: string): number | null {
   if (typeof state !== 'object' || state === null || !Object.hasOwn(state, field)) return null;
   const value = (state as Record<string, unknown>)[field];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function readStringField(state: unknown, field: string): string | null {
+  if (typeof state !== 'object' || state === null || !Object.hasOwn(state, field)) return null;
+  const value = (state as Record<string, unknown>)[field];
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
+function readStringArray(state: unknown, field: string): readonly string[] {
+  if (typeof state !== 'object' || state === null || !Object.hasOwn(state, field)) return [];
+  const value = (state as Record<string, unknown>)[field];
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
 }
 
 export function runSimulationCommand(
@@ -75,12 +91,13 @@ export function runSimulationCommand(
   if (kind === 'sim.search' && !exp.space) return invalid('sim.search requires experiment.space');
   const analyzer = kind === 'analyze.lab' && req.analyzer === undefined ? 'dominant-strategy' : req.analyzer;
   if (analyzer !== undefined && (kind !== 'analyze.lab' ||
-      !['dominant-strategy', 'sensitivity', 'dead-stat', 'economy-flow', 'action-entropy', 'skill-gap', 'tension'].includes(analyzer))) {
+      !['dominant-strategy', 'sensitivity', 'dead-stat', 'economy-flow', 'action-entropy', 'skill-gap', 'tension', 'pacing-curve', 'synergy-lift', 'archetype-envelopes'].includes(analyzer))) {
     return invalid('Unknown or misplaced analyzer');
   }
-  if (req.field !== undefined && ((analyzer !== 'economy-flow' && analyzer !== 'dead-stat' && analyzer !== 'tension') ||
+  if (req.field !== undefined && ((analyzer !== 'economy-flow' && analyzer !== 'dead-stat' && analyzer !== 'tension' &&
+      analyzer !== 'pacing-curve' && analyzer !== 'synergy-lift' && analyzer !== 'archetype-envelopes') ||
       typeof req.field !== 'string' || !req.field.trim() || req.field !== req.field.trim())) {
-    return invalid('field must be an identifier for economy-flow, dead-stat, or tension');
+    return invalid('field must be an identifier for economy-flow, dead-stat, tension, pacing-curve, synergy-lift, or archetype-envelopes');
   }
   if (req.metric !== undefined && (!analyzer || analyzer === 'economy-flow' || analyzer === 'action-entropy' || analyzer === 'tension' ||
       typeof req.metric !== 'string' || !req.metric.trim() || req.metric !== req.metric.trim())) {
@@ -217,6 +234,47 @@ export function runSimulationCommand(
       resource,
       lowThresholdRatio: req.lowThreshold,
       extractResource: (state) => readField(state, resource),
+    }));
+  }
+  if (analyzer === 'pacing-curve') {
+    const pressureField = req.field ?? 'hull';
+    const outputField = req.metric ?? 'score';
+    const outputSpec = metrics.find((m) => m.id === outputField);
+    return success(analyzePacingCurve({
+      ...common,
+      extractPressure: (state) => readField(state, pressureField),
+      extractOutput: (state) => outputSpec ? outputSpec.extract(state, 0, [state]) : readField(state, outputField),
+    }));
+  }
+  if (analyzer === 'synergy-lift') {
+    const tagField = req.field ?? 'bag';
+    const scoreField = req.metric ?? 'score';
+    const scoreSpec = metrics.find((m) => m.id === scoreField);
+    return success(analyzeSynergyLift({
+      ...common,
+      extractTags: (state) => {
+        const fieldTags = readStringArray(state, tagField);
+        if (fieldTags.length > 0 || req.field !== undefined) return fieldTags;
+        return adapter.extractVisitedContent ? adapter.extractVisitedContent(state) : [];
+      },
+      extractScore: (state) => scoreSpec ? scoreSpec.extract(state, 0, [state]) : readField(state, scoreField),
+    }));
+  }
+  if (analyzer === 'archetype-envelopes') {
+    if (!exp.archetypeEnvelopes) {
+      return invalid('archetype-envelopes requires experiment.archetypeEnvelopes');
+    }
+    const archField = req.field ?? 'doctrine';
+    const winField = req.metric ?? 'score';
+    const winSpec = metrics.find((m) => m.id === winField);
+    return success(analyzeArchetypeEnvelopes({
+      ...common,
+      envelopes: exp.archetypeEnvelopes,
+      classifyArchetype: (state) => readStringField(state, archField),
+      isWin: (state) => {
+        const val = winSpec ? winSpec.extract(state, 0, [state]) : readField(state, winField);
+        return val !== null && val > 0;
+      },
     }));
   }
   if (kind === 'sim.search') {

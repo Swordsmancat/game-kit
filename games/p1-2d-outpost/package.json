@@ -13,6 +13,7 @@
     "@game-kit/plugin-audio": "0.1.0",
     "@game-kit/plugin-dev-console": "0.1.0",
     "@game-kit/plugin-dev-workbench": "0.1.0",
+    "@game-kit/plugin-feel": "0.1.0",
     "@game-kit/plugin-i18n": "0.1.0",
     "@game-kit/plugin-meta-profile": "0.1.0",
     "@game-kit/plugin-pixel-stage": "0.1.0",
