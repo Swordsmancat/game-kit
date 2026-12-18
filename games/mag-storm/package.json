@@ -1,0 +1,24 @@
+{
+  "name": "@game-kit/mag-storm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "磁暴扫荡 (MagStorm): 实时2D画布悬停激光清场 + 磁吸粒子 + 中文迷雾技能树增量游戏。",
+  "gameKit": {
+    "id": "mag-storm",
+    "devAdapter": "src/dev/adapter.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-audio": "0.1.0",
+    "@game-kit/plugin-dev-console": "0.1.0",
+    "@game-kit/plugin-feel": "0.1.0",
+    "@game-kit/plugin-tuning": "0.1.0",
+    "@game-kit/sim-tools": "0.1.0"
+  }
+}

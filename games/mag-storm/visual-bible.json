@@ -1,0 +1,87 @@
+{
+  "formatVersion": 2,
+  "preset": "mag-storm-deep-mine",
+  "style_anchor": {
+    "art_style": "32-bit deep-space industrial mining pixel art (Dome Keeper x Into the Breach)",
+    "light_direction_deg": 315,
+    "ppu": 32
+  },
+  "palette_tokens": {
+    "bg_space": {
+      "hex": ["#0c0e11", "#121417", "#181b20"],
+      "role": "bg",
+      "max_saturation": 0.24,
+      "max_luminance": 0.22
+    },
+    "surface_hull": {
+      "hex": ["#232b38", "#303b4d", "#435166"],
+      "role": "surface",
+      "max_saturation": 0.24
+    },
+    "border_rivet": {
+      "hex": ["#55657d", "#10151d"],
+      "role": "surface"
+    },
+    "ink_steel": {
+      "hex": ["#e8eef7", "#9aa8bd"],
+      "role": "ink"
+    },
+    "actor_cyan_ore": {
+      "hex": ["#22b8cf", "#7cecf8", "#0e7490"],
+      "role": "actor"
+    },
+    "actor_drone": {
+      "hex": ["#34d399", "#a7f3d0", "#8a9bb0"],
+      "role": "actor"
+    },
+    "accent_gold_ore": {
+      "hex": ["#f5b82e", "#fff0b3", "#b45309"],
+      "role": "accent"
+    },
+    "alert_reactor": {
+      "hex": ["#ff4d6d", "#ffc2cc", "#be123c"],
+      "role": "alert"
+    }
+  },
+  "layers_60_30_10": {
+    "background_60": ["bg_space", "surface_hull"],
+    "foreground_30": ["actor_cyan_ore", "actor_drone", "ink_steel"],
+    "accent_alert_10": ["accent_gold_ore", "alert_reactor"]
+  },
+  "typography": {
+    "display_font": "'JetBrains Mono', 'Consolas', 'Microsoft YaHei', monospace",
+    "body_font": "'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif",
+    "mono_font": "'JetBrains Mono', 'Consolas', monospace",
+    "min_px": 12,
+    "scale": { "xs": 11, "sm": 12, "md": 14, "lg": 18, "xl": 22 }
+  },
+  "ui_chrome": {
+    "style": "pixel-9slice",
+    "corner_px": 2,
+    "border_px": 2,
+    "press_offset_px": 2,
+    "surface_token": "surface_hull",
+    "surface_alt_token": "bg_space",
+    "border_token": "border_rivet",
+    "ink_token": "ink_steel",
+    "accent_token": "accent_gold_ore",
+    "alert_token": "alert_reactor",
+    "texture_uri": null
+  },
+  "atmosphere": {
+    "ambient_hex": "#0f131a",
+    "tint_hex": "#151b24",
+    "tint_alpha": 0.08,
+    "vignette_hex": "#080b10",
+    "vignette_alpha": 0.34,
+    "contact_shadow_hex": "#07090e",
+    "contact_shadow_alpha": 0.56,
+    "grain_alpha": 0.03,
+    "grain_texture_uri": null
+  },
+  "readability_thresholds": {
+    "min_local_halo_contrast": 0.22,
+    "max_bg_saturation": 0.28,
+    "max_hud_occlusion_ratio": 0.0
+  }
+}
