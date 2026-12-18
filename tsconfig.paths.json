@@ -28,6 +28,9 @@
       "@game-kit/plugin-dev-workbench": [
         "./packages/plugin-dev-workbench/src/index.ts"
       ],
+      "@game-kit/plugin-fairness/pure": [
+        "./packages/plugin-fairness/src/pure.ts"
+      ],
       "@game-kit/plugin-steam/preload": [
         "./packages/plugin-steam/src/preload.ts"
       ],
@@ -61,6 +64,9 @@
       "@game-kit/plugin-tuning/pure": [
         "./packages/plugin-tuning/src/pure.ts"
       ],
+      "@game-kit/plugin-ui-kit/pure": [
+        "./packages/plugin-ui-kit/src/pure.ts"
+      ],
       "@game-kit/desktop-host/main": [
         "./packages/desktop-host/src/main.ts"
       ],
@@ -69,6 +75,9 @@
       ],
       "@game-kit/plugin-telemetry": [
         "./packages/plugin-telemetry/src/index.ts"
+      ],
+      "@game-kit/plugin-fairness": [
+        "./packages/plugin-fairness/src/index.ts"
       ],
       "@game-kit/plugin-tutorial": [
         "./packages/plugin-tutorial/src/index.ts"
@@ -84,6 +93,9 @@
       ],
       "@game-kit/plugin-tuning": [
         "./packages/plugin-tuning/src/index.ts"
+      ],
+      "@game-kit/plugin-ui-kit": [
+        "./packages/plugin-ui-kit/src/index.ts"
       ],
       "@game-kit/desktop-host": [
         "./packages/desktop-host/src/index.ts"

@@ -1,0 +1,14 @@
+{
+  "name": "@game-kit/plugin-fairness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in pure perceived-fairness & bad-luck protection primitives (BagRandomizer, Dota-style PRD, soft/hard PityCounter, LastStandGrace).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

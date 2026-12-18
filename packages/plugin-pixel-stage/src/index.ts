@@ -4,6 +4,23 @@ export { createPixelStage, type PixelStage, type PixelStageOptions, type StageTi
 export { createLightPass, type LightPass, type LightPassOptions, type PointLight } from './lightPass';
 export { createAtmospherePass, type AtmospherePass, type AtmospherePassOptions } from './atmospherePass';
 export {
+  createContactShadowLayer,
+  type ContactShadowEntry,
+  type ContactShadowLayer,
+  type ContactShadowLayerOptions,
+} from './contactShadow';
+export {
+  createParticleStagePool,
+  type ParticleStagePool,
+  type ParticleStagePoolOptions,
+} from './particlePool';
+export {
+  createReflectionPass,
+  type ReflectionItem,
+  type ReflectionPass,
+  type ReflectionPassOptions,
+} from './reflectionPass';
+export {
   createEmissiveCanvas,
   createEmissiveOverlay,
   defaultEmissivePredicate,

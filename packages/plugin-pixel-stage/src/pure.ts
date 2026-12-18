@@ -33,3 +33,17 @@ export {
   type StaggerLayoutOptions,
   type StaggerSlot,
 } from './layout/staggerLayout';
+
+export {
+  computeContactShadow,
+  createParticlePoolModel,
+  createSpriteJuiceModel,
+  type ActiveParticle,
+  type ContactShadowOptions,
+  type ContactShadowTransform,
+  type ParticleMode,
+  type ParticlePoolModel,
+  type SpriteJuiceModel,
+  type SpriteJuiceOptions,
+  type SpriteJuiceState,
+} from './juiceModel';

@@ -46,23 +46,24 @@ This repository bundles the complete commercial-grade **`game-design`** skill at
 - **Skip `game-design`** for pure engineering work: coding finalized specs, refactoring plugins, routine bug fixes, or running established asset export pipelines.
 - Respect the skill's reading budget: load only the 1–2 directly relevant reference manuals for the task at hand (at most 3 per phase for large design + art direction alignment).
 
-## Production Workflow: 3 Taste Gates + 1 Blind-Test Loop
+## Production Workflow: 3 Taste Gates + 1 Blind-Test Loop (V2)
 
-Keep creative direction, engineering execution, and playfeel polish in **short, cleanly separated sessions** rather than one compacted mega-thread (full spec in `docs/CEILING_UPGRADE_BLUEPRINT.md`):
+Keep creative direction, engineering execution, and playfeel polish in **short, cleanly separated sessions** rather than one compacted mega-thread (full specs in `docs/CEILING_UPGRADE_BLUEPRINT.md` and `docs/CEILING_UPGRADE_V2_BLUEPRINT.md`):
 
-1. **Phase 1 — Minimal Single-Loop Whitebox & Taste Gate 1 (3 min human)**:
-   - For new games, incubate 2–3 mechanically distinct zero-art whitebox prototypes under `experiments/<id>-v1..v3` (auto-discovered by `scripts/workspaceAdapters.mjs`, no shop/meta/dialogue/multi-chapter). Each must deliver its core climax within 60 seconds and pass P0-1 floor gates (`action-entropy`, `skill-gap`, `tension`, `humanizedPolicy`).
+1. **Phase 1 — Orthogonal Expressive Whiteboxes & Taste Gate 1 (3 min human)**:
+   - For new games, incubate 2–3 **orthogonally distinct** expressive whiteboxes under `experiments/<id>-v1..v3` (auto-discovered by `scripts/workspaceAdapters.mjs`, no shop/meta/dialogue/multi-chapter; include crisp silhouettes, contact shadow, `plugin-feel` cascade + synth pitch rise, pure `previewAction` for strategy/card games, and a 15s signature-moment `?repro=` anchor). Each must deliver its core climax within 60 seconds and pass P0-1 floor gates (`action-entropy`, `skill-gap`, `tension`, `humanizedPolicy`).
    - **Taste Gate 1**: Human playtests passing whiteboxes, picks **1 soul** to promote into `games/<id>`, and physically deletes losing prototypes.
-   - For features on existing games, run a no-code Design session (`≤40`-line brief via `docs/FEATURE_BRIEF_TEMPLATE.md`) with an explicit deletion list.
-2. **Phase 2 — Subtractive Visual Container & Taste Gate 2 (2 min human)**:
-   - Only after locking mechanics, produce 2 `visual-bible.json` (6–8 palette tokens) + live static container samples passing `audit_visual_readability.py` (pixel + Local Halo Contrast).
-   - **Taste Gate 2**: Human locks 1 visual palette/lighting container; no style drift thereafter.
-3. **Phase 3 — Full Systems, Feel & Taste Gate 3 (10 min human)**:
-   - Fresh Build session: physically delete superseded mechanics/UI first, implement anti-parallel synergy content & role-based waves, run `game-kit audit` (floor gates Pass + 5-frame event Contact Sheet + pacing/synergy diagnostics report — **diagnostics are report-only, never hard gates**), and wire `@game-kit/plugin-feel` / `@game-kit/plugin-audio`.
-   - **Taste Gate 3**: Human playtests full build and issues high-level director notes (cascade cadence, audio tension, inflection-point tuning) without expanding scope.
+   - For features on existing games, run a no-code Design session (`≤40`-line brief via `docs/FEATURE_BRIEF_TEMPLATE.md`) with a Rule Interaction Matrix and an explicit deletion list.
+2. **Phase 2 — Visual SSoT Container & Taste Gate 2 (2 min human)**:
+   - Only after locking mechanics, start from the 3 presets in `tools/asset-pipelines/presets/` (`dark-amber-pixel` / `tabletop-print-card` / `tactical-high-contrast`), produce 2 `visual-bible.json` (v2) candidates, compile them via `compile_visual_bible.py` into `theme.tokens.css` + `themeTokens.ts` (Visual SSoT — no stray hardcoded colors), wire `@game-kit/plugin-ui-kit` game-artifact chrome, and pass `game-kit audit --visual` (`audit_visual_readability.py` + anti-AI-slop UI checks in `@game-kit/cli-guards`).
+   - **Taste Gate 2**: Human locks 1 visual palette/lighting/UI container; no style drift thereafter.
+3. **Phase 3 — Balance Skeleton, Full Systems, 2D Life & Taste Gate 3 (10 min human)**:
+   - Fresh Build session: physically delete superseded mechanics/UI first, verify HTK integer breakpoints & cashflow via `docs/BALANCE_SKELETON_TEMPLATE.md`, unify external 2D assets via `unify_2d_assets.py` (OKLab + 60-30-10 restraint), wire `GameAdapter.extractPacing` / `extractBuildTags` / `classifyArchetype` / `isWin` / `previewAction`, opt into `@game-kit/plugin-fairness` where drought tails warrant it, and equip `plugin-pixel-stage` 2D Life helpers + `plugin-feel` / `plugin-audio`.
+   - Run `game-kit audit --visual` (floor gates + CV readability Pass; stratified/ablation synergy, first-synergy timing, burst concentration, P95 drought tail, integer breakpoints & Red-Team lookahead counterexamples are **advisory-only, never hard gates**).
+   - **Taste Gate 3**: Human playtests full build, reviews Red-Team counterexamples & diagnostics, and issues high-level director notes without expanding scope.
 4. **Phase 4 — Blind-Test Polish**:
    - Build a playtest bundle with opt-in `@game-kit/plugin-telemetry` enabled, collect 5–10 stranger-player 60-second timelines (`idleGaps >= 10s`, first core action, exit snapshot), and fix onboarding/clarity friction before release.
-- **Compaction & telemetry rule**: After ≥2 compactions or a direction rejection, write a 10-line handoff and start a fresh session. For build/progression sims, track playfeel telemetry (*first-synergy timing*, *burst concentration*, *build divergence*, *pick/skip skew*, *progressBucket pacing*, *co-occurrence synergy lift*) alongside win rate.
+- **Compaction & telemetry rule**: After ≥2 compactions or a direction rejection, write a 10-line handoff and start a fresh session. For build/progression sims, track playfeel telemetry (*first-synergy timing*, *burst concentration*, *P95 drought tail*, *stratified/ablation synergy lift*, *integer breakpoints*, *Red-Team vs Heuristic vs Humanized Softmax*) alongside win rate.
 
 ## Visual Ground Truth & Art Hygiene (For All Games Built on `game-kit`)
 
@@ -74,6 +75,9 @@ Keep creative direction, engineering execution, and playfeel polish in **short, 
 
 Generic, CLI-driven Python pipelines live under `tools/asset-pipelines/` (see `tools/asset-pipelines/README.md`):
 
+- `compile_visual_bible.py` + `presets/`: Compiles `visual-bible.json` (v1/v2) into `theme.tokens.css`, `themeTokens.ts`, and `compiled.palette.json` (Visual SSoT across DOM UI, Pixi stage, and offline art tools).
+- `unify_2d_assets.py`: Four-step 2D de-stitching pipeline (alpha-fringe cleanup, integer PPU framing, OKLab palette remap + 60-30-10 background restraint, optional 1px outline, hit-flash silhouette & contact shadow).
+- `build_indexed_atlas.py`: OKLab palette-snapped sprite atlas packing + optional Bayer2 dither / 1px outline + horizontal walk stabilization + TS manifest for `@game-kit/plugin-pixel-stage`.
 - `import_cc0_audio.py`: Kenney/OGA download, mono resample, silence trim / raised-cosine loop crossfade, per-bus RMS normalization, `.aud` output, `LICENSES.txt` + audition `manifest.json`.
-- `build_indexed_atlas.py`: Palette-snapped sprite atlas packing + horizontal walk stabilization + TS manifest for `@game-kit/plugin-pixel-stage`.
+- `audit_visual_readability.py` & `build_vlm_rubric_pack.py`: Pixel-level sprite/frame/contact-sheet CV gates and V1/V2 VLM rubric inspection packager.
 - `build_icon.py`: Multi-resolution Windows `.ico` builder for Electron Builder.

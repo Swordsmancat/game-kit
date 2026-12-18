@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Structured VLM visual inspection packager & response rubric validator.
+"""Structured VLM visual inspection packager & response rubric validator (v1 & v2).
 
 Packages live screenshots, 5-frame event contact sheets, and the single active art-spec
-anchor into a fixed 4-dimension inspection packet for human / Play & Polish review.
+anchor into a fixed inspection packet for human / Play & Polish review.
 Never triggers an automated redraw loop.
+
+Rubric versions:
+  v1 (default for backward compatibility): 4 core readability/consistency dimensions
+  v2 (V2 Ceiling Engine): adds `ui_game_craft` and `depth_and_grounding` (6 dimensions total)
 
 Modes:
   pack     -- Builds a structured VLM rubric packet JSON from screenshots + contact sheets.
-  validate -- Validates a VLM JSON review against the fixed rubric and pass thresholds.
+  validate -- Validates a VLM JSON review against the selected rubric and pass thresholds.
 """
 from __future__ import annotations
 
@@ -17,7 +21,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-RUBRIC_DIMENSIONS = [
+RUBRIC_V1_DIMENSIONS = [
     {
         "id": "style_consistency",
         "label": "Style Consistency (1-5)",
@@ -47,6 +51,31 @@ RUBRIC_DIMENSIONS = [
     },
 ]
 
+RUBRIC_V2_EXTRA_DIMENSIONS = [
+    {
+        "id": "ui_game_craft",
+        "label": "UI Game Artifact Craft (1-5)",
+        "type": "score_1_5",
+        "min_pass_score": 4,
+        "question": "Does the UI feel like tactile in-world game artifacts (9-slice/paper/bevel) rather than a generic dark SaaS/HTML dashboard?",
+    },
+    {
+        "id": "depth_and_grounding",
+        "label": "Depth, Grounding & 60-30-10 Hierarchy (1-5)",
+        "type": "score_1_5",
+        "min_pass_score": 4,
+        "question": "Are actors grounded with consistent contact shadows and separated from calm backgrounds via clear 60-30-10 luminance/saturation hierarchy?",
+    },
+]
+
+RUBRIC_DIMENSIONS = RUBRIC_V1_DIMENSIONS
+
+
+def get_rubric_dimensions(version: int = 1) -> list[dict[str, Any]]:
+    if version >= 2:
+        return [*RUBRIC_V1_DIMENSIONS, *RUBRIC_V2_EXTRA_DIMENSIONS]
+    return list(RUBRIC_V1_DIMENSIONS)
+
 
 def build_pack(
     game: str,
@@ -54,10 +83,17 @@ def build_pack(
     contact_sheets: list[str],
     anchor: str | None,
     bible_path: str | None,
+    rubric_version: int = 1,
 ) -> dict[str, Any]:
+    dims = get_rubric_dimensions(rubric_version)
     missing = [p for p in [*frames, *contact_sheets, *([anchor] if anchor else [])] if not Path(p).exists()]
+    expected_scores = {
+        d["id"]: ("integer 1..5" if d["type"] == "score_1_5" else "'pass' | 'fail'")
+        for d in dims
+    }
     return {
-        "formatVersion": 1,
+        "formatVersion": rubric_version,
+        "rubricVersion": rubric_version,
         "game": game,
         "mode": "advisory_review_only",
         "autoRedrawAllowed": False,
@@ -66,14 +102,9 @@ def build_pack(
         "frames": frames,
         "contactSheets": contact_sheets,
         "missingFiles": missing,
-        "rubric": RUBRIC_DIMENSIONS,
+        "rubric": dims,
         "expectedResponseSchema": {
-            "scores": {
-                "style_consistency": "integer 1..5",
-                "readability_0_5s": "integer 1..5",
-                "perspective_scale": "integer 1..5",
-                "ui_occlusion_truncation": "'pass' | 'fail'",
-            },
+            "scores": expected_scores,
             "defects": [
                 {
                     "dimension": "one of rubric ids",
@@ -87,7 +118,7 @@ def build_pack(
     }
 
 
-def validate_review(review: dict[str, Any], min_score: int = 4) -> dict[str, Any]:
+def validate_review(review: dict[str, Any], min_score: int = 4, rubric_version: int | None = None) -> dict[str, Any]:
     issues: list[dict[str, Any]] = []
     scores = review.get("scores")
     defects = review.get("defects", [])
@@ -97,8 +128,13 @@ def validate_review(review: dict[str, Any], min_score: int = 4) -> dict[str, Any
         issues.append({"field": "defects", "message": "defects must be a list"})
         defects = []
 
+    resolved_version = rubric_version
+    if resolved_version is None:
+        resolved_version = 2 if ("ui_game_craft" in scores or "depth_and_grounding" in scores) else 1
+    dims = get_rubric_dimensions(resolved_version)
+
     failed_dims: set[str] = set()
-    for dim in RUBRIC_DIMENSIONS:
+    for dim in dims:
         did = dim["id"]
         val = scores.get(did)
         if dim["type"] == "score_1_5":
@@ -133,6 +169,7 @@ def validate_review(review: dict[str, Any], min_score: int = 4) -> dict[str, Any
 
     return {
         "ok": len(issues) == 0,
+        "rubricVersion": resolved_version,
         "failedDimensions": sorted(failed_dims),
         "defectCount": len(defects),
         "issues": issues,
@@ -147,13 +184,15 @@ def main() -> int:
     parser.add_argument("--contact-sheets", nargs="*", default=[])
     parser.add_argument("--anchor", help="Single active art spec anchor image")
     parser.add_argument("--bible", help="Optional visual-bible.json path")
+    parser.add_argument("--rubric-version", type=int, choices=[1, 2], default=None, help="Rubric version (1 or 2)")
     parser.add_argument("--out", help="Output JSON path for --mode pack")
     parser.add_argument("--review", help="VLM review JSON path for --mode validate")
     parser.add_argument("--min-score", type=int, default=4)
     args = parser.parse_args()
 
     if args.mode == "pack":
-        packet = build_pack(args.game, args.frames, args.contact_sheets, args.anchor, args.bible)
+        ver = args.rubric_version if args.rubric_version is not None else 1
+        packet = build_pack(args.game, args.frames, args.contact_sheets, args.anchor, args.bible, rubric_version=ver)
         if args.out:
             out_path = Path(args.out)
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -164,7 +203,7 @@ def main() -> int:
         if not args.review:
             parser.error("--mode validate requires --review")
         review = json.loads(Path(args.review).read_text(encoding="utf-8"))
-        result = validate_review(review, args.min_score)
+        result = validate_review(review, args.min_score, rubric_version=args.rubric_version)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
 

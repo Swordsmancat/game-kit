@@ -1,11 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "game-kit Visual Bible",
-  "description": "Lightweight visual constraints for palette luminance/saturation tokens, PPU, and role-specific hitbox ratios.",
+  "description": "Single-source-of-truth visual constraints for palette tokens, 60-30-10 hierarchy, typography, UI chrome, atmosphere, PPU, and semantic hitbox ratios (v1 & v2 compatible).",
   "type": "object",
   "required": ["formatVersion", "palette_tokens"],
   "properties": {
-    "formatVersion": { "type": "integer", "const": 1 },
+    "formatVersion": { "type": "integer", "enum": [1, 2] },
+    "preset": {
+      "type": "string",
+      "description": "Optional visual container preset identifier (e.g. dark-amber-pixel, tabletop-print-card, tactical-high-contrast)."
+    },
     "style_anchor": {
       "type": "object",
       "properties": {
@@ -21,11 +25,70 @@
         "type": "object",
         "properties": {
           "hex": { "type": "array", "items": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } },
+          "role": { "type": "string", "enum": ["bg", "surface", "actor", "accent", "alert", "ink", "fx"] },
           "min_luminance": { "type": "number", "minimum": 0, "maximum": 1 },
           "max_luminance": { "type": "number", "minimum": 0, "maximum": 1 },
           "min_saturation": { "type": "number", "minimum": 0, "maximum": 1 },
           "max_saturation": { "type": "number", "minimum": 0, "maximum": 1 }
         }
+      }
+    },
+    "layers_60_30_10": {
+      "type": "object",
+      "description": "Explicit 60-30-10 visual hierarchy token assignments.",
+      "properties": {
+        "background_60": { "type": "array", "items": { "type": "string" } },
+        "foreground_30": { "type": "array", "items": { "type": "string" } },
+        "accent_alert_10": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "properties": {
+        "display_font": { "type": "string" },
+        "body_font": { "type": "string" },
+        "mono_font": { "type": "string" },
+        "min_px": { "type": "integer", "minimum": 10, "maximum": 24, "default": 12 },
+        "scale": {
+          "type": "object",
+          "properties": {
+            "xs": { "type": "integer" },
+            "sm": { "type": "integer" },
+            "md": { "type": "integer" },
+            "lg": { "type": "integer" },
+            "xl": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "ui_chrome": {
+      "type": "object",
+      "properties": {
+        "style": { "type": "string", "enum": ["pixel-9slice", "bevel-cut", "paper-card"] },
+        "corner_px": { "type": "integer", "minimum": 0, "maximum": 24, "default": 4 },
+        "border_px": { "type": "integer", "minimum": 1, "maximum": 8, "default": 2 },
+        "press_offset_px": { "type": "integer", "minimum": 1, "maximum": 6, "default": 2 },
+        "surface_token": { "type": "string" },
+        "surface_alt_token": { "type": "string" },
+        "border_token": { "type": "string" },
+        "ink_token": { "type": "string" },
+        "accent_token": { "type": "string" },
+        "alert_token": { "type": "string" },
+        "texture_uri": { "type": ["string", "null"] }
+      }
+    },
+    "atmosphere": {
+      "type": "object",
+      "properties": {
+        "ambient_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "tint_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "tint_alpha": { "type": "number", "minimum": 0, "maximum": 0.6, "default": 0 },
+        "vignette_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "vignette_alpha": { "type": "number", "minimum": 0, "maximum": 0.85, "default": 0.25 },
+        "contact_shadow_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "contact_shadow_alpha": { "type": "number", "minimum": 0, "maximum": 0.85, "default": 0.38 },
+        "grain_alpha": { "type": "number", "minimum": 0, "maximum": 0.15, "default": 0.04 },
+        "grain_texture_uri": { "type": ["string", "null"] }
       }
     },
     "readability_gates": {

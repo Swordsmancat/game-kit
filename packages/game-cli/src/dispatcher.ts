@@ -61,6 +61,11 @@ export interface DispatchRequest {
   readonly baselinePolicy?: string;
   readonly targetPolicy?: string;
   readonly lowThreshold?: number;
+  readonly visual?: boolean;
+  readonly frame?: string;
+  readonly frameMeta?: string;
+  readonly bible?: string;
+  readonly contactFrames?: readonly string[];
   readonly artifactDir?: string;
 }
 

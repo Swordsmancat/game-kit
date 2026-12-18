@@ -1,27 +1,27 @@
 # Feature Brief Template (≤40 lines, Design → Build Handoff)
 
-> Produced in a **no-code Design session** and approved before opening a **fresh Build session**.
+> Produced in a **no-code Design session** and approved before opening a **fresh Build session** (aligns with `docs/CEILING_UPGRADE_V2_BLUEPRINT.md`).
 
 - **Feature / Problem**: <1 sentence: what player experience or fun/visual gap this solves>
 - **Scope Tier**: Micro / Medium / Large
 - **Core Toy (1-sentence intuition)**: <How A directly transforms B's behavior or form — no abstract event-bus signals; must conjure a visual immediately>
-- **1-Run Arc (Example)**:
-  - Early (e.g. Battle 1–2): <first tangible discovery>
-  - Mid (e.g. Battle 3–5): <strategy shift / synergy payoff>
-  - Peak (Boss / Late): <memorable climax or risky greed moment>
-- **Visible In-Game Manifestation (Mandatory)**:
-  - Battlefield / Stage: <distinct entity, VFX, animation, or audio visible with all text hidden>
-  - UI / Copy: <minimal player-facing wording; zero debug/backend terms, passes 50% word-cut test>
+- **Orthogonal Tension Axis & Prototype Slot (New Games)**:
+  - Whitebox path: `experiments/<id>-v1..v3` (**Expressive Whitebox**: crisp silhouettes + contact shadow + `plugin-feel` cascade + synth pitch rise + `previewAction`; no shop/meta/dialogue; core climax reachable in ≤60s; delete losing variants after Taste Gate 1)
+  - Orthogonal axes across v1..v3: <e.g., v1 Spatial Topology / v2 Resource Double-Edge / v3 Order-Timing Rewrite — never reskinned clones>
+  - **15s Signature Moment `?repro=` Anchor**: <exact repro scenario showcasing the best climax moment>
+- **Rule Interaction Matrix (Compact, Mandatory for Systems)**:
+  - `<Trigger A> × <System B> → <Visible behavioral/form rewrite>` (list ≥3 cross-system chains; tag `designKind: linear_stat | trigger_rewrite | resource_convert | spatial_rule`; keep pure linear stat filler ≤30% of pool)
+  - Waves/crises composed by functional roles (pressure maker + rule disruptor + tempo punisher), never flat HP/cost multipliers
+- **Pre-Action Transparency (`previewAction`)**:
+  - <Exact deltas, lethal markers, and chain links previewed on hover/select before committing an action>
+- **Visible In-Game Manifestation & Anti-AI-Slop UI (Mandatory)**:
+  - Visual Bible preset & SSoT: <`dark-amber-pixel` | `tabletop-print-card` | `tactical-high-contrast` → compiled `theme.tokens.css` & `themeTokens.ts`>
+  - Battlefield / Stage: <distinct entity, contact shadow, squash/hit-flash, particle, or audio visible with all text hidden>
+  - UI / Copy: <`@game-kit/plugin-ui-kit` artifacts (compact `iconNode` + `bindHoldRepeat` + fixed Delta-Only inspector for upgrade/skill graphs; incremental DOM patch, never text-wall cards or `innerHTML` rebuilds), zero backend jargon, zero middot sausages, passes 50% word-cut test>
 - **Explicit Deletion List (Mandatory)**:
   - <Superseded mechanics, popups, old CSS/UI, or mockups to physically delete in this build — never stack on top>
-- **Prototype / Multi-Variant Slot (New Games)**:
-  - Whitebox path: `experiments/<id>-v1..v3` (zero-art, no shop/meta/dialogue; full core climax reachable in ≤60s; delete losing variants after Taste Gate 1)
-  - Core Friction / Twist: <e.g., resource double-edge, spatial/order cascade, shared world rule>
-- **Anti-Parallel Synergy & Role-Wave Checklist (Review-Gated, Not Hard Threshold)**:
-  - Pure linear stat filler (`+10% dmg/output`) kept ≤30% of build pool; list ≥3 verifiable cross-system transformation chains (trigger rewrite, resource conversion, spatial/order interaction)
-  - Waves/crises composed by functional roles (pressure maker + rule disruptor + tempo punisher), not flat HP/cost multipliers
-- **Verification Gate**:
-  - Automated floor gates & diagnostics: `game-kit audit --game <id>` (floor gates Pass; pacing/synergy/archetype diagnostics report-only) + 5-frame event Contact Sheet
-  - Live motion capture: <exact 10s WebP/video clip or key before/after frames to record in `test-results/`>
-  - Playfeel & blind-test checks: <e.g., first-synergy round, burst concentration, pick/skip skew, 60s blind-test timeline via `plugin-telemetry`, plus `typecheck`/`check:boundaries`/`test`/`build`/`test:e2e`>
+- **Pre-Code Balance Skeleton & Verification Gate**:
+  - Skeleton checked via `docs/BALANCE_SKELETON_TEMPLATE.md` (HTK integer cliffs, cashflow trace, P95 drought / `plugin-fairness`)
+  - Automated floor gates & advisory diagnostics: `game-kit audit --game <id> --visual` (floor gates + CV readability + anti-AI UI guards Pass; stratified/ablation synergy, first-synergy timing, burst concentration, P95 drought & red-team lookahead report-only) + 5-frame Contact Sheet + VLM v2 rubric
+  - Blind-test & engineering checks: 60s `plugin-telemetry` timeline + `npm run check` / `npm test` / `build` / `test:e2e`
 - **Out of Scope**: <what the Build session must NOT invent or expand>

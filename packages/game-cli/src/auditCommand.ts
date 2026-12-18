@@ -14,7 +14,10 @@ import { validateParameterOverrides, type ParameterValue } from '@game-kit/plugi
 import {
   analyzeActionEntropy,
   analyzeArchetypeEnvelopes,
+  analyzeBurstConcentration,
   analyzeDominantStrategy,
+  analyzeDroughtTail,
+  analyzeFirstSynergyTiming,
   analyzePacingCurve,
   analyzeSkillGap,
   analyzeSynergyLift,
@@ -26,6 +29,8 @@ import {
   type ExperimentSpec,
 } from '@game-kit/sim-tools';
 
+import { runVisualAudit, type VisualAuditSummary } from './visualAudit';
+
 export interface AuditCommandRequest {
   readonly game?: string;
   readonly experiment?: ExperimentSpec;
@@ -35,6 +40,12 @@ export interface AuditCommandRequest {
   readonly baselinePolicy?: string;
   readonly targetPolicy?: string;
   readonly lowThreshold?: number;
+  readonly visual?: boolean;
+  readonly frame?: string;
+  readonly frameMeta?: string;
+  readonly bible?: string;
+  readonly contactFrames?: readonly string[];
+  readonly artifactDir?: string;
 }
 
 export interface WhiteboxVariantAudit {
@@ -191,36 +202,68 @@ export function runAuditCommand(
     exp.policies.length >= 2 && exp.policies.includes(baselinePolicy) && exp.policies.includes(targetPolicy)
       ? analyzeSkillGap(paired, { metric: primaryMetric, baselinePolicy, targetPolicy })
       : null;
-  const tensionField = req.field ?? 'hull';
+  const extractPacing = adapter.extractPacing;
+  const tensionField = req.field ?? (extractPacing ? 'pacing.safety' : 'hull');
   const tension = analyzeTension({
     ...common,
     resource: tensionField,
     lowThresholdRatio: req.lowThreshold,
-    extractResource: (state) => readField(state, tensionField),
+    extractResource: (state) => {
+      if (req.field || !extractPacing) return readField(state, tensionField);
+      const p = extractPacing(state, 0, [state]).pressure;
+      return p === null || !Number.isFinite(p) ? null : Math.max(0, Math.min(1, 1 - p));
+    },
+    extractMaxResource: !req.field && extractPacing ? () => 1 : undefined,
   });
 
   // Advisory-only ceiling diagnostics (never affect hardFail / gateStatuses)
+  // Prefer explicit GameAdapter hooks (V2) over fallback field heuristics.
   const primarySpec = metrics.find((m) => m.id === primaryMetric);
   const pacingCurve = analyzePacingCurve({
     ...common,
-    extractPressure: (state) => readField(state, tensionField),
-    extractOutput: (state) => readField(state, 'score') ?? (primarySpec ? primarySpec.extract(state, 0, [state]) : null),
+    extractPressure: (state, stepIndex) =>
+      extractPacing ? extractPacing(state, stepIndex, [state]).pressure : readField(state, tensionField),
+    extractOutput: (state, stepIndex) =>
+      extractPacing
+        ? extractPacing(state, stepIndex, [state]).output
+        : readField(state, 'score') ?? (primarySpec ? primarySpec.extract(state, 0, [state]) : null),
   });
+  const firstSynergyTiming = extractPacing
+    ? analyzeFirstSynergyTiming({
+        ...common,
+        isSynergyTriggered: (state, stepIndex, history) => Boolean(extractPacing(state, stepIndex, history).synergyTriggered),
+      })
+    : null;
+  const burstConcentration = extractPacing
+    ? analyzeBurstConcentration({
+        ...common,
+        extractBurstValue: (state, stepIndex, history) => extractPacing(state, stepIndex, history).burstValue ?? null,
+      })
+    : null;
+  const droughtTail = extractPacing
+    ? analyzeDroughtTail({
+        ...common,
+        isDroughtMiss: (state, stepIndex, history) => Boolean(extractPacing(state, stepIndex, history).droughtMiss),
+      })
+    : null;
   const synergyLift = analyzeSynergyLift({
     ...common,
-    extractTags: (state) => {
+    extractTags: (state, history) => {
+      if (adapter.extractBuildTags) return adapter.extractBuildTags(state, history);
       const bag = readStringArray(state, 'bag');
       if (bag.length > 0) return bag;
       return adapter.extractVisitedContent ? adapter.extractVisitedContent(state) : [];
     },
     extractScore: (state) => readField(state, 'score') ?? (primarySpec ? primarySpec.extract(state, 0, [state]) : null),
+    isWin: adapter.isWin,
   });
   const archetypeEnvelopes = exp.archetypeEnvelopes
     ? analyzeArchetypeEnvelopes({
         ...common,
         envelopes: exp.archetypeEnvelopes,
-        classifyArchetype: (state) => readStringField(state, 'doctrine'),
-        isWin: (state) => (readField(state, 'score') ?? 0) > 0,
+        classifyArchetype: (state, history) =>
+          adapter.classifyArchetype ? adapter.classifyArchetype(state, history) : readStringField(state, 'doctrine'),
+        isWin: (state) => (adapter.isWin ? adapter.isWin(state) : (readField(state, 'score') ?? 0) > 0),
       })
     : null;
 
@@ -291,6 +334,19 @@ export function runAuditCommand(
     };
   }
 
+  const visualReport: VisualAuditSummary | null =
+    req.visual || req.frame || (req.contactFrames && req.contactFrames.length >= 2)
+      ? runVisualAudit({
+          game: gameId,
+          frame: req.frame,
+          frameMeta: req.frameMeta,
+          bible: req.bible,
+          contactFrames: req.contactFrames,
+          artifactDir: req.artifactDir,
+          requestId,
+        })
+      : null;
+
   const gateStatuses = {
     validation: validation.ok ? 'pass' : 'fail',
     invalidStates: paired.base.invalidStateCount === 0 ? 'pass' : 'fail',
@@ -299,12 +355,18 @@ export function runAuditCommand(
     dominantStrategy: dominant.status,
     skillGap: skillGap?.status ?? 'uncovered',
     tension: tension.status,
+    ...(visualReport ? { visual: visualReport.status } : {}),
   } as const;
 
-  const hardFail = !validation.ok || paired.base.invalidStateCount > 0 || !paired.base.constraintsPassed;
+  const hardFail =
+    !validation.ok ||
+    paired.base.invalidStateCount > 0 ||
+    !paired.base.constraintsPassed ||
+    visualReport?.status === 'fail';
   return {
     ...envelope,
     ok: !hardFail,
+    ...(visualReport && Object.keys(visualReport.artifacts).length > 0 ? { artifacts: visualReport.artifacts } : {}),
     data: {
       game: gameId,
       gameVersion: adapter.gameVersion,
@@ -319,10 +381,14 @@ export function runAuditCommand(
         skillGap,
         tension,
       },
+      ...(visualReport ? { visual: visualReport } : {}),
       advisoryDiagnostics: {
         pacingCurve,
         synergyLift,
         archetypeEnvelopes,
+        firstSynergyTiming,
+        burstConcentration,
+        droughtTail,
       },
       variants: variantsReport,
     },

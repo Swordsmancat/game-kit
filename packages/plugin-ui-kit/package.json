@@ -1,0 +1,15 @@
+{
+  "name": "@game-kit/plugin-ui-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in game-grade UI artifact primitives consuming Visual Bible tokens (9-slice/bevel/paper chrome, lag meters, Delta-Only tooltips, action preview badges, intent badges).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-ui-core": "0.1.0"
+  }
+}

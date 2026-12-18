@@ -1,6 +1,8 @@
 export {
   CONSOLE_PROTOCOL_VERSION,
   exitCodeForResponse,
+  type ActionPreview,
+  type ActionPreviewDelta,
   type ActionSpec,
   type AssertionOp,
   type AvailableActionEntry,
@@ -17,6 +19,7 @@ export {
   type GameAdapter,
   type MetricDefinition,
   type OriginTag,
+  type PacingSample,
   type PlanAssertion,
   type PlanStep,
   type PolicyDefinition,

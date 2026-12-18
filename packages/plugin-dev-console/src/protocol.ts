@@ -178,6 +178,36 @@ export interface CommandDescriptor {
   readonly example: Readonly<Record<string, unknown>>;
 }
 
+export interface PacingSample {
+  /** External crisis/survival pressure (higher = more urgent, e.g. 1 - hp/maxHp or enemy threat). */
+  readonly pressure: number | null;
+  /** Player output/clearing power/progress velocity at this step (higher = stronger). */
+  readonly output: number | null;
+  /** Optional: true when a cross-system synergy or combo transformation fired on this step. */
+  readonly synergyTriggered?: boolean;
+  /** Optional: burst output magnitude on this step (for burst-concentration diagnostics). */
+  readonly burstValue?: number | null;
+  /** Optional: true when a key draw/shop refresh missed (for P90/P95 bad-luck drought tail). */
+  readonly droughtMiss?: boolean;
+}
+
+export interface ActionPreviewDelta {
+  readonly targetId: string;
+  readonly field: string;
+  readonly before: number;
+  readonly after: number;
+  readonly lethal?: boolean;
+  readonly tag?: 'positive' | 'negative' | 'risk' | 'synergy';
+}
+
+export interface ActionPreview {
+  readonly legal: boolean;
+  readonly reason?: string;
+  readonly deltas: readonly ActionPreviewDelta[];
+  readonly chainNodes?: readonly { readonly sourceId: string; readonly targetId: string; readonly label: string }[];
+  readonly warnings?: readonly string[];
+}
+
 export interface GameAdapter<
   TState = unknown,
   TAction extends { readonly kind: string } = { readonly kind: string },
@@ -218,4 +248,15 @@ export interface GameAdapter<
   readonly extractVisitedContent?: (state: TState) => readonly string[];
   readonly allContentIds?: readonly string[];
   readonly validateContent?: () => DiagnosticCheckResult;
+  /** Optional V2 ceiling diagnostics hooks (replaces hardcoded field guesses in `audit`). */
+  readonly extractPacing?: (state: TState, stepIndex: number, history: readonly TState[]) => PacingSample;
+  readonly extractBuildTags?: (finalState: TState, history: readonly TState[]) => readonly string[];
+  readonly classifyArchetype?: (finalState: TState, history: readonly TState[]) => string | null;
+  readonly isWin?: (finalState: TState) => boolean;
+  /** Optional pure pre-action consequence preview for UI transparency and lookahead evaluation. */
+  readonly previewAction?: (
+    state: TState,
+    action: TAction,
+    params: Readonly<Record<string, ParameterValue>>,
+  ) => ActionPreview | null;
 }

@@ -195,6 +195,13 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       baselinePolicy: flags.get('baseline-policy'),
       targetPolicy: flags.get('target-policy'),
       lowThreshold: flags.has('low-threshold') ? Number(flags.get('low-threshold')) : undefined,
+      visual: boolFlags.has('visual') || undefined,
+      frame: flags.get('frame'),
+      frameMeta: flags.get('frame-meta'),
+      bible: flags.get('bible'),
+      contactFrames: flags.has('contact-frames')
+        ? flags.get('contact-frames')!.split(',').map((s) => s.trim()).filter(Boolean)
+        : undefined,
       artifactDir: flags.get('artifact-dir') ?? 'test-results/game-kit',
     };
 

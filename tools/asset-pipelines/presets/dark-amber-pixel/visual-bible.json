@@ -1,0 +1,68 @@
+{
+  "formatVersion": 2,
+  "preset": "dark-amber-pixel",
+  "style_anchor": {
+    "art_style": "hd-2d-dark-amber-pixel",
+    "light_direction_deg": 315,
+    "ppu": 32
+  },
+  "palette_tokens": {
+    "bg_abyss": { "hex": ["#0e1118", "#171c26", "#232a38"], "role": "bg", "max_saturation": 0.30, "max_luminance": 0.25 },
+    "surface_stone": { "hex": ["#1f2533", "#2b3344"], "role": "surface", "max_saturation": 0.28 },
+    "border_iron": { "hex": ["#4b566c", "#6c7994"], "role": "surface" },
+    "actor_steel": { "hex": ["#8e9db5", "#c8d3e3", "#eef3f9"], "role": "actor" },
+    "ink_parchment": { "hex": ["#eae4d3", "#b8b09c"], "role": "ink" },
+    "accent_amber": { "hex": ["#d98a2b", "#f4b942", "#ffe394"], "role": "accent" },
+    "alert_crimson": { "hex": ["#b8333a", "#e65353"], "role": "alert" },
+    "fx_teal": { "hex": ["#3aa89d", "#72e3d4"], "role": "fx" }
+  },
+  "layers_60_30_10": {
+    "background_60": ["bg_abyss", "surface_stone"],
+    "foreground_30": ["actor_steel", "border_iron", "ink_parchment"],
+    "accent_alert_10": ["accent_amber", "alert_crimson", "fx_teal"]
+  },
+  "typography": {
+    "display_font": "\"Press Start 2P\", \"ZCOOL QingKe HuangYou\", \"Noto Sans SC\", monospace",
+    "body_font": "\"Noto Sans SC\", \"PingFang SC\", sans-serif",
+    "mono_font": "\"JetBrains Mono\", \"Cascadia Mono\", monospace",
+    "min_px": 12,
+    "scale": { "xs": 12, "sm": 14, "md": 16, "lg": 22, "xl": 30 }
+  },
+  "ui_chrome": {
+    "style": "pixel-9slice",
+    "corner_px": 0,
+    "border_px": 3,
+    "press_offset_px": 2,
+    "surface_token": "surface_stone",
+    "surface_alt_token": "bg_abyss",
+    "border_token": "border_iron",
+    "ink_token": "ink_parchment",
+    "accent_token": "accent_amber",
+    "alert_token": "alert_crimson",
+    "texture_uri": null
+  },
+  "atmosphere": {
+    "ambient_hex": "#2a3044",
+    "tint_hex": "#181d2c",
+    "tint_alpha": 0.12,
+    "vignette_hex": "#06080e",
+    "vignette_alpha": 0.34,
+    "contact_shadow_hex": "#05070c",
+    "contact_shadow_alpha": 0.45,
+    "grain_alpha": 0.04,
+    "grain_texture_uri": null
+  },
+  "readability_gates": {
+    "min_halo_contrast": 0.18,
+    "max_bg_saturation": 0.32,
+    "max_alpha_fringe_ratio": 0.06,
+    "max_palette_drift_ratio": 0.12,
+    "halo_padding_px": 12
+  },
+  "hitbox_ratios": {
+    "player_hurtbox": [0.40, 0.65],
+    "player_attack_hitbox": [1.00, 1.25],
+    "enemy_hurtbox": [0.90, 1.15],
+    "solid_collider": [0.80, 1.00]
+  }
+}

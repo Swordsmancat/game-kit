@@ -251,10 +251,10 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
   },
   {
     id: 'audit', group: 'diagnostics', access: 'read', mcp: kind('game_validate', 'audit'),
-    description: 'Run unified quality gates (validation, action-entropy, skill-gap, tension, dominant-strategy) and optional whitebox variant filtering.',
+    description: 'Run unified quality gates (validation, action-entropy, skill-gap, tension, dominant-strategy), advisory ceiling diagnostics, optional whitebox variant filtering, and optional visual readability / VLM v2 rubric packaging.',
     inputSchema: alternatives([
-      input(['game'], ['field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold']),
-      input(['experiment'], ['game', 'split', 'field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold']),
+      input(['game'], ['field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold', 'visual', 'frame', 'frameMeta', 'bible', 'contactFrames']),
+      input(['experiment'], ['game', 'split', 'field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold', 'visual', 'frame', 'frameMeta', 'bible', 'contactFrames']),
     ]),
     errorCodes: ['GAME_NOT_FOUND', 'SCENARIO_NOT_FOUND', 'VALIDATION_FAILED', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
     example: { command: 'audit', game: 'p1-2d-outpost' },

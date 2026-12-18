@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "paths": {
+      "@game-kit/core": ["../core/src/index.ts"],
+      "@game-kit/plugin-ui-core": ["../plugin-ui-core/src/index.ts"],
+      "@game-kit/plugin-ui-core/pure": ["../plugin-ui-core/src/pure.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

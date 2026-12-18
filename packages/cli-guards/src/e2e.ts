@@ -236,6 +236,156 @@ export async function verifySceneVisuals(
     occludedTestIds: inspection.occludedTestIds,
   };
 }
+export interface UiCraftAuditOptions {
+  /** Max CJK characters on primary buttons before flagging verbosity (default 8). */
+  readonly maxButtonCjkChars?: number;
+  /** Max Latin characters on primary buttons before flagging verbosity (default 20). */
+  readonly maxButtonLatinChars?: number;
+  /** Minimum effective rendered font size in px after CSS transform scaling (default 9.5). */
+  readonly minEffectiveFontPx?: number;
+  /** Require compiled Visual Bible CSS tokens (`--gk-ui-surface`) on `:root` (default false). */
+  readonly requireThemeTokens?: boolean;
+}
+
+export interface UiCraftIssue {
+  readonly code: 'TEXT_OVERFLOW' | 'VERBOSE_BUTTON' | 'MIDDOT_SAUSAGE' | 'MISSING_THEME_TOKENS' | 'MICRO_TEXT';
+  readonly message: string;
+  readonly selector?: string;
+  readonly text?: string;
+}
+
+export interface UiCraftAuditReport {
+  readonly ok: boolean;
+  readonly hasThemeTokens: boolean;
+  readonly issues: readonly UiCraftIssue[];
+}
+
+/**
+ * Inspects a live rendered page for anti-AI-slop UI craft defects:
+ * text clipping/overflow, verbose action buttons, middot sausages (`· ... ·`),
+ * and optional Visual Bible theme token presence.
+ */
+export async function auditUiCraft(
+  page: {
+    evaluate<R>(
+      fn: (arg: { maxCjk: number; maxLatin: number; minFontPx: number; requireTheme: boolean }) => R | Promise<R>,
+      arg: { maxCjk: number; maxLatin: number; minFontPx: number; requireTheme: boolean },
+    ): Promise<R>;
+  },
+  options: UiCraftAuditOptions = {},
+): Promise<UiCraftAuditReport> {
+  return page.evaluate(
+    (cfg) => {
+      const issues: Array<{
+        code: 'TEXT_OVERFLOW' | 'VERBOSE_BUTTON' | 'MIDDOT_SAUSAGE' | 'MISSING_THEME_TOKENS' | 'MICRO_TEXT';
+        message: string;
+        selector?: string;
+        text?: string;
+      }> = [];
+      const scope = globalThis as unknown as {
+        document?: {
+          documentElement: unknown;
+          querySelectorAll(sel: string): ArrayLike<{
+            tagName: string;
+            textContent: string | null;
+            className: string;
+            scrollWidth: number;
+            clientWidth: number;
+            scrollHeight: number;
+            clientHeight: number;
+            offsetWidth?: number;
+            getBoundingClientRect?: () => { width: number; height: number };
+            getAttribute(name: string): string | null;
+          }>;
+        };
+        getComputedStyle?: (el: unknown) => {
+          display: string;
+          visibility: string;
+          overflowX: string;
+          overflowY: string;
+          fontSize?: string;
+          getPropertyValue(prop: string): string;
+        };
+      };
+      const doc = scope.document;
+      if (!doc || !scope.getComputedStyle) {
+        return { ok: true, hasThemeTokens: false, issues };
+      }
+
+      const rootStyle = scope.getComputedStyle(doc.documentElement);
+      const hasThemeTokens = Boolean(rootStyle.getPropertyValue('--gk-ui-surface').trim());
+      if (cfg.requireTheme && !hasThemeTokens) {
+        issues.push({
+          code: 'MISSING_THEME_TOKENS',
+          message: 'Visual Bible CSS token --gk-ui-surface not found on :root',
+        });
+      }
+
+      const cjkRe = /[\u3400-\u9fff\uf900-\ufaff]/;
+      const middotRe = /·[^·\n]+·/;
+
+      const nodes = Array.from(doc.querySelectorAll('button, [role="button"], .gk-btn, .gk-panel, [data-testid]'));
+      for (const el of nodes) {
+        const st = scope.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden') continue;
+        const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+        if (!text) continue;
+        const id = el.getAttribute('data-testid') || el.className || el.tagName.toLowerCase();
+
+        if (middotRe.test(text)) {
+          issues.push({
+            code: 'MIDDOT_SAUSAGE',
+            selector: id,
+            text,
+            message: `Element "${id}" contains middot sausage string "${text}"`,
+          });
+        }
+
+        if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') {
+          const isCjk = cjkRe.test(text);
+          const limit = isCjk ? cfg.maxCjk : cfg.maxLatin;
+          if (text.length > limit) {
+            issues.push({
+              code: 'VERBOSE_BUTTON',
+              selector: id,
+              text,
+              message: `Button "${id}" copy "${text}" (${text.length} chars) exceeds ${limit}-char verb budget`,
+            });
+          }
+          if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2 && st.overflowX !== 'visible') {
+            issues.push({
+              code: 'TEXT_OVERFLOW',
+              selector: id,
+              text,
+              message: `Button "${id}" text overflows horizontally (${el.scrollWidth}px > ${el.clientWidth}px)`,
+            });
+          }
+          const parsedFont = st.fontSize ? Number.parseFloat(st.fontSize) : Number.NaN;
+          const rectW = el.getBoundingClientRect ? el.getBoundingClientRect().width : 0;
+          const scale = el.offsetWidth && el.offsetWidth > 0 && rectW > 0 ? rectW / el.offsetWidth : 1;
+          const effectiveFont = Number.isFinite(parsedFont) ? parsedFont * scale : Number.NaN;
+          if (text.length >= 6 && Number.isFinite(effectiveFont) && effectiveFont < cfg.minFontPx) {
+            issues.push({
+              code: 'MICRO_TEXT',
+              selector: id,
+              text,
+              message: `Button "${id}" renders micro-scaled text (${effectiveFont.toFixed(1)}px < ${cfg.minFontPx}px); use compact icon nodes + fixed inspector`,
+            });
+          }
+        }
+      }
+
+      return { ok: issues.length === 0, hasThemeTokens, issues };
+    },
+    {
+      maxCjk: options.maxButtonCjkChars ?? 8,
+      maxLatin: options.maxButtonLatinChars ?? 20,
+      minFontPx: options.minEffectiveFontPx ?? 9.5,
+      requireTheme: options.requireThemeTokens ?? false,
+    },
+  );
+}
+
 export async function seedInitialSettings(
   page: PlaywrightPageLike,
   storageKey: string,

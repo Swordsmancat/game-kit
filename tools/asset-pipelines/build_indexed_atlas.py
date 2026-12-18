@@ -1,15 +1,19 @@
 """Generic indexed-palette pixel sprite atlas builder for @game-kit/plugin-pixel-stage.
 
-Snaps raw RGBA animation frames to semantic palette indices, optionally stabilizes horizontal
-center-of-mass drift on walk cycles, crops to each entity's tight shared bounding box, packs
-an indexed PNG sprite sheet, and writes a TypeScript manifest ready for `loadIndexedSpriteAtlas`.
+Snaps raw RGBA animation frames to semantic palette indices using perceptual OKLab color
+distance (default) or legacy RGB distance, optionally applies subtle 2x2 Bayer dithering,
+1px silhouette outlining, and horizontal walk-cycle center-of-mass stabilization, then
+crops to tight bounds, packs an indexed PNG sprite sheet, and writes a TS manifest ready
+for `loadIndexedSpriteAtlas`.
 
 Usage:
     python tools/asset-pipelines/build_indexed_atlas.py \
         --spec sprites/atlas.spec.json \
         --raw-dir art/raw \
         --out-png src/sprites/units-px.png \
-        --out-manifest src/sprites/unitsPxManifest.ts
+        --out-manifest src/sprites/unitsPxManifest.ts \
+        --color-space oklab \
+        --dither none
 
 Requires: Pillow (`pip install pillow`).
 """
@@ -19,15 +23,19 @@ import argparse
 import json
 from pathlib import Path
 
-
-def hex_to_rgb(hex_str: str) -> tuple[int, int, int]:
-    h = hex_str.lstrip("#")
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+from color_oklab import PaletteMatcher, Rgb, hex_to_rgb
 
 
-def to_indices(im, snap_rgb: list[tuple[int, int, int]], alpha_threshold: int = 128) -> list[list[int]]:
+def to_indices(
+    im,
+    snap_rgb: list[Rgb],
+    alpha_threshold: int = 128,
+    color_space: str = "oklab",
+    dither: str = "none",
+) -> list[list[int]]:
     rgba = im.convert("RGBA")
     px = rgba.load()
+    matcher = PaletteMatcher(snap_rgb, color_space=color_space)
     rows: list[list[int]] = []
     for y in range(rgba.height):
         row: list[int] = []
@@ -36,13 +44,35 @@ def to_indices(im, snap_rgb: list[tuple[int, int, int]], alpha_threshold: int = 
             if a < alpha_threshold:
                 row.append(-1)
             else:
-                nearest = min(
-                    range(len(snap_rgb)),
-                    key=lambda i: (snap_rgb[i][0] - r) ** 2 + (snap_rgb[i][1] - g) ** 2 + (snap_rgb[i][2] - b) ** 2,
-                )
-                row.append(nearest)
+                row.append(matcher.nearest_index((r, g, b), x=x, y=y, dither=dither))
         rows.append(row)
     return rows
+
+
+def apply_outline(frames: list[list[list[int]]], outline_idx: int) -> list[list[list[int]]]:
+    """Adds a 1px 4-connected silhouette outline around opaque pixels without clipping."""
+    out: list[list[list[int]]] = []
+    for rows in frames:
+        h = len(rows)
+        w = len(rows[0]) if h > 0 else 0
+        padded = [[-1] * (w + 2) for _ in range(h + 2)]
+        for y in range(h):
+            for x in range(w):
+                padded[y + 1][x + 1] = rows[y][x]
+        outlined = [list(r) for r in padded]
+        for y in range(h + 2):
+            for x in range(w + 2):
+                if padded[y][x] >= 0:
+                    continue
+                if (
+                    (y > 0 and padded[y - 1][x] >= 0)
+                    or (y + 1 < h + 2 and padded[y + 1][x] >= 0)
+                    or (x > 0 and padded[y][x - 1] >= 0)
+                    or (x + 1 < w + 2 and padded[y][x + 1] >= 0)
+                ):
+                    outlined[y][x] = outline_idx
+        out.append(outlined)
+    return out
 
 
 def stabilize_horizontal(frames: list[list[list[int]]]) -> list[list[list[int]]]:
@@ -69,12 +99,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-png", required=True, help="Output PNG atlas path")
     parser.add_argument("--out-manifest", required=True, help="Output TypeScript manifest path")
     parser.add_argument("--export-name", default="ATLAS_MANIFEST", help="Exported const name in TS manifest")
+    parser.add_argument("--color-space", choices=["oklab", "rgb"], default="oklab", help="Palette matching space (default oklab)")
+    parser.add_argument("--dither", choices=["none", "bayer2"], default="none", help="Optional subtle ordered dithering")
+    parser.add_argument("--outline-color", help="Optional #RRGGBB 1px silhouette outline color")
     args = parser.parse_args(argv)
 
     spec = json.loads(Path(args.spec).read_text(encoding="utf8"))
     raw_dir = Path(args.raw_dir)
     snap_palettes = {k: [hex_to_rgb(c) for c in v] for k, v in spec["snapPalettes"].items()}
     out_palettes = {k: [hex_to_rgb(c) for c in v] for k, v in spec["outputPalettes"].items()}
+    outline_rgb = hex_to_rgb(args.outline_color) if args.outline_color else None
 
     strips = []
     manifest_entries = []
@@ -84,7 +118,17 @@ def main(argv: list[str] | None = None) -> int:
     for entity in spec["entities"]:
         pal_name = entity["palette"]
         snap_rgb = snap_palettes[pal_name]
-        out_rgb = out_palettes[pal_name]
+        out_rgb = list(out_palettes[pal_name])
+        source_palette_hex = list(spec["outputPalettes"][pal_name])
+        outline_idx = -1
+        if outline_rgb is not None:
+            if outline_rgb in out_rgb:
+                outline_idx = out_rgb.index(outline_rgb)
+            else:
+                outline_idx = len(out_rgb)
+                out_rgb.append(outline_rgb)
+                source_palette_hex.append(args.outline_color)
+
         steady_anims = set(entity.get("steadyAnims", []))
         anims_spec: dict[str, dict] = entity["anims"]
 
@@ -94,11 +138,18 @@ def main(argv: list[str] | None = None) -> int:
             count = int(anim_cfg["frames"])
             fps = int(anim_cfg.get("fps", 8))
             loaded = [
-                to_indices(Image.open(raw_dir / entity["dir"] / anim_name / f"f{i}.png"), snap_rgb)
+                to_indices(
+                    Image.open(raw_dir / entity["dir"] / anim_name / f"f{i}.png"),
+                    snap_rgb,
+                    color_space=args.color_space,
+                    dither=args.dither,
+                )
                 for i in range(count)
             ]
             if anim_name in steady_anims and len(loaded) > 1:
                 loaded = stabilize_horizontal(loaded)
+            if outline_idx >= 0:
+                loaded = apply_outline(loaded, outline_idx)
             start_col = len(all_frames)
             all_frames.extend(loaded)
             anim_slices[anim_name] = (start_col, count, fps)
@@ -136,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
             "cellH": ch,
             "footX": foot_x,
             "bodyH": ch,
-            "sourcePalette": spec["outputPalettes"][pal_name],
+            "sourcePalette": source_palette_hex,
             "anims": clips,
         })
         strips.append((atlas_h, strip))
@@ -159,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
         f"export const {args.export_name} = {json.dumps(payload, indent=2)} as const;\n",
         encoding="utf8",
     )
-    print(f"Wrote atlas {out_png} ({atlas.width}x{atlas.height}) and {out_manifest}")
+    print(f"Wrote atlas {out_png} ({atlas.width}x{atlas.height}) and {out_manifest} [color_space={args.color_space}]")
     return 0
 
 

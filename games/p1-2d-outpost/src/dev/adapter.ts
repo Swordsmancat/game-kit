@@ -464,6 +464,51 @@ export function createOutpostDevAdapter(): GameAdapter<
       state.gold < 0 || state.hull < 0 ? `invalid_resource:gold=${state.gold},hull=${state.hull}` : null,
     extractVisitedContent: (state) => [...state.bag, ...(state.activeEvent ? [state.activeEvent.id] : [])],
     allContentIds: OUTPOST_ITEMS.slice(0, 4).map((i) => i.id),
+    extractPacing: (state, stepIndex, history) => {
+      const maxHull = state.doctrine === 'engineer' ? 14 : 10;
+      const prevScore = stepIndex > 0 ? (history[stepIndex - 1]?.score ?? state.score) : 0;
+      const stepGain = Math.max(0, state.score - prevScore);
+      const hasPrereqCombo = state.bag.includes('relic-compass') && state.bag.includes('ember-flask');
+      return {
+        pressure: Math.max(0, Math.min(1, 1 - state.hull / maxHull)),
+        output: state.score,
+        synergyTriggered: hasPrereqCombo,
+        burstValue: stepGain,
+        droughtMiss: state.phase === 'playing' && !state.activeEvent && state.bag.length === 0 && state.turn >= 2,
+      };
+    },
+    extractBuildTags: (finalState) => [...finalState.bag, ...(finalState.doctrine ? [`doctrine:${finalState.doctrine}`] : [])],
+    classifyArchetype: (finalState) => finalState.doctrine,
+    isWin: (finalState) => finalState.phase === 'settled' && finalState.hull > 0 && finalState.score >= 120,
+    previewAction: (state, action, params) => {
+      const next = applyOutpostAction(state, action, toRuleOverrides(params)).state;
+      if (next === state) {
+        return { legal: false, reason: 'Action not currently available', deltas: [] };
+      }
+      const deltas = [];
+      if (next.gold !== state.gold) {
+        deltas.push({ targetId: 'outpost', field: 'gold', before: state.gold, after: next.gold });
+      }
+      if (next.hull !== state.hull) {
+        deltas.push({
+          targetId: 'outpost',
+          field: 'hull',
+          before: state.hull,
+          after: next.hull,
+          lethal: next.hull <= 0,
+        });
+      }
+      if (next.score !== state.score) {
+        deltas.push({
+          targetId: 'outpost',
+          field: 'score',
+          before: state.score,
+          after: next.score,
+          tag: next.bag.includes('ember-flask') && !state.bag.includes('ember-flask') ? ('synergy' as const) : ('positive' as const),
+        });
+      }
+      return { legal: true, deltas };
+    },
     validateContent: () => {
       const contentReport = validateContentPack(buildOutpostContentPack());
       const assetReport = validateAssetManifest(OUTPOST_ASSET_MANIFEST, {

@@ -4,6 +4,30 @@ import { createScanner, LanguageVariant, SyntaxKind } from 'typescript/unstable/
 
 export const CJK_PATTERN = /[\u3400-\u9fff\uf900-\ufaff]/;
 
+/**
+ * Default anti-AI-slop player-facing copy rules:
+ * catches leaked backend/design jargon, middot sausages (`A · B · C`), placeholder leaks,
+ * and zero-delta tooltip clutter (`+0%`).
+ */
+export const DEFAULT_ANTI_AI_SLOP_RULES: readonly VocabularyBannedRule[] = [
+  {
+    pattern: /权重|抽取逻辑|掉落池|状态机|回调|单机版/,
+    replacement: 'Replace backend/designer jargon with plain in-world player wording',
+  },
+  {
+    pattern: /·[^·\n]+·/,
+    replacement: 'Avoid middot sausage strings (2+ middle dots); use icons or concise separate badges',
+  },
+  {
+    pattern: /\b(?:TODO|FIXME|NaN|undefined)\b|\[object\s/,
+    replacement: 'Remove leaked placeholder or runtime serialization text from player copy',
+  },
+  {
+    pattern: /\+0(?:\.0+)?%/,
+    replacement: 'Follow Delta-Only tooltip discipline; hide zero-delta stats (+0%)',
+  },
+];
+
 export interface VocabularyAllowEntry {
   readonly text: string;
   readonly source: string;

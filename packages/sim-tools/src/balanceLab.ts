@@ -17,3 +17,5 @@ export * from './balance/telemetryAnalyzers';
 export * from './balance/diagnosis';
 export * from './balance/adaptiveSearch';
 export * from './balance/pacingDiagnostics';
+export * from './balance/ceilingMetricsV2';
+export * from './balance/redTeamPolicy';
