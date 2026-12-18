@@ -5,239 +5,31 @@
  */
 import {
   CONSOLE_PROTOCOL_VERSION,
-  type CommandDescriptor,
   type ConsoleResponse,
   type GameAdapter,
 } from './protocol';
 import type { SessionManager } from './sessionTypes';
+import { BUILTIN_COMMANDS, commandsForModes, type CommandDefinition } from './commandDefinitions';
+import { isObject, validateInput } from './commandSchema';
 
-export const BUILTIN_COMMANDS: readonly CommandDescriptor[] = [
-  {
-    id: 'inspect',
-    group: 'discovery',
-    description: 'Inspect game capabilities, versions, modes, scenarios, actions, parameters, policies, metrics, and commands.',
-    modes: ['headless', 'replay'],
-    access: 'read',
-    errorCodes: ['GAME_NOT_FOUND'],
-    example: { command: 'inspect', game: 'p1-2d-outpost' },
-  },
-  {
-    id: 'session.start',
-    group: 'session',
-    description: 'Start an isolated game session with independent memory storage and parameter overrides.',
-    modes: ['headless', 'replay'],
-    access: 'write',
-    errorCodes: ['GAME_NOT_FOUND', 'SCENARIO_NOT_FOUND', 'UNSUPPORTED_CAPABILITY', 'PARAMETER_VALIDATION_FAILED'],
-    example: { command: 'session.start', game: 'p1-2d-outpost', scenario: 'outpost-opening', seed: 101 },
-  },
-  {
-    id: 'session.list',
-    group: 'session',
-    description: 'List active isolated sessions and their current revision/mode/configHash.',
-    modes: ['headless', 'replay'],
-    access: 'read',
-    errorCodes: [],
-    example: { command: 'session.list' },
-  },
-  {
-    id: 'session.reset',
-    group: 'session',
-    description: 'Reset a session back to initial scenario state while applying nextRun parameter boundaries.',
-    modes: ['headless', 'replay'],
-    access: 'write',
-    errorCodes: ['SESSION_NOT_FOUND', 'SCENARIO_NOT_FOUND', 'STALE_REVISION', 'REQUEST_CONFLICT'],
-    example: { command: 'session.reset', session: 'outpost-a' },
-  },
-  {
-    id: 'session.stop',
-    group: 'session',
-    description: 'Stop and dispose an isolated session with optional expectedRevision guard.',
-    modes: ['headless', 'replay'],
-    access: 'write',
-    errorCodes: ['SESSION_NOT_FOUND', 'STALE_REVISION', 'REQUEST_CONFLICT'],
-    example: { command: 'session.stop', session: 'outpost-a' },
-  },
-  {
-    id: 'pause',
-    group: 'session',
-    description: 'Mark an isolated session as paused.',
-    modes: ['headless'],
-    access: 'write',
-    errorCodes: ['SESSION_NOT_FOUND'],
-    example: { command: 'pause', session: 'outpost-a' },
-  },
-  {
-    id: 'resume',
-    group: 'session',
-    description: 'Resume a paused session.',
-    modes: ['headless'],
-    access: 'write',
-    errorCodes: ['SESSION_NOT_FOUND'],
-    example: { command: 'resume', session: 'outpost-a' },
-  },
-  {
-    id: 'execute',
-    group: 'execution',
-    description: 'Pre-validate and execute a restricted batch plan of actions, snapshots, tuning overrides, and assertions.',
-    modes: ['headless'],
-    access: 'write',
-    errorCodes: ['INVALID_PLAN', 'INVALID_ACTION', 'INVALID_PATH', 'ASSERTION_FAILED', 'STALE_REVISION', 'REQUEST_CONFLICT', 'STEP_LIMIT_EXCEEDED', 'TIME_LIMIT_EXCEEDED'],
-    example: { command: 'execute', game: 'p1-2d-outpost', plan: { protocolVersion: 1, scenario: 'outpost-opening', seed: 101, steps: [] } },
-  },
-  {
-    id: 'query.state',
-    group: 'query',
-    description: 'Read bounded state summary or specific field paths from a session.',
-    modes: ['headless', 'replay'],
-    access: 'read',
-    errorCodes: ['SESSION_NOT_FOUND'],
-    example: { command: 'query.state', session: 'outpost-a', fields: ['gold', 'bag'] },
-  },
-  {
-    id: 'query.actions',
-    group: 'query',
-    description: 'Query legal availableActions and blockedActions (with reasons) for the current session state.',
-    modes: ['headless', 'replay'],
-    access: 'read',
-    errorCodes: ['SESSION_NOT_FOUND'],
-    example: { command: 'query.actions', session: 'outpost-a' },
-  },
-  {
-    id: 'query.diff',
-    group: 'query',
-    description: 'Read bounded state diff from previous step or named snapshot.',
-    modes: ['headless', 'replay'],
-    access: 'read',
-    errorCodes: ['SESSION_NOT_FOUND', 'SNAPSHOT_NOT_FOUND'],
-    example: { command: 'query.diff', session: 'outpost-a', fromSnapshot: 'before-buy' },
-  },
-  {
-    id: 'query.events',
-    group: 'query',
-    description: 'Read paginated domain events emitted by a session.',
-    modes: ['headless', 'replay'],
-    access: 'read',
-    errorCodes: ['SESSION_NOT_FOUND'],
-    example: { command: 'query.events', session: 'outpost-a', cursor: 0, limit: 20 },
-  },
-  {
-    id: 'query.logs',
-    group: 'query',
-    description: 'Read paginated session operational logs.',
-    modes: ['headless', 'replay'],
-    access: 'read',
-    errorCodes: ['SESSION_NOT_FOUND'],
-    example: { command: 'query.logs', session: 'outpost-a', cursor: 0, limit: 20 },
-  },
-  {
-    id: 'snapshot.save',
-    group: 'snapshot',
-    description: 'Save a faithful named checkpoint snapshot (state, history, events, active & pending overrides) inside a session.',
-    modes: ['headless'],
-    access: 'write',
-    errorCodes: ['SESSION_NOT_FOUND'],
-    example: { command: 'snapshot.save', session: 'outpost-a', name: 'before-buy' },
-  },
-  {
-    id: 'snapshot.load',
-    group: 'snapshot',
-    description: 'Restore a session to a previously saved snapshot, including action history, checkpoints, and overrides.',
-    modes: ['headless'],
-    access: 'write',
-    errorCodes: ['SESSION_NOT_FOUND', 'SNAPSHOT_NOT_FOUND', 'VERSION_MISMATCH', 'STALE_REVISION'],
-    example: { command: 'snapshot.load', session: 'outpost-a', name: 'before-buy' },
-  },
-  {
-    id: 'snapshot.fork',
-    group: 'snapshot',
-    description: 'Fork an isolated new session starting cleanly at actionIndex 0 from a saved snapshot.',
-    modes: ['headless'],
-    access: 'write',
-    errorCodes: ['SESSION_NOT_FOUND', 'SNAPSHOT_NOT_FOUND'],
-    example: { command: 'snapshot.fork', session: 'outpost-a', name: 'before-buy', newSession: 'outpost-branch' },
-  },
-  {
-    id: 'tune',
-    group: 'tuning',
-    description: 'List, describe, set, reset, diff, or export session parameter overrides with boundary enforcement.',
-    modes: ['headless'],
-    access: 'write',
-    errorCodes: ['SESSION_NOT_FOUND', 'PARAMETER_VALIDATION_FAILED', 'STALE_REVISION'],
-    example: { command: 'tune', session: 'outpost-a', op: 'set', overrides: { 'shop.relic-compass.cost': 12 } },
-  },
-  {
-    id: 'replay.record',
-    group: 'replay',
-    description: 'Export a deterministic, tuning-aware ReproRecord from a session.',
-    modes: ['headless', 'replay'],
-    access: 'read',
-    errorCodes: ['SESSION_NOT_FOUND'],
-    example: { command: 'replay.record', session: 'outpost-a' },
-  },
-  {
-    id: 'replay.run',
-    group: 'replay',
-    description: 'Strictly replay a ReproRecord (including initial and per-step tuning overrides) and locate the first divergence.',
-    modes: ['replay'],
-    access: 'read',
-    errorCodes: ['GAME_NOT_FOUND', 'UNSUPPORTED_CAPABILITY', 'VERSION_MISMATCH', 'ASSERTION_FAILED'],
-    example: { command: 'replay.run', game: 'p1-2d-outpost' },
-  },
-  {
-    id: 'sim.run',
-    group: 'simulation',
-    description: 'Run baseline multi-policy/multi-seed headless simulation.',
-    modes: ['headless'],
-    access: 'read',
-    errorCodes: ['GAME_NOT_FOUND', 'SCENARIO_NOT_FOUND', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
-    example: { command: 'sim.run', game: 'p1-2d-outpost', split: 'tuning' },
-  },
-  {
-    id: 'sim.compare',
-    group: 'simulation',
-    description: 'Run paired multi-policy/multi-seed balance comparison between base and candidate overrides.',
-    modes: ['headless'],
-    access: 'read',
-    errorCodes: ['GAME_NOT_FOUND', 'SCENARIO_NOT_FOUND', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
-    example: { command: 'sim.compare', game: 'p1-2d-outpost', split: 'tuning' },
-  },
-  {
-    id: 'sim.sweep',
-    group: 'simulation',
-    description: 'Sweep a single parameter across candidate values on paired seeds.',
-    modes: ['headless'],
-    access: 'read',
-    errorCodes: ['GAME_NOT_FOUND', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
-    example: { command: 'sim.sweep', game: 'p1-2d-outpost', param: 'shop.relic-compass.cost', values: [10, 12, 15] },
-  },
-  {
-    id: 'sim.search',
-    group: 'simulation',
-    description: 'Run budgeted lazy constrained candidate search with full cross-parameter validation and covered Pareto tradeoffs.',
-    modes: ['headless'],
-    access: 'read',
-    errorCodes: ['GAME_NOT_FOUND', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
-    example: { command: 'sim.search', game: 'p1-2d-outpost', budget: 12 },
-  },
-  {
-    id: 'analyze',
-    group: 'diagnostics',
-    description: 'Run game diagnostics and Balance Lab design analyzers (dominant-strategy, dead-stat, economy-flow).',
-    modes: ['headless'],
-    access: 'read',
-    errorCodes: ['GAME_NOT_FOUND', 'SESSION_NOT_FOUND', 'VALIDATION_FAILED'],
-    example: { command: 'analyze', game: 'p1-2d-outpost' },
-  },
-  {
-    id: 'validate',
-    group: 'diagnostics',
-    description: 'Run game content validation and registered diagnostics, reporting pass/fail/uncovered.',
-    modes: ['headless'],
-    access: 'read',
-    errorCodes: ['GAME_NOT_FOUND', 'SESSION_NOT_FOUND', 'VALIDATION_FAILED'],
-    example: { command: 'validate', game: 'p1-2d-outpost' },
-  },
-];
+export { BUILTIN_COMMANDS, commandsForModes, type CommandDefinition };
+export { combineCommandSchemas } from './commandSchema';
+
+export const VISUAL_COMMANDS: readonly string[] = BUILTIN_COMMANDS
+  .filter((command) => command.modes.includes('visual'))
+  .map((command) => command.id);
+
+const commandsById = new Map(BUILTIN_COMMANDS.map((command) => [command.id, command]));
+
+/** Leave unknown command names to the dispatcher's UNSUPPORTED_CAPABILITY path. */
+export function validateCommandRequest(req: unknown): string | null {
+  if (!isObject(req)) return 'Command request must be a JSON object';
+  if (typeof req.command !== 'string' || !req.command.trim()) return 'Expected a non-empty command name';
+  const definition = commandsById.get(req.command);
+  if (!definition) return null;
+  const issue = validateInput(definition.inputSchema, req);
+  return issue && `${definition.id}: ${issue}`;
+}
 
 export interface InspectGameData {
   readonly protocolVersion: typeof CONSOLE_PROTOCOL_VERSION;
@@ -260,7 +52,7 @@ export interface InspectGameData {
   readonly policies: readonly { readonly id: string; readonly description: string }[];
   readonly metrics: readonly { readonly id: string; readonly description: string; readonly unit?: string; readonly higherIsBetter?: boolean }[];
   readonly diagnostics: readonly { readonly id: string; readonly description: string }[];
-  readonly commands: readonly CommandDescriptor[];
+  readonly commands: readonly CommandDefinition[];
 }
 
 export function inspectGameAdapter(
@@ -316,7 +108,7 @@ export function inspectGameAdapter(
         higherIsBetter: m.higherIsBetter,
       })),
       diagnostics: (adapter.diagnostics ?? []).map((d) => ({ id: d.id, description: d.description })),
-      commands: BUILTIN_COMMANDS,
+      commands: commandsForModes(adapter.modes),
     },
   };
 }

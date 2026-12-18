@@ -1,10 +1,12 @@
-/**
- * Lightweight MCP JSON-RPC 2.0 adapter that delegates 100% of game commands
- * to `@game-kit/game-cli`'s shared `GameCliDispatcher`, guaranteeing identical
- * validation, error codes, and deterministic results across CLI and MCP.
- */
+/** JSON-RPC transport over the shared console command contract. */
 import type { DispatchRequest, GameCliDispatcher } from '@game-kit/game-cli';
-import type { ConsoleResponse } from '@game-kit/plugin-dev-console/pure';
+import {
+  BUILTIN_COMMANDS,
+  combineCommandSchemas,
+  validateCommandRequest,
+  type CommandDefinition,
+  type ConsoleResponse,
+} from '@game-kit/plugin-dev-console/pure';
 
 export interface McpToolDefinition {
   readonly name: string;
@@ -26,236 +28,168 @@ export interface JsonRpcResponse {
   readonly error?: { readonly code: number; readonly message: string; readonly data?: unknown };
 }
 
-export const GAME_MCP_TOOLS: readonly McpToolDefinition[] = [
-  {
-    name: 'game_inspect',
-    description: 'Discover games or inspect a game adapter (versions, modes, scenarios, actions, parameters, policies, metrics, commands).',
-    inputSchema: { type: 'object', properties: { game: { type: 'string' }, requestId: { type: 'string' } } },
-  },
-  {
-    name: 'game_session',
-    description: 'Manage isolated sessions (start | list | reset | stop | pause | resume).',
-    inputSchema: {
-      type: 'object',
-      required: ['op'],
-      properties: {
-        op: { type: 'string', enum: ['start', 'list', 'reset', 'stop', 'pause', 'resume'] },
-        game: { type: 'string' },
-        session: { type: 'string' },
-        scenario: { type: 'string' },
-        seed: { type: 'number' },
-        expectedRevision: { type: 'number' },
-      },
-    },
-  },
-  {
-    name: 'game_execute',
-    description: 'Pre-validate and run a restricted batch plan of actions, snapshots, tuning overrides, and assertions.',
-    inputSchema: {
-      type: 'object',
-      required: ['plan'],
-      properties: {
-        game: { type: 'string' },
-        session: { type: 'string' },
-        plan: { type: 'object' },
-        includeRepro: { type: 'boolean' },
-        expectedRevision: { type: 'number' },
-        requestId: { type: 'string' },
-      },
-    },
-  },
-  {
-    name: 'game_query',
-    description: 'Query bounded state, legal actions, diff, events, or logs from an isolated session.',
-    inputSchema: {
-      type: 'object',
-      required: ['kind', 'session'],
-      properties: {
-        kind: { type: 'string', enum: ['state', 'actions', 'diff', 'events', 'logs'] },
-        session: { type: 'string' },
-        fields: { type: 'array', items: { type: 'string' } },
-        fromSnapshot: { type: 'string' },
-        cursor: { type: 'number' },
-        limit: { type: 'number' },
-      },
-    },
-  },
-  {
-    name: 'game_snapshot',
-    description: 'Save, load, or fork named checkpoint snapshots in a session.',
-    inputSchema: {
-      type: 'object',
-      required: ['op', 'session', 'name'],
-      properties: {
-        op: { type: 'string', enum: ['save', 'load', 'fork'] },
-        session: { type: 'string' },
-        name: { type: 'string' },
-        newSession: { type: 'string' },
-        expectedRevision: { type: 'number' },
-      },
-    },
-  },
-  {
-    name: 'game_tune',
-    description: 'List, describe, set, reset, diff, or export session parameter overrides.',
-    inputSchema: {
-      type: 'object',
-      required: ['session', 'op'],
-      properties: {
-        session: { type: 'string' },
-        op: { type: 'string', enum: ['list', 'describe', 'set', 'reset', 'diff', 'export'] },
-        id: { type: 'string' },
-        overrides: { type: 'object' },
-        ids: { type: 'array', items: { type: 'string' } },
-        boundary: { type: 'string' },
-        expectedRevision: { type: 'number' },
-      },
-    },
-  },
-  {
-    name: 'game_replay',
-    description: 'Record or strictly replay a ReproRecord and locate the first divergence.',
-    inputSchema: {
-      type: 'object',
-      required: ['op'],
-      properties: {
-        op: { type: 'string', enum: ['record', 'run'] },
-        game: { type: 'string' },
-        session: { type: 'string' },
-        record: { type: 'object' },
-        mode: { type: 'string' },
-        allowVersionMismatch: { type: 'boolean' },
-      },
-    },
-  },
-  {
-    name: 'game_compare',
-    description: 'Run paired Balance Lab comparison or parameter sweep.',
-    inputSchema: {
-      type: 'object',
-      required: ['experiment'],
-      properties: {
-        op: { type: 'string', enum: ['compare', 'sweep', 'run'] },
-        experiment: { type: 'object' },
-        split: { type: 'string' },
-        param: { type: 'string' },
-        values: { type: 'array' },
-      },
-    },
-  },
-  {
-    name: 'game_search',
-    description: 'Run budgeted constrained candidate search and return feasible Pareto tradeoffs.',
-    inputSchema: {
-      type: 'object',
-      required: ['experiment'],
-      properties: {
-        experiment: { type: 'object' },
-        split: { type: 'string' },
-        budget: { type: 'number' },
-      },
-    },
-  },
-  {
-    name: 'game_validate',
-    description: 'Run game content validation and registered diagnostics.',
-    inputSchema: {
-      type: 'object',
-      required: ['game'],
-      properties: {
-        game: { type: 'string' },
-        session: { type: 'string' },
-        kind: { type: 'string', enum: ['validate', 'analyze'] },
-        experiment: { type: 'object' },
-        analyzer: { type: 'string', enum: ['dominant-strategy', 'dead-stat', 'economy-flow'] },
-        field: { type: 'string' },
-        metric: { type: 'string' },
-      },
-    },
-  },
-];
+const tools = new Map<string, CommandDefinition[]>();
+for (const command of BUILTIN_COMMANDS) {
+  const group = tools.get(command.mcp.tool);
+  if (group) group.push(command);
+  else tools.set(command.mcp.tool, [command]);
+}
+
+function toolInputs({ mcp, inputSchema }: CommandDefinition): readonly CommandDefinition['inputSchema'][] {
+  const selector = mcp.selector;
+  if (!selector) return [inputSchema];
+  const field = { type: 'string', enum: [selector.value] } as const;
+  return (inputSchema.anyOf ?? [inputSchema]).map((variant) => ({
+    ...variant,
+    properties: { ...variant.properties, [selector.key]: field },
+    required: selector.default ? variant.required : [...variant.required, selector.key],
+  }));
+}
+
+export const GAME_MCP_TOOLS: readonly McpToolDefinition[] = Array.from(tools, ([name, commands]) => ({
+  name,
+  description: commands.map(({ description, mcp }) => mcp.selector
+    ? `(${mcp.selector.value}) ${description}`
+    : description).join(' '),
+  inputSchema: combineCommandSchemas(commands.flatMap(toolInputs)),
+}));
+
+class InvalidToolArguments extends Error {}
+
+function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 export function mapMcpToolToDispatch(
   toolName: string,
   args: Readonly<Record<string, unknown>>,
 ): DispatchRequest {
-  switch (toolName) {
-    case 'game_inspect':
-      return { command: 'inspect', game: args.game as string | undefined, requestId: args.requestId as string | undefined };
-    case 'game_session': {
-      const op = String(args.op ?? '');
-      const command = op === 'pause' || op === 'resume' ? op : `session.${op}`;
-      return { ...(args as unknown as DispatchRequest), command };
+  const commands = tools.get(toolName);
+  if (!commands) throw new InvalidToolArguments(`Unknown tool "${toolName}"`);
+  if (!isObject(args)) throw new InvalidToolArguments('Tool arguments must be an object');
+  const command = commands.find(({ mcp: { selector } }) => !selector
+    || args[selector.key] === selector.value
+    || (selector.default && args[selector.key] === undefined));
+  if (!command) throw new InvalidToolArguments(`Missing or invalid ${commands[0]!.mcp.selector!.key} for ${toolName}`);
+
+  // A tool's routing selector is transport metadata. Only a command's own
+  // arguments (including tune.op) may reach a dispatcher or a visual client.
+  const selector = command.mcp.selector?.key;
+  const request: Record<string, unknown> & DispatchRequest = { command: command.id };
+  for (const key of Object.keys(args)) {
+    if (key === selector) continue;
+    if (!Object.hasOwn(command.inputSchema.properties, key)) {
+      throw new InvalidToolArguments(`Unexpected argument "${key}" for ${toolName}`);
     }
-    case 'game_execute':
-      return { ...(args as unknown as DispatchRequest), command: 'execute' };
-    case 'game_query':
-      return { ...(args as unknown as DispatchRequest), command: `query.${String(args.kind ?? 'state')}` };
-    case 'game_snapshot':
-      return { ...(args as unknown as DispatchRequest), command: `snapshot.${String(args.op ?? 'save')}` };
-    case 'game_tune':
-      return { ...(args as unknown as DispatchRequest), command: 'tune' };
-    case 'game_replay':
-      return { ...(args as unknown as DispatchRequest), command: `replay.${String(args.op ?? 'run')}` };
-    case 'game_compare': {
-      const op = String(args.op ?? 'compare');
-      return { ...(args as unknown as DispatchRequest), command: `sim.${op}` };
+    request[key] = args[key];
+  }
+  const issue = validateCommandRequest(request);
+  if (issue) throw new InvalidToolArguments(issue);
+  return request;
+}
+
+type RpcId = JsonRpcResponse['id'];
+type IdentifiedRequest = JsonRpcRequest & { readonly id: RpcId };
+type VisualDriver = (req: DispatchRequest) => Promise<ConsoleResponse>;
+type ToolCall = { id: RpcId; request: DispatchRequest };
+
+export interface GameMcpServer {
+  handleRequest(req: IdentifiedRequest): JsonRpcResponse;
+  handleRequest(req: unknown): JsonRpcResponse | undefined;
+  handleRequestAsync(req: IdentifiedRequest): Promise<JsonRpcResponse>;
+  handleRequestAsync(req: unknown): Promise<JsonRpcResponse | undefined>;
+}
+
+function error(id: RpcId, code: number, message: string): JsonRpcResponse {
+  return { jsonrpc: '2.0', id, error: { code, message } };
+}
+
+function failure(id: RpcId, cause: unknown): JsonRpcResponse {
+  if (cause instanceof InvalidToolArguments) return error(id, -32602, cause.message);
+  return error(id, -32603, cause instanceof Error ? cause.message : 'Internal error');
+}
+
+function prepare(req: unknown): JsonRpcResponse | ToolCall | undefined {
+  if (!isObject(req)) return error(null, -32600, 'Invalid request');
+  const id = req.id ?? null;
+  if (id !== null && typeof id !== 'string' && !(typeof id === 'number' && Number.isFinite(id))) {
+    return error(null, -32600, 'Invalid request id');
+  }
+  if (req.jsonrpc !== '2.0' || typeof req.method !== 'string') return error(id, -32600, 'Invalid request');
+  // MCP notifications have no request id. In particular, notifications/initialized
+  // must not produce a spurious method-not-found line on stdout.
+  if (req.id === undefined) return undefined;
+  if (req.params !== undefined && !isObject(req.params)) return error(id, -32602, 'Expected object params');
+  switch (req.method) {
+    case 'initialize':
+      return {
+        jsonrpc: '2.0', id,
+        result: {
+          protocolVersion: '2024-11-05',
+          serverInfo: { name: 'game-kit-mcp', version: '0.1.0' },
+          capabilities: { tools: {} },
+        },
+      };
+    case 'ping':
+      return { jsonrpc: '2.0', id, result: {} };
+    case 'tools/list':
+      return { jsonrpc: '2.0', id, result: { tools: GAME_MCP_TOOLS } };
+    case 'tools/call': {
+      const name = req.params?.name;
+      const args = req.params?.arguments;
+      if (typeof name !== 'string' || (args !== undefined && !isObject(args))) {
+        return error(id, -32602, 'Expected a tool name and object arguments');
+      }
+      try {
+        return { id, request: mapMcpToolToDispatch(name, args ?? {}) };
+      } catch (cause) {
+        return failure(id, cause);
+      }
     }
-    case 'game_search':
-      return { ...(args as unknown as DispatchRequest), command: 'sim.search' };
-    case 'game_validate':
-      return { ...(args as unknown as DispatchRequest), command: String(args.kind ?? 'validate') };
     default:
-      return { command: toolName };
+      return error(id, -32601, `Method not found: ${req.method}`);
   }
 }
 
-export interface GameMcpServer {
-  handleRequest(req: JsonRpcRequest): JsonRpcResponse;
-}
-
-export function createGameMcpServer(dispatcher: GameCliDispatcher): GameMcpServer {
+function toolResult(id: RpcId, response: ConsoleResponse): JsonRpcResponse {
   return {
-    handleRequest(req) {
-      const id = req.id ?? null;
-      if (req.method === 'initialize') {
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: {
-            protocolVersion: '2024-11-05',
-            serverInfo: { name: 'game-kit-mcp', version: '0.1.0' },
-            capabilities: { tools: {} },
-          },
-        };
-      }
-      if (req.method === 'tools/list') {
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: { tools: GAME_MCP_TOOLS },
-        };
-      }
-      if (req.method === 'tools/call') {
-        const toolName = String(req.params?.name ?? '');
-        const toolArgs = (req.params?.arguments ?? {}) as Readonly<Record<string, unknown>>;
-        const dispatchReq = mapMcpToolToDispatch(toolName, toolArgs);
-        const res: ConsoleResponse = dispatcher.dispatch(dispatchReq);
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: {
-            isError: !res.ok,
-            content: [{ type: 'text', text: JSON.stringify(res) }],
-            structuredContent: res,
-          },
-        };
-      }
-      return {
-        jsonrpc: '2.0',
-        id,
-        error: { code: -32601, message: `Method not found: ${req.method}` },
-      };
+    jsonrpc: '2.0', id,
+    result: {
+      isError: !response.ok,
+      content: [{ type: 'text', text: JSON.stringify(response) }],
+      structuredContent: response,
     },
   };
+}
+
+export function createGameMcpServer(dispatcher: GameCliDispatcher, visual?: VisualDriver): GameMcpServer {
+  function dispatch(call: ToolCall): JsonRpcResponse {
+    try {
+      return toolResult(call.id, dispatcher.dispatch(call.request));
+    } catch (cause) {
+      return failure(call.id, cause);
+    }
+  }
+
+  function handleRequest(req: IdentifiedRequest): JsonRpcResponse;
+  function handleRequest(req: unknown): JsonRpcResponse | undefined;
+  function handleRequest(req: unknown): JsonRpcResponse | undefined {
+    const call = prepare(req);
+    return call && 'request' in call ? dispatch(call) : call;
+  }
+
+  function handleRequestAsync(req: IdentifiedRequest): Promise<JsonRpcResponse>;
+  function handleRequestAsync(req: unknown): Promise<JsonRpcResponse | undefined>;
+  async function handleRequestAsync(req: unknown): Promise<JsonRpcResponse | undefined> {
+    const call = prepare(req);
+    if (!call || !('request' in call)) return call;
+    if (call.request.mode !== 'visual' || !call.request.cdp || !visual) return dispatch(call);
+    try {
+      return toolResult(call.id, await visual(call.request));
+    } catch (cause) {
+      return failure(call.id, cause);
+    }
+  }
+
+  return { handleRequest, handleRequestAsync };
 }

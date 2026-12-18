@@ -23,7 +23,7 @@ export function summarizeBalanceValues(values: readonly number[]): BalanceMetric
     count: sorted.length,
     min: sorted[0]!,
     max: sorted[sorted.length - 1]!,
-    mean: Number((sum / sorted.length).toFixed(4)),
+    mean: sum / sorted.length,
     p50: pick(0.5),
     p95: pick(0.95),
   };

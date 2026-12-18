@@ -55,6 +55,11 @@ export {
 
 export {
   BUILTIN_COMMANDS,
+  VISUAL_COMMANDS,
+  validateCommandRequest,
+  combineCommandSchemas,
+  commandsForModes,
+  type CommandDefinition,
   inspectGameAdapter,
   type InspectGameData,
 } from './registry';

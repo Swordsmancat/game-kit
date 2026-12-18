@@ -1,93 +1,46 @@
-/**
- * Balance Lab simulation and analyzer command execution extracted from dispatcher.ts.
- * Enforces tuning/holdout split isolation, full merged cross-parameter validation,
- * terminal-state awareness, and zero-reallocation cached parameter maps.
- */
+/** Bind a validated Balance Lab plan to an adapter, with fresh storage on every episode. */
 import { createMemoryStorage } from '@game-kit/core';
 import {
   CONSOLE_PROTOCOL_VERSION,
   type ConsoleResponse,
   type SessionManager,
 } from '@game-kit/plugin-dev-console/pure';
-import {
-  validateParameterOverrides,
-  type ParameterValue,
-} from '@game-kit/plugin-tuning/pure';
+import { validateParameterOverrides, type ParameterValue } from '@game-kit/plugin-tuning/pure';
 import {
   analyzeDeadStat,
   analyzeDominantStrategy,
   analyzeEconomyFlow,
+  analyzeSensitivity,
+  isBalanceValueList,
+  parseBalanceExperiment,
   runConstrainedSearch,
   runPairedComparison,
   runParameterSweep,
   type BalanceParamValue,
-  type ExperimentCandidate,
-  type ExperimentConstraint,
-  type SearchDimension,
+  type ExperimentSpec,
 } from '@game-kit/sim-tools';
 
-export interface ExperimentSpec {
-  readonly protocolVersion?: number;
-  readonly game: string;
-  readonly scenario?: string;
-  readonly base?: 'default' | Readonly<Record<string, BalanceParamValue>>;
-  readonly candidates?: readonly ExperimentCandidate[];
-  readonly policies: readonly string[];
-  readonly seeds: Readonly<Record<string, readonly number[]>> | readonly number[];
-  readonly metrics: readonly string[];
-  readonly constraints?: readonly ExperimentConstraint[];
-  readonly maxStepsPerRun?: number;
-  readonly space?: readonly SearchDimension[];
-  readonly objectives?: readonly { readonly metric: string; readonly direction: 'max' | 'min' }[];
-  readonly budget?: number;
-  readonly searchSeed?: number;
-}
+export type { ExperimentSpec } from '@game-kit/sim-tools';
 
 export interface SimCommandRequest {
+  readonly protocolVersion?: number;
   readonly game?: string;
   readonly experiment?: ExperimentSpec;
   readonly split?: string;
   readonly param?: string;
   readonly values?: readonly BalanceParamValue[];
   readonly budget?: number;
-  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow';
+  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity';
   readonly field?: string;
   readonly metric?: string;
 }
 
-function makeErr(
-  requestId: string,
-  code: NonNullable<ConsoleResponse['error']>['code'],
-  message: string,
-  details?: unknown,
-): ConsoleResponse {
-  return {
-    protocolVersion: CONSOLE_PROTOCOL_VERSION,
-    requestId,
-    ok: false,
-    error: { code, message, details },
-  };
-}
+type Overrides = Readonly<Record<string, ParameterValue>>;
 
-function checkSeedSplitLeakage(seeds: ExperimentSpec['seeds']): readonly number[] {
-  if (Array.isArray(seeds)) return [];
-  const rec = seeds as Readonly<Record<string, readonly number[]>>;
-  const tuning = rec.tuning;
-  const holdout = rec.holdout;
-  if (!Array.isArray(tuning) || !Array.isArray(holdout)) return [];
-  const tuningSet = new Set(tuning);
-  const overlap: number[] = [];
-  for (const s of holdout) {
-    if (tuningSet.has(s) && !overlap.includes(s)) overlap.push(s);
-  }
-  return overlap;
-}
-
-function resolveSeeds(seeds: ExperimentSpec['seeds'], split?: string): readonly number[] | null {
-  if (Array.isArray(seeds)) return seeds;
-  const record = seeds as Readonly<Record<string, readonly number[]>>;
-  const key = split ?? 'tuning';
-  return record[key] ?? null;
+function readField(state: unknown, field: string): number | null {
+  if (typeof state !== 'object' || state === null || !Object.hasOwn(state, field)) return null;
+  const value = (state as Record<string, unknown>)[field];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 export function runSimulationCommand(
@@ -96,231 +49,159 @@ export function runSimulationCommand(
   req: SimCommandRequest,
   requestId: string,
 ): ConsoleResponse {
-  const exp = req.experiment;
-  if (!exp) {
-    return makeErr(requestId, 'INVALID_PLAN', `${kind} requires an experiment payload`);
+  const envelope = { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId } as const;
+  const success = (data: unknown): ConsoleResponse => ({ ...envelope, ok: true, data });
+  const invalid = (message: string, details?: unknown): ConsoleResponse => ({
+    ...envelope, ok: false, error: { code: 'INVALID_PLAN', message, details },
+  });
+  const parsed = parseBalanceExperiment(req.experiment, req.split, CONSOLE_PROTOCOL_VERSION);
+  if (!parsed.ok) return invalid(parsed.message);
+  const { experiment: exp, seeds } = parsed;
+  if (req.protocolVersion !== undefined && req.protocolVersion !== CONSOLE_PROTOCOL_VERSION) {
+    return invalid(`Expected protocolVersion ${CONSOLE_PROTOCOL_VERSION}`);
   }
-  const adapter = manager.getAdapter(req.game ?? exp.game);
+  if (req.game !== undefined && req.game !== exp.game) return invalid('game must match experiment.game');
+  if (req.budget !== undefined && (kind !== 'sim.search' || !Number.isSafeInteger(req.budget) || req.budget < 1)) {
+    return invalid('budget must be a positive safe integer for sim.search');
+  }
+  if (kind === 'sim.search' && !exp.space) return invalid('sim.search requires experiment.space');
+  const analyzer = kind === 'analyze.lab' && req.analyzer === undefined ? 'dominant-strategy' : req.analyzer;
+  if (analyzer !== undefined && (kind !== 'analyze.lab' ||
+      !['dominant-strategy', 'sensitivity', 'dead-stat', 'economy-flow'].includes(analyzer))) {
+    return invalid('Unknown or misplaced analyzer');
+  }
+  if (req.field !== undefined && ((analyzer !== 'economy-flow' && analyzer !== 'dead-stat') ||
+      typeof req.field !== 'string' || !req.field.trim() || req.field !== req.field.trim())) {
+    return invalid('field must be an identifier for economy-flow or dead-stat');
+  }
+  if (req.metric !== undefined && (!analyzer || analyzer === 'economy-flow' ||
+      typeof req.metric !== 'string' || !req.metric.trim() || req.metric !== req.metric.trim())) {
+    return invalid('Expected a metric identifier for a supported analyzer');
+  }
+  const adapter = manager.getAdapter(exp.game);
   if (!adapter) {
-    return makeErr(requestId, 'GAME_NOT_FOUND', `Unknown game "${req.game ?? exp.game}"`);
+    return { ...envelope, ok: false, error: { code: 'GAME_NOT_FOUND', message: `Unknown game "${exp.game}"` } };
   }
   const scenarioId = exp.scenario ?? adapter.defaultScenario;
   const scenario = adapter.scenarios.find((s) => s.id === scenarioId);
   if (!scenario) {
-    return makeErr(requestId, 'SCENARIO_NOT_FOUND', `Unknown scenario "${scenarioId}"`);
+    return { ...envelope, ok: false, error: { code: 'SCENARIO_NOT_FOUND', message: `Unknown scenario "${scenarioId}"` } };
   }
-  const overlap = checkSeedSplitLeakage(exp.seeds);
-  if (overlap.length > 0) {
-    return makeErr(
-      requestId,
-      'INVALID_PLAN',
-      `Seed leakage detected: tuning and holdout splits overlap on seeds [${overlap.join(', ')}]`,
-      { overlap },
-    );
-  }
-  const seeds = resolveSeeds(exp.seeds, req.split);
-  if (!seeds || seeds.length === 0) {
-    return makeErr(requestId, 'INVALID_PLAN', `No seeds found for split "${req.split ?? 'tuning'}"`);
-  }
-
   const policies = [];
-  for (const pid of exp.policies) {
-    const pol = adapter.policies.find((p) => p.id === pid);
-    if (!pol) return makeErr(requestId, 'INVALID_PLAN', `Unknown policy "${pid}" for game "${adapter.id}"`);
-    policies.push(pol);
+  for (const id of exp.policies) {
+    const policy = adapter.policies.find((p) => p.id === id);
+    if (!policy) return invalid(`Unknown policy "${id}" for game "${adapter.id}"`);
+    policies.push(policy);
   }
   const metrics = [];
-  for (const mid of exp.metrics) {
-    const met = adapter.metrics.find((m) => m.id === mid);
-    if (!met) return makeErr(requestId, 'INVALID_PLAN', `Unknown metric "${mid}" for game "${adapter.id}"`);
-    metrics.push(met);
+  for (const id of exp.metrics) {
+    const metric = adapter.metrics.find((m) => m.id === id);
+    if (!metric) return invalid(`Unknown metric "${id}" for game "${adapter.id}"`);
+    metrics.push(metric);
+  }
+  const metric = req.metric ?? exp.metrics[0]!;
+  if ((analyzer === 'dominant-strategy' || analyzer === 'sensitivity') && !exp.metrics.includes(metric)) {
+    return invalid(`Metric "${metric}" must be in experiment.metrics`);
   }
 
-  const baseValues: Record<string, ParameterValue> = {};
-  for (const p of adapter.parameters.parameters) baseValues[p.id] = p.defaultValue;
+  const defaults: Record<string, ParameterValue> = Object.create(null);
+  for (const p of adapter.parameters.parameters) defaults[p.id] = p.defaultValue;
   const baseOverrides = exp.base && exp.base !== 'default' ? exp.base : {};
-  if (Object.keys(baseOverrides).length > 0) {
-    const check = validateParameterOverrides(adapter.parameters, baseValues, baseOverrides);
-    if (!check.ok) {
-      return makeErr(
-        requestId,
-        'PARAMETER_VALIDATION_FAILED',
-        check.issues.map((i) => i.message).join('; '),
-        check.issues,
-      );
+  const base = Object.freeze({ ...defaults, ...baseOverrides });
+  const validate = (current: Overrides, changes: Overrides, skipConstraints = false): ConsoleResponse | null => {
+    const check = validateParameterOverrides(adapter.parameters, current, changes, { skipConstraints });
+    return check.ok ? null : invalid(check.issues.map((issue) => issue.message).join('; '), check.issues);
+  };
+  const baseError = validate(defaults, baseOverrides);
+  if (baseError) return baseError;
+  for (const candidate of exp.candidates ?? []) {
+    const error = validate(base, candidate.overrides);
+    if (error) return error;
+  }
+  // Each dimension can be valid only in combination with another. Check merged constraints during search.
+  for (const dim of exp.space ?? []) {
+    for (const value of dim.values) {
+      const error = validate(base, { [dim.param]: value }, true);
+      if (error) return error;
     }
   }
 
-  // Cache merged parameter object per candidate overrides reference to avoid per-step allocation.
-  const mergedParamsCache = new WeakMap<
-    Readonly<Record<string, BalanceParamValue>>,
-    Readonly<Record<string, ParameterValue>>
-  >();
-  const resolveParams = (
-    overrides: Readonly<Record<string, BalanceParamValue>>,
-  ): Readonly<Record<string, ParameterValue>> => {
-    const cached = mergedParamsCache.get(overrides);
+  const cache = new WeakMap<Overrides, Overrides>();
+  cache.set(baseOverrides, base);
+  const resolveParams = (overrides: Overrides): Overrides => {
+    const cached = cache.get(overrides);
     if (cached) return cached;
-    const merged = Object.freeze({ ...baseValues, ...overrides });
-    mergedParamsCache.set(overrides, merged);
+    const merged = Object.freeze({ ...defaults, ...overrides });
+    cache.set(overrides, merged);
     return merged;
   };
-
   const common = {
     gameVersion: adapter.gameVersion,
     contentVersion: adapter.contentVersion,
-    baseOverrides,
-    policies,
-    seeds,
+    baseOverrides, policies, seeds, metrics,
     maxStepsPerRun: exp.maxStepsPerRun ?? 64,
-    metrics,
     constraints: exp.constraints,
     isTerminal: adapter.isTerminal,
-    createInitialState: (seed: number, overrides: Readonly<Record<string, BalanceParamValue>>) =>
-      scenario.createInitialState(seed, resolveParams(overrides), createMemoryStorage()),
-    applyAction: (
-      state: unknown,
-      action: { readonly kind: string },
-      overrides: Readonly<Record<string, BalanceParamValue>>,
-    ) => adapter.applyAction(state, action, resolveParams(overrides)).state,
     detectAnomaly: adapter.detectAnomaly,
     extractCheckpoint: adapter.extractCheckpoint,
+    createInitialState: (seed: number, overrides: Overrides) =>
+      scenario.createInitialState(seed, resolveParams(overrides), createMemoryStorage()),
+    applyAction: (state: unknown, action: { readonly kind: string }, overrides: Overrides) =>
+      adapter.applyAction(state, action, resolveParams(overrides)).state,
   };
 
-  if (kind === 'analyze.lab') {
-    const analyzer = req.analyzer ?? 'dominant-strategy';
-    if (analyzer === 'dominant-strategy') {
-      const report = runPairedComparison({ ...common, candidates: [] });
-      const targetMetric = req.metric ?? exp.metrics[0] ?? 'finalScore';
-      return {
-        protocolVersion: CONSOLE_PROTOCOL_VERSION,
-        requestId,
-        ok: true,
-        data: analyzeDominantStrategy(report, { metric: targetMetric }),
-      };
+  if (kind === 'sim.sweep' || analyzer === 'sensitivity') {
+    const { param, values } = req;
+    if (typeof param !== 'string' || !param.trim() || !isBalanceValueList(values)) {
+      return invalid(`${analyzer ?? kind} requires param and non-empty distinct values`);
     }
-    const mergedBase = resolveParams(baseOverrides);
-    const readField = (st: unknown, field: string): number | null => {
-      if (typeof st !== 'object' || st === null) return null;
-      const val = (st as Record<string, unknown>)[field];
-      return typeof val === 'number' && Number.isFinite(val) ? val : null;
-    };
-    if (analyzer === 'dead-stat') {
-      const field = req.field ?? 'hull';
-      const outcomeField = req.metric ?? 'score';
-      return {
-        protocolVersion: CONSOLE_PROTOCOL_VERSION,
-        requestId,
-        ok: true,
-        data: analyzeDeadStat({
-          field,
-          policies,
-          seeds,
-          maxStepsPerRun: common.maxStepsPerRun,
-          createInitialState: (seed) => scenario.createInitialState(seed, mergedBase, createMemoryStorage()),
-          applyAction: (st, act) => adapter.applyAction(st, act, mergedBase).state,
-          extractField: (st) => readField(st, field),
-          extractOutcome: (st) => readField(st, outcomeField),
-        }),
-      };
+    for (const value of values) {
+      const error = validate(base, { [param]: value });
+      if (error) return error;
     }
+    return success(analyzer === 'sensitivity'
+      ? analyzeSensitivity({ ...common, param, values, metric, baseValue: base[param]! })
+      : runParameterSweep({ ...common, param, values }));
+  }
+  if (req.param !== undefined || req.values !== undefined) {
+    return invalid('param and values apply only to sim.sweep and sensitivity');
+  }
+  if (analyzer === 'dominant-strategy') {
+    const report = runPairedComparison({ ...common, candidates: [] });
+    return success(analyzeDominantStrategy(report, { metric }));
+  }
+  if (analyzer === 'dead-stat') {
+    const field = req.field ?? 'hull';
+    const outcome = req.metric ?? 'score';
+    const spec = metrics.find((m) => m.id === outcome);
+    // Older plans use a numeric state field such as "score" instead of a registered metric.
+    if (!spec && req.metric !== undefined) {
+      const initial = common.createInitialState(seeds[0]!, baseOverrides);
+      if (readField(initial, outcome) === null) return invalid(`Unknown outcome metric or field "${outcome}"`);
+    }
+    return success(analyzeDeadStat({
+      ...common, field,
+      extractField: (state) => readField(state, field),
+      extractOutcome: spec?.extract ?? ((state) => readField(state, outcome)),
+    }));
+  }
+  if (analyzer === 'economy-flow') {
     const resource = req.field ?? 'gold';
-    return {
-      protocolVersion: CONSOLE_PROTOCOL_VERSION,
-      requestId,
-      ok: true,
-      data: analyzeEconomyFlow({
-        resource,
-        policies,
-        seeds,
-        maxStepsPerRun: common.maxStepsPerRun,
-        createInitialState: (seed) => scenario.createInitialState(seed, mergedBase, createMemoryStorage()),
-        applyAction: (st, act) => adapter.applyAction(st, act, mergedBase).state,
-        extractResource: (st) => readField(st, resource),
-      }),
-    };
+    return success(analyzeEconomyFlow({ ...common, resource, extractResource: (state) => readField(state, resource),
+      observe: adapter.observeEconomy }));
   }
-
-  if (kind === 'sim.sweep') {
-    const param = req.param;
-    const values = req.values;
-    if (!param || !values || values.length === 0) {
-      return makeErr(requestId, 'INVALID_PLAN', 'sim.sweep requires param and non-empty values');
-    }
-    for (const v of values) {
-      const check = validateParameterOverrides(
-        adapter.parameters,
-        { ...baseValues, ...baseOverrides },
-        { [param]: v },
-      );
-      if (!check.ok) {
-        return makeErr(
-          requestId,
-          'PARAMETER_VALIDATION_FAILED',
-          check.issues.map((i) => i.message).join('; '),
-          check.issues,
-        );
-      }
-    }
-    const report = runParameterSweep({ ...common, param, values });
-    return { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId, ok: true, data: report };
-  }
-
   if (kind === 'sim.search') {
-    const space = exp.space ?? [];
-    if (space.length === 0) {
-      return makeErr(requestId, 'INVALID_PLAN', 'sim.search requires non-empty experiment.space');
-    }
-    // 1. Validate individual parameter types/ranges/steps without cross-parameter constraints
-    for (const dim of space) {
-      for (const v of dim.values) {
-        const check = validateParameterOverrides(
-          adapter.parameters,
-          { ...baseValues, ...baseOverrides },
-          { [dim.param]: v },
-          { skipConstraints: true },
-        );
-        if (!check.ok) {
-          return makeErr(
-            requestId,
-            'PARAMETER_VALIDATION_FAILED',
-            check.issues.map((i) => i.message).join('; '),
-            check.issues,
-          );
-        }
-      }
-    }
-    // 2. Validate every generated combination against full cross-parameter constraints
-    const report = runConstrainedSearch({
+    return success(runConstrainedSearch({
       ...common,
-      space,
+      space: exp.space!,
       objectives: exp.objectives ?? [],
       budget: req.budget ?? exp.budget ?? 16,
       searchSeed: exp.searchSeed,
       validateOverrides: (merged) => {
-        const check = validateParameterOverrides(adapter.parameters, baseValues, merged);
-        return check.ok ? [] : check.issues.map((i) => i.message);
+        const check = validateParameterOverrides(adapter.parameters, defaults, merged);
+        return check.ok ? [] : check.issues.map((issue) => issue.message);
       },
-    });
-    return { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId, ok: true, data: report };
+    }));
   }
-
-  const candidates = kind === 'sim.run' ? [] : (exp.candidates ?? []);
-  for (const cand of candidates) {
-    const check = validateParameterOverrides(
-      adapter.parameters,
-      { ...baseValues, ...baseOverrides },
-      cand.overrides,
-    );
-    if (!check.ok) {
-      return makeErr(
-        requestId,
-        'PARAMETER_VALIDATION_FAILED',
-        check.issues.map((i) => i.message).join('; '),
-        check.issues,
-      );
-    }
-  }
-  const report = runPairedComparison({ ...common, candidates });
-  return { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId, ok: true, data: report };
+  return success(runPairedComparison({ ...common, candidates: kind === 'sim.run' ? [] : exp.candidates ?? [] }));
 }

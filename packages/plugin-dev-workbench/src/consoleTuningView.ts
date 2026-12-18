@@ -87,9 +87,8 @@ export function createConsoleTuningSurface(options: ConsoleTuningSurfaceOptions)
             session: sessionId,
             op: 'set',
             overrides: { [param.id]: parsed },
-            boundary: param.boundary,
           });
-          refresh(res.ok ? `Applied ${param.id}=${String(parsed)}` : `Error: ${res.error?.message ?? 'invalid'}`);
+          refresh(res.ok ? `Registered ${param.id}=${String(parsed)} (${param.boundary})` : `Error: ${res.error?.message ?? 'invalid'}`);
         });
         row.append(label, input, btn);
         tuneSection.appendChild(row);
@@ -107,7 +106,7 @@ export function createConsoleTuningSurface(options: ConsoleTuningSurfaceOptions)
       resetTuneBtn.textContent = 'Reset Overrides';
       resetTuneBtn.addEventListener('click', () => {
         manager.tune({ session: sessionId, op: 'reset' });
-        refresh('Overrides reset to defaults');
+        refresh('Defaults registered at each parameter boundary');
       });
 
       // Quick action dispatch controls

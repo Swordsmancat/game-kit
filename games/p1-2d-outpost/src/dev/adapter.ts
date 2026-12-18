@@ -21,6 +21,7 @@ import {
   applyOutpostAction,
   canPurchaseOffer,
   createInitialOutpostState,
+  validateOutpostState,
   type OpeningDoctrine,
   type OutpostAction,
   type OutpostDomainEvent,
@@ -315,9 +316,27 @@ export function createOutpostDevAdapter(): GameAdapter<
         kind: 'restart',
         description: 'Start a fresh run with optional seed and metaCompletedRuns',
         example: { kind: 'restart', seed: 101, metaCompletedRuns: 1 },
+        validate: (a) => [a.seed, a.metaCompletedRuns].every((v) => v === undefined ||
+          (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 0xffffffff))
+          ? null : 'seed and metaCompletedRuns must be unsigned 32-bit integers',
       },
     ],
     parameters: OUTPOST_PARAMETER_SCHEMA,
+    observeEconomy(resource, state, action) {
+      if (resource !== 'gold') return null;
+      const item = action.kind === 'buy_item' ? action.itemId : undefined;
+      const affordable: string[] = [];
+      let insufficientFunds = false;
+      if (state.phase === 'playing' && !state.activeEvent) {
+        for (const offer of state.shop) {
+          if (canPurchaseOffer(state, offer)) affordable.push(offer.id);
+          else if (offer.id === item && !offer.sold && offer.cost > state.gold &&
+            offer.requires.every(id => state.bag.includes(id))) insufficientFunds = true;
+        }
+      }
+      return { turn: state.turn, channel: item ?? action.kind, affordable, insufficientFunds,
+        purchased: item && affordable.includes(item) ? item : undefined };
+    },
     policies: [
       createDoctrinePolicy('merchant'),
       createDoctrinePolicy('engineer'),
@@ -329,9 +348,9 @@ export function createOutpostDevAdapter(): GameAdapter<
         description: '1 if ember-flask was purchased by end of turn 2, else 0',
         unit: 'ratio',
         higherIsBetter: true,
-        extract: (_finalState, _steps, history) => {
-          const boughtByT2 = history.some((s) => s.turn <= 2 && s.bag.includes('ember-flask'));
-          return boughtByT2 ? 1 : 0;
+        extract: (state, _steps, history) => {
+          if (history.some((s) => s.turn <= 2 && s.bag.includes('ember-flask'))) return 1;
+          return state.turn <= 2 && state.phase !== 'settled' ? null : 0;
         },
       },
       {
@@ -383,6 +402,8 @@ export function createOutpostDevAdapter(): GameAdapter<
       bag: state.bag,
     }),
     isTerminal: (state) => state.phase === 'settled',
+    actionBoundary: (action) => action.kind === 'restart' ? 'nextRun' : 'nextAction',
+    validateState: validateOutpostState,
     listAvailableActions: (state) => listOutpostAvailableActions(state),
     detectAnomaly: (state) =>
       state.gold < 0 || state.hull < 0 ? `invalid_resource:gold=${state.gold},hull=${state.hull}` : null,

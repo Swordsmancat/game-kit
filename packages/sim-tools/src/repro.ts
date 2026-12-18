@@ -27,6 +27,9 @@ export interface ReproRecord<TState, TInput, TCheckpoint = unknown, TExternal = 
   readonly checkpoints: readonly ReproCheckpoint<TCheckpoint>[];
   readonly configHash?: string;
   readonly initialOverrides?: Readonly<Record<string, unknown>>;
+  /** Parameter changes after the last recorded input and queued for a later boundary. */
+  readonly finalOverrides?: Readonly<Record<string, unknown>>;
+  readonly pendingOverrides?: Readonly<Record<string, unknown>>;
   readonly origin?: string;
 }
 

@@ -3,7 +3,7 @@
  * Correctly handles terminal checks on the last step, excludes non-completed runs
  * from terminal metrics, and keeps uncovered metrics strictly `null`.
  */
-import { Rng } from '@game-kit/core';
+import { runEpisode } from './episode';
 import { evaluateExperimentConstraint, summarizeBalanceValues } from './statistics';
 import type {
   BalanceAnomalyEvidence,
@@ -14,11 +14,43 @@ import type {
   PairedComparisonReport,
   PairedMetricDelta,
   PolicyRunSummary,
-  RunOutcome,
+  MatchedPolicyMetric,
 } from './types';
 
-interface RawSeedMetricTable {
-  readonly byPolicyAndSeed: Map<string, Map<number, Readonly<Record<string, number | null>>>>;
+/** Rows are aligned to options.seeds, including explicit nulls for missing observations. */
+type RawSeedMetricTable = Map<string, Array<Readonly<Record<string, number | null>>>>;
+
+function matchPolicies(
+  table: RawSeedMetricTable,
+  metric: string,
+  higherIsBetter: boolean,
+  seedCount: number,
+): MatchedPolicyMetric {
+  const policyMeans: Record<string, number | null> = Object.create(null);
+  const lossesByPolicy: Record<string, number> = Object.create(null);
+  let pairedCount = 0;
+  for (const id of table.keys()) {
+    policyMeans[id] = null;
+    lossesByPolicy[id] = 0;
+  }
+  seeds: for (let i = 0; i < seedCount; i += 1) {
+    let best = higherIsBetter ? -Infinity : Infinity;
+    for (const rows of table.values()) {
+      const value = rows[i]![metric];
+      if (value == null) continue seeds;
+      best = higherIsBetter ? Math.max(best, value) : Math.min(best, value);
+    }
+    pairedCount += 1;
+    for (const [id, rows] of table) {
+      const value = rows[i]![metric]!;
+      policyMeans[id] = (policyMeans[id] ?? 0) + value;
+      if (value !== best) lossesByPolicy[id] = lossesByPolicy[id]! + 1;
+    }
+  }
+  if (pairedCount) {
+    for (const id of table.keys()) policyMeans[id] = policyMeans[id]! / pairedCount;
+  }
+  return { higherIsBetter, pairedCount, policyMeans, lossesByPolicy };
 }
 
 export function evaluateCandidate<TState, TAction, TCheckpoint>(
@@ -30,18 +62,18 @@ export function evaluateCandidate<TState, TAction, TCheckpoint>(
   readonly result: CandidateComparisonResult<TAction, TCheckpoint>;
   readonly rawTable: RawSeedMetricTable;
 } {
-  const byPolicy: Record<string, PolicyRunSummary<TAction, TCheckpoint>> = {};
-  const pairedDeltasByPolicy: Record<string, readonly PairedMetricDelta[]> = {};
+  const byPolicy: Record<string, PolicyRunSummary<TAction, TCheckpoint>> = Object.create(null);
+  const pairedDeltasByPolicy: Record<string, readonly PairedMetricDelta[]> = Object.create(null);
   const overallBuckets = new Map<string, number[]>();
-  const byPolicyAndSeed = new Map<string, Map<number, Readonly<Record<string, number | null>>>>();
+  const rawTable: RawSeedMetricTable = new Map();
   let totalInvalid = 0;
   const totalRunsAllPolicies = options.seeds.length * options.policies.length;
 
   for (const m of options.metrics) overallBuckets.set(m.id, []);
 
   for (const policy of options.policies) {
-    const seedMap = new Map<number, Readonly<Record<string, number | null>>>();
-    byPolicyAndSeed.set(policy.id, seedMap);
+    const rows: Array<Readonly<Record<string, number | null>>> = [];
+    if (!baseTable) rawTable.set(policy.id, rows);
     const policyBuckets = new Map<string, number[]>();
     for (const m of options.metrics) policyBuckets.set(m.id, []);
 
@@ -53,60 +85,24 @@ export function evaluateCandidate<TState, TAction, TCheckpoint>(
     const seedScores: Array<{ seed: number; primary: number }> = [];
 
     for (const seed of options.seeds) {
-      const rng = new Rng((seed ^ 0x9e3779b9) >>> 0);
-      let state = options.createInitialState(seed, overrides);
-      const history: TState[] = [state];
-      const inputs: TAction[] = [];
-      let stepIndex = 0;
-      let outcome: RunOutcome | null = options.isTerminal?.(state) ? 'completed' : null;
-      let anomalyHit = false;
-
-      while (outcome === null && stepIndex < options.maxStepsPerRun) {
-        const action = policy.decideAction(state, stepIndex, rng);
-        if (action === null) {
-          outcome = options.isTerminal ? (options.isTerminal(state) ? 'completed' : 'early_stopped') : 'completed';
-          break;
-        }
-        inputs.push(action);
-        state = options.applyAction(state, action, overrides);
-        history.push(state);
-        stepIndex += 1;
-
-        if (!anomalyHit && options.detectAnomaly) {
-          const reason = options.detectAnomaly(state, stepIndex);
-          if (reason) {
-            anomalyHit = true;
-            invalidStateCount += 1;
-            totalInvalid += 1;
-            if (!firstAnomaly) {
-              firstAnomaly = {
-                candidateId,
-                policyId: policy.id,
-                seed,
-                stepIndex,
-                reason,
-                inputs: [...inputs],
-                checkpoint: options.extractCheckpoint ? options.extractCheckpoint(state) : null,
-              };
-            }
-          }
-        }
-
-        if (options.isTerminal?.(state)) {
-          outcome = 'completed';
-          break;
-        }
-      }
-
-      const finalOutcome: RunOutcome = outcome ?? 'timed_out';
+      const { state, inputs, history, stepsExecuted: stepIndex, outcome: finalOutcome, anomaly } =
+        runEpisode(options, policy, seed, overrides);
       if (finalOutcome === 'completed') completedRuns += 1;
       else if (finalOutcome === 'early_stopped') earlyStoppedRuns += 1;
-      else timedOutRuns += 1;
+      else if (finalOutcome === 'timed_out') timedOutRuns += 1;
+      else {
+        invalidStateCount += 1;
+        totalInvalid += 1;
+        firstAnomaly ??= {
+          candidateId, policyId: policy.id, seed, stepIndex, inputs, reason: anomaly!,
+          checkpoint: options.extractCheckpoint ? options.extractCheckpoint(state) : null,
+        };
+      }
 
-      const extracted: Record<string, number | null> = {};
+      const extracted: Record<string, number | null> = Object.create(null);
       for (const m of options.metrics) {
         const val =
-          m.requireCompleted && finalOutcome !== 'completed'
+          finalOutcome === 'invalid' || (m.requireCompleted && finalOutcome !== 'completed')
             ? null
             : m.extract(state, stepIndex, history, finalOutcome);
         extracted[m.id] = val !== null && Number.isFinite(val) ? val : null;
@@ -115,14 +111,14 @@ export function evaluateCandidate<TState, TAction, TCheckpoint>(
           overallBuckets.get(m.id)!.push(extracted[m.id]!);
         }
       }
-      seedMap.set(seed, extracted);
+      rows.push(extracted);
       const firstMetricId = options.metrics[0]?.id;
       if (firstMetricId && typeof extracted[firstMetricId] === 'number') {
         seedScores.push({ seed, primary: extracted[firstMetricId]! });
       }
     }
 
-    const metricDist: Record<string, BalanceMetricDistribution> = {};
+    const metricDist: Record<string, BalanceMetricDistribution> = Object.create(null);
     for (const m of options.metrics) {
       const vals = policyBuckets.get(m.id)!;
       metricDist[m.id] = {
@@ -133,11 +129,8 @@ export function evaluateCandidate<TState, TAction, TCheckpoint>(
       };
     }
 
-    let representativeSeed: number | null = options.seeds[0] ?? null;
-    if (seedScores.length > 0) {
-      const sortedSeeds = [...seedScores].sort((a, b) => a.primary - b.primary || a.seed - b.seed);
-      representativeSeed = sortedSeeds[Math.floor(sortedSeeds.length / 2)]!.seed;
-    }
+    seedScores.sort((a, b) => a.primary - b.primary || a.seed - b.seed);
+    const representativeSeed = seedScores[Math.floor(seedScores.length / 2)]?.seed ?? null;
 
     byPolicy[policy.id] = {
       policyId: policy.id,
@@ -152,21 +145,21 @@ export function evaluateCandidate<TState, TAction, TCheckpoint>(
     };
 
     if (baseTable) {
-      const basePolicySeeds = baseTable.byPolicyAndSeed.get(policy.id);
+      const basePolicySeeds = baseTable.get(policy.id)!;
       const deltas: PairedMetricDelta[] = [];
       for (const m of options.metrics) {
         const diffs: number[] = [];
-        const baseVals: number[] = [];
-        const candVals: number[] = [];
+        let baseSum = 0;
+        let candidateSum = 0;
         let improved = 0;
         let regressed = 0;
-        for (const seed of options.seeds) {
-          const b = basePolicySeeds?.get(seed)?.[m.id] ?? null;
-          const c = seedMap.get(seed)?.[m.id] ?? null;
+        for (let i = 0; i < rows.length; i += 1) {
+          const b = basePolicySeeds[i]![m.id];
+          const c = rows[i]![m.id];
           if (typeof b === 'number' && typeof c === 'number') {
             const delta = c - b;
-            baseVals.push(b);
-            candVals.push(c);
+            baseSum += b;
+            candidateSum += c;
             diffs.push(delta);
             const better = m.higherIsBetter === false ? delta < 0 : delta > 0;
             const worse = m.higherIsBetter === false ? delta > 0 : delta < 0;
@@ -175,13 +168,11 @@ export function evaluateCandidate<TState, TAction, TCheckpoint>(
           }
         }
         const diffStats = summarizeBalanceValues(diffs);
-        const baseStats = summarizeBalanceValues(baseVals);
-        const candStats = summarizeBalanceValues(candVals);
         deltas.push({
           metric: m.id,
           pairedCount: diffs.length,
-          baseMean: baseStats.mean,
-          candidateMean: candStats.mean,
+          baseMean: diffs.length ? baseSum / diffs.length : null,
+          candidateMean: diffs.length ? candidateSum / diffs.length : null,
           meanDelta: diffStats.mean,
           p50Delta: diffStats.p50,
           p95Delta: diffStats.p95,
@@ -196,7 +187,7 @@ export function evaluateCandidate<TState, TAction, TCheckpoint>(
     }
   }
 
-  const overallMetrics: Record<string, BalanceMetricDistribution> = {};
+  const overallMetrics: Record<string, BalanceMetricDistribution> = Object.create(null);
   for (const m of options.metrics) {
     const vals = overallBuckets.get(m.id)!;
     overallMetrics[m.id] = {
@@ -212,7 +203,7 @@ export function evaluateCandidate<TState, TAction, TCheckpoint>(
   );
 
   return {
-    rawTable: { byPolicyAndSeed },
+    rawTable,
     result: {
       id: candidateId,
       overrides,
@@ -232,6 +223,12 @@ export function runPairedComparison<TState, TAction, TCheckpoint = unknown>(
 ): PairedComparisonReport<TAction, TCheckpoint> {
   const baseOverrides = options.baseOverrides ?? {};
   const baseEval = evaluateCandidate('base', baseOverrides, options, null);
+  const matchedBaseMetrics: Record<string, MatchedPolicyMetric> = Object.create(null);
+  for (const metric of options.metrics) {
+    matchedBaseMetrics[metric.id] = matchPolicies(
+      baseEval.rawTable, metric.id, metric.higherIsBetter !== false, options.seeds.length,
+    );
+  }
   const candidates = options.candidates.map((cand) => {
     const merged = { ...baseOverrides, ...cand.overrides };
     return evaluateCandidate(cand.id, merged, options, baseEval.rawTable).result;
@@ -241,6 +238,7 @@ export function runPairedComparison<TState, TAction, TCheckpoint = unknown>(
     contentVersion: options.contentVersion,
     seeds: [...options.seeds],
     policies: options.policies.map((p) => p.id),
+    matchedBaseMetrics,
     base: baseEval.result,
     candidates,
   };

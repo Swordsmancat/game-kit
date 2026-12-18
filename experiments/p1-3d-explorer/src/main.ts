@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createMemoryStorage } from '@game-kit/core';
+import { createLiveBridge } from '@game-kit/plugin-dev-workbench';
 import {
   createEventPlaybackQueue,
   createFixedStepClock,
@@ -14,14 +16,18 @@ import {
   EXPLORER_GAME_VERSION,
   EXPLORER_SAVE_FORMAT_VERSION,
   OBSERVATORY_BEACON_POS,
+  OBSERVATORY_PORTAL_X,
   SANCTUM_SHRINE_POS,
   stepExplorer,
   WORLD_ITEMS,
+  ZONE_PORTAL_X,
   type ExplorerDomainEvent,
+  type ExplorerInput,
   type ExplorerState,
   type ExplorerZoneId,
   type QualityTier,
 } from './core/explorerState';
+import { createExplorerDevAdapter } from './dev/adapter';
 
 interface ExplorerReport {
   readonly ready: boolean;
@@ -97,7 +103,10 @@ async function boot(): Promise<void> {
   };
   applyQuality('high');
 
-  const saveStore = createExplorerSaveStore();
+  const devStorage = import.meta.env.DEV && new URLSearchParams(location.search).get('gameKitDev') === '1'
+    ? createMemoryStorage()
+    : null;
+  const saveStore = createExplorerSaveStore(devStorage ? { getStorage: () => devStorage } : undefined);
 
   const loadedSave = saveStore.load();
   let state: ExplorerState = loadedSave.state ?? createInitialExplorerState(303);
@@ -153,20 +162,16 @@ async function boot(): Promise<void> {
   scene.add(sunShardMesh);
 
   // Zone scopes using shared ref-counted ResourceRegistry
-  const zoneScopes = new Map<ExplorerZoneId, ResourceScope>();
+  const zoneScopes = new Map<ExplorerZoneId, { scope: ResourceScope; ready: Promise<void> }>();
   const sharedTexDescriptor = {
     key: 'shared-stone-tex',
     load: () => createSharedStoneTexture(),
     dispose: (tex: THREE.CanvasTexture) => tex.dispose(),
   };
 
-  const loadZone = async (zoneId: ExplorerZoneId, delayMs = 0): Promise<void> => {
-    if (zoneScopes.has(zoneId)) return;
-    const scope = registry.createScope(`zone:${zoneId}`);
-    zoneScopes.set(zoneId, scope);
-
+  const buildZone = async (scope: ResourceScope, zoneId: ExplorerZoneId, delayMs: number): Promise<void> => {
     const sharedTex = await scope.acquire(sharedTexDescriptor);
-    const group = await scope.acquire({
+    await scope.acquire({
       key: `zone-group:${zoneId}`,
       load: async () => {
         if (delayMs > 0) {
@@ -210,14 +215,22 @@ async function boot(): Promise<void> {
         for (const mat of bundle.materials) mat.dispose();
       },
     });
-    void group;
+  };
+
+  const loadZone = (zoneId: ExplorerZoneId, delayMs = 0): Promise<void> => {
+    const existing = zoneScopes.get(zoneId);
+    if (existing) return existing.ready;
+    const scope = registry.createScope(`zone:${zoneId}`);
+    const ready = buildZone(scope, zoneId, delayMs);
+    zoneScopes.set(zoneId, { scope, ready });
+    return ready;
   };
 
   const unloadZone = async (zoneId: ExplorerZoneId): Promise<void> => {
-    const scope = zoneScopes.get(zoneId);
-    if (!scope) return;
+    const zone = zoneScopes.get(zoneId);
+    if (!zone) return;
     zoneScopes.delete(zoneId);
-    await scope.releaseAll();
+    await zone.scope.releaseAll();
   };
 
   const raycaster = new THREE.Raycaster();
@@ -247,26 +260,17 @@ async function boot(): Promise<void> {
     camera.lookAt(target);
   };
 
-  const handleEvents = (events: readonly ExplorerDomainEvent[]): void => {
+  const handleEvents = (events: readonly ExplorerDomainEvent[]): Promise<void>[] | undefined => {
+    let loading: Promise<void>[] | undefined;
     for (const ev of events) {
-      if (ev.kind === 'item_picked_up') {
-        playback.enqueue(ev, 1200);
-        saveStore.save(state);
-      } else if (ev.kind === 'zone_changed') {
-        void loadZone(ev.to);
-        saveStore.save(state);
-      } else if (ev.kind === 'shrine_activated' || ev.kind === 'objective_completed') {
-        playback.enqueue(ev, 600);
-        saveStore.save(state);
+      if (ev.kind === 'zone_changed') {
+        (loading ??= []).push(loadZone(ev.to));
+      } else {
+        playback.enqueue(ev, ev.kind === 'item_picked_up' ? 1200 : 600);
       }
     }
-  };
-
-  const triggerInteract = (): void => {
-    const out = stepExplorer(state, { kind: 'interact' });
-    state = out.state;
-    handleEvents(out.events);
-    syncVisuals();
+    if (events.length) saveStore.save(state);
+    return loading;
   };
 
   const getReport = (): ExplorerReport => ({
@@ -294,27 +298,98 @@ async function boot(): Promise<void> {
     metricsEl.textContent = JSON.stringify(getReport(), null, 2);
   };
 
+  const renderFrame = (): void => {
+    syncVisuals();
+    renderer.render(scene, camera);
+    renderMetrics();
+  };
+
+  let lastTs = performance.now();
+  const resetButton = document.querySelector<HTMLButtonElement>('#btn-reset');
+  const setPaused = (paused: boolean): void => {
+    input.blur();
+    clock.onBlur();
+    lastTs = performance.now();
+    if (paused) {
+      clock.pause();
+      playback.pause();
+    } else {
+      clock.resume();
+      playback.resume();
+    }
+    if (resetButton) resetButton.disabled = paused;
+  };
+
+  const bridge = import.meta.env.DEV && devStorage
+    ? createLiveBridge({
+        adapter: createExplorerDevAdapter(),
+        setPaused,
+        async present(next, events, restored) {
+          state = next;
+          if (restored) {
+            input.blur();
+            clock.reset();
+            playback.clear();
+            // Synthetic set_zone changes the logical zone without moving the hero.
+            const floorZone = next.x >= OBSERVATORY_PORTAL_X ? 'observatory' : next.x >= ZONE_PORTAL_X ? 'sanctum' : 'courtyard';
+            for (const zone of zoneScopes.keys()) {
+              if (zone !== next.zone && zone !== floorZone) await unloadZone(zone);
+            }
+            await loadZone(next.zone);
+            if (floorZone !== next.zone) await loadZone(floorZone);
+          } else {
+            const loading = handleEvents(events);
+            if (loading) await Promise.all(loading);
+          }
+          renderFrame();
+        },
+      })
+    : null;
+  if (bridge) {
+    state = bridge.state;
+    setPaused(bridge.paused);
+  }
+
+  const dispatchAction = (action: ExplorerInput): void => {
+    if (bridge) {
+      if (!bridge.paused) bridge.dispatch(action);
+      return;
+    }
+    const out = stepExplorer(state, action);
+    state = out.state;
+    void handleEvents(out.events);
+  };
+  const triggerInteract = (): void => {
+    dispatchAction({ kind: 'interact' });
+    if (!bridge) renderFrame();
+  };
+
   await loadZone(state.zone);
-  syncVisuals();
-  renderer.render(scene, camera);
+  renderFrame();
   document.body.dataset.sceneReady = 'true';
 
   document.querySelector('#btn-quality')?.addEventListener('click', () => {
     applyQuality(quality === 'high' ? 'low' : 'high');
-    renderMetrics();
+    renderFrame();
   });
   document.querySelector('#btn-save')?.addEventListener('click', () => {
     saveStore.save(state);
     renderMetrics();
   });
-  document.querySelector('#btn-reset')?.addEventListener('click', () => {
+  resetButton?.addEventListener('click', () => {
+    if (clock.paused) return;
     saveStore.clear();
+    if (bridge) {
+      bridge.reset();
+      return;
+    }
     state = createInitialExplorerState(303);
-    syncVisuals();
-    renderMetrics();
+    renderFrame();
   });
 
-  window.addEventListener('keydown', (e) => input.pressDevice(e.code, e.repeat));
+  window.addEventListener('keydown', (e) => {
+    if (!clock.paused) input.pressDevice(e.code, e.repeat);
+  });
   window.addEventListener('keyup', (e) => input.releaseDevice(e.code));
   window.addEventListener('blur', () => {
     input.blur();
@@ -329,62 +404,48 @@ async function boot(): Promise<void> {
       renderMetrics();
     },
     stepFrames: (frameMs, count, manual) => {
+      if (clock.paused) return;
       for (let i = 0; i < count; i += 1) {
         clock.advance(frameMs, (_step, stepSec) => {
-          const out = stepExplorer(state, {
+          dispatchAction({
             kind: 'step',
             moveX: manual.moveX ?? 0,
             moveZ: manual.moveZ ?? 0,
             yawDelta: manual.yawDelta ?? 0,
             stepSec,
           });
-          state = out.state;
-          handleEvents(out.events);
         });
       }
-      syncVisuals();
-      renderer.render(scene, camera);
-      renderMetrics();
+      if (!bridge) renderFrame();
     },
-    interact: () => {
-      triggerInteract();
-      renderer.render(scene, camera);
-      renderMetrics();
-    },
+    interact: triggerInteract,
     saveNow: () => saveStore.save(state),
     loadZoneWithDelay: loadZone,
     unloadZone,
-    renderNow: () => {
-      syncVisuals();
-      renderer.render(scene, camera);
-      renderMetrics();
-    },
+    renderNow: renderFrame,
   };
   if (import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEST_API === '1') {
     Object.assign(window, { __EXPLORER_3D__: api });
   }
 
-  let lastTs = performance.now();
   const loop = (now: number): void => {
-    const dtMs = now - lastTs;
+    requestAnimationFrame(loop);
+    if (clock.paused) return;
+    const dtMs = Math.max(0, now - lastTs);
     lastTs = now;
-    playback.tick(dtMs);
+    if (playback.pendingCount && playback.tick(dtMs).length) renderMetrics();
     const moveX = (input.isIntentHeld('right', 'explore') ? 1 : 0) - (input.isIntentHeld('left', 'explore') ? 1 : 0);
     const moveZ = (input.isIntentHeld('back', 'explore') ? 1 : 0) - (input.isIntentHeld('fwd', 'explore') ? 1 : 0);
     const yawDelta = ((input.isIntentHeld('yaw_l', 'explore') ? 1 : 0) - (input.isIntentHeld('yaw_r', 'explore') ? 1 : 0)) * 0.03;
     if (moveX !== 0 || moveZ !== 0 || yawDelta !== 0) {
       clock.advance(dtMs, (_step, stepSec) => {
-        const out = stepExplorer(state, { kind: 'step', moveX, moveZ, yawDelta, stepSec });
-        state = out.state;
-        handleEvents(out.events);
+        dispatchAction({ kind: 'step', moveX, moveZ, yawDelta, stepSec });
       });
-      syncVisuals();
+      if (!bridge) syncVisuals();
     }
-    renderer.render(scene, camera);
-    requestAnimationFrame(loop);
+    if (!bridge) renderer.render(scene, camera);
   };
 
-  renderMetrics();
   requestAnimationFrame(loop);
 }
 

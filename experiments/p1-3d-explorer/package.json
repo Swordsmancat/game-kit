@@ -5,6 +5,7 @@
   "type": "module",
   "description": "P1 3D zone-exploration vertical slice sharing @game-kit/plugin-runtime fixed-step clock, ref-counted resources, versioned save, and unified repro.",
   "scripts": {
+    "dev": "vite",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "vite build",
     "verify": "node scripts/verify-p1-3d.mjs"

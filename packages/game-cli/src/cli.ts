@@ -5,6 +5,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
+  BUILTIN_COMMANDS,
   CONSOLE_PROTOCOL_VERSION,
   exitCodeForResponse,
   type ConsoleMode,
@@ -14,6 +15,8 @@ import {
 import type { ParameterBoundary, ParameterValue } from '@game-kit/plugin-tuning/pure';
 import type { BalanceParamValue, ReproRecord } from '@game-kit/sim-tools';
 import { loadBuiltinGameAdapters } from './adapters';
+import { dispatchVisual } from './visual';
+import { createUniqueRequestId } from './artifactStore';
 import { sendDaemonRequest, startLocalDaemon } from './daemon';
 import {
   createGameCliDispatcher,
@@ -44,6 +47,16 @@ function readJsonInput(pathOrDash: string): unknown {
   return JSON.parse(text);
 }
 
+const booleanOptions = ['human', 'json', 'trace'];
+const valueOptions = ['output', 'port', 'value', 'artifact-dir'];
+for (const command of BUILTIN_COMMANDS) {
+  for (const [key, spec] of Object.entries(command.inputSchema.properties)) {
+    const option = key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+    const group = spec.type === 'boolean' ? booleanOptions : valueOptions;
+    if (!group.includes(option)) group.push(option);
+  }
+}
+
 export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
   const positionals: string[] = [];
   const flags = new Map<string, string>();
@@ -55,6 +68,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       const eq = arg.indexOf('=');
       if (eq !== -1) {
         flags.set(arg.slice(2, eq), arg.slice(eq + 1));
+      } else if (booleanOptions.includes(arg.slice(2))) {
+        boolFlags.add(arg.slice(2));
       } else {
         const key = arg.slice(2);
         const next = argv[i + 1];
@@ -71,10 +86,25 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
   }
 
   const human = boolFlags.has('human');
+  for (const key of boolFlags) {
+    if (!booleanOptions.includes(key)) return { request: null, human, parseError: `Missing value or unknown flag --${key}` };
+  }
+  for (const [key, value] of flags) {
+    if (!valueOptions.includes(key) || !value.trim()) return { request: null, human, parseError: `Invalid option --${key}` };
+  }
+  const shortTune = positionals[0] === 'tune' && positionals[1] === 'set';
+  if ((flags.has('value') && !shortTune) || (positionals[0] === 'tune' && (flags.has('value') || flags.has('param')) &&
+      (!shortTune || !flags.has('value') || !flags.has('param') || flags.has('overrides')))) {
+    return { request: null, human, parseError: 'Use --param and --value together for tune set, or supply --overrides' };
+  }
   const outputPath = flags.get('output');
   const portRaw = flags.get('port');
   const daemonPort = portRaw !== undefined ? Number(portRaw) : undefined;
 
+  if (daemonPort !== undefined && (!Number.isInteger(daemonPort) || daemonPort < 0 || daemonPort > 65535 ||
+    (daemonPort === 0 && positionals[0] !== 'daemon') || flags.has('artifact-dir') || flags.has('cdp'))) {
+    return { request: null, human, parseError: 'Use a valid daemon port without --artifact-dir or --cdp' };
+  }
   const cmd0 = positionals[0];
   const cmd1 = positionals[1];
   if (!cmd0) {
@@ -133,11 +163,12 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       scenario: flags.get('scenario'),
       seed: flags.has('seed') ? Number(flags.get('seed')) : undefined,
       mode: flags.get('mode') as ConsoleMode | undefined,
+      cdp: flags.get('cdp'),
       expectedRevision: flags.has('expected-revision') ? Number(flags.get('expected-revision')) : undefined,
       plan,
-      includeRepro: boolFlags.has('include-repro') || boolFlags.has('trace'),
+      includeRepro: boolFlags.has('include-repro') || boolFlags.has('trace') || undefined,
       fields,
-      full: boolFlags.has('full'),
+      full: boolFlags.has('full') || undefined,
       fromSnapshot: flags.get('from-snapshot'),
       name: flags.get('name') ?? (cmd0 === 'snapshot' ? positionals[2] : undefined),
       newSession: flags.get('new-session'),
@@ -151,10 +182,10 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       ids,
       boundary: flags.get('boundary') as ParameterBoundary | undefined,
       record,
-      allowVersionMismatch: boolFlags.has('allow-version-mismatch'),
+      allowVersionMismatch: boolFlags.has('allow-version-mismatch') || undefined,
       experiment,
       split: flags.get('split'),
-      param: flags.get('param'),
+      param: cmd0 === 'tune' ? undefined : flags.get('param'),
       values,
       budget: flags.has('budget') ? Number(flags.get('budget')) : undefined,
       analyzer: flags.get('analyzer') as DispatchRequest['analyzer'],
@@ -195,15 +226,12 @@ export async function runCli(
   dispatcher?: GameCliDispatcher,
 ): Promise<{ readonly exitCode: 0 | 1 | 2 | 3; readonly stdout: string; readonly response?: ConsoleResponse }> {
   const parsed = parseCliArgs(argv);
-  const activeDispatcher =
-    dispatcher ??
-    createGameCliDispatcher({
-      adapters: loadBuiltinGameAdapters(),
-      defaultArtifactDir: 'test-results/game-kit',
-    });
+  const localDispatcher = () => dispatcher ?? createGameCliDispatcher({
+    adapters: loadBuiltinGameAdapters(), defaultArtifactDir: 'test-results/game-kit',
+  });
 
   if (parsed.startDaemon) {
-    const handle = await startLocalDaemon(activeDispatcher, parsed.daemonPort ?? 0);
+    const handle = await startLocalDaemon(localDispatcher(), parsed.daemonPort ?? 0);
     const out = JSON.stringify({ protocolVersion: CONSOLE_PROTOCOL_VERSION, ok: true, daemon: { host: handle.host, port: handle.port } });
     process.stdout.write(`${out}\n`);
     await new Promise<void>(() => {
@@ -223,9 +251,16 @@ export async function runCli(
     return { exitCode: exitCodeForResponse(errRes), stdout, response: errRes };
   }
 
-  const response = parsed.daemonPort
-    ? await sendDaemonRequest(parsed.daemonPort, parsed.request)
-    : activeDispatcher.dispatch(parsed.request);
+  const req = { ...parsed.request, requestId: parsed.request.requestId ?? createUniqueRequestId() };
+  let response: ConsoleResponse;
+  try {
+    response = parsed.daemonPort ? await sendDaemonRequest(parsed.daemonPort, req)
+      : req.mode === 'visual' && req.cdp ? await dispatchVisual(req) : localDispatcher().dispatch(req);
+  } catch (err) {
+    const timeout = (err as NodeJS.ErrnoException)?.code === 'ETIMEDOUT';
+    response = { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId: req.requestId, ok: false,
+      error: { code: timeout ? 'TIME_LIMIT_EXCEEDED' : 'INTERNAL_ERROR', message: err instanceof Error ? err.message : String(err) } };
+  }
 
   const stdout = parsed.human ? formatHumanResponse(response) : JSON.stringify(response, null, 2);
   if (parsed.outputPath) {

@@ -4,6 +4,7 @@ export {
   type DiscoveredAdapterManifest,
 } from './adapters';
 export { createUniqueRequestId, writeArtifactJson } from './artifactStore';
+export { dispatchVisual } from './visual';
 export {
   createGameCliDispatcher,
   type DispatchRequest,

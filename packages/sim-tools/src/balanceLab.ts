@@ -3,6 +3,10 @@
  * ZERO DOM / ZERO Node I/O.
  */
 export * from './balance/types';
+export * from './balance/episode';
+export * from './balance/plan';
+export * from './balance/sensitivity';
+export * from './balance/economy';
 export * from './balance/statistics';
 export * from './balance/comparison';
 export * from './balance/sweep';

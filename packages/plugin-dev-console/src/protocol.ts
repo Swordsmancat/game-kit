@@ -4,7 +4,8 @@
  * ZERO DOM / ZERO Node I/O.
  */
 import type { HostStorageBridge, Rng } from '@game-kit/core';
-import type { ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
+import type { ParameterBoundary, ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
+import type { EconomyObservation } from '@game-kit/sim-tools';
 
 export const CONSOLE_PROTOCOL_VERSION = 1 as const;
 
@@ -203,10 +204,16 @@ export interface GameAdapter<
   readonly summarizeState: (state: TState) => Readonly<Record<string, unknown>>;
   readonly extractCheckpoint: (state: TState) => TCheckpoint;
   readonly isTerminal?: (state: TState) => boolean;
+  /** The lifecycle boundary actually crossed by this action, before rule evaluation. */
+  readonly actionBoundary?: (action: TAction) => ParameterBoundary;
+  readonly isSyntheticAction?: (action: TAction) => boolean;
+  readonly validateState?: (state: unknown) => TState | null;
   readonly listAvailableActions?: (
     state: TState,
     params: Readonly<Record<string, ParameterValue>>,
   ) => AvailableActionsReport;
+  /** Resource-specific observations at a decision, before applying the chosen input. */
+  readonly observeEconomy?: (resource: string, state: TState, action: TAction) => EconomyObservation | null;
   readonly detectAnomaly?: (state: TState, stepIndex: number) => string | null;
   readonly extractVisitedContent?: (state: TState) => readonly string[];
   readonly allContentIds?: readonly string[];

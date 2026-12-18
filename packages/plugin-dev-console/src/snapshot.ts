@@ -20,6 +20,7 @@ export function createSnapshotRecord(s: ManagedSession, name: string): SessionSn
     gameVersion: s.adapter.gameVersion,
     contentVersion: s.adapter.contentVersion,
     configHash: snap.hash,
+    recordedHash: s.recordedHash,
     initialOverrides: { ...s.initialOverrides },
     tuningOverrides: { ...snap.activeOverrides },
     pendingOverrides: { ...snap.pendingOverrides },
@@ -37,6 +38,7 @@ export function applyLoadedSnapshot(s: ManagedSession, snap: SessionSnapshotReco
   s.seed = snap.seed;
   s.origin = snap.origin;
   s.initialOverrides = { ...snap.initialOverrides };
+  s.recordedHash = snap.recordedHash;
   s.initialState = snap.initialState;
   s.state = snap.state;
   s.actionIndex = snap.actionIndex;
@@ -62,6 +64,7 @@ export function createForkedSession(
     sessionId: newId,
     revision: 0,
     actionIndex: 0,
+    recordedHash: snap.configHash,
     initialOverrides: { ...snap.tuningOverrides },
     initialState: snap.state,
     steps: [],
@@ -80,6 +83,7 @@ export function createForkedSession(
     paused: false,
     storage: createMemoryStorage(),
     tuning: forkTuning,
+    recordedHash: snap.configHash,
     initialOverrides: { ...snap.tuningOverrides },
     initialState: snap.state,
     state: snap.state,

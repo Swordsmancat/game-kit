@@ -6,7 +6,7 @@ import type { Rng } from '@game-kit/core';
 
 export type BalanceParamValue = number | string | boolean;
 export type ConstraintOp = 'equals' | 'notEquals' | 'gte' | 'lte' | 'gt' | 'lt';
-export type RunOutcome = 'completed' | 'early_stopped' | 'timed_out';
+export type RunOutcome = 'completed' | 'early_stopped' | 'timed_out' | 'invalid';
 
 export interface ExperimentConstraint {
   readonly metric: string;
@@ -38,16 +38,9 @@ export interface BalanceMetricSpec<TState> {
   ) => number | null;
 }
 
-export interface BalanceExperimentOptions<TState, TAction, TCheckpoint = unknown> {
-  readonly gameVersion: string;
-  readonly contentVersion: string;
+export interface EpisodeOptions<TState, TAction> {
   readonly baseOverrides?: Readonly<Record<string, BalanceParamValue>>;
-  readonly candidates: readonly ExperimentCandidate[];
-  readonly policies: readonly BalancePolicy<TState, TAction>[];
-  readonly seeds: readonly number[];
   readonly maxStepsPerRun: number;
-  readonly metrics: readonly BalanceMetricSpec<TState>[];
-  readonly constraints?: readonly ExperimentConstraint[];
   readonly createInitialState: (
     seed: number,
     overrides: Readonly<Record<string, BalanceParamValue>>,
@@ -59,11 +52,25 @@ export interface BalanceExperimentOptions<TState, TAction, TCheckpoint = unknown
   ) => TState;
   /** Returns true when state has naturally reached a terminal state (e.g. settled / victory / defeat). */
   readonly isTerminal?: (state: TState) => boolean;
+  readonly detectAnomaly?: (state: TState, stepIndex: number) => string | null;
+}
+
+export interface BalanceRunOptions<TState, TAction> extends EpisodeOptions<TState, TAction> {
+  readonly policies: readonly BalancePolicy<TState, TAction>[];
+  readonly seeds: readonly number[];
+}
+
+export interface BalanceExperimentOptions<TState, TAction, TCheckpoint = unknown>
+  extends BalanceRunOptions<TState, TAction> {
+  readonly gameVersion: string;
+  readonly contentVersion: string;
+  readonly candidates: readonly ExperimentCandidate[];
+  readonly metrics: readonly BalanceMetricSpec<TState>[];
+  readonly constraints?: readonly ExperimentConstraint[];
   /** Optional full cross-parameter validator for merged candidate overrides; returns error messages if invalid. */
   readonly validateOverrides?: (
     merged: Readonly<Record<string, BalanceParamValue>>,
   ) => readonly string[];
-  readonly detectAnomaly?: (state: TState, stepIndex: number) => string | null;
   readonly extractCheckpoint?: (state: TState) => TCheckpoint;
 }
 
@@ -136,11 +143,21 @@ export interface CandidateComparisonResult<TAction, TCheckpoint = unknown> {
   readonly constraintsPassed: boolean;
 }
 
+/** All policies must have a valid observation on a seed for it to enter this comparison. */
+export interface MatchedPolicyMetric {
+  readonly higherIsBetter: boolean;
+  readonly pairedCount: number;
+  readonly policyMeans: Readonly<Record<string, number | null>>;
+  /** Number of matched seeds on which this policy was worse than the best policy. */
+  readonly lossesByPolicy: Readonly<Record<string, number>>;
+}
+
 export interface PairedComparisonReport<TAction, TCheckpoint = unknown> {
   readonly gameVersion: string;
   readonly contentVersion: string;
   readonly seeds: readonly number[];
   readonly policies: readonly string[];
+  readonly matchedBaseMetrics: Readonly<Record<string, MatchedPolicyMetric>>;
   readonly base: CandidateComparisonResult<TAction, TCheckpoint>;
   readonly candidates: readonly CandidateComparisonResult<TAction, TCheckpoint>[];
 }

@@ -1,112 +1,144 @@
-/**
- * Tuning-aware ReproRecord builder and strict replay engine.
- * Preserves initialOverrides and per-step tuningOverrides so mid-run parameter changes
- * replay with exact determinism.
- */
-import { createTuningSession, type ParameterValue } from '@game-kit/plugin-tuning/pure';
+import { createMemoryStorage } from '@game-kit/core';
+import { createTuningSession, type ParameterValue, type TuningSession } from '@game-kit/plugin-tuning/pure';
 import { replayRepro, type ReproRecord } from '@game-kit/sim-tools';
+import { validateExecutionPlan } from './planValidator';
 import type { ConsoleMode, ConsoleResponse, GameAdapter } from './protocol';
 import type { ManagedSession } from './sessionTypes';
 import { errorResponse, makeResponse } from './writeGuards';
 
-export function buildSessionReproRecord(s: ManagedSession): ReproRecord<unknown, unknown, unknown> {
+type RecordData = ReproRecord<unknown, { readonly kind: string }, unknown>;
+type Overrides = Readonly<Record<string, ParameterValue>>;
+
+export function buildSessionReproRecord(s: ManagedSession): RecordData {
+  const snap = s.tuning.snapshot();
   return {
     gameVersion: s.adapter.gameVersion,
     contentVersion: s.adapter.contentVersion,
     sceneId: s.scenarioId,
     seed: s.seed,
     origin: s.origin,
-    configHash: s.tuning.snapshot().hash,
-    initialOverrides: { ...s.initialOverrides },
+    configHash: snap.hash,
+    initialOverrides: s.initialOverrides,
+    ...(snap.hash === s.recordedHash ? {} : { finalOverrides: snap.activeOverrides }),
+    ...(Object.keys(snap.pendingOverrides).length ? { pendingOverrides: snap.pendingOverrides } : {}),
     initialState: s.initialState,
     steps: [...s.steps],
     checkpoints: [...s.checkpoints],
   };
 }
 
-export function replayGameRecord(options: {
+interface ReplayOptions {
   readonly adapter: GameAdapter;
-  readonly record: ReproRecord<unknown, { readonly kind: string }, unknown>;
+  readonly record: RecordData;
   readonly mode?: ConsoleMode;
   readonly allowVersionMismatch?: boolean;
-  readonly overrides?: Readonly<Record<string, ParameterValue>>;
+  readonly overrides?: Overrides;
   readonly requestId: string;
-}): ConsoleResponse<unknown> {
+}
+
+/** Verify in isolation. Never modify the live session until all checks have succeeded. */
+function verify(options: ReplayOptions, target?: ManagedSession): ConsoleResponse {
   const { adapter, record, requestId } = options;
-  const requestedMode: ConsoleMode = options.mode ?? 'replay';
-  if (!adapter.modes.includes(requestedMode)) {
-    return errorResponse(requestId, {
-      code: 'UNSUPPORTED_CAPABILITY',
-      message: `Game "${adapter.id}" does not support replay mode "${requestedMode}"`,
-    });
+  const mode: ConsoleMode = options.mode ?? 'replay';
+  const invalid = (message: string) => errorResponse(requestId, { code: 'INVALID_PLAN', message });
+  if (mode !== 'replay' || !adapter.modes.includes(mode)) {
+    return errorResponse(requestId, { code: 'UNSUPPORTED_CAPABILITY', message: `Unsupported replay mode "${mode}"` });
   }
-  if (
-    !options.allowVersionMismatch &&
-    (record.gameVersion !== adapter.gameVersion || record.contentVersion !== adapter.contentVersion)
-  ) {
-    return errorResponse(requestId, {
-      code: 'VERSION_MISMATCH',
-      message: `Repro version (${record.gameVersion}/${record.contentVersion}) does not match adapter (${adapter.gameVersion}/${adapter.contentVersion})`,
+  if (!record || !Array.isArray(record.steps) || !Array.isArray(record.checkpoints) ||
+      typeof record.gameVersion !== 'string' || typeof record.contentVersion !== 'string' ||
+      typeof record.sceneId !== 'string' || !Number.isSafeInteger(record.seed) || record.initialState == null ||
+      (adapter.validateState && adapter.validateState(record.initialState) === null)) {
+    return invalid('Invalid replay envelope or initial state');
+  }
+  if (!options.allowVersionMismatch && (record.gameVersion !== adapter.gameVersion || record.contentVersion !== adapter.contentVersion)) {
+    return errorResponse(requestId, { code: 'VERSION_MISMATCH', message: 'Replay game or content version mismatch',
       expected: { gameVersion: adapter.gameVersion, contentVersion: adapter.contentVersion },
-      actual: { gameVersion: record.gameVersion, contentVersion: record.contentVersion },
-    });
+      actual: { gameVersion: record.gameVersion, contentVersion: record.contentVersion } });
   }
+  const seen = new Set<number>();
   for (const cp of record.checkpoints) {
-    if (cp.stepIndex < 0 || cp.stepIndex > record.steps.length) {
-      return errorResponse(requestId, {
-        code: 'INVALID_PLAN',
-        message: `Out-of-range checkpoint stepIndex ${cp.stepIndex} (steps=${record.steps.length})`,
-      });
-    }
+    if (!cp || !Number.isInteger(cp.stepIndex) || cp.stepIndex < 0 || cp.stepIndex > record.steps.length ||
+        seen.has(cp.stepIndex) || !('value' in cp)) return invalid('Invalid or duplicate checkpoint');
+    seen.add(cp.stepIndex);
   }
+  const validation = validateExecutionPlan(adapter, {
+    scenario: record.sceneId, seed: record.seed, steps: record.steps.map(step => ({ action: step?.input })),
+  }, {});
+  if (!validation.ok) return errorResponse(requestId, validation.error!);
 
-  const baseOverrides: Record<string, ParameterValue> = {
-    ...((record.initialOverrides ?? {}) as Record<string, ParameterValue>),
-    ...(options.overrides ?? {}),
-  };
-  let tuning;
-  try {
-    tuning = createTuningSession(adapter.parameters, baseOverrides);
-  } catch (err) {
-    return errorResponse(requestId, {
-      code: 'PARAMETER_VALIDATION_FAILED',
-      message: err instanceof Error ? err.message : String(err),
-    });
-  }
-
-  const replay = replayRepro(
-    record,
-    (st, action, _ext, stepNumber) => {
-      const step = record.steps[stepNumber - 1];
-      if (step?.tuningOverrides) {
-        tuning.reset(undefined, { boundary: 'reload' });
-        const stepOverrides = step.tuningOverrides as Record<string, ParameterValue>;
-        if (Object.keys(stepOverrides).length > 0) {
-          tuning.set(stepOverrides, { boundary: 'reload' });
-        }
+  // The recorded overrides are complete replacements, including an empty object after reset.
+  const changes = new Map<number, TuningSession>();
+  let tuning: TuningSession;
+  let finalTuning: TuningSession;
+  let recordedHash: string;
+  const load = (values: RecordData['initialOverrides'], pending?: RecordData['pendingOverrides']) => {
+    for (const patch of [values, pending]) {
+      if (patch !== undefined && (!patch || typeof patch !== 'object' || Array.isArray(patch))) {
+        throw new Error('Invalid replay parameter object');
       }
-      return adapter.applyAction(st, action, tuning.getValues()).state;
-    },
-    (st) => adapter.extractCheckpoint(st),
-  );
-  const hasCheckpoints = record.checkpoints.length > 0;
-  return makeResponse({
-    requestId,
-    ok: replay.ok,
-    error: replay.ok
-      ? undefined
-      : {
-          code: 'ASSERTION_FAILED',
-          actionIndex: replay.firstDivergence?.stepIndex,
-          expected: replay.firstDivergence?.expected,
-          actual: replay.firstDivergence?.actual,
-          message: `Replay diverged at step ${replay.firstDivergence?.stepIndex}`,
-        },
-    data: {
-      ...replay,
-      mode: requestedMode,
-      verifiedCheckpoints: hasCheckpoints,
-      note: hasCheckpoints ? undefined : 'Executed without checkpoints; consistency cannot be declared.',
-    },
+    }
+    return createTuningSession(adapter.parameters, values as Overrides, pending as Overrides);
+  };
+  try {
+    const initial = load(record.initialOverrides);
+    tuning = options.overrides ? load({ ...initial.getValues(), ...options.overrides }) : initial;
+    let last = tuning;
+    for (const [i, step] of record.steps.entries()) {
+      if (step.tuningOverrides !== undefined) {
+        last = load(step.tuningOverrides);
+        changes.set(i + 1, last);
+      }
+    }
+    recordedHash = last.snapshot().hash;
+    finalTuning = load(record.finalOverrides === undefined ? last.snapshot().activeOverrides : record.finalOverrides, record.pendingOverrides);
+  } catch (err) {
+    return errorResponse(requestId, { code: 'PARAMETER_VALIDATION_FAILED', message: err instanceof Error ? err.message : String(err) });
+  }
+  const configHash = finalTuning.snapshot().hash;
+  if (!options.allowVersionMismatch && record.configHash !== undefined && record.configHash !== configHash) {
+    return errorResponse(requestId, { code: 'VERSION_MISMATCH', message: 'Replay configuration hash mismatch', expected: record.configHash, actual: configHash });
+  }
+  const events: unknown[] = [];
+  let synthetic = record.origin === 'synthetic';
+  const replay = replayRepro(record, (state, action, _external, stepNumber) => {
+    tuning = changes.get(stepNumber) ?? tuning;
+    synthetic ||= adapter.isSyntheticAction?.(action) === true;
+    const next = adapter.applyAction(state, action, tuning.getValues());
+    if (target) events.push(...next.events);
+    return next.state;
+  }, state => adapter.extractCheckpoint(state));
+  if (target && replay.ok) {
+    target.previousState = target.state;
+    target.state = replay.finalState;
+    target.initialState = record.initialState;
+    target.initialOverrides = (record.initialOverrides ?? {}) as Overrides;
+    target.scenarioId = record.sceneId;
+    target.origin = synthetic ? 'synthetic' : 'replay';
+    target.seed = record.seed;
+    target.storage = createMemoryStorage();
+    target.recordedHash = recordedHash;
+    target.tuning = finalTuning;
+    target.actionIndex = record.steps.length;
+    target.steps.length = target.checkpoints.length = target.events.length = 0;
+    for (const step of record.steps) target.steps.push(step);
+    for (const cp of record.checkpoints) target.checkpoints.push(cp);
+    for (const event of events) target.events.push(event);
+    target.revision += 1;
+  }
+  const diff = replay.firstDivergence;
+  return makeResponse({ requestId, ok: replay.ok,
+    error: diff ? { code: 'ASSERTION_FAILED', actionIndex: diff.stepIndex, expected: diff.expected, actual: diff.actual,
+      message: `Replay diverged at step ${diff.stepIndex}` } : undefined,
+    data: { ...replay, mode, configHash, verifiedCheckpoints: replay.ok && seen.size > 0,
+      note: seen.size ? undefined : 'Executed without checkpoints. Consistency cannot be declared.' },
   });
+}
+
+export function replayGameRecord(options: ReplayOptions): ConsoleResponse {
+  return verify(options);
+}
+
+export function restoreSessionRecord(session: ManagedSession, record: RecordData, requestId: string): ConsoleResponse<never> | null {
+  const result = verify({ adapter: session.adapter, record, requestId }, session);
+  return result.ok ? null : errorResponse(requestId, result.error!, session.id, session.revision);
 }

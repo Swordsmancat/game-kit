@@ -6,7 +6,7 @@
  */
 import type { TuningSession } from '@game-kit/plugin-tuning/pure';
 import type { ReproCheckpoint, ReproRecord, ReproStep } from '@game-kit/sim-tools';
-import type { ConsoleError, ExecutionPlan, GameAdapter } from './protocol';
+import type { ConsoleError, ExecutionPlan, GameAdapter, OriginTag } from './protocol';
 import { evaluateAssertion } from './query';
 export { validateExecutionPlan, type PlanValidationResult } from './planValidator';
 
@@ -15,6 +15,9 @@ export interface PlanExecutionResult<TState, TAction, TEvent, TCheckpoint> {
   readonly state: TState;
   readonly events: readonly TEvent[];
   readonly actionsExecuted: number;
+  readonly writes: number;
+  readonly origin: OriginTag;
+  readonly recordedHash: string;
   readonly planStepsCompleted: number;
   readonly snapshots: Readonly<Record<string, TState>>;
   readonly error?: ConsoleError;
@@ -34,6 +37,8 @@ export interface ExecutePlanRuntimeOptions<
   readonly seed: number;
   readonly sceneId: string;
   readonly tuning: TuningSession;
+  readonly recordedHash?: string;
+  readonly origin?: OriginTag;
   readonly plan: ExecutionPlan<TAction>;
   readonly onSnapshot?: (
     name: string,
@@ -42,6 +47,9 @@ export interface ExecutePlanRuntimeOptions<
     stepsSoFar: readonly ReproStep<TAction>[],
     checkpointsSoFar: readonly ReproCheckpoint<TCheckpoint>[],
     eventsSoFar: readonly TEvent[],
+    recordedHash: string,
+    origin: OriginTag,
+    writes: number,
   ) => void;
   readonly signal?: { readonly aborted: boolean };
   readonly nowMs?: () => number;
@@ -63,13 +71,15 @@ export function executeValidatedPlan<
 
   let state = options.initialState;
   const events: TEvent[] = [];
-  const snapshots: Record<string, TState> = {};
+  const snapshots: Record<string, TState> = Object.create(null);
   const reproSteps: ReproStep<TAction>[] = [];
   const checkpoints: ReproCheckpoint<TCheckpoint>[] = [
     { stepIndex: 0, value: adapter.extractCheckpoint(state) },
   ];
   const startSnap = tuning.snapshot();
-  let lastHash = startSnap.hash;
+  let lastHash = options.recordedHash ?? startSnap.hash;
+  let origin = options.origin ?? 'gameplay';
+  let writes = 0;
 
   let actionsExecuted = 0;
   let planStepsCompleted = 0;
@@ -80,7 +90,10 @@ export function executeValidatedPlan<
     sceneId: options.sceneId,
     seed: options.seed,
     configHash: tuning.snapshot().hash,
-    initialOverrides: { ...startSnap.activeOverrides },
+    origin,
+    ...(lastHash !== tuning.snapshot().hash ? { finalOverrides: tuning.snapshot().activeOverrides } : {}),
+    ...(Object.keys(tuning.snapshot().pendingOverrides).length ? { pendingOverrides: tuning.snapshot().pendingOverrides } : {}),
+    initialOverrides: startSnap.activeOverrides,
     initialState: options.initialState,
     steps: reproSteps,
     checkpoints,
@@ -91,6 +104,9 @@ export function executeValidatedPlan<
     state,
     events,
     actionsExecuted,
+    writes,
+    origin,
+    recordedHash: lastHash,
     planStepsCompleted,
     snapshots,
     error,
@@ -123,7 +139,9 @@ export function executeValidatedPlan<
           message: `Exceeded maxSteps (${maxSteps})`,
         });
       }
-      tuning.advanceBoundary('nextAction');
+      tuning.advanceBoundary(adapter.actionBoundary?.(step.action) ?? 'nextAction');
+      if (adapter.isSyntheticAction?.(step.action)) origin = 'synthetic';
+      writes += 1;
       const currentSnap = tuning.snapshot();
       const tuningChanged = currentSnap.hash !== lastHash;
       lastHash = currentSnap.hash;
@@ -139,7 +157,8 @@ export function executeValidatedPlan<
       checkpoints.push({ stepIndex: actionsExecuted, value: adapter.extractCheckpoint(state) });
     } else if ('snapshot' in step) {
       snapshots[step.snapshot] = state;
-      options.onSnapshot?.(step.snapshot, state, actionsExecuted, reproSteps, checkpoints, events);
+      writes += 1;
+      options.onSnapshot?.(step.snapshot, state, actionsExecuted, reproSteps, checkpoints, events, lastHash, origin, writes);
     } else if ('tune' in step) {
       const res = tuning.set(step.tune, { boundary: 'immediate' });
       if (!res.ok) {
@@ -151,6 +170,7 @@ export function executeValidatedPlan<
           details: res.issues,
         });
       }
+      writes += 1;
     } else if ('assert' in step) {
       const evalRes = evaluateAssertion(state, step.assert);
       if (!evalRes.ok) {
@@ -173,6 +193,9 @@ export function executeValidatedPlan<
     state,
     events,
     actionsExecuted,
+    writes,
+    origin,
+    recordedHash: lastHash,
     planStepsCompleted,
     snapshots,
     steps: reproSteps,

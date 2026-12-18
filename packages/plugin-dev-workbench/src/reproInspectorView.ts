@@ -1,24 +1,22 @@
 import {
   parseRepro,
-  replayRepro,
   type ReproRecord,
-  type ReproReducer,
   type ReproReplayResult,
 } from '@game-kit/sim-tools';
+import { createSessionManager, type GameAdapter } from '@game-kit/plugin-dev-console/pure';
 import type { WorkbenchSurface } from './router';
 
-export interface ReproInspectorSurfaceOptions<TState, TInput, TCheckpoint = TState, TExternal = unknown> {
+export interface ReproInspectorSurfaceOptions<TState, TInput extends { readonly kind: string }, TCheckpoint, TEvent> {
   readonly id: string;
   readonly title: string;
   readonly description?: string;
-  readonly defaultRecord: ReproRecord<TState, TInput, TCheckpoint, TExternal>;
-  readonly reducer: ReproReducer<TState, TInput, TExternal>;
-  readonly extractCheckpoint: (state: TState) => TCheckpoint;
+  readonly defaultRecord: ReproRecord<TState, TInput, TCheckpoint>;
+  readonly adapter: GameAdapter<TState, TInput, TEvent, TCheckpoint>;
   /** Optional scene mount hook so a failure record can jump straight into the target scene. */
   readonly mountTargetScene?: (
     container: HTMLElement,
     replay: ReproReplayResult<TState, TCheckpoint>,
-    record: ReproRecord<TState, TInput, TCheckpoint, TExternal>,
+    record: ReproRecord<TState, TInput, TCheckpoint>,
   ) => (() => void) | void;
 }
 
@@ -26,8 +24,8 @@ export interface ReproInspectorSurfaceOptions<TState, TInput, TCheckpoint = TSta
  * Dev-only workbench surface (`?repro=<id>`) linking a versioned repro record,
  * headless replay verification, first state divergence diff, and direct jump into the target scene.
  */
-export function createReproInspectorSurface<TState, TInput, TCheckpoint = TState, TExternal = unknown>(
-  options: ReproInspectorSurfaceOptions<TState, TInput, TCheckpoint, TExternal>,
+export function createReproInspectorSurface<TState, TInput extends { readonly kind: string }, TCheckpoint, TEvent>(
+  options: ReproInspectorSurfaceOptions<TState, TInput, TCheckpoint, TEvent>,
 ): WorkbenchSurface {
   return {
     group: 'repro',
@@ -37,7 +35,7 @@ export function createReproInspectorSurface<TState, TInput, TCheckpoint = TState
     mount(root, params) {
       const rawParam = params.get('record');
       const hasExplicitRecord = rawParam !== null && rawParam.trim().length > 0;
-      const parsed = hasExplicitRecord ? parseRepro<TState, TInput, TCheckpoint, TExternal>(rawParam) : null;
+      const parsed = hasExplicitRecord ? parseRepro<TState, TInput, TCheckpoint>(rawParam) : null;
 
       const wrap = document.createElement('div');
       wrap.dataset.testid = 'repro-inspector';
@@ -63,7 +61,19 @@ export function createReproInspectorSurface<TState, TInput, TCheckpoint = TState
       }
 
       const record = parsed ?? options.defaultRecord;
-      const replay = replayRepro(record, options.reducer, options.extractCheckpoint);
+      const manager = createSessionManager();
+      manager.registerAdapter(options.adapter);
+      const result = manager.replayRecord({ game: options.adapter.id, record });
+      if (!result.data) {
+        const error = document.createElement('pre');
+        error.dataset.testid = 'repro-error';
+        error.textContent = JSON.stringify(result.error, null, 2);
+        wrap.append(error);
+        wrap.dataset.sceneReady = 'true';
+        root.replaceChildren(wrap);
+        return;
+      }
+      const replay = result.data as ReproReplayResult<TState, TCheckpoint>;
 
       const heading = document.createElement('h1');
       heading.textContent = `${options.title} (${record.sceneId})`;

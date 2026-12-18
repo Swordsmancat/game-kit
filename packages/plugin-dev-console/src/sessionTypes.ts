@@ -31,6 +31,7 @@ export interface SessionSnapshotRecord<
   readonly gameVersion: string;
   readonly contentVersion: string;
   readonly configHash: string;
+  readonly recordedHash: string;
   readonly initialOverrides: Readonly<Record<string, ParameterValue>>;
   readonly tuningOverrides: Readonly<Record<string, ParameterValue>>;
   readonly pendingOverrides: Readonly<Record<string, ParameterValue>>;
@@ -80,6 +81,7 @@ export interface ManagedSession<
   paused: boolean;
   storage: HostStorageBridge;
   tuning: TuningSession;
+  recordedHash: string;
   initialOverrides: Readonly<Record<string, ParameterValue>>;
   initialState: TState;
   state: TState;
@@ -117,7 +119,8 @@ export interface SessionManager {
   listAdapters(): readonly GameAdapter[];
   getAdapter(gameId: string): GameAdapter | null;
   startSession(options: StartSessionOptions): ConsoleResponse<SessionSummary>;
-  listSessions(): ConsoleResponse<readonly SessionSummary[]>;
+  listSessions(requestId?: string): ConsoleResponse<readonly SessionSummary[]>;
+  restoreRecord(session: string, record: ReproRecord<unknown, { readonly kind: string }, unknown>, requestId?: string, expectedRevision?: number): ConsoleResponse<SessionSummary>;
   resetSession(options: {
     readonly session: string;
     readonly scenario?: string;
@@ -130,7 +133,7 @@ export interface SessionManager {
     requestId?: string,
     expectedRevision?: number,
   ): ConsoleResponse<{ readonly stopped: boolean }>;
-  setPaused(sessionId: string, paused: boolean, requestId?: string): ConsoleResponse<SessionSummary>;
+  setPaused(sessionId: string, paused: boolean, requestId?: string, expectedRevision?: number): ConsoleResponse<SessionSummary>;
   executeInSession(options: ExecuteSessionOptions): ConsoleResponse<{
     readonly summary: Readonly<Record<string, unknown>>;
     readonly actionsExecuted: number;
@@ -166,6 +169,7 @@ export interface SessionManager {
     readonly requestId?: string;
   }): ConsoleResponse<readonly SessionLogEntry[]>;
   saveSnapshot(options: {
+    readonly expectedRevision?: number;
     readonly session: string;
     readonly name: string;
     readonly requestId?: string;
@@ -177,6 +181,7 @@ export interface SessionManager {
     readonly requestId?: string;
   }): ConsoleResponse<SessionSummary>;
   forkSnapshot(options: {
+    readonly expectedRevision?: number;
     readonly session: string;
     readonly name: string;
     readonly newSession?: string;
@@ -194,7 +199,7 @@ export interface SessionManager {
     readonly expectedRevision?: number;
     readonly requestId?: string;
   }): ConsoleResponse<unknown>;
-  recordRepro(sessionId: string, requestId?: string): ConsoleResponse<ReproRecord<unknown, unknown, unknown>>;
+  recordRepro(sessionId: string, requestId?: string): ConsoleResponse<ReproRecord<unknown, { readonly kind: string }, unknown>>;
   replayRecord(options: {
     readonly game: string;
     readonly record: ReproRecord<unknown, { readonly kind: string }, unknown>;

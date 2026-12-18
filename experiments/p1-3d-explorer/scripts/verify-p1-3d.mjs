@@ -73,6 +73,7 @@ async function main() {
   assert(Boolean(jsMatch), '3D prod index.html missing JS entry');
   const prodJs = readFileSync(join(distDir, jsMatch[1].replace(/^\.\//, '')), 'utf8');
   assert(!prodJs.includes('__EXPLORER_3D__'), 'Production 3D bundle leaked __EXPLORER_3D__ debug handle');
+  assert(!prodJs.includes('__GAME_KIT_DEV__') && !prodJs.includes('gameKitDev'), 'Production 3D bundle leaked live controls');
 
   // Build with test hook enabled for headless WebGL2 E2E
   runBin('vite', ['build'], sliceRoot, { VITE_ENABLE_TEST_API: '1' });
@@ -87,7 +88,9 @@ async function main() {
 
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-    await page.goto(url, { waitUntil: 'networkidle' });
+    // A production build with the E2E hook still uses official saves, even with the dev query flag.
+    await page.goto(`${url}?gameKitDev=1`, { waitUntil: 'networkidle' });
+    assert(await page.evaluate(() => !('__GAME_KIT_DEV__' in window)), 'Production query enabled the live bridge');
     await page.waitForFunction(() => Boolean(window.__EXPLORER_3D__?.getReport().ready), { timeout: 15_000 });
 
     // 1. Camera occlusion handling at origin (occluder wall at z=3.5 pulls camera closer).

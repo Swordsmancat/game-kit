@@ -34,27 +34,20 @@ export function dominates<TAction, TCheckpoint>(
   b: CandidateComparisonResult<TAction, TCheckpoint>,
   objectives: readonly SearchObjective[],
 ): boolean {
-  if (!hasAllObjectivesCovered(a, objectives)) return false;
   let strictlyBetterInOne = false;
   for (const obj of objectives) {
-    const va = a.overallMetrics[obj.metric]?.stats.mean ?? null;
-    const vb = b.overallMetrics[obj.metric]?.stats.mean ?? null;
-    if (va === null) return false;
-    if (vb === null) {
-      strictlyBetterInOne = true;
-      continue;
-    }
+    const left = a.overallMetrics[obj.metric];
+    const right = b.overallMetrics[obj.metric];
+    if (!left || !right || left.uncovered || right.uncovered) return false;
+    const va = left.stats.mean;
+    const vb = right.stats.mean;
+    if (va === null || vb === null) return false;
     const better = obj.direction === 'max' ? va > vb : va < vb;
     const worse = obj.direction === 'max' ? va < vb : va > vb;
     if (worse) return false;
     if (better) strictlyBetterInOne = true;
   }
   return strictlyBetterInOne;
-}
-
-function canonicalOverrideKey(overrides: Readonly<Record<string, BalanceParamValue>>): string {
-  const keys = Object.keys(overrides).sort((a, b) => a.localeCompare(b));
-  return JSON.stringify(keys.map((k) => [k, overrides[k]]));
 }
 
 function computeGridSize(space: readonly SearchDimension[]): bigint {
@@ -68,13 +61,9 @@ function computeGridSize(space: readonly SearchDimension[]): bigint {
 function* iterateGridLazily(
   space: readonly SearchDimension[],
 ): Generator<Record<string, BalanceParamValue>> {
-  if (space.length === 0) {
-    yield {};
-    return;
-  }
   const indices = new Array<number>(space.length).fill(0);
   while (true) {
-    const combo: Record<string, BalanceParamValue> = {};
+    const combo: Record<string, BalanceParamValue> = Object.create(null);
     for (let d = 0; d < space.length; d += 1) {
       const dim = space[d]!;
       combo[dim.param] = dim.values[indices[d]!]!;
@@ -92,38 +81,47 @@ function* iterateGridLazily(
   }
 }
 
-function sampleCombinations(
+/** Draw an unbiased grid index even when the product exceeds Number.MAX_SAFE_INTEGER. */
+function drawIndex(rng: Rng, size: bigint): bigint {
+  let range = 1n << 32n;
+  while (range < size) range <<= 32n;
+  const limit = range - range % size;
+  let value: bigint;
+  do {
+    value = 0n;
+    for (let n = range; n > 1n; n >>= 32n) value = (value << 32n) | BigInt(rng.nextU32());
+  } while (value >= limit);
+  return value % size;
+}
+
+function* sampleCombinations(
   space: readonly SearchDimension[],
   budget: number,
   searchSeed: number,
-): Array<Record<string, BalanceParamValue>> {
-  if (space.length === 0 || space.some((d) => d.values.length === 0)) return [];
-  const totalSize = computeGridSize(space);
-  const chosen: Array<Record<string, BalanceParamValue>> = [];
-
-  if (totalSize <= BigInt(budget) && totalSize <= 4096n) {
-    for (const combo of iterateGridLazily(space)) {
-      chosen.push(combo);
-      if (chosen.length >= budget) break;
-    }
-    return chosen;
+): Generator<Record<string, BalanceParamValue>> {
+  if (!space.length || space.some((dim) => !dim.values.length)) return;
+  const size = computeGridSize(space);
+  if (size <= BigInt(budget)) {
+    yield* iterateGridLazily(space);
+    return;
   }
 
-  const rng = new Rng(searchSeed >>> 0);
-  const seen = new Set<string>();
-  const maxAttempts = Math.max(budget * 20, 200);
-  for (let attempt = 0; attempt < maxAttempts && chosen.length < budget; attempt += 1) {
-    const combo: Record<string, BalanceParamValue> = {};
-    for (const dim of space) {
-      const idx = rng.range(0, dim.values.length - 1);
-      combo[dim.param] = dim.values[idx]!;
+  // Floyd's sampling algorithm picks exactly budget distinct indices without building the grid.
+  const rng = new Rng(searchSeed);
+  const sampled = new Set<bigint>();
+  for (let last = size - BigInt(budget); last < size; last += 1n) {
+    const pick = drawIndex(rng, last + 1n);
+    let index = sampled.has(pick) ? last : pick;
+    sampled.add(index);
+    const combo: Record<string, BalanceParamValue> = Object.create(null);
+    for (let d = space.length - 1; d >= 0; d -= 1) {
+      const dim = space[d]!;
+      const radix = BigInt(dim.values.length);
+      combo[dim.param] = dim.values[Number(index % radix)]!;
+      index /= radix;
     }
-    const key = canonicalOverrideKey(combo);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    chosen.push(combo);
+    yield combo;
   }
-  return chosen;
 }
 
 /**
@@ -135,25 +133,27 @@ function sampleCombinations(
 export function runConstrainedSearch<TState, TAction, TCheckpoint = unknown>(
   options: ConstrainedSearchOptions<TState, TAction, TCheckpoint>,
 ): ConstrainedSearchReport<TAction, TCheckpoint> {
-  const budget = Math.max(1, Math.floor(options.budget));
+  const { budget } = options;
+  if (!Number.isSafeInteger(budget) || budget <= 0) throw new RangeError('Expected a positive search budget');
   const baseOverrides = options.baseOverrides ?? {};
   const rawCombos = sampleCombinations(options.space, budget, options.searchSeed ?? 2026);
 
   const validCandidates: ExperimentCandidate[] = [];
   const rejectedInvalid: RejectedSearchCandidate[] = [];
 
-  rawCombos.forEach((overrides, idx) => {
-    const id = `cand-${idx + 1}`;
+  let index = 0;
+  for (const overrides of rawCombos) {
+    const id = `cand-${++index}`;
     if (options.validateOverrides) {
       const merged = { ...baseOverrides, ...overrides };
       const reasons = options.validateOverrides(merged);
       if (reasons.length > 0) {
         rejectedInvalid.push({ id, overrides, reasons });
-        return;
+        continue;
       }
     }
     validCandidates.push({ id, overrides });
-  });
+  }
 
   const compared = runPairedComparison({ ...options, candidates: validCandidates });
   const feasible = compared.candidates.filter((c) => c.constraintsPassed);

@@ -1,0 +1,138 @@
+/** The JSON Schema subset used for command arguments. Game-specific payloads are
+ * validated by their owners after the transport-independent shape check. */
+import type { ConsoleMode } from './protocol';
+
+type Property =
+  | { readonly type: 'string'; readonly pattern?: string; readonly enum?: readonly string[] }
+  | { readonly type: 'integer'; readonly minimum?: number; readonly maximum?: number }
+  | { readonly type: 'boolean' }
+  | { readonly type: readonly ['number', 'string', 'boolean'] }
+  | { readonly type: 'array'; readonly items: Property; readonly minItems?: number }
+  | { readonly type: 'object'; readonly minProperties?: number; readonly additionalProperties?: Property };
+
+export type CommandSchema = {
+  readonly type: 'object';
+  readonly properties: Readonly<Record<string, Property>>;
+  readonly required: readonly string[];
+  readonly additionalProperties: false;
+  readonly anyOf?: readonly CommandSchema[];
+};
+
+const text = { type: 'string', pattern: '\\S' } as const;
+const strings = { type: 'array', items: text } as const;
+const flag = { type: 'boolean' } as const;
+const nonnegative = { type: 'integer', minimum: 0 } as const;
+const positive = { type: 'integer', minimum: 1 } as const;
+const parameter = { type: ['number', 'string', 'boolean'] } as const;
+const payload = { type: 'object', minProperties: 1 } as const;
+const fields = {
+  game: text, session: text, scenario: text, seed: { ...nonnegative, maximum: 0xffffffff }, expectedRevision: nonnegative,
+  requestId: text, cdp: text, mode: text, plan: payload, includeRepro: flag,
+  fields: strings, full: flag, fromSnapshot: text, name: text, newSession: text,
+  cursor: nonnegative, limit: positive, op: text, id: text, group: text, tag: text,
+  overrides: { type: 'object', additionalProperties: parameter }, ids: { ...strings, minItems: 1 },
+  boundary: { type: 'string', enum: ['immediate', 'nextTick', 'nextAction', 'nextBattle', 'nextRun', 'reload'] },
+  record: payload, allowVersionMismatch: flag, experiment: payload, split: text, param: text,
+  values: { type: 'array', minItems: 1, items: parameter }, budget: positive,
+  analyzer: text, field: text, metric: text,
+} as const satisfies Record<string, Property>;
+
+type Field = keyof typeof fields;
+
+export function input(
+  required: readonly Field[] = [],
+  optional: readonly Field[] = [],
+  options: { modes?: readonly ConsoleMode[]; op?: string; analyzer?: string } = {},
+): CommandSchema {
+  const properties: Record<string, Property> = { requestId: text };
+  for (const key of required) properties[key] = fields[key];
+  for (const key of optional) properties[key] = fields[key];
+  properties.mode = { type: 'string', enum: options.modes ?? ['headless'] };
+  if (options.op) properties.op = { type: 'string', enum: [options.op] };
+  if (options.op === 'set') properties.overrides = { ...fields.overrides, minProperties: 1 };
+  if (options.analyzer) properties.analyzer = { type: 'string', enum: [options.analyzer] };
+  return { type: 'object', required, properties, additionalProperties: false };
+}
+
+export function visual(required: readonly Field[] = [], optional: readonly Field[] = []): CommandSchema {
+  return input(['mode', 'cdp', 'game', ...required], optional, { modes: ['visual'] });
+}
+
+/** Keep top-level properties for MCP clients that render forms, and retain each
+ * complete variant so a field valid for one operation cannot leak into another. */
+export function combineCommandSchemas(variants: readonly CommandSchema[]): CommandSchema {
+  const first = variants[0]!;
+  if (variants.length === 1) return first;
+  const properties: Record<string, Property> = {};
+  for (const variant of variants) {
+    for (const [name, field] of Object.entries(variant.properties)) {
+      const previous = properties[name];
+      if (previous?.type === 'string' && previous.enum && field.type === 'string' && field.enum) {
+        properties[name] = { type: 'string', enum: [...new Set([...previous.enum, ...field.enum])] };
+      } else {
+        properties[name] = field;
+      }
+    }
+  }
+  const required = first.required.filter((key) => variants.every((v) => v.required.includes(key)));
+  return { type: 'object', properties, required, additionalProperties: false, anyOf: variants };
+}
+
+export function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function accepts(field: Property, value: unknown): boolean {
+  switch (field.type) {
+    case 'string':
+      return typeof value === 'string' && (!field.pattern || /\S/.test(value)) && (!field.enum || field.enum.includes(value));
+    case 'integer':
+      return typeof value === 'number' && Number.isSafeInteger(value) && (field.minimum === undefined || value >= field.minimum)
+        && (field.maximum === undefined || value <= field.maximum);
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'array':
+      return Array.isArray(value) && value.length >= (field.minItems ?? 0) && value.every((item) => accepts(field.items, item));
+    case 'object': {
+      if (!isObject(value)) return false;
+      if (field.minProperties && Object.keys(value).length < field.minProperties) return false;
+      const item = field.additionalProperties;
+      return !item || Object.values(value).every((entry) => accepts(item, entry));
+    }
+    default:
+      return typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
+  }
+}
+
+export function validateInput(schema: CommandSchema, req: Readonly<Record<string, unknown>>): string | null {
+  // The local transport owns artifactDir. MCP only accepts advertised tool fields.
+  if (req.artifactDir !== undefined && !accepts(text, req.artifactDir)) return 'Invalid artifactDir';
+  const keys = Object.keys(req).filter((key) => key !== 'command' && key !== 'artifactDir' && req[key] !== undefined);
+  for (const key of keys) {
+    if (!Object.hasOwn(schema.properties, key)) return `Unexpected argument "${key}"`;
+    const field = schema.properties[key]!;
+    if (!accepts(field, req[key])) {
+      const choices = field.type === 'string' && field.enum ? field.enum.join(' | ') : field.type;
+      return `Invalid ${key}, expected ${choices}`;
+    }
+  }
+  const required = schema.required.find((key) => req[key] === undefined);
+  if (required) return `Missing required argument "${required}"`;
+  if (!schema.anyOf) return null;
+  let missing: Set<string> | undefined;
+  for (const variant of schema.anyOf) {
+    if (!keys.every((key) => {
+      const field = variant.properties[key];
+      return field && (field === schema.properties[key] || accepts(field, req[key]));
+    })) continue;
+    const key = variant.required.find((name) => req[name] === undefined);
+    if (!key) return null;
+    // An implicit mode selects a local operation. Prefer its missing arguments
+    // over suggesting that a local caller attach to a visual client.
+    if (key === 'mode') continue;
+    (missing ??= new Set()).add(key);
+  }
+  return missing ? `Missing required argument ${[...missing].join(' or ')}` : `Incompatible arguments (${keys.join(', ')})`;
+}

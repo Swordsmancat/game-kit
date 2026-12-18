@@ -108,7 +108,7 @@ export function evaluateAssertion(
       };
     }
     case 'notEquals': {
-      const ok = !deepEqual(actual, expected);
+      const ok = resolved.found && !deepEqual(actual, expected);
       return {
         ok,
         actual,

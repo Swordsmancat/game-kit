@@ -9,6 +9,7 @@ import {
   EXPLORER_CONTENT_VERSION,
   EXPLORER_GAME_VERSION,
   stepExplorer,
+  validateExplorerState,
   type ExplorerDomainEvent,
   type ExplorerInput,
   type ExplorerState,
@@ -19,6 +20,7 @@ export interface ExplorerCheckpoint {
   readonly zone: string;
   readonly x: number;
   readonly z: number;
+  readonly cameraYaw: number;
   readonly bag: readonly string[];
   readonly shrineActivated: boolean;
   readonly objectiveCompleted: boolean;
@@ -70,9 +72,9 @@ export function createExplorerDevAdapter(): GameAdapter<
         description: 'Advance fixed-step movement (moveX, moveZ, yawDelta, stepSec)',
         example: { kind: 'step', moveX: 1, moveZ: 0, yawDelta: 0, stepSec: 0.02 },
         validate: (a) =>
-          typeof a.moveX === 'number' && typeof a.moveZ === 'number' && typeof a.stepSec === 'number'
+          Number.isFinite(a.moveX) && Number.isFinite(a.moveZ) && Number.isFinite(a.yawDelta) && Number.isFinite(a.stepSec)
             ? null
-            : 'step requires numeric moveX, moveZ, stepSec',
+            : 'step requires finite numeric moveX, moveZ, yawDelta, stepSec',
       },
       {
         kind: 'interact',
@@ -120,12 +122,15 @@ export function createExplorerDevAdapter(): GameAdapter<
         extract: (s) => s.triggerCount,
       },
     ],
+    validateState: validateExplorerState,
+    isSyntheticAction: (action) => action.kind === 'set_zone',
     applyAction: (state, action) => stepExplorer(state, action),
     summarizeState: (state) => ({
       tick: state.tick,
       zone: state.zone,
       x: Number(state.x.toFixed(2)),
       z: Number(state.z.toFixed(2)),
+      cameraYaw: state.cameraYaw,
       bag: state.bag,
       shrineActivated: state.shrineActivated,
       objectiveCompleted: state.objectiveCompleted,
@@ -136,22 +141,27 @@ export function createExplorerDevAdapter(): GameAdapter<
       zone: state.zone,
       x: Number(state.x.toFixed(4)),
       z: Number(state.z.toFixed(4)),
+      cameraYaw: state.cameraYaw,
       bag: state.bag,
       shrineActivated: state.shrineActivated,
       objectiveCompleted: state.objectiveCompleted,
       triggerCount: state.triggerCount,
     }),
     isTerminal: (state) => state.objectiveCompleted,
-    listAvailableActions: (state) => ({
-      availableActions: [
-        { kind: 'step', action: { kind: 'step', moveX: 1, moveZ: 0, yawDelta: 0, stepSec: 0.05 }, label: 'Move +X' },
-        { kind: 'step', action: { kind: 'step', moveX: -1, moveZ: 0, yawDelta: 0, stepSec: 0.05 }, label: 'Move -X' },
-        { kind: 'interact', action: { kind: 'interact' }, label: 'Interact at current position' },
-      ],
-      blockedActions: state.objectiveCompleted
-        ? [{ kind: 'interact', action: { kind: 'interact' }, reason: 'OBJECTIVE_ALREADY_COMPLETED' }]
-        : [],
-    }),
+    listAvailableActions: (state) => {
+      const action = { kind: 'interact' } as const;
+      const canInteract = stepExplorer(state, action).events.length > 0;
+      return {
+        availableActions: [
+          { kind: 'step', action: { kind: 'step', moveX: 1, moveZ: 0, yawDelta: 0, stepSec: 0.05 }, label: 'Move +X' },
+          { kind: 'step', action: { kind: 'step', moveX: -1, moveZ: 0, yawDelta: 0, stepSec: 0.05 }, label: 'Move -X' },
+          ...(canInteract ? [{ kind: 'interact', action, label: 'Interact at current position' }] : []),
+        ],
+        blockedActions: canInteract
+          ? []
+          : [{ kind: 'interact', action, reason: state.objectiveCompleted ? 'OBJECTIVE_ALREADY_COMPLETED' : 'NO_INTERACTION_IN_RANGE' }],
+      };
+    },
     detectAnomaly: (state) =>
       state.bag.length !== new Set(state.bag).size ? `duplicate_bag_item:${state.bag.join(',')}` : null,
     diagnostics: [

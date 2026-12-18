@@ -89,7 +89,8 @@ describe('AI Game Tools (D0-D5): Tuning, Dev Console, Balance Lab, CLI Daemon & 
       };
       expect(data.modes).toEqual(['headless', 'replay']);
       expect(data.scenarios.some((s) => s.id === 'outpost-opening')).toBe(true);
-      expect(data.commands.map((c) => c.id)).toEqual(BUILTIN_COMMANDS.map((c) => c.id));
+      expect(data.commands.map((c) => c.id)).toEqual(BUILTIN_COMMANDS.filter(c => c.modes.some(mode => data.modes.includes(mode))).map(c => c.id));
+      expect(data.commands.some(c => c.id === 'capture')).toBe(false);
       expect(data.commands.some((c) => c.id === 'query.actions')).toBe(true);
       expect(data.commands.some((c) => c.id === 'query.events')).toBe(true);
       expect(data.commands.some((c) => c.id === 'sim.run')).toBe(true);

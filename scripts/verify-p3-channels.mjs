@@ -117,7 +117,8 @@ async function verifyWebChannel() {
     await page.goto(`${url}?workbench=index`, { waitUntil: 'networkidle' });
     assert(await page.getByTestId('outpost-title').isVisible(), '?workbench=index blocked normal game in production');
 
-    await page.goto(`${url}?console=outpost`, { waitUntil: 'networkidle' });
+    await page.goto(`${url}?console=outpost&gameKitDev=1`, { waitUntil: 'networkidle' });
+    assert(!await page.evaluate(() => '__GAME_KIT_DEV__' in window), 'Development bridge leaked into production');
     assert((await page.getByTestId('dev-console-surface').count()) === 0, '?console=outpost mounted in production');
     assert(await page.getByTestId('outpost-title').isVisible(), 'Normal game did not boot on ?console= in production');
 

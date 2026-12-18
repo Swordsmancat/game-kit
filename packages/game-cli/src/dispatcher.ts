@@ -6,6 +6,7 @@ import {
   CONSOLE_PROTOCOL_VERSION,
   createSessionManager,
   inspectGameAdapter,
+  validateCommandRequest,
   type ConsoleMode,
   type ConsoleResponse,
   type ExecutionPlan,
@@ -27,6 +28,7 @@ export interface DispatchRequest {
   readonly scenario?: string;
   readonly seed?: number;
   readonly mode?: ConsoleMode;
+  readonly cdp?: string;
   readonly expectedRevision?: number;
   readonly plan?: ExecutionPlan<Record<string, unknown>>;
   readonly includeRepro?: boolean;
@@ -51,7 +53,7 @@ export interface DispatchRequest {
   readonly param?: string;
   readonly values?: readonly BalanceParamValue[];
   readonly budget?: number;
-  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow';
+  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity';
   readonly field?: string;
   readonly metric?: string;
   readonly artifactDir?: string;
@@ -89,7 +91,12 @@ export function createGameCliDispatcher(options: {
   return {
     manager,
     dispatch(req) {
-      const requestId = req.requestId ?? createUniqueRequestId('cli');
+      const requestId = typeof req?.requestId === 'string' ? req.requestId : createUniqueRequestId('cli');
+      if (req?.mode === 'visual' || req?.command === 'capture') {
+        return makeErr(requestId, 'UNSUPPORTED_CAPABILITY', 'Use a direct visual client with --cdp and an opted-in development tab');
+      }
+      const issue = validateCommandRequest(req);
+      if (issue) return makeErr(requestId, 'INVALID_PLAN', issue);
       const artifactDir = req.artifactDir ?? defaultArtifactDir;
 
       switch (req.command) {
@@ -125,7 +132,7 @@ export function createGameCliDispatcher(options: {
           });
         }
         case 'session.list':
-          return manager.listSessions();
+          return manager.listSessions(requestId);
         case 'session.reset': {
           if (!req.session) return makeErr(requestId, 'INVALID_PLAN', 'session.reset requires session');
           return manager.resetSession({
@@ -142,11 +149,11 @@ export function createGameCliDispatcher(options: {
         }
         case 'pause': {
           if (!req.session) return makeErr(requestId, 'INVALID_PLAN', 'pause requires session');
-          return manager.setPaused(req.session, true, requestId);
+          return manager.setPaused(req.session, true, requestId, req.expectedRevision);
         }
         case 'resume': {
           if (!req.session) return makeErr(requestId, 'INVALID_PLAN', 'resume requires session');
-          return manager.setPaused(req.session, false, requestId);
+          return manager.setPaused(req.session, false, requestId, req.expectedRevision);
         }
         case 'execute': {
           if (!req.plan) return makeErr(requestId, 'INVALID_PLAN', 'execute requires plan');
@@ -208,7 +215,7 @@ export function createGameCliDispatcher(options: {
         }
         case 'snapshot.save': {
           if (!req.session || !req.name) return makeErr(requestId, 'INVALID_PLAN', 'snapshot.save requires session and name');
-          return manager.saveSnapshot({ session: req.session, name: req.name, requestId });
+          return manager.saveSnapshot({ session: req.session, name: req.name, requestId, expectedRevision: req.expectedRevision });
         }
         case 'snapshot.load': {
           if (!req.session || !req.name) return makeErr(requestId, 'INVALID_PLAN', 'snapshot.load requires session and name');
@@ -225,6 +232,7 @@ export function createGameCliDispatcher(options: {
             session: req.session,
             name: req.name,
             newSession: req.newSession,
+            expectedRevision: req.expectedRevision,
             requestId,
           });
         }
@@ -269,7 +277,7 @@ export function createGameCliDispatcher(options: {
         case 'sim.search':
           return runSimulationCommand(manager, req.command, req, requestId);
         case 'analyze': {
-          if (req.experiment) {
+          if (req.experiment !== undefined || req.analyzer !== undefined) {
             return runSimulationCommand(manager, 'analyze.lab', req, requestId);
           }
           if (!req.game) return makeErr(requestId, 'INVALID_PLAN', 'analyze requires game or experiment');

@@ -7,8 +7,8 @@ import { createMemoryStorage } from '@game-kit/core';
 import { createTuningSession, type TuningSession } from '@game-kit/plugin-tuning/pure';
 import { executeValidatedPlan, validateExecutionPlan } from './planExecutor';
 import type { ConsoleMode, ConsoleResponse, ExecutionPlan, GameAdapter } from './protocol';
-import { computeStateDiff, selectFields } from './query';
-import { buildSessionReproRecord, replayGameRecord } from './replay';
+import { computeStateDiff, parsePathSegments, selectFields } from './query';
+import { buildSessionReproRecord, replayGameRecord, restoreSessionRecord } from './replay';
 import type {
   ManagedSession,
   SessionManager,
@@ -94,6 +94,13 @@ export function createSessionManager(): SessionManager {
       }
 
       const sessionId = options.session ?? `${adapter.id}-${++seq}`;
+      const existing = sessions.get(sessionId);
+      const fingerprint = JSON.stringify({ op: 'start', game: adapter.id, scenario: scenarioId, seed: options.seed, mode, overrides: options.overrides });
+      if (existing) {
+        const cached = checkWriteGuards(existing, requestId, fingerprint);
+        if (cached) return cached as ConsoleResponse<SessionSummary>;
+        return errorResponse(requestId, { code: 'REQUEST_CONFLICT', message: `Session "${sessionId}" already exists` }, sessionId, existing.revision);
+      }
       const seed = options.seed ?? scenario.defaultSeed;
       const storage = createMemoryStorage();
       const snap = tuning.snapshot();
@@ -110,7 +117,8 @@ export function createSessionManager(): SessionManager {
         paused: false,
         storage,
         tuning,
-        initialOverrides: { ...snap.activeOverrides },
+        recordedHash: snap.hash,
+        initialOverrides: snap.activeOverrides,
         initialState,
         state: initialState,
         previousState: initialState,
@@ -122,10 +130,12 @@ export function createSessionManager(): SessionManager {
         requestCache: new Map(),
       };
       sessions.set(sessionId, managed);
-      return makeResponse({ requestId, ok: true, session: sessionId, revision: 0, data: summarize(managed) });
+      const response = makeResponse({ requestId, ok: true, session: sessionId, revision: 0, data: summarize(managed) });
+      cacheWrite(managed, requestId, fingerprint, response);
+      return response;
     },
-    listSessions() {
-      const requestId = nextRequestId();
+    listSessions(explicitReqId) {
+      const requestId = nextRequestId(explicitReqId);
       return makeResponse({ requestId, ok: true, data: Array.from(sessions.values()).map(summarize) });
     },
     resetSession(options) {
@@ -149,7 +159,8 @@ export function createSessionManager(): SessionManager {
       s.origin = scenario.origin;
       s.seed = options.seed ?? s.seed;
       s.storage = createMemoryStorage();
-      s.initialOverrides = { ...snap.activeOverrides };
+      s.recordedHash = snap.hash;
+      s.initialOverrides = snap.activeOverrides;
       s.initialState = scenario.createInitialState(s.seed, snap.values, s.storage);
       s.previousState = s.state;
       s.state = s.initialState;
@@ -177,15 +188,34 @@ export function createSessionManager(): SessionManager {
       sessions.delete(sessionId);
       return makeResponse({ requestId, ok: true, session: sessionId, revision: s.revision, data: { stopped: true } });
     },
-    setPaused(sessionId, paused, explicitReqId) {
+    setPaused(sessionId, paused, explicitReqId, expectedRevision) {
       const requestId = nextRequestId(explicitReqId);
       const s = sessions.get(sessionId);
       if (!s) {
         return errorResponse(requestId, { code: 'SESSION_NOT_FOUND', message: `Unknown session "${sessionId}"` });
       }
+      const fp = paused ? 'pause' : 'resume';
+      const guard = checkWriteGuards(s, requestId, fp, expectedRevision);
+      if (guard) return guard as ConsoleResponse<SessionSummary>;
+      if (s.paused !== paused) s.revision += 1;
       s.paused = paused;
       s.logs.push({ index: s.logs.length, level: 'info', message: paused ? 'Paused' : 'Resumed' });
-      return makeResponse({ requestId, ok: true, session: s.id, revision: s.revision, data: summarize(s) });
+      const res = makeResponse({ requestId, ok: true, session: s.id, revision: s.revision, data: summarize(s) });
+      cacheWrite(s, requestId, fp, res);
+      return res;
+    },
+    restoreRecord(sessionId, record, explicitReqId, expectedRevision) {
+      const requestId = nextRequestId(explicitReqId);
+      const s = sessions.get(sessionId);
+      if (!s) return errorResponse(requestId, { code: 'SESSION_NOT_FOUND', message: `Unknown session "${sessionId}"` });
+      const fp = JSON.stringify({ op: 'restore', record });
+      const guard = checkWriteGuards(s, requestId, fp, expectedRevision);
+      if (guard) return guard as ConsoleResponse<SessionSummary>;
+      const error = restoreSessionRecord(s, record, requestId);
+      if (error) return error;
+      const res = makeResponse({ requestId, ok: true, session: s.id, revision: s.revision, data: summarize(s) });
+      cacheWrite(s, requestId, fp, res);
+      return res;
     },
     executeInSession(options) {
       const requestId = nextRequestId(options.requestId);
@@ -197,7 +227,8 @@ export function createSessionManager(): SessionManager {
       const guard = checkWriteGuards(s, requestId, fp, options.expectedRevision);
       if (guard) return guard as ConsoleResponse<never>;
 
-      const valid = validateExecutionPlan(s.adapter, options.plan, s.tuning.getValues());
+      const current = s.tuning.snapshot();
+      const valid = validateExecutionPlan(s.adapter, options.plan, current.values, current.pendingOverrides);
       if (!valid.ok) {
         const errRes = errorResponse(requestId, valid.error!, s.id, s.revision);
         cacheWrite(s, requestId, fp, errRes);
@@ -205,10 +236,15 @@ export function createSessionManager(): SessionManager {
       }
 
       if (options.plan.overrides) {
-        s.tuning.set(options.plan.overrides, { boundary: 'nextRun' });
+        const change = s.tuning.set(options.plan.overrides);
+        if (!change.ok) return errorResponse(requestId, {
+          code: 'PARAMETER_VALIDATION_FAILED', message: change.issues.map((i) => i.message).join('; '), details: change.issues,
+        }, s.id, s.revision);
+        s.revision += 1;
       }
       if (options.plan.scenario !== undefined || options.plan.seed !== undefined) {
         s.tuning.advanceBoundary('nextRun');
+        s.revision += 1;
         const targetScenarioId = options.plan.scenario ?? s.scenarioId;
         const scenario = s.adapter.scenarios.find((sc) => sc.id === targetScenarioId)!;
         const snap = s.tuning.snapshot();
@@ -216,7 +252,8 @@ export function createSessionManager(): SessionManager {
         s.origin = scenario.origin;
         s.seed = options.plan.seed ?? scenario.defaultSeed;
         s.storage = createMemoryStorage();
-        s.initialOverrides = { ...snap.activeOverrides };
+        s.recordedHash = snap.hash;
+        s.initialOverrides = snap.activeOverrides;
         s.initialState = scenario.createInitialState(s.seed, snap.values, s.storage);
         s.state = s.initialState;
         s.actionIndex = 0;
@@ -234,8 +271,10 @@ export function createSessionManager(): SessionManager {
         seed: s.seed,
         sceneId: s.scenarioId,
         tuning: s.tuning,
+        recordedHash: s.recordedHash,
+        origin: s.origin,
         plan: options.plan as ExecutionPlan<{ readonly kind: string }>,
-        onSnapshot: (name, snapState, localActionIdx, stepsSoFar, checkpointsSoFar, eventsSoFar) => {
+        onSnapshot: (name, snapState, localActionIdx, stepsSoFar, checkpointsSoFar, eventsSoFar, recordedHash, origin, writes) => {
           const snapTuning = s.tuning.snapshot();
           const mergedCheckpoints = [
             ...s.checkpoints,
@@ -248,9 +287,10 @@ export function createSessionManager(): SessionManager {
             sessionId: s.id,
             scenarioId: s.scenarioId,
             seed: s.seed,
-            revision: s.revision + localActionIdx,
+            revision: s.revision + writes,
             actionIndex: baseActionIndex + localActionIdx,
-            origin: s.origin,
+            recordedHash,
+            origin,
             gameVersion: s.adapter.gameVersion,
             contentVersion: s.adapter.contentVersion,
             configHash: snapTuning.hash,
@@ -271,7 +311,9 @@ export function createSessionManager(): SessionManager {
       s.state = execRes.state;
       s.events.push(...execRes.events);
       s.actionIndex += execRes.actionsExecuted;
-      s.revision += execRes.actionsExecuted;
+      s.revision += execRes.writes;
+      s.recordedHash = execRes.recordedHash;
+      s.origin = execRes.origin;
       for (const st of execRes.steps) s.steps.push(st);
       for (const cp of execRes.checkpoints) {
         if (cp.stepIndex > 0) {
@@ -314,6 +356,10 @@ export function createSessionManager(): SessionManager {
       if (!s) {
         return errorResponse(requestId, { code: 'SESSION_NOT_FOUND', message: `Unknown session "${options.session}"` });
       }
+      const invalid = options.fields?.find(path => !parsePathSegments(path));
+      if (invalid !== undefined) return errorResponse(requestId, {
+        code: 'INVALID_PATH', message: `Invalid field path "${invalid}"`, path: invalid,
+      }, s.id, s.revision);
       const data =
         options.fields && options.fields.length > 0
           ? selectFields(s.state, options.fields)
@@ -377,9 +423,15 @@ export function createSessionManager(): SessionManager {
       const requestId = nextRequestId(options.requestId);
       const s = sessions.get(options.session);
       if (!s) return errorResponse(requestId, { code: 'SESSION_NOT_FOUND', message: `Unknown session "${options.session}"` });
+      const fp = JSON.stringify({ op: 'saveSnapshot', name: options.name });
+      const guard = checkWriteGuards(s, requestId, fp, options.expectedRevision);
+      if (guard) return guard as ConsoleResponse<SessionSnapshotRecord>;
+      s.revision += 1;
       const record = createSnapshotRecord(s, options.name);
       s.snapshots.set(options.name, record);
-      return makeResponse({ requestId, ok: true, session: s.id, revision: s.revision, data: record });
+      const res = makeResponse({ requestId, ok: true, session: s.id, revision: s.revision, data: record });
+      cacheWrite(s, requestId, fp, res);
+      return res;
     },
     loadSnapshot(options) {
       const requestId = nextRequestId(options.requestId);
@@ -407,14 +459,22 @@ export function createSessionManager(): SessionManager {
       const requestId = nextRequestId(options.requestId);
       const src = sessions.get(options.session);
       if (!src) return errorResponse(requestId, { code: 'SESSION_NOT_FOUND', message: `Unknown session "${options.session}"` });
+      const fp = JSON.stringify({ op: 'forkSnapshot', name: options.name, newSession: options.newSession });
+      const guard = checkWriteGuards(src, requestId, fp, options.expectedRevision);
+      if (guard) return guard as ConsoleResponse<SessionSummary>;
       const snap = src.snapshots.get(options.name);
       if (!snap) {
         return errorResponse(requestId, { code: 'SNAPSHOT_NOT_FOUND', message: `Snapshot "${options.name}" not found` }, src.id, src.revision);
       }
       const newId = options.newSession ?? `${src.id}-fork-${++seq}`;
+      if (sessions.has(newId)) return errorResponse(requestId, {
+        code: 'REQUEST_CONFLICT', message: `Session "${newId}" already exists`,
+      }, src.id, src.revision);
       const cloned = createForkedSession(src, snap, newId);
       sessions.set(newId, cloned);
-      return makeResponse({ requestId, ok: true, session: newId, revision: 0, data: summarize(cloned) });
+      const res = makeResponse({ requestId, ok: true, session: newId, revision: 0, data: summarize(cloned) });
+      cacheWrite(src, requestId, fp, res);
+      return res;
     },
     tune(options) {
       const requestId = nextRequestId(options.requestId);
@@ -445,10 +505,17 @@ export function createSessionManager(): SessionManager {
       const fp = JSON.stringify({ op: `tune:${options.op}`, overrides: options.overrides, ids: options.ids, boundary: options.boundary });
       const guard = checkWriteGuards(s, requestId, fp, options.expectedRevision);
       if (guard) return guard;
-      const result =
-        options.op === 'set'
-          ? s.tuning.set(options.overrides ?? {}, { boundary: options.boundary ?? 'immediate' })
-          : s.tuning.reset(options.ids, { boundary: options.boundary ?? 'reload' });
+      if (options.op !== 'set' && options.op !== 'reset') {
+        return errorResponse(requestId, { code: 'INVALID_PLAN', message: 'Invalid tune operation' }, s.id, s.revision);
+      }
+      // Clients may request a boundary, but only the game can actually cross it.
+      const ids = options.op === 'set' ? Object.keys(options.overrides ?? {}) : options.ids ?? [];
+      if (options.boundary && options.boundary !== 'immediate' && ids.some(id => s.tuning.describe(id)?.boundary !== options.boundary)) {
+        return errorResponse(requestId, { code: 'INVALID_PLAN', message: 'Parameter boundary does not match schema' }, s.id, s.revision);
+      }
+      const result = options.op === 'set'
+        ? s.tuning.set(options.overrides ?? {})
+        : s.tuning.reset(options.ids, { boundary: 'immediate' });
       if (!result.ok) {
         const errRes = errorResponse(
           requestId,

@@ -1,4 +1,5 @@
 export * from './pure';
+export { createLiveBridge, type LiveBridge } from './liveBridge';
 export {
   createDevWorkbench,
   type DevWorkbench,

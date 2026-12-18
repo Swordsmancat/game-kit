@@ -29,6 +29,7 @@ export function validateExecutionPlan<
   adapter: GameAdapter<TState, TAction, TEvent, TCheckpoint>,
   plan: unknown,
   currentParams: Readonly<Record<string, ParameterValue>>,
+  pendingParams?: Readonly<Record<string, ParameterValue>>,
 ): PlanValidationResult {
   if (typeof plan !== 'object' || plan === null || Array.isArray(plan)) {
     return {
@@ -65,7 +66,14 @@ export function validateExecutionPlan<
     };
   }
 
-  let simulatedParams: Record<string, ParameterValue> = { ...currentParams };
+  if (rec.seed !== undefined && (!Number.isSafeInteger(rec.seed) || rec.seed < 0 || rec.seed > 0xffffffff)) {
+    return { ok: false, error: { code: 'INVALID_PLAN', message: 'Plan.seed must be an unsigned 32-bit integer' } };
+  }
+  if (rec.timeoutMs !== undefined && (!Number.isFinite(rec.timeoutMs) || rec.timeoutMs <= 0)) {
+    return { ok: false, error: { code: 'INVALID_PLAN', message: 'Plan.timeoutMs must be positive' } };
+  }
+  let simulatedParams: Readonly<Record<string, ParameterValue>> = pendingParams && Object.keys(pendingParams).length
+    ? { ...currentParams, ...pendingParams } : currentParams;
   if (rec.overrides !== undefined) {
     const check = validateParameterOverrides(adapter.parameters, simulatedParams, rec.overrides);
     if (!check.ok) {
@@ -93,7 +101,7 @@ export function validateExecutionPlan<
     }
 
     const keys = Object.keys(step).filter((k) => k === 'action' || k === 'snapshot' || k === 'assert' || k === 'tune');
-    if (keys.length !== 1) {
+    if (keys.length !== 1 || Object.keys(step).length !== 1) {
       return {
         ok: false,
         error: {
@@ -155,6 +163,9 @@ export function validateExecutionPlan<
             message: `Invalid or forbidden assertion path "${String(assertion.path)}"`,
           },
         };
+      }
+      if (assertion.op !== 'exists' && !('value' in assertion)) {
+        return { ok: false, error: { code: 'INVALID_PLAN', planStep, message: 'Assertion requires a value' } };
       }
       if (!VALID_ASSERTION_OPS.has(assertion.op)) {
         return {

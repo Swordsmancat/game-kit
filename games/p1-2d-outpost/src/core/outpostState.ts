@@ -348,6 +348,7 @@ export function applyOutpostAction(
         state: createInitialOutpostState(seed, {
           metaCompletedRuns: action.metaCompletedRuns ?? 0,
           runIndex: nextRunIndex,
+          overrides,
         }),
         events: [{ kind: 'run_restarted', seed }],
       };

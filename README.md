@@ -9,6 +9,7 @@ game-kit 面向创作者与 AI 协作开发，目标覆盖**小体量游戏到�
 | 框架要支持什么规模，2D 与 3D 共用哪些能力？ | [框架方向与适用边界](docs/FRAMEWORK.md) |
 | 目前可以拿来做什么，还有哪些风险？ | [框架评估与风险基线](docs/ASSESSMENT.md) |
 | 先做什么，怎样验收每个阶段？ | [实施路线与验收](docs/ROADMAP.md) |
+| AI 如何快速调试游戏、复现异常和对照数值方案？ | [游戏控制台、实机接管与数值实验](docs/AI_GAME_TOOLS.md) |
 | 当前如何装配插件、处理资源？ | [架构指南](docs/ARCHITECTURE.md) · [离线资产工具](tools/asset-pipelines/README.md) |
 | 如何区分小体量游戏与小游戏平台、局内存档与跨局档案？ | [项目术语](GLOSSARY.md) |
 

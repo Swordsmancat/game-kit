@@ -167,6 +167,9 @@ export function validateParameterOverrides(
   overrides: Readonly<Record<string, unknown>>,
   options?: { readonly skipConstraints?: boolean },
 ): ParameterValidationResult {
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) {
+    return { ok: false, issues: [{ id: 'overrides', code: 'INVALID_TYPE', message: 'Expected a parameter object' }] };
+  }
   const byId = indexParameterSchema(schema);
   const issues: ParameterValidationIssue[] = [];
   const candidate: Record<string, ParameterValue> = { ...currentValues };

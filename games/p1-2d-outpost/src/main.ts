@@ -1,8 +1,10 @@
-import { createGameHost, createSettingsStore } from '@game-kit/core';
+import { createGameHost, createMemoryStorage, createSettingsStore } from '@game-kit/core';
 import { AUDIO_SERVICE, createAudioPlugin } from '@game-kit/plugin-audio';
 import type { GameAdapter } from '@game-kit/plugin-dev-console/pure';
 import {
   createConsoleTuningSurface,
+  createLiveBridge,
+  type LiveBridge,
   createDevWorkbench,
   createReproInspectorSurface,
 } from '@game-kit/plugin-dev-workbench';
@@ -43,7 +45,7 @@ import {
   SAVE_FORMAT_VERSION,
   SETTINGS_STORAGE_KEY,
 } from './gameConfig';
-import { createOutpostDevAdapter } from './dev/adapter';
+import { createOutpostDevAdapter, type OutpostCheckpoint } from './dev/adapter';
 import { renderOutpostView } from './ui/outpostView';
 import { createStressStageRenderer } from './ui/stressStage';
 
@@ -77,8 +79,11 @@ const EN_MESSAGES: Readonly<Record<string, string>> = {
     'Long-text localization resilience verification banner: Expedition logistics and arcane relic inventory must wrap cleanly without overflowing or occluding primary controls across narrow and wide viewports.',
 };
 
+const liveMode = import.meta.env.DEV && new URLSearchParams(location.search).get('gameKitDev') === '1';
+const sandbox = liveMode ? createMemoryStorage() : undefined;
 const settingsStore = createSettingsStore<OutpostSettings>({
   key: SETTINGS_STORAGE_KEY,
+  getStorage: sandbox ? () => sandbox : undefined,
   defaults: () => ({ language: 'zh-CN', longTextMode: false }),
   sanitize: (raw, base) => ({
     language: raw.language === 'en-US' || raw.language === 'zh-CN' ? raw.language : base.language,
@@ -113,11 +118,11 @@ const parseMetaProfile = (raw: string): OutpostMetaProfile | null => {
 export const DEFAULT_OUTPOST_REPRO: ReproRecord<
   OutpostState,
   OutpostAction,
-  { readonly phase: string; readonly bagCount: number; readonly gold: number }
+  OutpostCheckpoint
 > = {
   gameVersion: GAME_VERSION,
   contentVersion: CONTENT_VERSION,
-  sceneId: 'outpost-strategy',
+  sceneId: 'outpost-opening',
   seed: 101,
   initialState: createInitialOutpostState(101),
   steps: [
@@ -125,8 +130,8 @@ export const DEFAULT_OUTPOST_REPRO: ReproRecord<
     { input: { kind: 'buy_item', itemId: 'relic-compass' } },
   ],
   checkpoints: [
-    { stepIndex: 1, value: { phase: 'playing', bagCount: 0, gold: 40 } },
-    { stepIndex: 2, value: { phase: 'playing', bagCount: 1, gold: 25 } },
+    { stepIndex: 1, value: { phase: 'playing', turn: 1, gold: 40, hull: 10, score: 0, bag: [] } },
+    { stepIndex: 2, value: { phase: 'playing', turn: 1, gold: 25, hull: 10, score: 40, bag: ['relic-compass'] } },
   ],
 };
 
@@ -137,20 +142,20 @@ async function boot(): Promise<void> {
   if (!root) throw new Error('Missing #app');
 
   if (import.meta.env.DEV) {
+    const adapter = createOutpostDevAdapter();
     const workbench = createDevWorkbench({
       enabled: true,
       surfaces: [
         createConsoleTuningSurface({
           id: 'outpost',
           title: '2D Outpost Dev Console & Tuning',
-          adapter: createOutpostDevAdapter() as unknown as GameAdapter,
+          adapter: adapter as unknown as GameAdapter,
         }),
         createReproInspectorSurface({
           id: 'outpost-buy',
           title: '2D Outpost Bag-Item Repro',
           defaultRecord: DEFAULT_OUTPOST_REPRO,
-          reducer: (state, action) => applyOutpostAction(state, action).state,
-          extractCheckpoint: (s) => ({ phase: s.phase, bagCount: s.bag.length, gold: s.gold }),
+          adapter,
           mountTargetScene: (container, replay) => {
             const p = document.createElement('p');
             p.dataset.testid = 'repro-scene-bag';
@@ -169,7 +174,7 @@ async function boot(): Promise<void> {
   stressStageHost.style.height = '360px';
 
   let settings = settingsStore.load();
-  const host = createGameHost({ appId: GAME_APP_ID })
+  const host = createGameHost({ appId: GAME_APP_ID, storage: sandbox, hostBridge: sandbox ? null : undefined })
     .use(
       createI18nPlugin({
         sourceLocale: 'zh-CN',
@@ -258,6 +263,7 @@ async function boot(): Promise<void> {
   });
 
   const playback = createEventPlaybackQueue<OutpostDomainEvent>();
+  let live: LiveBridge<OutpostState, OutpostAction> | undefined;
   let activeView: 'strategy' | 'stress' | 'exited' = 'strategy';
   let modalOpen = false;
   let closeModalLayer: (() => void) | null = null;
@@ -299,7 +305,8 @@ async function boot(): Promise<void> {
         void meta.settleAchievements({ completedRuns: meta.getProfile().completedRuns });
       },
       confirmInRun: (settlementId) => {
-        state = applyOutpostAction(state, { kind: 'confirm_settlement', settlementId }).state;
+        if (live) live.dispatch({ kind: 'confirm_settlement', settlementId });
+        else state = applyOutpostAction(state, { kind: 'confirm_settlement', settlementId }).state;
         return saveStore.save(state);
       },
     });
@@ -352,28 +359,38 @@ async function boot(): Promise<void> {
     render();
   };
 
-  const dispatch = (action: OutpostAction): void => {
-    const outcome = applyOutpostAction(state, action);
-    if (outcome.state === state && outcome.events.length === 0) return;
-    state = outcome.state;
+  const present = (next: OutpostState, events: readonly OutpostDomainEvent[], restored: boolean): void => {
+    if (restored) {
+      playback.clear();
+      activeView = 'strategy';
+      closeModal();
+      lastToast = savedBanner = '';
+    }
+    state = next;
     const savedOk = saveStore.save(state);
     if (!savedOk && storageAvailable) {
       savedBanner = 'Warning: failed to persist run progress.';
     }
-    for (const ev of outcome.events) {
+    for (const ev of events) {
       if (ev.kind === 'item_bagged') {
         audio.playSfx('buy');
         playback.enqueue(ev, 1200);
         lastToast = `Animating bag: ${ev.itemId}`;
       } else if (ev.kind === 'run_settled') {
         audio.playSfx('settle');
-        reconcilePendingSettlement();
+        if (!live?.paused) reconcilePendingSettlement();
         playback.enqueue(ev, 800);
       } else {
         audio.playSfx('decide');
       }
     }
     render();
+  };
+
+  const dispatch = (action: OutpostAction): void => {
+    if (live) return live.dispatch(action);
+    const outcome = applyOutpostAction(state, action);
+    if (outcome.state !== state || outcome.events.length) present(outcome.state, outcome.events, false);
   };
 
   const render = (): void => {
@@ -448,12 +465,13 @@ async function boot(): Promise<void> {
         },
         onContinue: () => {
           const loaded = saveStore.load();
-          if (loaded.state) state = loaded.state;
+          if (loaded.state && !live) state = loaded.state;
           savedBanner = '';
           activeView = 'strategy';
           render();
         },
         onTogglePause: () => {
+          if (live?.paused) return;
           if (runtime.clock.paused) runtime.clock.resume();
           else runtime.clock.pause();
           render();
@@ -462,6 +480,25 @@ async function boot(): Promise<void> {
       },
     );
   };
+
+  if (import.meta.env.DEV && liveMode) {
+    live = createLiveBridge({
+      adapter: createOutpostDevAdapter(), present,
+      setPaused(paused) {
+        runtime.input.blur();
+        runtime.clock.onBlur();
+        if (paused) {
+          runtime.clock.pause();
+          playback.pause();
+        } else {
+          runtime.clock.resume();
+          playback.resume();
+          reconcilePendingSettlement();
+        }
+        render();
+      },
+    });
+  }
 
   let lastTs = performance.now();
   const tickLoop = (now: number): void => {
