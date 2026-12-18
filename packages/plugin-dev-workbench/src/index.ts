@@ -1,5 +1,11 @@
 export * from './pure';
-export { createLiveBridge, type LiveBridge } from './liveBridge';
+export {
+  createLiveBridge,
+  type FrameBBox,
+  type FrameEntityRoi,
+  type FrameMeta,
+  type LiveBridge,
+} from './liveBridge';
 export {
   createDevWorkbench,
   type DevWorkbench,

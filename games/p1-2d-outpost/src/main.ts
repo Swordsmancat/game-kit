@@ -497,6 +497,58 @@ async function boot(): Promise<void> {
         }
         render();
       },
+      collectFrameMeta(currentState) {
+        const hud: Array<{ id: string; role: string; bbox: { x: number; y: number; width: number; height: number } }> = [];
+        const entities: Array<{ id: string; role: string; bbox: { x: number; y: number; width: number; height: number } }> = [];
+        document.querySelectorAll<HTMLElement>('[data-testid]').forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
+          hud.push({
+            id: el.dataset.testid ?? 'hud',
+            role: 'hud',
+            bbox: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
+          });
+        });
+        if (activeView === 'stress') {
+          const hostRect = stressStageHost.getBoundingClientRect();
+          if (hostRect.width > 0 && hostRect.height > 0) {
+            const scaleX = hostRect.width / Math.max(1, stressState.width);
+            const scaleY = hostRect.height / Math.max(1, stressState.height);
+            const pr = stressState.playerRadius;
+            entities.push({
+              id: 'player',
+              role: 'player',
+              bbox: {
+                x: Math.round(hostRect.x + (stressState.playerX - pr) * scaleX),
+                y: Math.round(hostRect.y + (stressState.playerY - pr) * scaleY),
+                width: Math.max(1, Math.round(pr * 2 * scaleX)),
+                height: Math.max(1, Math.round(pr * 2 * scaleY)),
+              },
+            });
+            for (const sprite of stressState.sprites.slice(0, 32)) {
+              const sr = sprite.radius;
+              entities.push({
+                id: `sprite-${sprite.id}`,
+                role: 'enemy',
+                bbox: {
+                  x: Math.round(hostRect.x + (sprite.x - sr) * scaleX),
+                  y: Math.round(hostRect.y + (sprite.y - sr) * scaleY),
+                  width: Math.max(1, Math.round(sr * 2 * scaleX)),
+                  height: Math.max(1, Math.round(sr * 2 * scaleY)),
+                },
+              });
+            }
+          }
+        }
+        return {
+          formatVersion: 1,
+          game: 'p1-2d-outpost',
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          stepIndex: currentState.turn,
+          entities,
+          hud,
+        };
+      },
     });
   }
 

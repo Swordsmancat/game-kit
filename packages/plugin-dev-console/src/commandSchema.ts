@@ -5,6 +5,7 @@ import type { ConsoleMode } from './protocol';
 type Property =
   | { readonly type: 'string'; readonly pattern?: string; readonly enum?: readonly string[] }
   | { readonly type: 'integer'; readonly minimum?: number; readonly maximum?: number }
+  | { readonly type: 'number'; readonly minimum?: number; readonly maximum?: number }
   | { readonly type: 'boolean' }
   | { readonly type: readonly ['number', 'string', 'boolean'] }
   | { readonly type: 'array'; readonly items: Property; readonly minItems?: number }
@@ -35,6 +36,8 @@ const fields = {
   record: payload, allowVersionMismatch: flag, experiment: payload, split: text, param: text,
   values: { type: 'array', minItems: 1, items: parameter }, budget: positive,
   analyzer: text, field: text, metric: text,
+  baselinePolicy: text, targetPolicy: text, lowThreshold: { type: 'number', minimum: 0, maximum: 1 },
+  strategy: { type: 'string', enum: ['grid', 'adaptive'] },
 } as const satisfies Record<string, Property>;
 
 type Field = keyof typeof fields;
@@ -90,6 +93,9 @@ function accepts(field: Property, value: unknown): boolean {
       return typeof value === 'string' && (!field.pattern || /\S/.test(value)) && (!field.enum || field.enum.includes(value));
     case 'integer':
       return typeof value === 'number' && Number.isSafeInteger(value) && (field.minimum === undefined || value >= field.minimum)
+        && (field.maximum === undefined || value <= field.maximum);
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value) && (field.minimum === undefined || value >= field.minimum)
         && (field.maximum === undefined || value <= field.maximum);
     case 'boolean':
       return typeof value === 'boolean';

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "game-kit Visual Bible",
+  "description": "Lightweight visual constraints for palette luminance/saturation tokens, PPU, and role-specific hitbox ratios.",
+  "type": "object",
+  "required": ["formatVersion", "palette_tokens"],
+  "properties": {
+    "formatVersion": { "type": "integer", "const": 1 },
+    "style_anchor": {
+      "type": "object",
+      "properties": {
+        "art_style": { "type": "string" },
+        "ref_image_uri": { "type": "string" },
+        "light_direction_deg": { "type": "number", "minimum": 0, "maximum": 360 },
+        "ppu": { "type": "integer", "minimum": 8, "maximum": 256 }
+      }
+    },
+    "palette_tokens": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "hex": { "type": "array", "items": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } },
+          "min_luminance": { "type": "number", "minimum": 0, "maximum": 1 },
+          "max_luminance": { "type": "number", "minimum": 0, "maximum": 1 },
+          "min_saturation": { "type": "number", "minimum": 0, "maximum": 1 },
+          "max_saturation": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "readability_gates": {
+      "type": "object",
+      "properties": {
+        "min_halo_contrast": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.15 },
+        "max_bg_saturation": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.35 },
+        "max_alpha_fringe_ratio": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.08 },
+        "max_palette_drift_ratio": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.15 },
+        "halo_padding_px": { "type": "integer", "minimum": 4, "maximum": 32, "default": 12 }
+      }
+    },
+    "hitbox_ratios": {
+      "description": "Semantic collision-box to visual-silhouette area ratios by entity role (never one uniform ratio).",
+      "type": "object",
+      "properties": {
+        "player_hurtbox": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [0.40, 0.65] },
+        "player_attack_hitbox": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [1.00, 1.25] },
+        "enemy_hurtbox": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [0.90, 1.15] },
+        "solid_collider": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [0.80, 1.00] }
+      }
+    }
+  }
+}

@@ -7,13 +7,17 @@ import {
 } from '@game-kit/plugin-dev-console/pure';
 import { validateParameterOverrides, type ParameterValue } from '@game-kit/plugin-tuning/pure';
 import {
+  analyzeActionEntropy,
   analyzeDeadStat,
   analyzeDominantStrategy,
   analyzeEconomyFlow,
   analyzeSensitivity,
+  analyzeSkillGap,
+  analyzeTension,
   isBalanceValueList,
   parseBalanceExperiment,
   runConstrainedSearch,
+  runAdaptiveSearch,
   runPairedComparison,
   runParameterSweep,
   type BalanceParamValue,
@@ -30,9 +34,13 @@ export interface SimCommandRequest {
   readonly param?: string;
   readonly values?: readonly BalanceParamValue[];
   readonly budget?: number;
-  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity';
+  readonly strategy?: 'grid' | 'adaptive';
+  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity' | 'action-entropy' | 'skill-gap' | 'tension';
   readonly field?: string;
   readonly metric?: string;
+  readonly baselinePolicy?: string;
+  readonly targetPolicy?: string;
+  readonly lowThreshold?: number;
 }
 
 type Overrides = Readonly<Record<string, ParameterValue>>;
@@ -67,14 +75,14 @@ export function runSimulationCommand(
   if (kind === 'sim.search' && !exp.space) return invalid('sim.search requires experiment.space');
   const analyzer = kind === 'analyze.lab' && req.analyzer === undefined ? 'dominant-strategy' : req.analyzer;
   if (analyzer !== undefined && (kind !== 'analyze.lab' ||
-      !['dominant-strategy', 'sensitivity', 'dead-stat', 'economy-flow'].includes(analyzer))) {
+      !['dominant-strategy', 'sensitivity', 'dead-stat', 'economy-flow', 'action-entropy', 'skill-gap', 'tension'].includes(analyzer))) {
     return invalid('Unknown or misplaced analyzer');
   }
-  if (req.field !== undefined && ((analyzer !== 'economy-flow' && analyzer !== 'dead-stat') ||
+  if (req.field !== undefined && ((analyzer !== 'economy-flow' && analyzer !== 'dead-stat' && analyzer !== 'tension') ||
       typeof req.field !== 'string' || !req.field.trim() || req.field !== req.field.trim())) {
-    return invalid('field must be an identifier for economy-flow or dead-stat');
+    return invalid('field must be an identifier for economy-flow, dead-stat, or tension');
   }
-  if (req.metric !== undefined && (!analyzer || analyzer === 'economy-flow' ||
+  if (req.metric !== undefined && (!analyzer || analyzer === 'economy-flow' || analyzer === 'action-entropy' || analyzer === 'tension' ||
       typeof req.metric !== 'string' || !req.metric.trim() || req.metric !== req.metric.trim())) {
     return invalid('Expected a metric identifier for a supported analyzer');
   }
@@ -100,7 +108,7 @@ export function runSimulationCommand(
     metrics.push(metric);
   }
   const metric = req.metric ?? exp.metrics[0]!;
-  if ((analyzer === 'dominant-strategy' || analyzer === 'sensitivity') && !exp.metrics.includes(metric)) {
+  if ((analyzer === 'dominant-strategy' || analyzer === 'sensitivity' || analyzer === 'skill-gap') && !exp.metrics.includes(metric)) {
     return invalid(`Metric "${metric}" must be in experiment.metrics`);
   }
 
@@ -190,8 +198,30 @@ export function runSimulationCommand(
     return success(analyzeEconomyFlow({ ...common, resource, extractResource: (state) => readField(state, resource),
       observe: adapter.observeEconomy }));
   }
+  if (analyzer === 'action-entropy') {
+    return success(analyzeActionEntropy(common));
+  }
+  if (analyzer === 'skill-gap') {
+    const baselinePolicy = req.baselinePolicy ?? exp.policies[0]!;
+    const targetPolicy = req.targetPolicy ?? exp.policies[exp.policies.length - 1]!;
+    if (!exp.policies.includes(baselinePolicy) || !exp.policies.includes(targetPolicy)) {
+      return invalid('baselinePolicy and targetPolicy must be included in experiment.policies');
+    }
+    const report = runPairedComparison({ ...common, candidates: [] });
+    return success(analyzeSkillGap(report, { metric, baselinePolicy, targetPolicy }));
+  }
+  if (analyzer === 'tension') {
+    const resource = req.field ?? 'hull';
+    return success(analyzeTension({
+      ...common,
+      resource,
+      lowThresholdRatio: req.lowThreshold,
+      extractResource: (state) => readField(state, resource),
+    }));
+  }
   if (kind === 'sim.search') {
-    return success(runConstrainedSearch({
+    const searchRunner = req.strategy === 'adaptive' ? runAdaptiveSearch : runConstrainedSearch;
+    return success(searchRunner({
       ...common,
       space: exp.space!,
       objectives: exp.objectives ?? [],

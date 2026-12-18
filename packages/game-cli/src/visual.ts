@@ -1,10 +1,18 @@
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONSOLE_PROTOCOL_VERSION, validateCommandRequest, VISUAL_COMMANDS, type ConsoleResponse } from '@game-kit/plugin-dev-console/pure';
 import { createUniqueRequestId, writeArtifactJson } from './artifactStore';
 import type { DispatchRequest } from './dispatcher';
 
-type PagePort = { __GAME_KIT_DEV__?: { game: string; dispatch(req: DispatchRequest): Promise<ConsoleResponse> } };
+type PagePort = {
+  innerWidth?: number;
+  innerHeight?: number;
+  __GAME_KIT_DEV__?: {
+    game: string;
+    dispatch(req: DispatchRequest): Promise<ConsoleResponse>;
+    collectFrameMeta?: () => unknown;
+  };
+};
 
 function isLocal(raw: string): boolean {
   if (!URL.canParse(raw)) return false;
@@ -42,9 +50,31 @@ export async function dispatchVisual(req: DispatchRequest): Promise<ConsoleRespo
       }, { ...payload, requestId });
       if (result.ok && req.command === 'capture') {
         mkdirSync(artifactDir, { recursive: true });
-        const screenshot = join(mkdtempSync(join(artifactDir, 'capture-')), 'frame.png');
+        const captureDir = mkdtempSync(join(artifactDir, 'capture-'));
+        const screenshot = join(captureDir, 'frame.png');
         await page.screenshot({ path: screenshot, timeout: 5000 });
-        return { ...result, artifacts: { screenshot: screenshot.replace(/\\/g, '/') } };
+        const frameMetaData = await page.evaluate(() => {
+          const win = globalThis as PagePort;
+          const port = win.__GAME_KIT_DEV__;
+          if (port?.collectFrameMeta) return port.collectFrameMeta();
+          return {
+            formatVersion: 1,
+            game: port?.game ?? 'unknown',
+            viewport: { width: win.innerWidth ?? 0, height: win.innerHeight ?? 0 },
+            stepIndex: 0,
+            entities: [],
+            hud: [],
+          };
+        });
+        const frameMetaPath = join(captureDir, 'frame-meta.json');
+        writeFileSync(frameMetaPath, `${JSON.stringify(frameMetaData, null, 2)}\n`, 'utf8');
+        return {
+          ...result,
+          artifacts: {
+            screenshot: screenshot.replace(/\\/g, '/'),
+            frameMeta: frameMetaPath.replace(/\\/g, '/'),
+          },
+        };
       }
       const repro = req.command === 'replay.record' ? result.data : (result.data as { repro?: unknown } | undefined)?.repro;
       if (!repro) return result;

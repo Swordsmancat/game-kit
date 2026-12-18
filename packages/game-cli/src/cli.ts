@@ -188,9 +188,13 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       param: cmd0 === 'tune' ? undefined : flags.get('param'),
       values,
       budget: flags.has('budget') ? Number(flags.get('budget')) : undefined,
+      strategy: flags.get('strategy') as DispatchRequest['strategy'],
       analyzer: flags.get('analyzer') as DispatchRequest['analyzer'],
       field: flags.get('field'),
       metric: flags.get('metric'),
+      baselinePolicy: flags.get('baseline-policy'),
+      targetPolicy: flags.get('target-policy'),
+      lowThreshold: flags.has('low-threshold') ? Number(flags.get('low-threshold')) : undefined,
       artifactDir: flags.get('artifact-dir') ?? 'test-results/game-kit',
     };
 

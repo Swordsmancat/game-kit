@@ -17,6 +17,7 @@ import type { ParameterBoundary, ParameterValue } from '@game-kit/plugin-tuning/
 import type { BalanceParamValue, ReproRecord } from '@game-kit/sim-tools';
 import { createUniqueRequestId, writeArtifactJson } from './artifactStore';
 import { runSimulationCommand, type ExperimentSpec } from './simulationCommands';
+import { runAuditCommand } from './auditCommand';
 
 export type { ExperimentSpec } from './simulationCommands';
 
@@ -53,9 +54,13 @@ export interface DispatchRequest {
   readonly param?: string;
   readonly values?: readonly BalanceParamValue[];
   readonly budget?: number;
-  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity';
+  readonly strategy?: 'grid' | 'adaptive';
+  readonly analyzer?: 'dominant-strategy' | 'dead-stat' | 'economy-flow' | 'sensitivity' | 'action-entropy' | 'skill-gap' | 'tension';
   readonly field?: string;
   readonly metric?: string;
+  readonly baselinePolicy?: string;
+  readonly targetPolicy?: string;
+  readonly lowThreshold?: number;
   readonly artifactDir?: string;
 }
 
@@ -297,6 +302,8 @@ export function createGameCliDispatcher(options: {
             requestId,
           });
         }
+        case 'audit':
+          return runAuditCommand(manager, req, requestId);
         default:
           return makeErr(requestId, 'UNSUPPORTED_CAPABILITY', `Unsupported command "${req.command}"`);
       }

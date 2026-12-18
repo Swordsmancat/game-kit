@@ -4,6 +4,7 @@
  */
 import { Rng } from '@game-kit/core';
 import { runPairedComparison } from './comparison';
+import { buildInfeasibilityDiagnosis } from './diagnosis';
 import type {
   BalanceParamValue,
   CandidateComparisonResult,
@@ -169,6 +170,17 @@ export function runConstrainedSearch<TState, TAction, TCheckpoint = unknown>(
           (cand) => !coveredFeasible.some((other) => other !== cand && dominates(other, cand, options.objectives)),
         );
 
+  const infeasibilityDiagnosis =
+    feasible.length === 0
+      ? buildInfeasibilityDiagnosis(
+          compared.candidates,
+          options.space,
+          options.constraints ?? [],
+          compared.policies,
+          options.objectives[0]?.metric ?? options.metrics[0]?.id,
+        )
+      : null;
+
   return {
     gameVersion: options.gameVersion,
     contentVersion: options.contentVersion,
@@ -179,5 +191,6 @@ export function runConstrainedSearch<TState, TAction, TCheckpoint = unknown>(
     base: compared.base,
     feasible,
     paretoFront,
+    infeasibilityDiagnosis,
   };
 }

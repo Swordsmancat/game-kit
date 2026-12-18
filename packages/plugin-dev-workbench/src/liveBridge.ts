@@ -16,9 +16,33 @@ interface LiveRequest {
   readonly record?: Parameters<SessionManager['restoreRecord']>[1];
 }
 
+export interface FrameBBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface FrameEntityRoi {
+  readonly id: string;
+  readonly role: 'player' | 'enemy' | 'projectile' | 'pickup' | 'hud' | 'stage' | string;
+  readonly bbox: FrameBBox;
+  readonly label?: string;
+}
+
+export interface FrameMeta {
+  readonly formatVersion: 1;
+  readonly game: string;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly stepIndex: number;
+  readonly entities: readonly FrameEntityRoi[];
+  readonly hud: readonly FrameEntityRoi[];
+}
+
 interface LivePort {
   readonly game: string;
   dispatch(request: LiveRequest): Promise<ConsoleResponse>;
+  collectFrameMeta(): FrameMeta;
 }
 
 declare global {
@@ -34,10 +58,48 @@ export interface LiveBridge<State, Action> {
 }
 
 /** Mount only in an opted-in dev client. All manual and automated actions share this session. */
+function collectDefaultDomFrameMeta(game: string, stepIndex: number): FrameMeta {
+  const hud: FrameEntityRoi[] = [];
+  const entities: FrameEntityRoi[] = [];
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll<HTMLElement>('[data-testid]').forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const id = el.dataset.testid ?? 'hud-node';
+      hud.push({
+        id,
+        role: 'hud',
+        bbox: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
+      });
+    });
+    document.querySelectorAll<HTMLCanvasElement>('canvas').forEach((canvas, idx) => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      entities.push({
+        id: canvas.id || `canvas-${idx}`,
+        role: 'stage',
+        bbox: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
+      });
+    });
+  }
+  return {
+    formatVersion: 1,
+    game,
+    viewport: {
+      width: typeof window !== 'undefined' ? window.innerWidth : 0,
+      height: typeof window !== 'undefined' ? window.innerHeight : 0,
+    },
+    stepIndex,
+    entities,
+    hud,
+  };
+}
+
 export function createLiveBridge<State, Action extends { readonly kind: string }, Event, Checkpoint>(options: {
   adapter: GameAdapter<State, Action, Event, Checkpoint>;
   present(state: State, events: readonly Event[], restored: boolean): void | Promise<void>;
   setPaused(value: boolean): void;
+  collectFrameMeta?: (state: State) => FrameMeta;
 }): LiveBridge<State, Action> {
   const { adapter } = options;
   const session = `${adapter.id}-live`;
@@ -131,6 +193,11 @@ export function createLiveBridge<State, Action extends { readonly kind: string }
       const result = tail.then(() => run(req));
       tail = result.then(() => {}, () => {});
       return result;
+    },
+    collectFrameMeta() {
+      if (options.collectFrameMeta) return options.collectFrameMeta(state);
+      const summary = manager.listSessions().data?.[0];
+      return collectDefaultDomFrameMeta(adapter.id, summary?.actionIndex ?? 0);
     },
   };
   window.__GAME_KIT_DEV__ = port;

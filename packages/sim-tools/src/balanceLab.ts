@@ -12,3 +12,7 @@ export * from './balance/comparison';
 export * from './balance/sweep';
 export * from './balance/search';
 export * from './balance/analyzers';
+export * from './balance/humanizedPolicy';
+export * from './balance/telemetryAnalyzers';
+export * from './balance/diagnosis';
+export * from './balance/adaptiveSearch';

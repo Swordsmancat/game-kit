@@ -1,0 +1,292 @@
+/**
+ * Unified single-command quality gate (`audit`) and whitebox variant filter.
+ * Aggregates content/asset validation, adapter diagnostics, playfeel telemetry gates
+ * (action-entropy, dominant-strategy, skill-gap, tension), and optional whitebox
+ * variant filtering so humans only review surviving candidates.
+ */
+import { createMemoryStorage } from '@game-kit/core';
+import {
+  CONSOLE_PROTOCOL_VERSION,
+  type ConsoleResponse,
+  type SessionManager,
+} from '@game-kit/plugin-dev-console/pure';
+import { validateParameterOverrides, type ParameterValue } from '@game-kit/plugin-tuning/pure';
+import {
+  analyzeActionEntropy,
+  analyzeDominantStrategy,
+  analyzeSkillGap,
+  analyzeTension,
+  parseBalanceExperiment,
+  runPairedComparison,
+  type BalanceParamValue,
+  type ExperimentCandidate,
+  type ExperimentSpec,
+} from '@game-kit/sim-tools';
+
+export interface AuditCommandRequest {
+  readonly game?: string;
+  readonly experiment?: ExperimentSpec;
+  readonly split?: string;
+  readonly field?: string;
+  readonly metric?: string;
+  readonly baselinePolicy?: string;
+  readonly targetPolicy?: string;
+  readonly lowThreshold?: number;
+}
+
+export interface WhiteboxVariantAudit {
+  readonly id: string;
+  readonly overrides: Readonly<Record<string, BalanceParamValue>>;
+  readonly survived: boolean;
+  readonly rejectionReasons: readonly string[];
+  readonly invalidStateCount: number;
+  readonly actionEntropy: number | null;
+  readonly distinctActions: number;
+  readonly overallMetrics: Readonly<Record<string, number | null>>;
+}
+
+type Overrides = Readonly<Record<string, ParameterValue>>;
+
+function readField(state: unknown, field: string): number | null {
+  if (typeof state !== 'object' || state === null || !Object.hasOwn(state, field)) return null;
+  const value = (state as Record<string, unknown>)[field];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+export function runAuditCommand(
+  manager: SessionManager,
+  req: AuditCommandRequest,
+  requestId: string,
+): ConsoleResponse {
+  const envelope = { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId } as const;
+  const invalid = (message: string, details?: unknown): ConsoleResponse => ({
+    ...envelope,
+    ok: false,
+    error: { code: 'INVALID_PLAN', message, details },
+  });
+
+  const gameId = req.game ?? req.experiment?.game;
+  if (!gameId) return invalid('audit requires game or experiment');
+  const adapter = manager.getAdapter(gameId);
+  if (!adapter) {
+    return { ...envelope, ok: false, error: { code: 'GAME_NOT_FOUND', message: `Unknown game "${gameId}"` } };
+  }
+
+  // 1. Run registered content/asset validation & adapter diagnostics
+  const validation = manager.runDiagnostics({ game: gameId, kind: 'validate', requestId: `${requestId}:validate` });
+
+  // 2. Resolve experiment (explicit or synthesized defaults from adapter)
+  let exp: ExperimentSpec;
+  let seeds: readonly number[];
+  if (req.experiment) {
+    const parsed = parseBalanceExperiment(req.experiment, req.split, CONSOLE_PROTOCOL_VERSION);
+    if (!parsed.ok) return invalid(parsed.message);
+    if (req.game && req.game !== parsed.experiment.game) return invalid('game must match experiment.game');
+    exp = parsed.experiment;
+    seeds = parsed.seeds;
+  } else {
+    const policies = adapter.policies.map((p) => p.id);
+    const metrics = adapter.metrics.map((m) => m.id);
+    if (policies.length === 0 || metrics.length === 0) {
+      return {
+        ...envelope,
+        ok: validation.ok,
+        data: {
+          game: gameId,
+          gameVersion: adapter.gameVersion,
+          contentVersion: adapter.contentVersion,
+          validation: validation.data ?? null,
+          gates: null,
+          variants: null,
+          summary: 'No simulation policies/metrics registered; ran static validation only.',
+        },
+      };
+    }
+    seeds = [101, 202, 303, 404, 505];
+    exp = { game: gameId, policies, seeds, metrics, maxStepsPerRun: 64 };
+  }
+
+  const scenarioId = exp.scenario ?? adapter.defaultScenario;
+  const scenario = adapter.scenarios.find((s) => s.id === scenarioId);
+  if (!scenario) {
+    return { ...envelope, ok: false, error: { code: 'SCENARIO_NOT_FOUND', message: `Unknown scenario "${scenarioId}"` } };
+  }
+  const policies = [];
+  for (const id of exp.policies) {
+    const p = adapter.policies.find((x) => x.id === id);
+    if (!p) return invalid(`Unknown policy "${id}" for game "${adapter.id}"`);
+    policies.push(p);
+  }
+  const metrics = [];
+  for (const id of exp.metrics) {
+    const m = adapter.metrics.find((x) => x.id === id);
+    if (!m) return invalid(`Unknown metric "${id}" for game "${adapter.id}"`);
+    metrics.push(m);
+  }
+
+  const defaults: Record<string, ParameterValue> = Object.create(null);
+  for (const p of adapter.parameters.parameters) defaults[p.id] = p.defaultValue;
+  const baseOverrides = exp.base && exp.base !== 'default' ? exp.base : {};
+  const base = Object.freeze({ ...defaults, ...baseOverrides });
+  const baseCheck = validateParameterOverrides(adapter.parameters, defaults, baseOverrides);
+  if (!baseCheck.ok) {
+    return invalid(baseCheck.issues.map((i) => i.message).join('; '), baseCheck.issues);
+  }
+
+  const cache = new WeakMap<Overrides, Overrides>();
+  cache.set(baseOverrides, base);
+  const resolveParams = (overrides: Overrides): Overrides => {
+    const cached = cache.get(overrides);
+    if (cached) return cached;
+    const merged = Object.freeze({ ...defaults, ...overrides });
+    cache.set(overrides, merged);
+    return merged;
+  };
+
+  const common = {
+    gameVersion: adapter.gameVersion,
+    contentVersion: adapter.contentVersion,
+    baseOverrides,
+    policies,
+    seeds,
+    metrics,
+    maxStepsPerRun: exp.maxStepsPerRun ?? 64,
+    constraints: exp.constraints,
+    isTerminal: adapter.isTerminal,
+    detectAnomaly: adapter.detectAnomaly,
+    extractCheckpoint: adapter.extractCheckpoint,
+    createInitialState: (seed: number, overrides: Overrides) =>
+      scenario.createInitialState(seed, resolveParams(overrides), createMemoryStorage()),
+    applyAction: (state: unknown, action: { readonly kind: string }, overrides: Overrides) =>
+      adapter.applyAction(state, action, resolveParams(overrides)).state,
+  };
+
+  const primaryMetric = req.metric ?? exp.metrics[0]!;
+  if (!exp.metrics.includes(primaryMetric)) {
+    return invalid(`Metric "${primaryMetric}" must be in experiment.metrics`);
+  }
+
+  const paired = runPairedComparison({ ...common, candidates: [] });
+  const dominant = analyzeDominantStrategy(paired, { metric: primaryMetric });
+  const entropy = analyzeActionEntropy(common);
+  const baselinePolicy = req.baselinePolicy ?? exp.policies[0]!;
+  const targetPolicy = req.targetPolicy ?? exp.policies[exp.policies.length - 1]!;
+  const skillGap =
+    exp.policies.length >= 2 && exp.policies.includes(baselinePolicy) && exp.policies.includes(targetPolicy)
+      ? analyzeSkillGap(paired, { metric: primaryMetric, baselinePolicy, targetPolicy })
+      : null;
+  const tensionField = req.field ?? 'hull';
+  const tension = analyzeTension({
+    ...common,
+    resource: tensionField,
+    lowThresholdRatio: req.lowThreshold,
+    extractResource: (state) => readField(state, tensionField),
+  });
+
+  // 3. Optional whitebox variant negative-filter evaluation (surviving variants go to human selection)
+  let variantsReport: {
+    readonly total: number;
+    readonly survivedCount: number;
+    readonly prunedCount: number;
+    readonly surviving: readonly WhiteboxVariantAudit[];
+    readonly pruned: readonly WhiteboxVariantAudit[];
+  } | null = null;
+
+  const candidates: readonly ExperimentCandidate[] = exp.candidates ?? [];
+  if (candidates.length > 0) {
+    const evaluatedVariants: WhiteboxVariantAudit[] = [];
+    for (const cand of candidates) {
+      const check = validateParameterOverrides(adapter.parameters, base, cand.overrides);
+      if (!check.ok) {
+        evaluatedVariants.push({
+          id: cand.id,
+          overrides: cand.overrides,
+          survived: false,
+          rejectionReasons: check.issues.map((i) => i.message),
+          invalidStateCount: 0,
+          actionEntropy: null,
+          distinctActions: 0,
+          overallMetrics: {},
+        });
+        continue;
+      }
+      const merged = { ...baseOverrides, ...cand.overrides };
+      const vPaired = runPairedComparison({ ...common, baseOverrides: merged, candidates: [] });
+      const vEntropy = analyzeActionEntropy({ ...common, baseOverrides: merged });
+      const reasons: string[] = [];
+      if (vPaired.base.invalidStateCount > 0) {
+        reasons.push(`invalidStateCount=${vPaired.base.invalidStateCount}`);
+      }
+      if (!vPaired.base.constraintsPassed) {
+        const failed = vPaired.base.constraints.filter((c) => !c.passed).map((c) => `${c.constraint.metric} ${c.constraint.op} ${c.constraint.value}`);
+        reasons.push(`constraints failed: ${failed.join(', ')}`);
+      }
+      if (vEntropy.status === 'warn') {
+        reasons.push(`low action entropy (${vEntropy.shannonEntropy?.toFixed(2) ?? 'n/a'} bits)`);
+      }
+      const metricMeans: Record<string, number | null> = Object.create(null);
+      for (const m of metrics) {
+        metricMeans[m.id] = vPaired.base.overallMetrics[m.id]?.stats.mean ?? null;
+      }
+      evaluatedVariants.push({
+        id: cand.id,
+        overrides: cand.overrides,
+        survived: reasons.length === 0,
+        rejectionReasons: reasons,
+        invalidStateCount: vPaired.base.invalidStateCount,
+        actionEntropy: vEntropy.shannonEntropy,
+        distinctActions: vEntropy.distinctActions,
+        overallMetrics: metricMeans,
+      });
+    }
+    const surviving = evaluatedVariants.filter((v) => v.survived);
+    const pruned = evaluatedVariants.filter((v) => !v.survived);
+    variantsReport = {
+      total: evaluatedVariants.length,
+      survivedCount: surviving.length,
+      prunedCount: pruned.length,
+      surviving,
+      pruned,
+    };
+  }
+
+  const gateStatuses = {
+    validation: validation.ok ? 'pass' : 'fail',
+    invalidStates: paired.base.invalidStateCount === 0 ? 'pass' : 'fail',
+    constraints: paired.base.constraintsPassed ? 'pass' : 'fail',
+    actionEntropy: entropy.status,
+    dominantStrategy: dominant.status,
+    skillGap: skillGap?.status ?? 'uncovered',
+    tension: tension.status,
+  } as const;
+
+  const hardFail = !validation.ok || paired.base.invalidStateCount > 0 || !paired.base.constraintsPassed;
+  return {
+    ...envelope,
+    ok: !hardFail,
+    data: {
+      game: gameId,
+      gameVersion: adapter.gameVersion,
+      contentVersion: adapter.contentVersion,
+      gateStatuses,
+      validation: validation.data ?? null,
+      gates: {
+        invalidStateCount: paired.base.invalidStateCount,
+        constraints: paired.base.constraints,
+        actionEntropy: entropy,
+        dominantStrategy: dominant,
+        skillGap,
+        tension,
+      },
+      variants: variantsReport,
+    },
+    ...(hardFail
+      ? {
+          error: {
+            code: 'VALIDATION_FAILED' as const,
+            message: 'One or more hard quality gates failed during audit',
+          },
+        }
+      : {}),
+  };
+}

@@ -10,7 +10,7 @@ import type {
   GameAdapter,
 } from '@game-kit/plugin-dev-console/pure';
 import type { ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
-import { validateAssetManifest, validateContentPack } from '@game-kit/sim-tools';
+import { createHumanizedPolicy, validateAssetManifest, validateContentPack } from '@game-kit/sim-tools';
 import {
   buildOutpostContentPack,
   EXISTING_OUTPOST_ASSETS,
@@ -341,6 +341,39 @@ export function createOutpostDevAdapter(): GameAdapter<
       createDoctrinePolicy('merchant'),
       createDoctrinePolicy('engineer'),
       createDoctrinePolicy('alchemist'),
+      {
+        id: 'random-bot',
+        description: 'Uniform random selection from currently legal non-settle actions (lower-bound baseline).',
+        decideAction: (state, _step, rng) => {
+          if (state.phase === 'settled') return null;
+          const { availableActions } = listOutpostAvailableActions(state);
+          const nonSettle = availableActions.filter((entry) => entry.kind !== 'settle');
+          const pool = nonSettle.length > 0 ? nonSettle : availableActions;
+          return pool.length > 0 ? (rng.pick(pool).action as OutpostAction) : null;
+        },
+      },
+      {
+        id: 'naive-bot',
+        description: 'Greedy single-doctrine bot that always harvests and never plans shop prerequisites.',
+        decideAction: (state) => {
+          if (state.phase === 'settled') return null;
+          if (state.phase === 'opening') return { kind: 'choose_opening', doctrine: 'engineer' };
+          if (state.activeEvent) return { kind: 'resolve_event', accept: false };
+          return { kind: 'decide', decision: 'harvest' };
+        },
+      },
+      {
+        ...createHumanizedPolicy(createDoctrinePolicy('merchant'), {
+          id: 'humanized-merchant',
+          mistakeRate: 0.25,
+          listAlternatives: (state) =>
+            listOutpostAvailableActions(state)
+              .availableActions
+              .filter((entry) => entry.kind !== 'settle')
+              .map((entry) => entry.action as OutpostAction),
+        }),
+        description: 'Humanized merchant policy with 25% controlled decision noise to measure fairness tolerance.',
+      },
     ],
     metrics: [
       {

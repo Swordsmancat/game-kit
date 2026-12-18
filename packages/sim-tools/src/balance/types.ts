@@ -3,6 +3,7 @@
  * ZERO DOM / ZERO Node I/O.
  */
 import type { Rng } from '@game-kit/core';
+import type { InfeasibilityDiagnosis } from './diagnosis';
 
 export type BalanceParamValue = number | string | boolean;
 export type ConstraintOp = 'equals' | 'notEquals' | 'gte' | 'lte' | 'gt' | 'lt';
@@ -208,4 +209,5 @@ export interface ConstrainedSearchReport<TAction, TCheckpoint = unknown> {
   readonly base: CandidateComparisonResult<TAction, TCheckpoint>;
   readonly feasible: readonly CandidateComparisonResult<TAction, TCheckpoint>[];
   readonly paretoFront: readonly CandidateComparisonResult<TAction, TCheckpoint>[];
+  readonly infeasibilityDiagnosis: InfeasibilityDiagnosis | null;
 }

@@ -218,20 +218,23 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
   },
   {
     id: 'sim.search', group: 'simulation', access: 'read', mcp: { tool: 'game_search' },
-    description: 'Search a constrained parameter space with a budget and return Pareto tradeoffs.',
-    inputSchema: input(['experiment'], ['game', 'split', 'budget']),
+    description: 'Search a constrained parameter space with a budget (grid or adaptive) and return Pareto tradeoffs or infeasibility diagnosis.',
+    inputSchema: input(['experiment'], ['game', 'split', 'budget', 'strategy']),
     errorCodes: ['GAME_NOT_FOUND', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
     example: { command: 'sim.search', experiment: { ...experiment, space: [{ param: price, values }], objectives: [{ metric: 'finalScore', direction: 'max' }] }, budget: 3 },
   },
   {
     id: 'analyze', group: 'diagnostics', access: 'read', mcp: kind('game_validate', 'analyze'),
-    description: 'Run game diagnostics or a dominant-strategy, dead-stat, economy-flow or sensitivity analysis.',
+    description: 'Run game diagnostics or a dominant-strategy, dead-stat, economy-flow, sensitivity, action-entropy, skill-gap or tension analysis.',
     inputSchema: alternatives([
       input(['game'], ['session']),
       input(['experiment'], ['game', 'split', 'analyzer', 'metric'], { analyzer: 'dominant-strategy' }),
       input(['experiment', 'analyzer'], ['game', 'split', 'field', 'metric'], { analyzer: 'dead-stat' }),
       input(['experiment', 'analyzer'], ['game', 'split', 'field'], { analyzer: 'economy-flow' }),
       input(['experiment', 'analyzer', 'param', 'values'], ['game', 'split', 'metric'], { analyzer: 'sensitivity' }),
+      input(['experiment', 'analyzer'], ['game', 'split'], { analyzer: 'action-entropy' }),
+      input(['experiment', 'analyzer'], ['game', 'split', 'metric', 'baselinePolicy', 'targetPolicy'], { analyzer: 'skill-gap' }),
+      input(['experiment', 'analyzer'], ['game', 'split', 'field', 'lowThreshold'], { analyzer: 'tension' }),
     ]),
     errorCodes: ['GAME_NOT_FOUND', 'SESSION_NOT_FOUND', 'VALIDATION_FAILED', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
     example: { command: 'analyze', analyzer: 'sensitivity', experiment, param: price, values, metric: 'finalScore' },
@@ -242,6 +245,16 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
     inputSchema: input(['game'], ['session']),
     errorCodes: ['GAME_NOT_FOUND', 'SESSION_NOT_FOUND', 'VALIDATION_FAILED'],
     example: { command: 'validate', game: 'p1-2d-outpost' },
+  },
+  {
+    id: 'audit', group: 'diagnostics', access: 'read', mcp: kind('game_validate', 'audit'),
+    description: 'Run unified quality gates (validation, action-entropy, skill-gap, tension, dominant-strategy) and optional whitebox variant filtering.',
+    inputSchema: alternatives([
+      input(['game'], ['field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold']),
+      input(['experiment'], ['game', 'split', 'field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold']),
+    ]),
+    errorCodes: ['GAME_NOT_FOUND', 'SCENARIO_NOT_FOUND', 'VALIDATION_FAILED', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
+    example: { command: 'audit', game: 'p1-2d-outpost' },
   },
 ];
 
