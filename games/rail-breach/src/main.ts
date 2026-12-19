@@ -33,24 +33,18 @@ import {
   type ActiveVfx,
   type FloatingPop,
   type RenderOverrides,
+  type SparkParticle,
 } from './visual/boardRenderer';
-import {
-  applyThemeCss,
-  RAIL_THEMES,
-  resolveInitialThemeId,
-  type RailThemeId,
-} from './visual/themeAdapter';
+import { applyLockedThemeCss, BRASS_THEME } from './visual/themeAdapter';
 
 const app = document.getElementById('app');
 if (!app) throw new Error('Missing #app');
 
 const params = new URLSearchParams(window.location.search);
 const blindTest = resolveBlindTestEnabled(window.location.search);
-let activeThemeId: RailThemeId = resolveInitialThemeId(window.location.search);
-let activeTheme = RAIL_THEMES[activeThemeId];
 
 injectUiKitStyles();
-applyThemeCss(activeTheme);
+applyLockedThemeCss();
 
 let state: RailBreachState =
   params.get('repro') === 'climax' ? createClimaxReproState() : createInitialRailBreachState(101);
@@ -59,10 +53,13 @@ let hoverPreview: ActionPreview | null = null;
 let pullMode = false;
 let shake = 0;
 let flashAlpha = 0;
-let flashColor = activeTheme.accent;
+let flashColor = BRASS_THEME.accent;
 let animTime = 0;
+let playerSquash = 0;
+let playerFlashMs = 0;
 const pops: FloatingPop[] = [];
 const vfxList: ActiveVfx[] = [];
+const particles: SparkParticle[] = [];
 let presentation: RailPresentationHost | null = null;
 let telemetryWidget: BlindTestExportWidgetHandle | null = null;
 
@@ -72,15 +69,16 @@ interface PlaybackState {
   readonly events: readonly RailBreachEvent[];
   beatIndex: number;
   beatElapsedMs: number;
-  readonly beatDurationMs: number;
   playerPos: { x: number; y: number };
   readonly enemyPositions: Map<number, { x: number; y: number }>;
   readonly hiddenEnemyIds: Set<number>;
+  readonly flashEnemyMs: Map<number, number>;
   triggeredCurrentBeat: boolean;
+  chainHits: number;
 }
 let playback: PlaybackState | null = null;
 
-// Token-driven layout stylesheet (zero hardcoded palette hexes)
+// Token-driven layout stylesheet (100% locked Visual SSoT — zero hardcoded hexes)
 const layoutStyle = document.createElement('style');
 layoutStyle.textContent = `
   * { box-sizing: border-box; }
@@ -115,13 +113,13 @@ layoutStyle.textContent = `
     font: 700 var(--gk-text-sm) var(--gk-font-mono);
     color: var(--gk-ui-accent);
   }
-  .rb-hud-meter { width: 118px; }
+  .rb-hud-meter { width: 124px; }
   .rb-hud-meter .gk-meter-label { color: var(--gk-token-surface-parchment, var(--gk-ui-ink)); }
-  .rb-bar .gk-btn { min-height: 30px; padding: 4px 10px; font-size: var(--gk-text-xs); }
+  .rb-bar .gk-btn { min-height: 30px; padding: 4px 11px; font-size: var(--gk-text-xs); }
   .rb-board {
     display: block;
     margin: 0 auto;
-    border: var(--gk-ui-border-width) solid var(--gk-ui-border);
+    border: 3px solid var(--gk-ui-border);
     border-radius: var(--gk-ui-corner);
     cursor: pointer;
   }
@@ -189,7 +187,7 @@ scoreStat.id = 'score-stat';
 
 const btnPull = createArtifactButton(
   {
-    chrome: activeTheme.chromeStyle,
+    chrome: BRASS_THEME.chromeStyle,
     variant: 'accent',
     onClick: () => {
       if (playback) finishPlayback();
@@ -202,19 +200,9 @@ const btnPull = createArtifactButton(
   '⚡ 磁吸牵引',
 );
 btnPull.style.display = 'none';
-const btnTheme = createArtifactButton(
-  {
-    chrome: activeTheme.chromeStyle,
-    variant: 'default',
-    onClick: () => {
-      setTheme(activeThemeId === 'rail-foundry' ? 'brass-sandtable' : 'rail-foundry');
-    },
-  },
-  activeTheme.label,
-);
 const btnClimax = createArtifactButton(
   {
-    chrome: activeTheme.chromeStyle,
+    chrome: BRASS_THEME.chromeStyle,
     variant: 'default',
     onClick: () => {
       playback = null;
@@ -228,7 +216,7 @@ const btnClimax = createArtifactButton(
 );
 const btnMute = createArtifactButton(
   {
-    chrome: activeTheme.chromeStyle,
+    chrome: BRASS_THEME.chromeStyle,
     variant: 'default',
     onClick: () => {
       const muted = presentation?.toggleMute() ?? false;
@@ -239,7 +227,7 @@ const btnMute = createArtifactButton(
 );
 const btnRestart = createArtifactButton(
   {
-    chrome: activeTheme.chromeStyle,
+    chrome: BRASS_THEME.chromeStyle,
     variant: 'alert',
     onClick: () => {
       playback = null;
@@ -255,7 +243,7 @@ const btnRestart = createArtifactButton(
 const hudBar = document.createElement('div');
 hudBar.className = 'rb-bar';
 hudBar.id = 'hud-bar';
-hudBar.append(hullMeter.element, scoreStat, btnPull, btnTheme, btnClimax, btnMute, btnRestart);
+hudBar.append(hullMeter.element, scoreStat, btnPull, btnClimax, btnMute, btnRestart);
 
 const canvas = document.createElement('canvas');
 canvas.id = 'board';
@@ -286,7 +274,7 @@ endBanner.className = 'rb-banner';
 endBanner.id = 'end-banner';
 
 const shell = createArtifactPanel(
-  { class: 'rb-shell', chrome: activeTheme.chromeStyle },
+  { class: 'rb-shell', chrome: BRASS_THEME.chromeStyle },
   topRow,
   hudBar,
   canvas,
@@ -296,16 +284,22 @@ const shell = createArtifactPanel(
 );
 app.replaceChildren(shell);
 
-function setTheme(nextId: RailThemeId): void {
-  activeThemeId = nextId;
-  activeTheme = RAIL_THEMES[nextId];
-  applyThemeCss(activeTheme);
-  shell.dataset.chrome = activeTheme.chromeStyle;
-  for (const b of [btnPull, btnTheme, btnClimax, btnMute, btnRestart]) {
-    b.dataset.chrome = activeTheme.chromeStyle;
+function spawnSparks(at: GridPos, count: number, color: string, speed = 155): void {
+  const c = cellCenter(at);
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + (i % 3) * 0.25;
+    const spd = speed * (0.55 + ((i * 37) % 10) / 14);
+    particles.push({
+      x: c.cx,
+      y: c.cy,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      size: i % 2 === 0 ? 5 : 3.5,
+      color,
+      ttl: 0.34,
+      maxTtl: 0.34,
+    });
   }
-  btnTheme.textContent = activeTheme.label;
-  flashColor = activeTheme.accent;
 }
 
 function actionForCell(cell: GridPos): RailBreachAction | null {
@@ -377,8 +371,17 @@ function finishPlayback(): void {
 
 function triggerBeatFx(ev: RailBreachEvent, idx: number): void {
   presentation?.dispatchEvent(ev, idx);
-  if (ev.type === 'collision') {
+  if (ev.type === 'ram_dash') {
+    playerSquash = 1;
+    spawnSparks(ev.to, 6, BRASS_THEME.allyHi, 110);
+  } else if (ev.type === 'collision') {
     const c = cellCenter(ev.at);
+    if (playback) {
+      playback.chainHits += 1;
+      playback.flashEnemyMs.set(ev.targetId, 95);
+    }
+    vfxList.push({ kind: 'impact_ring', from: ev.at, ttl: 0.24, maxTtl: 0.24 });
+    spawnSparks(ev.at, 10, BRASS_THEME.accentHi, 175);
     const label =
       ev.cause === 'wall'
         ? `撞墙 -${ev.dmg}`
@@ -387,26 +390,44 @@ function triggerBeatFx(ev: RailBreachEvent, idx: number): void {
           : ev.cause === 'laser_ff'
             ? `友伤 -${ev.dmg}`
             : `-${ev.dmg}`;
-    pops.push({ x: c.cx, y: c.cy - 14, text: label, color: activeTheme.accentHi, ttl: 0.85 });
+    pops.push({ x: c.cx, y: c.cy - 14, text: label, color: BRASS_THEME.accentHi, ttl: 0.85 });
+    if (playback && playback.chainHits >= 2) {
+      pops.push({
+        x: c.cx,
+        y: c.cy - 44,
+        text: `×${playback.chainHits} 连撞!`,
+        color: BRASS_THEME.ink,
+        ttl: 0.9,
+        scale: 1.15,
+      });
+    }
   } else if (ev.type === 'enemy_killed') {
     playback?.hiddenEnemyIds.add(ev.id);
+    spawnSparks(ev.at, 14, BRASS_THEME.alertHi, 200);
     const c = cellCenter(ev.at);
     pops.push({
       x: c.cx,
       y: c.cy - 30,
       text: ev.cause === 'laser_ff' ? '激光友伤击破!' : '击破!',
-      color: activeTheme.alertHi,
+      color: BRASS_THEME.alertHi,
       ttl: 0.95,
+      scale: 1.1,
     });
   } else if (ev.type === 'shockwave') {
-    vfxList.push({ kind: 'shockwave', from: ev.at, ttl: 0.34, maxTtl: 0.34 });
+    vfxList.push({ kind: 'shockwave', from: ev.at, ttl: 0.36, maxTtl: 0.36 });
+    spawnSparks(ev.at, 16, BRASS_THEME.accentHi, 220);
     const c = cellCenter(ev.at);
-    pops.push({ x: c.cx, y: c.cy - 22, text: '3×3 震荡波!', color: activeTheme.allyHi, ttl: 0.9 });
+    pops.push({ x: c.cx, y: c.cy - 22, text: '3×3 震荡波!', color: BRASS_THEME.allyHi, ttl: 0.95, scale: 1.15 });
   } else if (ev.type === 'laser_fire') {
-    vfxList.push({ kind: 'laser', from: ev.from, cells: ev.cells, ttl: 0.32, maxTtl: 0.32 });
+    vfxList.push({ kind: 'laser', from: ev.from, cells: ev.cells, ttl: 0.34, maxTtl: 0.34 });
+    if (ev.cells.length > 0) {
+      spawnSparks(ev.cells[ev.cells.length - 1]!, 10, BRASS_THEME.alertHi, 160);
+    }
   } else if (ev.type === 'player_hit') {
+    playerFlashMs = 120;
+    spawnSparks(ev.at, 12, BRASS_THEME.alertHi, 180);
     const c = cellCenter(ev.at);
-    pops.push({ x: c.cx, y: c.cy - 24, text: `装甲 -${ev.dmg}`, color: activeTheme.alertHi, ttl: 0.95 });
+    pops.push({ x: c.cx, y: c.cy - 24, text: `装甲 -${ev.dmg}`, color: BRASS_THEME.alertHi, ttl: 0.95 });
   }
 }
 
@@ -435,11 +456,12 @@ function executeAction(action: RailBreachAction): void {
     events: out.events,
     beatIndex: 0,
     beatElapsedMs: 0,
-    beatDurationMs: 135,
     playerPos: { x: prevState.playerX, y: prevState.playerY },
     enemyPositions,
     hiddenEnemyIds: new Set<number>(),
+    flashEnemyMs: new Map<number, number>(),
     triggeredCurrentBeat: false,
+    chainHits: 0,
   };
 }
 
@@ -478,7 +500,6 @@ canvas.addEventListener('click', () => {
   if (act) executeAction(act);
 });
 
-
 (window as unknown as { __getFrameMeta?: () => unknown }).__getFrameMeta = () => {
   const r = canvas.getBoundingClientRect();
   const sx = r.width / BOARD_PX;
@@ -492,7 +513,7 @@ canvas.addEventListener('click', () => {
     return { x: cx - w / 2, y: cy - h / 2, width: w, height: h };
   };
   return {
-    preset: activeTheme.id,
+    preset: BRASS_THEME.id,
     phase: state.phase,
     wave: state.wave,
     hull: state.hull,
@@ -509,7 +530,7 @@ canvas.addEventListener('click', () => {
 };
 
 function stepPlayback(dtMs: number): RenderOverrides {
-  if (!playback) return { pullMode };
+  if (!playback) return { pullMode, playerSquash, playerFlash: playerFlashMs > 0 };
   const ev = playback.events[playback.beatIndex];
   if (!ev) {
     finishPlayback();
@@ -519,12 +540,21 @@ function stepPlayback(dtMs: number): RenderOverrides {
     playback.triggeredCurrentBeat = true;
     triggerBeatFx(ev, playback.beatIndex);
   }
-  playback.beatElapsedMs += dtMs;
+  const frozen = presentation?.isHitstopActive() ?? false;
+  if (!frozen) {
+    playback.beatElapsedMs += dtMs;
+  }
+  for (const [id, ms] of playback.flashEnemyMs.entries()) {
+    const next = ms - dtMs;
+    if (next <= 0) playback.flashEnemyMs.delete(id);
+    else playback.flashEnemyMs.set(id, next);
+  }
+
   const dur =
     ev.type === 'ram_dash' || ev.type === 'unit_slide' || ev.type === 'enemy_move' || ev.type === 'magnet_pull'
-      ? 145
+      ? 140
       : ev.type === 'laser_fire' || ev.type === 'shockwave'
-        ? 160
+        ? 165
         : 75;
   const t = Math.min(1, playback.beatElapsedMs / dur);
   const ease = 1 - (1 - t) * (1 - t);
@@ -555,6 +585,9 @@ function stepPlayback(dtMs: number): RenderOverrides {
     playerPos: playback.playerPos,
     enemyPositions: playback.enemyPositions,
     hiddenEnemyIds: playback.hiddenEnemyIds,
+    flashEnemyIds: new Set(playback.flashEnemyMs.keys()),
+    playerFlash: playerFlashMs > 0,
+    playerSquash,
     pullMode: false,
   };
 }
@@ -569,6 +602,8 @@ function frame(now: number): void {
   hullMeter.tick(dtMs);
   if (shake > 0.1) shake *= 0.85;
   if (flashAlpha > 0.01) flashAlpha *= 0.88;
+  if (playerSquash > 0.01) playerSquash *= 0.84;
+  if (playerFlashMs > 0) playerFlashMs = Math.max(0, playerFlashMs - dtMs);
   for (let i = pops.length - 1; i >= 0; i--) {
     pops[i]!.y -= dt * 30;
     pops[i]!.ttl -= dt;
@@ -578,16 +613,25 @@ function frame(now: number): void {
     vfxList[i]!.ttl -= dt;
     if (vfxList[i]!.ttl <= 0) vfxList.splice(i, 1);
   }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i]!;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vx *= 0.91;
+    pt.vy *= 0.91;
+    pt.ttl -= dt;
+    if (pt.ttl <= 0) particles.splice(i, 1);
+  }
   const overrides = stepPlayback(dtMs);
   const renderState = playback ? playback.startState : state;
   renderRailBoard(
     ctx,
-    activeTheme,
     renderState,
     hoverPreview,
     hoverCell,
     pops,
     vfxList,
+    particles,
     shake,
     flashAlpha,
     flashColor,
@@ -603,7 +647,7 @@ void createRailPresentationHost(
       shake = Math.min(12, shake + px);
     },
     onFlash: (intensity, color) => {
-      flashAlpha = Math.max(flashAlpha, intensity * 0.4);
+      flashAlpha = Math.max(flashAlpha, intensity * 0.36);
       flashColor = color;
     },
   },

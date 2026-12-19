@@ -1,14 +1,9 @@
-import brassSandtableCss from './themes/brassSandtable.tokens.css?raw';
-import { BRASS_SANDTABLE_TOKENS } from './themes/brassSandtableTokens';
-import railFoundryCss from './themes/railFoundry.tokens.css?raw';
-import { RAIL_FOUNDRY_TOKENS } from './themes/railFoundryTokens';
-
-export type RailThemeId = 'rail-foundry' | 'brass-sandtable';
+import themeCss from './theme.tokens.css?raw';
+import { VISUAL_THEME_TOKENS } from './themeTokens';
 
 export interface BoardVisualTheme {
-  readonly id: RailThemeId;
-  readonly label: string;
-  readonly chromeStyle: 'bevel-cut' | 'paper-card';
+  readonly id: 'brass-sandtable';
+  readonly chromeStyle: 'paper-card';
   readonly cssText: string;
   readonly lightDirectionDeg: number;
   readonly bgOuter: string;
@@ -16,6 +11,8 @@ export interface BoardVisualTheme {
   readonly tileOdd: string;
   readonly tileBorder: string;
   readonly tileRail: string;
+  readonly walnut: string;
+  readonly walnutHi: string;
   readonly ink: string;
   readonly inkDark: string;
   readonly muted: string;
@@ -31,7 +28,6 @@ export interface BoardVisualTheme {
   readonly shadowRgba: string;
   readonly vignetteRgba: string;
   readonly grainAlpha: number;
-  readonly surfaceBg: string;
 }
 
 function intToRgba(rgbInt: number, alpha: number): string {
@@ -41,83 +37,42 @@ function intToRgba(rgbInt: number, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
 }
 
-export const RAIL_THEMES: Readonly<Record<RailThemeId, BoardVisualTheme>> = {
-  'rail-foundry': {
-    id: 'rail-foundry',
-    label: 'A · 工业轨图',
-    chromeStyle: RAIL_FOUNDRY_TOKENS.uiChrome.style,
-    cssText: railFoundryCss,
-    lightDirectionDeg: RAIL_FOUNDRY_TOKENS.lightDirectionDeg,
-    bgOuter: RAIL_FOUNDRY_TOKENS.paletteHex.bg_railbed[0],
-    tileEven: RAIL_FOUNDRY_TOKENS.paletteHex.bg_railbed[1],
-    tileOdd: RAIL_FOUNDRY_TOKENS.paletteHex.bg_railbed[2],
-    tileBorder: RAIL_FOUNDRY_TOKENS.paletteHex.border_rail[0],
-    tileRail: RAIL_FOUNDRY_TOKENS.paletteHex.border_rail[1],
-    ink: RAIL_FOUNDRY_TOKENS.paletteHex.ink_chalk[0],
-    inkDark: RAIL_FOUNDRY_TOKENS.paletteHex.bg_railbed[0],
-    muted: RAIL_FOUNDRY_TOKENS.paletteHex.ink_chalk[1],
-    ally: RAIL_FOUNDRY_TOKENS.paletteHex.actor_rammer[0],
-    allyHi: RAIL_FOUNDRY_TOKENS.paletteHex.actor_rammer[1],
-    foe: RAIL_FOUNDRY_TOKENS.paletteHex.actor_foe[0],
-    foeHi: RAIL_FOUNDRY_TOKENS.paletteHex.actor_foe[1],
-    shieldBody: RAIL_FOUNDRY_TOKENS.paletteHex.border_rail[1],
-    accent: RAIL_FOUNDRY_TOKENS.paletteHex.accent_signal[0],
-    accentHi: RAIL_FOUNDRY_TOKENS.paletteHex.accent_signal[1],
-    alert: RAIL_FOUNDRY_TOKENS.paletteHex.alert_laser[0],
-    alertHi: RAIL_FOUNDRY_TOKENS.paletteHex.alert_laser[1],
-    shadowRgba: intToRgba(
-      RAIL_FOUNDRY_TOKENS.atmosphere.contactShadowColor,
-      RAIL_FOUNDRY_TOKENS.atmosphere.contactShadowAlpha,
-    ),
-    vignetteRgba: intToRgba(
-      RAIL_FOUNDRY_TOKENS.atmosphere.vignetteColor,
-      RAIL_FOUNDRY_TOKENS.atmosphere.vignetteAlpha,
-    ),
-    grainAlpha: RAIL_FOUNDRY_TOKENS.atmosphere.grainAlpha,
-    surfaceBg: RAIL_FOUNDRY_TOKENS.paletteHex.surface_plate[0],
-  },
-  'brass-sandtable': {
-    id: 'brass-sandtable',
-    label: 'B · 黄铜沙盘',
-    chromeStyle: BRASS_SANDTABLE_TOKENS.uiChrome.style,
-    cssText: brassSandtableCss,
-    lightDirectionDeg: BRASS_SANDTABLE_TOKENS.lightDirectionDeg,
-    bgOuter: BRASS_SANDTABLE_TOKENS.paletteHex.bg_felt[0],
-    tileEven: BRASS_SANDTABLE_TOKENS.paletteHex.bg_felt[1],
-    tileOdd: BRASS_SANDTABLE_TOKENS.paletteHex.bg_felt[2],
-    tileBorder: BRASS_SANDTABLE_TOKENS.paletteHex.border_brass[0],
-    tileRail: BRASS_SANDTABLE_TOKENS.paletteHex.border_brass[1],
-    ink: BRASS_SANDTABLE_TOKENS.paletteHex.surface_parchment[0],
-    inkDark: BRASS_SANDTABLE_TOKENS.paletteHex.ink_charcoal[0],
-    muted: BRASS_SANDTABLE_TOKENS.paletteHex.surface_parchment[1],
-    ally: BRASS_SANDTABLE_TOKENS.paletteHex.actor_enamel[0],
-    allyHi: BRASS_SANDTABLE_TOKENS.paletteHex.actor_enamel[1],
-    foe: BRASS_SANDTABLE_TOKENS.paletteHex.alert_vermilion[0],
-    foeHi: BRASS_SANDTABLE_TOKENS.paletteHex.alert_vermilion[1],
-    shieldBody: BRASS_SANDTABLE_TOKENS.paletteHex.surface_parchment[1],
-    accent: BRASS_SANDTABLE_TOKENS.paletteHex.accent_brass[0],
-    accentHi: BRASS_SANDTABLE_TOKENS.paletteHex.accent_brass[1],
-    alert: BRASS_SANDTABLE_TOKENS.paletteHex.alert_vermilion[0],
-    alertHi: BRASS_SANDTABLE_TOKENS.paletteHex.alert_vermilion[1],
-    shadowRgba: intToRgba(
-      BRASS_SANDTABLE_TOKENS.atmosphere.contactShadowColor,
-      BRASS_SANDTABLE_TOKENS.atmosphere.contactShadowAlpha,
-    ),
-    vignetteRgba: intToRgba(
-      BRASS_SANDTABLE_TOKENS.atmosphere.vignetteColor,
-      BRASS_SANDTABLE_TOKENS.atmosphere.vignetteAlpha,
-    ),
-    grainAlpha: BRASS_SANDTABLE_TOKENS.atmosphere.grainAlpha,
-    surfaceBg: BRASS_SANDTABLE_TOKENS.paletteHex.surface_walnut[0],
-  },
+export const BRASS_THEME: BoardVisualTheme = {
+  id: 'brass-sandtable',
+  chromeStyle: VISUAL_THEME_TOKENS.uiChrome.style,
+  cssText: themeCss,
+  lightDirectionDeg: VISUAL_THEME_TOKENS.lightDirectionDeg,
+  bgOuter: VISUAL_THEME_TOKENS.paletteHex.bg_felt[0],
+  tileEven: VISUAL_THEME_TOKENS.paletteHex.bg_felt[1],
+  tileOdd: VISUAL_THEME_TOKENS.paletteHex.bg_felt[2],
+  tileBorder: VISUAL_THEME_TOKENS.paletteHex.border_brass[0],
+  tileRail: VISUAL_THEME_TOKENS.paletteHex.border_brass[1],
+  walnut: VISUAL_THEME_TOKENS.paletteHex.surface_walnut[0],
+  walnutHi: VISUAL_THEME_TOKENS.paletteHex.surface_walnut[1],
+  ink: VISUAL_THEME_TOKENS.paletteHex.surface_parchment[0],
+  inkDark: VISUAL_THEME_TOKENS.paletteHex.ink_charcoal[0],
+  muted: VISUAL_THEME_TOKENS.paletteHex.surface_parchment[1],
+  ally: VISUAL_THEME_TOKENS.paletteHex.actor_enamel[0],
+  allyHi: VISUAL_THEME_TOKENS.paletteHex.actor_enamel[1],
+  foe: VISUAL_THEME_TOKENS.paletteHex.alert_vermilion[0],
+  foeHi: VISUAL_THEME_TOKENS.paletteHex.alert_vermilion[1],
+  shieldBody: VISUAL_THEME_TOKENS.paletteHex.surface_parchment[1],
+  accent: VISUAL_THEME_TOKENS.paletteHex.accent_brass[0],
+  accentHi: VISUAL_THEME_TOKENS.paletteHex.accent_brass[1],
+  alert: VISUAL_THEME_TOKENS.paletteHex.alert_vermilion[0],
+  alertHi: VISUAL_THEME_TOKENS.paletteHex.alert_vermilion[1],
+  shadowRgba: intToRgba(
+    VISUAL_THEME_TOKENS.atmosphere.contactShadowColor,
+    VISUAL_THEME_TOKENS.atmosphere.contactShadowAlpha,
+  ),
+  vignetteRgba: intToRgba(
+    VISUAL_THEME_TOKENS.atmosphere.vignetteColor,
+    VISUAL_THEME_TOKENS.atmosphere.vignetteAlpha,
+  ),
+  grainAlpha: VISUAL_THEME_TOKENS.atmosphere.grainAlpha,
 };
 
-export function resolveInitialThemeId(search: string): RailThemeId {
-  const raw = new URLSearchParams(search).get('theme');
-  return raw === 'brass-sandtable' ? 'brass-sandtable' : 'rail-foundry';
-}
-
-export function applyThemeCss(theme: BoardVisualTheme): void {
+export function applyLockedThemeCss(): void {
   if (typeof document === 'undefined') return;
   const id = 'gk-rail-breach-theme-tokens';
   let style = document.getElementById(id) as HTMLStyleElement | null;
@@ -126,6 +81,6 @@ export function applyThemeCss(theme: BoardVisualTheme): void {
     style.id = id;
     document.head.appendChild(style);
   }
-  style.textContent = theme.cssText;
-  document.documentElement.dataset.theme = theme.id;
+  style.textContent = BRASS_THEME.cssText;
+  document.documentElement.dataset.theme = BRASS_THEME.id;
 }
