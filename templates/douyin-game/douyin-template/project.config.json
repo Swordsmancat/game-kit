@@ -1,0 +1,17 @@
+{
+  "description": "Douyin Mini Game built with game-kit",
+  "packOptions": {
+    "ignore": []
+  },
+  "setting": {
+    "urlCheck": true,
+    "es6": false,
+    "postcss": false,
+    "minified": true,
+    "newFeature": true
+  },
+  "compileType": "game",
+  "appid": "tt_replace_with_your_appid",
+  "projectname": "game-kit-douyin-template",
+  "condition": {}
+}

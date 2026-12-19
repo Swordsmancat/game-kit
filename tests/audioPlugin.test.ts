@@ -191,4 +191,154 @@ describe('@game-kit/plugin-audio', () => {
     await host.dispose();
     expect(closeSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('supports mini-game tt.getAudioContext(), sync resume/suspend/close, restricted SoundParam, and loop onended fallback', async () => {
+    let resumeCalls = 0;
+    let suspendCalls = 0;
+    let closeCalls = 0;
+    let oscStarts = 0;
+    const createdSources: Array<{ loop: boolean; onended?: (() => void) | null; starts: number }> = [];
+
+    // Minimal mini-game AudioParam: no exponentialRampToValueAtTime, no setTargetAtTime
+    const makeMiniParam = (): SoundParam => ({
+      value: 1,
+      setValueAtTime(v) {
+        this.value = v;
+      },
+      linearRampToValueAtTime(v) {
+        this.value = v;
+      },
+    });
+
+    const miniCtx: SoundContextLike & { state: string } = {
+      currentTime: 0,
+      sampleRate: 44100,
+      state: 'suspended',
+      destination: {},
+      resume() {
+        resumeCalls++;
+        miniCtx.state = 'running';
+      },
+      suspend() {
+        suspendCalls++;
+        miniCtx.state = 'suspended';
+      },
+      close() {
+        closeCalls++;
+      },
+      createOscillator() {
+        return {
+          type: 'sine',
+          frequency: makeMiniParam(),
+          connect() {},
+          start() {
+            oscStarts++;
+          },
+          stop() {},
+        };
+      },
+      createGain() {
+        return { gain: makeMiniParam(), connect() {} };
+      },
+      createBufferSource() {
+        const rec = { loop: false, onended: null as (() => void) | null, starts: 0 };
+        createdSources.push(rec);
+        return {
+          buffer: null,
+          get loop() {
+            return rec.loop;
+          },
+          set loop(v: boolean) {
+            rec.loop = v;
+          },
+          get onended() {
+            return rec.onended;
+          },
+          set onended(fn: (() => void) | null | undefined) {
+            rec.onended = fn ?? null;
+          },
+          connect() {},
+          start() {
+            rec.starts++;
+          },
+          stop() {},
+        };
+      },
+      async decodeAudioData() {
+        return { getChannelData: () => new Float32Array(16) };
+      },
+    };
+
+    const hooks: { touch?: () => void; hide?: () => void; show?: () => void } = {};
+    const offTouch = vi.fn();
+    const offHide = vi.fn();
+    const offShow = vi.fn();
+    const root = globalThis as Record<string, unknown>;
+    const prevTt = root['tt'];
+    root['tt'] = {
+      createCanvas: () => ({}),
+      getAudioContext: () => miniCtx,
+      onTouchStart: (cb: () => void) => {
+        hooks.touch = cb;
+      },
+      offTouchStart: offTouch,
+      onHide: (cb: () => void) => {
+        hooks.hide = cb;
+      },
+      offHide,
+      onShow: (cb: () => void) => {
+        hooks.show = cb;
+      },
+      offShow,
+    };
+
+    try {
+      const host = createGameHost({ appId: 'douyin-audio-test', hostBridge: null, storage: null }).use(
+        createAudioPlugin({
+          assets: { click: '/click.aud', bgm: '/bgm.aud' },
+          scenes: { prep: { bgmKey: 'bgm' } },
+          initialScene: 'prep',
+          synthSfx: (_key, synth) => {
+            synth.tone(0, 540, 680, 0.06, 'triangle', 0.12);
+          },
+          fetchAsset: async (url) => (url === '/bgm.aud' ? new ArrayBuffer(8) : null),
+        }),
+      );
+
+      await host.start();
+      const audio = host.require(AUDIO_SERVICE);
+
+      // Gesture via tt.onTouchStart unlocks and calls sync resume()
+      hooks.touch?.();
+      expect(audio.isUnlocked()).toBe(true);
+      expect(resumeCalls).toBeGreaterThanOrEqual(1);
+      expect(miniCtx.state).toBe('running');
+
+      // SFX falls back to synth using restricted SoundParam without throwing
+      audio.playSfx('click');
+      expect(oscStarts).toBe(1);
+
+      // BGM preload & onended loop restart fallback
+      expect(await audio.preloadAsset('bgm')).toBe(true);
+      expect(createdSources.length).toBe(1);
+      createdSources[0]!.onended?.();
+      expect(createdSources.length).toBe(2);
+
+      // Background/foreground lifecycle via tt.onHide / tt.onShow
+      hooks.hide?.();
+      expect(suspendCalls).toBe(1);
+      expect(miniCtx.state).toBe('suspended');
+      hooks.show?.();
+      expect(miniCtx.state).toBe('running');
+
+      await host.dispose();
+      expect(closeCalls).toBe(1);
+      expect(offTouch).toHaveBeenCalledTimes(1);
+      expect(offHide).toHaveBeenCalledTimes(1);
+      expect(offShow).toHaveBeenCalledTimes(1);
+    } finally {
+      if (prevTt === undefined) delete root['tt'];
+      else root['tt'] = prevTt;
+    }
+  });
 });

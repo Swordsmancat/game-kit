@@ -16,6 +16,9 @@
       "@game-kit/plugin-pixel-stage/pure": [
         "./packages/plugin-pixel-stage/src/pure.ts"
       ],
+      "@game-kit/plugin-douyin/runtime": [
+        "./packages/plugin-douyin/src/runtime.ts"
+      ],
       "@game-kit/plugin-steam/renderer": [
         "./packages/plugin-steam/src/renderer.ts"
       ],
@@ -37,6 +40,9 @@
       "@game-kit/plugin-tutorial/pure": [
         "./packages/plugin-tutorial/src/pure.ts"
       ],
+      "@game-kit/plugin-douyin/build": [
+        "./packages/plugin-douyin/src/build/index.d.ts"
+      ],
       "@game-kit/plugin-meta-profile": [
         "./packages/plugin-meta-profile/src/index.ts"
       ],
@@ -51,6 +57,12 @@
       ],
       "@game-kit/plugin-dev-console": [
         "./packages/plugin-dev-console/src/index.ts"
+      ],
+      "@game-kit/plugin-douyin/pixi": [
+        "./packages/plugin-douyin/src/pixiAdapter.ts"
+      ],
+      "@game-kit/plugin-douyin/pure": [
+        "./packages/plugin-douyin/src/pure.ts"
       ],
       "@game-kit/plugin-pixel-stage": [
         "./packages/plugin-pixel-stage/src/index.ts"
@@ -90,6 +102,9 @@
       ],
       "@game-kit/sim-tools/pure": [
         "./packages/sim-tools/src/index.ts"
+      ],
+      "@game-kit/plugin-douyin": [
+        "./packages/plugin-douyin/src/index.ts"
       ],
       "@game-kit/plugin-tuning": [
         "./packages/plugin-tuning/src/index.ts"

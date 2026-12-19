@@ -11,9 +11,11 @@ import {
 import {
   createNoiseBuffer,
   createPitchJitter,
+  rampParamLinear,
   scheduleNoiseBurst,
   scheduleTone,
   setGainSmooth,
+  setParamAtTime,
   type SoundAudioBuffer,
   type SoundBufferSourceNode,
   type SoundContextLike,
@@ -98,6 +100,10 @@ export interface AudioEngine<
 > {
   unlockFromGesture(): void;
   isUnlocked(): boolean;
+  /** Suspends the underlying audio context when the app moves to background. */
+  suspend(): void;
+  /** Resumes the underlying audio context when returning to foreground (if unlocked). */
+  resume(): void;
   getSettings(): AudioBusSettings;
   applySettings(next: AudioBusSettings): void;
   setMuted(muted: boolean): void;
@@ -129,13 +135,33 @@ interface AmbienceChannel {
   gain: SoundGainNode | null;
 }
 
+function settleMaybePromise(result: unknown): void {
+  if (result && typeof result === 'object' && 'catch' in result) {
+    const thenable = result as { catch?: unknown };
+    if (typeof thenable.catch === 'function') {
+      (thenable.catch as (onRejected: () => void) => void)(() => {});
+    }
+  }
+}
+
 function defaultCreateContext(): SoundContextLike | null {
-  const scope = globalThis as {
-    AudioContext?: new () => SoundContextLike;
-    webkitAudioContext?: new () => SoundContextLike;
-  };
-  const Ctor = scope.AudioContext ?? scope.webkitAudioContext;
-  return Ctor ? new Ctor() : null;
+  const root: Record<string, unknown> = globalThis;
+  const tt = root['tt'];
+  if (tt && typeof tt === 'object' && 'getAudioContext' in tt) {
+    const getAudioContext = (tt as { getAudioContext?: unknown }).getAudioContext;
+    if (typeof getAudioContext === 'function') {
+      try {
+        const miniCtx = (getAudioContext as () => SoundContextLike | null | undefined)();
+        if (miniCtx && typeof miniCtx.createGain === 'function') {
+          return miniCtx;
+        }
+      } catch {
+        // Fall through to standard browser AudioContext.
+      }
+    }
+  }
+  const AudioCtor = (root['AudioContext'] ?? root['webkitAudioContext']) as (new () => SoundContextLike) | undefined;
+  return typeof AudioCtor === 'function' ? new AudioCtor() : null;
 }
 
 async function defaultFetchAsset(url: string, signal?: AbortSignal): Promise<ArrayBuffer | null> {
@@ -263,8 +289,12 @@ export function createAudioEngine<
       masterBus.connect(ctx.destination);
       syncBusGains();
     }
-    if (ctx.state === 'suspended' && unlocked) {
-      void ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended' && unlocked && typeof ctx.resume === 'function') {
+      try {
+        settleMaybePromise(ctx.resume());
+      } catch {
+        // Ignore resume errors on restricted runtimes.
+      }
     }
     return ctx;
   };
@@ -273,7 +303,7 @@ export function createAudioEngine<
     if (!musicBus) return null;
     if (!sceneLayerGain) {
       sceneLayerGain = soundCtx.createGain();
-      sceneLayerGain.gain.setValueAtTime(1, soundCtx.currentTime);
+      setParamAtTime(sceneLayerGain.gain, 1, soundCtx.currentTime);
       sceneLayerGain.connect(musicBus);
     }
     return sceneLayerGain;
@@ -308,10 +338,15 @@ export function createAudioEngine<
         src.buffer = buf;
         src.loop = true;
         const gain = soundCtx.createGain();
-        gain.gain.setValueAtTime(0.0001, soundCtx.currentTime);
-        gain.gain.linearRampToValueAtTime(ch.targetGain, soundCtx.currentTime + 0.35);
+        setParamAtTime(gain.gain, 0.0001, soundCtx.currentTime);
+        rampParamLinear(gain.gain, ch.targetGain, soundCtx.currentTime + 0.35);
         src.connect(gain);
         gain.connect(musicBus);
+        src.onended = () => {
+          if (destroyed || !unlocked || !ch.active || ch.source !== src) return;
+          ch.source = null;
+          syncAmbienceChannel(soundCtx, key);
+        };
         src.start(soundCtx.currentTime);
         ch.source = src;
         ch.gain = gain;
@@ -352,10 +387,16 @@ export function createAudioEngine<
     src.buffer = buf;
     src.loop = true;
     const gain = soundCtx.createGain();
-    gain.gain.setValueAtTime(0.0001, soundCtx.currentTime);
-    gain.gain.linearRampToValueAtTime(spec?.bgmGain ?? 0.55, soundCtx.currentTime + 0.45);
+    setParamAtTime(gain.gain, 0.0001, soundCtx.currentTime);
+    rampParamLinear(gain.gain, spec?.bgmGain ?? 0.55, soundCtx.currentTime + 0.45);
     src.connect(gain);
     gain.connect(target);
+    src.onended = () => {
+      if (destroyed || !unlocked || activeBgmSource !== src || activeBgmKey !== key) return;
+      activeBgmSource = null;
+      activeBgmGain = null;
+      syncLoopingBgm(soundCtx);
+    };
     src.start(soundCtx.currentTime);
 
     activeBgmKey = key;
@@ -437,10 +478,10 @@ export function createAudioEngine<
     src.buffer = buf;
     src.loop = false;
     if (src.playbackRate && playbackRate !== 1) {
-      src.playbackRate.setValueAtTime(playbackRate, soundCtx.currentTime);
+      setParamAtTime(src.playbackRate, playbackRate, soundCtx.currentTime);
     }
     const gain = soundCtx.createGain();
-    gain.gain.setValueAtTime(Math.max(0.01, Math.min(1, volume)), soundCtx.currentTime);
+    setParamAtTime(gain.gain, Math.max(0.01, Math.min(1, volume)), soundCtx.currentTime);
     src.connect(gain);
     gain.connect(bus);
     src.start(soundCtx.currentTime);
@@ -481,6 +522,28 @@ export function createAudioEngine<
       scheduleMusicStep();
     },
 
+    suspend() {
+      if (destroyed || !ctx || typeof ctx.suspend !== 'function') return;
+      if (ctx.state === undefined || ctx.state === 'running') {
+        try {
+          settleMaybePromise(ctx.suspend());
+        } catch {
+          // Ignore suspend errors.
+        }
+      }
+    },
+
+    resume() {
+      if (destroyed || !unlocked || !ctx || typeof ctx.resume !== 'function') return;
+      if (ctx.state === undefined || ctx.state === 'suspended') {
+        try {
+          settleMaybePromise(ctx.resume());
+        } catch {
+          // Ignore resume errors.
+        }
+      }
+    },
+
     getSettings() {
       return { ...settings };
     },
@@ -515,8 +578,8 @@ export function createAudioEngine<
           setGainSmooth(oldLayer.gain, 0.0001, now, 0.14);
         }
         const nextLayer = ctx.createGain();
-        nextLayer.gain.setValueAtTime(0.0001, now);
-        nextLayer.gain.linearRampToValueAtTime(1, now + 0.45);
+        setParamAtTime(nextLayer.gain, 0.0001, now);
+        rampParamLinear(nextLayer.gain, 1, now + 0.45);
         nextLayer.connect(musicBus);
         sceneLayerGain = nextLayer;
         activeBgmSource = null;
@@ -695,7 +758,13 @@ export function createAudioEngine<
             }
           }
         }
-        void ctx.close?.().catch(() => {});
+        if (typeof ctx.close === 'function') {
+          try {
+            settleMaybePromise(ctx.close());
+          } catch {
+            // Ignore close errors.
+          }
+        }
       }
       ambiences.clear();
       decodedBuffers.clear();

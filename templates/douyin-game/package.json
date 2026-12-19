@@ -1,0 +1,22 @@
+{
+  "name": "@game-kit/douyin-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Douyin (TikTok) Mini Game starter template built on @game-kit/core, @game-kit/plugin-douyin, @game-kit/plugin-audio, and PixiJS v8.",
+  "scripts": {
+    "dev": "vite",
+    "build:web": "vite build",
+    "build:douyin": "node scripts/build-douyin.mjs",
+    "verify:douyin": "node scripts/verify-douyin.mjs",
+    "test:douyin:boot": "node scripts/test-douyin-boot.mjs",
+    "build": "npm run build:web && npm run build:douyin && npm run verify:douyin"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-audio": "0.1.0",
+    "@game-kit/plugin-douyin": "0.1.0",
+    "@game-kit/plugin-runtime": "0.1.0",
+    "pixi.js": "^8.23.0"
+  }
+}

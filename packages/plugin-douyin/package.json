@@ -1,0 +1,32 @@
+{
+  "name": "@game-kit/plugin-douyin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in Douyin (TikTok) Mini Game platform plugin, PixiJS v8 adapter, and build/boot verification tools for @game-kit/core.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts",
+    "./runtime": "./src/runtime.ts",
+    "./pixi": "./src/pixiAdapter.ts",
+    "./build": {
+      "types": "./src/build/index.d.ts",
+      "default": "./src/build/index.mjs"
+    }
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  },
+  "peerDependencies": {
+    "esbuild": ">=0.20.0",
+    "pixi.js": ">=8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "esbuild": {
+      "optional": true
+    },
+    "pixi.js": {
+      "optional": true
+    }
+  }
+}

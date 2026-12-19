@@ -2,9 +2,9 @@ export type SoundOscType = 'sine' | 'triangle' | 'sawtooth' | 'square';
 
 export interface SoundParam {
   value: number;
-  setValueAtTime(value: number, startTime: number): void;
-  linearRampToValueAtTime(value: number, endTime: number): void;
-  exponentialRampToValueAtTime(value: number, endTime: number): void;
+  setValueAtTime?(value: number, startTime: number): void;
+  linearRampToValueAtTime?(value: number, endTime: number): void;
+  exponentialRampToValueAtTime?(value: number, endTime: number): void;
   setTargetAtTime?(target: number, startTime: number, timeConstant: number): void;
 }
 
@@ -33,6 +33,7 @@ export interface SoundBufferSourceNode extends SoundNode {
   buffer: unknown;
   loop: boolean;
   readonly playbackRate?: SoundParam;
+  onended?: (() => void) | null;
   start(when: number): void;
   stop(when: number): void;
 }
@@ -45,10 +46,11 @@ export interface SoundAudioBuffer {
 export interface SoundContextLike {
   readonly currentTime: number;
   readonly sampleRate: number;
-  readonly state: string;
+  readonly state?: string;
   readonly destination: unknown;
-  resume(): Promise<void>;
-  close?(): Promise<void>;
+  resume?(): Promise<void> | void;
+  suspend?(): Promise<void> | void;
+  close?(): Promise<void> | void;
   createOscillator(): SoundOscNode;
   createGain(): SoundGainNode;
   createBiquadFilter?(): SoundFilterNode;
@@ -57,9 +59,28 @@ export interface SoundContextLike {
   decodeAudioData?(data: ArrayBuffer): Promise<SoundAudioBuffer>;
 }
 
+export function setParamAtTime(param: SoundParam, val: number, time: number): void {
+  if (typeof param.setValueAtTime === 'function') param.setValueAtTime(val, time);
+  else param.value = val;
+}
+
+export function rampParamLinear(param: SoundParam, val: number, endTime: number): void {
+  if (typeof param.linearRampToValueAtTime === 'function') param.linearRampToValueAtTime(val, endTime);
+  else setParamAtTime(param, val, endTime);
+}
+
+export function rampParamExpOrLinear(param: SoundParam, val: number, endTime: number): void {
+  if (typeof param.exponentialRampToValueAtTime === 'function') {
+    param.exponentialRampToValueAtTime(val, endTime);
+  } else if (typeof param.linearRampToValueAtTime === 'function') {
+    param.linearRampToValueAtTime(val, endTime);
+  }
+}
+
 export function setGainSmooth(param: SoundParam, val: number, now: number, timeConstant = 0.04): void {
   if (typeof param.setTargetAtTime === 'function') param.setTargetAtTime(val, now, timeConstant);
-  else param.setValueAtTime(val, now);
+  else if (typeof param.linearRampToValueAtTime === 'function') param.linearRampToValueAtTime(val, now + timeConstant);
+  else setParamAtTime(param, val, now);
 }
 
 /** Deterministic pitch multiplier around 1.0 (`1 +/- jitter`) without touching `Math.random`. */
@@ -100,18 +121,31 @@ export function scheduleTone(
   type: SoundOscType,
   peakGain: number,
 ): void {
+  if (typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') return;
   const start = now + offsetSec;
   const stop = start + durationSec;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freqStart, start);
-  if (freqEnd !== freqStart) {
-    osc.frequency.exponentialRampToValueAtTime(Math.max(24, freqEnd), stop);
+  try {
+    osc.type = type;
+  } catch {
+    // Keep platform default waveform on restricted mini-game runtimes.
   }
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.linearRampToValueAtTime(Math.min(0.24, peakGain), start + Math.min(0.02, durationSec * 0.2));
-  gain.gain.exponentialRampToValueAtTime(0.0001, stop);
+  setParamAtTime(osc.frequency, freqStart, start);
+  if (freqEnd !== freqStart) {
+    rampParamExpOrLinear(osc.frequency, Math.max(24, freqEnd), stop);
+  }
+  const clampedPeak = Math.min(0.24, peakGain);
+  const hasRamp =
+    typeof gain.gain.linearRampToValueAtTime === 'function' ||
+    typeof gain.gain.exponentialRampToValueAtTime === 'function';
+  if (hasRamp) {
+    setParamAtTime(gain.gain, 0.0001, start);
+    rampParamLinear(gain.gain, clampedPeak, start + Math.min(0.02, durationSec * 0.2));
+    rampParamExpOrLinear(gain.gain, 0.0001, stop);
+  } else {
+    setParamAtTime(gain.gain, clampedPeak, start);
+  }
   osc.connect(gain);
   gain.connect(bus);
   osc.start(start);
@@ -137,12 +171,20 @@ export function scheduleNoiseBurst(
   src.loop = true;
   const filter = ctx.createBiquadFilter();
   filter.type = filterType;
-  filter.frequency.setValueAtTime(freqHz, now);
-  filter.Q.setValueAtTime(q, now);
+  setParamAtTime(filter.frequency, freqHz, now);
+  setParamAtTime(filter.Q, q, now);
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(Math.min(0.22, peakGain), now + Math.min(0.015, durationSec * 0.25));
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+  const clampedPeak = Math.min(0.22, peakGain);
+  const hasRamp =
+    typeof gain.gain.linearRampToValueAtTime === 'function' ||
+    typeof gain.gain.exponentialRampToValueAtTime === 'function';
+  if (hasRamp) {
+    setParamAtTime(gain.gain, 0.0001, now);
+    rampParamLinear(gain.gain, clampedPeak, now + Math.min(0.015, durationSec * 0.25));
+    rampParamExpOrLinear(gain.gain, 0.0001, now + durationSec);
+  } else {
+    setParamAtTime(gain.gain, clampedPeak, now);
+  }
   src.connect(filter);
   filter.connect(gain);
   gain.connect(bus);

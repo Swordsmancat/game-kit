@@ -16,9 +16,12 @@ export {
 export {
   createNoiseBuffer,
   createPitchJitter,
+  rampParamExpOrLinear,
+  rampParamLinear,
   scheduleNoiseBurst,
   scheduleTone,
   setGainSmooth,
+  setParamAtTime,
   type SoundAudioBuffer,
   type SoundBufferSourceNode,
   type SoundContextLike,
