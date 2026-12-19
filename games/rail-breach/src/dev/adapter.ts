@@ -7,22 +7,22 @@ import type {
 import type { ParameterSchema } from '@game-kit/plugin-tuning/pure';
 import { createHumanizedPolicy } from '@game-kit/sim-tools';
 import {
-  applyRailBreachV1Action,
-  createClimaxReproStateV1,
-  createInitialRailBreachV1State,
-  findRailBreachV1Issues,
-  listAvailableRailBreachV1Actions,
-  previewRailBreachV1Action,
-  validateRailBreachV1State,
-} from '../core/railBreachV1';
+  applyRailBreachAction,
+  createClimaxReproState,
+  createInitialRailBreachState,
+  findRailBreachIssues,
+  listAvailableRailBreachActions,
+  previewRailBreachAction,
+  validateRailBreachState,
+} from '../core/railBreach';
 import type {
-  RailBreachV1Action,
-  RailBreachV1Event,
-  RailBreachV1State,
+  RailBreachAction,
+  RailBreachEvent,
+  RailBreachState,
 } from '../core/types';
 
-export interface RailBreachV1Checkpoint {
-  readonly phase: RailBreachV1State['phase'];
+export interface RailBreachCheckpoint {
+  readonly phase: RailBreachState['phase'];
   readonly wave: number;
   readonly turn: number;
   readonly hull: number;
@@ -33,31 +33,31 @@ export interface RailBreachV1Checkpoint {
 }
 
 const PARAM_SCHEMA: ParameterSchema = {
-  version: '0.1.0',
+  version: '0.2.0',
   parameters: [],
 };
 
-function evaluateV1Action(state: RailBreachV1State, action: RailBreachV1Action): number {
+function evaluateAction(state: RailBreachState, action: RailBreachAction): number {
   if (action.kind === 'restart') return -9999;
-  const p = previewRailBreachV1Action(state, action);
+  const p = previewRailBreachAction(state, action);
   if (!p.legal) return -5000;
   let score = p.killedIds.length * 160 + p.friendlyFireKills * 120 + p.chainCount * 55 + p.hullDelta * 140;
-  if (action.kind === 'ram') score += 45;
+  if (action.kind === 'ram') score += 50;
   if (action.kind === 'pull') score += 30;
   if (action.kind === 'end_turn') score -= 120;
   return score;
 }
 
-const heuristicPolicy: PolicyDefinition<RailBreachV1State, RailBreachV1Action> = {
+const heuristicPolicy: PolicyDefinition<RailBreachState, RailBreachAction> = {
   id: 'heuristic-bot',
-  description: 'Preview-driven tactical solver maximizing chain kills, laser friendly fire, and hull preservation.',
+  description: 'Preview-driven tactical solver maximizing domino kills, laser friendly fire, and hull preservation.',
   decideAction(state) {
     if (state.phase !== 'play') return null;
-    const legal = listAvailableRailBreachV1Actions(state).filter((a) => a.kind !== 'restart');
+    const legal = listAvailableRailBreachActions(state).filter((a) => a.kind !== 'restart');
     let best = legal[0] ?? null;
     let bestScore = -Infinity;
     for (const action of legal) {
-      const s = evaluateV1Action(state, action);
+      const s = evaluateAction(state, action);
       if (s > bestScore) {
         bestScore = s;
         best = action;
@@ -67,8 +67,8 @@ const heuristicPolicy: PolicyDefinition<RailBreachV1State, RailBreachV1Action> =
   },
 };
 
-function buildAvailableReport(state: RailBreachV1State): AvailableActionsReport {
-  const legal = listAvailableRailBreachV1Actions(state);
+function buildAvailableReport(state: RailBreachState): AvailableActionsReport {
+  const legal = listAvailableRailBreachActions(state);
   const availableActions: AvailableActionEntry[] = legal.map((action) => ({
     kind: action.kind,
     description:
@@ -84,37 +84,37 @@ function buildAvailableReport(state: RailBreachV1State): AvailableActionsReport 
   return { availableActions, blockedActions: [] };
 }
 
-export function createRailBreachV1DevAdapter(): GameAdapter<
-  RailBreachV1State,
-  RailBreachV1Action,
-  RailBreachV1Event,
-  RailBreachV1Checkpoint
+export function createRailBreachDevAdapter(): GameAdapter<
+  RailBreachState,
+  RailBreachAction,
+  RailBreachEvent,
+  RailBreachCheckpoint
 > {
   return {
-    id: 'rail-breach-v1',
-    title: '折轨破阵 V1 · 撞击传导',
-    gameVersion: '0.1.0',
-    contentVersion: '0.1.0',
+    id: 'rail-breach',
+    title: '折轨破阵 (Rail Breach)',
+    gameVersion: '0.2.0',
+    contentVersion: '0.2.0',
     modes: ['headless', 'replay'],
     defaultScenario: 'standard',
     scenarios: [
       {
         id: 'standard',
-        description: '5x5 空间拓扑撞击传导：3 波次、明牌激光友伤与护盾 3x3 震荡波。',
+        description: '5x5 透明残局撞击传导：1 键撞飞多米诺、护盾 3x3 震荡波与明牌激光友伤。',
         origin: 'gameplay',
         defaultSeed: 101,
-        createInitialState: (seed) => createInitialRailBreachV1State(seed),
+        createInitialState: (seed) => createInitialRailBreachState(seed),
       },
       {
         id: 'climax',
-        description: '15 秒签名瞬间：一撞触发护盾震荡波 + 二次弹射 + 激光友伤三杀。',
+        description: '15 秒签名瞬间：一撞触发护盾震荡波 + 二次弹射 + 激光友伤清场。',
         origin: 'gameplay',
         defaultSeed: 901,
-        createInitialState: () => createClimaxReproStateV1(),
+        createInitialState: () => createClimaxReproState(),
       },
     ],
     actions: [
-      { kind: 'ram', description: 'Dash-ram along cardinal direction', example: { kind: 'ram', dir: 'right' } },
+      { kind: 'ram', description: 'Dash-ram along cardinal direction to launch enemy', example: { kind: 'ram', dir: 'right' } },
       { kind: 'reposition', description: 'Move 1-2 tiles orthogonally', example: { kind: 'reposition', x: 2, y: 1 } },
       { kind: 'pull', description: 'Spend 2 magnet charge to pull enemy 1 tile closer', example: { kind: 'pull', enemyId: 1 } },
       { kind: 'end_turn', description: 'Hold position and resolve enemy intents', example: { kind: 'end_turn' } },
@@ -132,7 +132,7 @@ export function createRailBreachV1DevAdapter(): GameAdapter<
         description: 'Uniform random selection from legal non-restart actions.',
         decideAction: (state, _step, rng) => {
           if (state.phase !== 'play') return null;
-          const legal = listAvailableRailBreachV1Actions(state).filter((a) => a.kind !== 'restart');
+          const legal = listAvailableRailBreachActions(state).filter((a) => a.kind !== 'restart');
           return legal.length > 0 ? rng.pick(legal) : null;
         },
       },
@@ -142,9 +142,9 @@ export function createRailBreachV1DevAdapter(): GameAdapter<
           softmaxTemperature: 95,
           evalNoiseStdDev: 35,
           scoreActions: (state) =>
-            listAvailableRailBreachV1Actions(state)
+            listAvailableRailBreachActions(state)
               .filter((a) => a.kind !== 'restart')
-              .map((action) => ({ action, score: evaluateV1Action(state, action) })),
+              .map((action) => ({ action, score: evaluateAction(state, action) })),
         }),
         description: 'Noisy human-like tactical player using Softmax preview scoring.',
       },
@@ -157,7 +157,7 @@ export function createRailBreachV1DevAdapter(): GameAdapter<
       { id: 'friendlyFireKills', description: 'Enemy kills caused by enemy laser friendly fire', unit: 'kills', higherIsBetter: true, requireCompleted: false, extract: (s) => s.friendlyFireKills },
     ],
     applyAction: (state, action) => {
-      const out = applyRailBreachV1Action(state, action);
+      const out = applyRailBreachAction(state, action);
       return { state: out.state, events: out.events };
     },
     summarizeState: (s) => ({
@@ -183,10 +183,10 @@ export function createRailBreachV1DevAdapter(): GameAdapter<
     }),
     isTerminal: (s) => s.phase !== 'play' || s.turn >= 40,
     actionBoundary: (a) => (a.kind === 'restart' ? 'nextRun' : 'nextAction'),
-    validateState: validateRailBreachV1State,
+    validateState: validateRailBreachState,
     listAvailableActions: buildAvailableReport,
     detectAnomaly: (s) => {
-      const issues = findRailBreachV1Issues(s);
+      const issues = findRailBreachIssues(s);
       return issues.length > 0 ? issues.join('; ') : null;
     },
     extractPacing: (state, stepIndex, history) => {
@@ -219,7 +219,7 @@ export function createRailBreachV1DevAdapter(): GameAdapter<
     },
     isWin: (s) => s.phase === 'won',
     previewAction: (state, action) => {
-      const p = previewRailBreachV1Action(state, action);
+      const p = previewRailBreachAction(state, action);
       if (!p.legal) return { legal: false, reason: p.reason ?? 'illegal', deltas: [] };
       const deltas = [];
       if (p.hullDelta !== 0) {

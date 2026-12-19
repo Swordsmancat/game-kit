@@ -2,19 +2,21 @@ import {
   GRID_SIZE,
   MAX_HULL,
   MAX_WAVES,
-  type ActionPreviewV1,
+  type ActionPreview,
   type Dir,
   type EnemyRole,
   type EnemyUnit,
   type GamePhase,
   type GridPos,
-  type RailBreachV1Action,
-  type RailBreachV1Event,
-  type RailBreachV1State,
+  type ImpactMarker,
+  type KillCause,
+  type RailBreachAction,
+  type RailBreachEvent,
+  type RailBreachState,
   type TrajectorySegment,
 } from './types';
 
-const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
+export const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
 
 export function dirDelta(dir: Dir): GridPos {
   switch (dir) {
@@ -25,7 +27,7 @@ export function dirDelta(dir: Dir): GridPos {
   }
 }
 
-function inBounds(x: number, y: number): boolean {
+export function inBounds(x: number, y: number): boolean {
   return x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE;
 }
 
@@ -66,15 +68,6 @@ export function computeEnemyIntent(
     }
     return { intentDir: dir, intentCells: cells, intentDmg: 3 };
   }
-  if (role === 'shield') {
-    const tx = pos.x + d.x;
-    const ty = pos.y + d.y;
-    return {
-      intentDir: dir,
-      intentCells: inBounds(tx, ty) ? [{ x: tx, y: ty }] : [],
-      intentDmg: 2,
-    };
-  }
   const tx = pos.x + d.x;
   const ty = pos.y + d.y;
   return {
@@ -86,9 +79,29 @@ export function computeEnemyIntent(
 
 function refreshIntents(enemies: readonly EnemyUnit[], playerPos: GridPos): EnemyUnit[] {
   return enemies.map((e) => {
-    const intent = computeEnemyIntent(e.role, { x: e.x, y: e.y }, playerPos, e.role === 'laser' ? e.intentDir : undefined);
+    const intent = computeEnemyIntent(
+      e.role,
+      { x: e.x, y: e.y },
+      playerPos,
+      e.role === 'laser' ? e.intentDir : undefined,
+    );
     return { ...e, ...intent };
   });
+}
+
+function buildUnit(
+  id: number,
+  role: EnemyRole,
+  x: number,
+  y: number,
+  playerPos: GridPos,
+  hpOverride?: number,
+  fixedDir?: Dir,
+): EnemyUnit {
+  const hp = hpOverride ?? (role === 'shield' ? 3 : 2);
+  const shield = role === 'shield' ? 1 : 0;
+  const intent = computeEnemyIntent(role, { x, y }, playerPos, fixedDir);
+  return { id, role, x, y, hp, maxHp: hp, shield, ...intent };
 }
 
 function spawnWave(
@@ -99,7 +112,7 @@ function spawnWave(
 ): { enemies: EnemyUnit[]; rngState: number; nextUnitId: number } {
   const roles: EnemyRole[] =
     wave === 1
-      ? ['pusher', 'shield', 'laser']
+      ? ['pusher', 'pusher', 'laser']
       : wave === 2
         ? ['pusher', 'shield', 'laser', 'pusher']
         : ['pusher', 'shield', 'laser', 'laser', 'shield'];
@@ -123,24 +136,46 @@ function spawnWave(
     curRng = r.next;
     const idx = Math.floor(r.value * candidates.length);
     const pos = candidates.splice(idx, 1)[0]!;
-    const hp = role === 'shield' ? 3 : 2;
-    const shield = role === 'shield' ? 1 : 0;
-    const intent = computeEnemyIntent(role, pos, playerPos);
-    enemies.push({
-      id: uid++,
-      role,
-      x: pos.x,
-      y: pos.y,
-      hp,
-      maxHp: hp,
-      shield,
-      ...intent,
-    });
+    enemies.push(buildUnit(uid++, role, pos.x, pos.y, playerPos));
   }
   return { enemies, rngState: curRng, nextUnitId: uid };
 }
 
-export function createInitialRailBreachV1State(seed = 101): RailBreachV1State {
+/**
+ * Default seed (101) opens with a zero-text 1-click domino teaching board:
+ * Player at (1,2) can immediately ram right into Pusher(2,2) -> slides into Pusher(4,2) -> double domino kill!
+ * Meanwhile Laser(4,4) aims left along row 4 so the player learns laser friendly fire naturally.
+ * Other seeds generate procedural waves so multi-seed simulation stays diverse.
+ */
+export function createInitialRailBreachState(seed = 101): RailBreachState {
+  if (seed === 101) {
+    const playerPos = { x: 1, y: 2 };
+    const enemies: EnemyUnit[] = [
+      buildUnit(1, 'pusher', 2, 2, playerPos, 2),
+      buildUnit(2, 'pusher', 4, 2, playerPos, 3),
+      buildUnit(3, 'laser', 4, 4, playerPos, 2, 'left'),
+    ];
+    return {
+      seed,
+      rngState: nextRng(seed | 0).next,
+      phase: 'play',
+      wave: 1,
+      turn: 1,
+      hull: MAX_HULL,
+      maxHull: MAX_HULL,
+      playerX: playerPos.x,
+      playerY: playerPos.y,
+      magnetCharge: 0,
+      score: 0,
+      totalKills: 0,
+      friendlyFireKills: 0,
+      ricochetKills: 0,
+      maxChain: 0,
+      lastChain: 0,
+      nextUnitId: 4,
+      enemies,
+    };
+  }
   const playerPos = { x: 2, y: 2 };
   const spawned = spawnWave(1, playerPos, seed | 0, 1);
   return {
@@ -166,18 +201,14 @@ export function createInitialRailBreachV1State(seed = 101): RailBreachV1State {
 }
 
 /** 15s Signature Moment (?repro=climax): 1 ram right triggers shield 3x3 shockwave + ricochet + laser friendly-fire wipe. */
-export function createClimaxReproStateV1(): RailBreachV1State {
+export function createClimaxReproState(): RailBreachState {
   const playerPos = { x: 0, y: 2 };
-  const raw: Array<{ id: number; role: EnemyRole; x: number; y: number; hp: number; shield: number; fixedDir?: Dir }> = [
-    { id: 1, role: 'shield', x: 2, y: 2, hp: 3, shield: 1 },
-    { id: 2, role: 'pusher', x: 3, y: 2, hp: 2, shield: 0 },
-    { id: 3, role: 'pusher', x: 3, y: 1, hp: 2, shield: 0 },
-    { id: 4, role: 'laser', x: 4, y: 3, hp: 2, shield: 0, fixedDir: 'left' },
+  const enemies: EnemyUnit[] = [
+    buildUnit(1, 'shield', 2, 2, playerPos, 3),
+    buildUnit(2, 'pusher', 3, 2, playerPos, 2),
+    buildUnit(3, 'pusher', 3, 1, playerPos, 2),
+    buildUnit(4, 'laser', 4, 3, playerPos, 2, 'left'),
   ];
-  const enemies: EnemyUnit[] = raw.map((u) => {
-    const intent = computeEnemyIntent(u.role, { x: u.x, y: u.y }, playerPos, u.fixedDir);
-    return { id: u.id, role: u.role, x: u.x, y: u.y, hp: u.hp, maxHp: u.hp, shield: u.shield, ...intent };
-  });
   return {
     seed: 901,
     rngState: 901,
@@ -200,39 +231,44 @@ export function createClimaxReproStateV1(): RailBreachV1State {
   };
 }
 
-export function listAvailableRailBreachV1Actions(state: RailBreachV1State): RailBreachV1Action[] {
-  if (state.phase !== 'play') return [{ kind: 'restart', seed: state.seed }];
-  const actions: RailBreachV1Action[] = [];
+export interface BoardAffordances {
+  readonly ramTargets: readonly { readonly dir: Dir; readonly enemy: EnemyUnit; readonly stopPos: GridPos }[];
+  readonly moveCells: readonly GridPos[];
+  readonly pullTargets: readonly EnemyUnit[];
+  readonly playerInDanger: boolean;
+}
+
+/** Pure helper for rendering clear, always-on board affordances so players never guess what is clickable. */
+export function computeBoardAffordances(state: RailBreachState): BoardAffordances {
+  if (state.phase !== 'play') {
+    return { ramTargets: [], moveCells: [], pullTargets: [], playerInDanger: false };
+  }
   const enemyAt = new Map<string, EnemyUnit>();
   for (const e of state.enemies) enemyAt.set(`${e.x},${e.y}`, e);
 
-  // Ram directions that hit at least one enemy in line
-  for (const dir of DIRS) {
-    const d = dirDelta(dir);
-    let cx = state.playerX + d.x;
-    let cy = state.playerY + d.y;
-    while (inBounds(cx, cy)) {
-      if (enemyAt.has(`${cx},${cy}`)) {
-        actions.push({ kind: 'ram', dir });
-        break;
-      }
-      cx += d.x;
-      cy += d.y;
-    }
-  }
+  const ramTargets: Array<{ dir: Dir; enemy: EnemyUnit; stopPos: GridPos }> = [];
+  const moveCells: GridPos[] = [];
 
-  // Reposition 1-2 tiles orthogonally to empty cells
   for (const dir of DIRS) {
     const d = dirDelta(dir);
-    for (let dist = 1; dist <= 2; dist++) {
+    let cx = state.playerX;
+    let cy = state.playerY;
+    for (let dist = 1; dist < GRID_SIZE; dist++) {
       const nx = state.playerX + d.x * dist;
       const ny = state.playerY + d.y * dist;
-      if (!inBounds(nx, ny) || enemyAt.has(`${nx},${ny}`)) break;
-      actions.push({ kind: 'reposition', x: nx, y: ny });
+      if (!inBounds(nx, ny)) break;
+      const hit = enemyAt.get(`${nx},${ny}`);
+      if (hit) {
+        ramTargets.push({ dir, enemy: hit, stopPos: { x: cx, y: cy } });
+        break;
+      }
+      if (dist <= 2) moveCells.push({ x: nx, y: ny });
+      cx = nx;
+      cy = ny;
     }
   }
 
-  // Magnetic pull if charge >= 2
+  const pullTargets: EnemyUnit[] = [];
   if (state.magnetCharge >= 2) {
     for (const e of state.enemies) {
       const pullDir = bestDirToward({ x: e.x, y: e.y }, { x: state.playerX, y: state.playerY });
@@ -240,12 +276,26 @@ export function listAvailableRailBreachV1Actions(state: RailBreachV1State): Rail
       const nx = e.x + d.x;
       const ny = e.y + d.y;
       if (inBounds(nx, ny) && !(nx === state.playerX && ny === state.playerY) && !enemyAt.has(`${nx},${ny}`)) {
-        actions.push({ kind: 'pull', enemyId: e.id });
+        pullTargets.push(e);
       }
     }
   }
 
-  actions.push({ kind: 'end_turn' });
+  const playerInDanger = state.enemies.some((e) =>
+    e.intentCells.some((c) => c.x === state.playerX && c.y === state.playerY),
+  );
+  return { ramTargets, moveCells, pullTargets, playerInDanger };
+}
+
+export function listAvailableRailBreachActions(state: RailBreachState): RailBreachAction[] {
+  if (state.phase !== 'play') return [{ kind: 'restart', seed: state.seed }];
+  const aff = computeBoardAffordances(state);
+  const actions: RailBreachAction[] = [
+    ...aff.ramTargets.map((r) => ({ kind: 'ram' as const, dir: r.dir })),
+    ...aff.moveCells.map((c) => ({ kind: 'reposition' as const, x: c.x, y: c.y })),
+    ...aff.pullTargets.map((e) => ({ kind: 'pull' as const, enemyId: e.id })),
+    { kind: 'end_turn' },
+  ];
   return actions;
 }
 
@@ -262,17 +312,28 @@ interface MutableEnemy {
   intentDmg: number;
 }
 
-export function applyRailBreachV1Action(
-  state: RailBreachV1State,
-  action: RailBreachV1Action,
-): { state: RailBreachV1State; events: RailBreachV1Event[]; segments: TrajectorySegment[] } {
+export function applyRailBreachAction(
+  state: RailBreachState,
+  action: RailBreachAction,
+): {
+  state: RailBreachState;
+  events: RailBreachEvent[];
+  segments: TrajectorySegment[];
+  impacts: ImpactMarker[];
+} {
   if (action.kind === 'restart') {
-    return { state: createInitialRailBreachV1State(action.seed ?? state.seed), events: [], segments: [] };
+    return {
+      state: createInitialRailBreachState(action.seed ?? state.seed),
+      events: [],
+      segments: [],
+      impacts: [],
+    };
   }
-  if (state.phase !== 'play') return { state, events: [], segments: [] };
+  if (state.phase !== 'play') return { state, events: [], segments: [], impacts: [] };
 
-  const events: RailBreachV1Event[] = [];
+  const events: RailBreachEvent[] = [];
   const segments: TrajectorySegment[] = [];
+  const impacts: ImpactMarker[] = [];
   let enemies: MutableEnemy[] = state.enemies.map((e) => ({ ...e }));
   let playerX = state.playerX;
   let playerY = state.playerY;
@@ -285,13 +346,22 @@ export function applyRailBreachV1Action(
   let chainCount = 0;
   let stepCounter = 0;
 
-  const findAt = (x: number, y: number): MutableEnemy | undefined => enemies.find((e) => e.hp > 0 && e.x === x && e.y === y);
+  const findAt = (x: number, y: number): MutableEnemy | undefined =>
+    enemies.find((e) => e.hp > 0 && e.x === x && e.y === y);
 
-  const damageEnemy = (target: MutableEnemy, dmg: number, cause: 'ram' | 'ricochet' | 'wall' | 'laser_ff'): void => {
+  const damageEnemy = (target: MutableEnemy, dmg: number, cause: KillCause): void => {
     if (target.hp <= 0) return;
     const prevHp = target.hp;
     target.hp = Math.max(0, target.hp - dmg);
-    events.push({ type: 'collision', at: { x: target.x, y: target.y }, dmg, targetId: target.id, step: stepCounter++, chain: chainCount });
+    events.push({
+      type: 'collision',
+      at: { x: target.x, y: target.y },
+      dmg,
+      targetId: target.id,
+      cause,
+      step: stepCounter++,
+      chain: chainCount,
+    });
     if (target.hp <= 0) {
       totalKills += 1;
       const overkill = Math.max(0, dmg - prevHp);
@@ -305,7 +375,13 @@ export function applyRailBreachV1Action(
       } else {
         score += 100;
       }
-      events.push({ type: 'enemy_killed', id: target.id, at: { x: target.x, y: target.y }, cause, step: stepCounter++ });
+      events.push({
+        type: 'enemy_killed',
+        id: target.id,
+        at: { x: target.x, y: target.y },
+        cause,
+        step: stepCounter++,
+      });
     }
   };
 
@@ -314,6 +390,7 @@ export function applyRailBreachV1Action(
     source.shield = 0;
     chainCount += 1;
     events.push({ type: 'shockwave', at: { x: source.x, y: source.y }, step: stepCounter++ });
+    impacts.push({ at: { x: source.x, y: source.y }, label: '震荡波', kind: 'shockwave' });
     const neighbors = enemies.filter(
       (e) => e.hp > 0 && e.id !== source.id && Math.abs(e.x - source.x) <= 1 && Math.abs(e.y - source.y) <= 1,
     );
@@ -323,14 +400,18 @@ export function applyRailBreachV1Action(
       const nx = nb.x + dx;
       const ny = nb.y + dy;
       if (!inBounds(nx, ny)) {
+        impacts.push({ at: { x: nb.x, y: nb.y }, label: '撞墙 -2', kind: 'wall' });
         damageEnemy(nb, 2, 'ricochet');
       } else {
         const blocker = findAt(nx, ny);
         if (blocker) {
+          impacts.push({ at: { x: nx, y: ny }, label: '连撞 -2', kind: 'ricochet' });
           damageEnemy(nb, 2, 'ricochet');
           damageEnemy(blocker, 2, 'ricochet');
         } else if (!(nx === playerX && ny === playerY)) {
-          segments.push({ from: { x: nb.x, y: nb.y }, to: { x: nx, y: ny }, kind: 'shockwave' });
+          const from = { x: nb.x, y: nb.y };
+          segments.push({ from, to: { x: nx, y: ny }, kind: 'shockwave' });
+          events.push({ type: 'unit_slide', enemyId: nb.id, from, to: { x: nx, y: ny }, kind: 'shockwave', step: stepCounter++ });
           nb.x = nx;
           nb.y = ny;
           damageEnemy(nb, 1, 'ricochet');
@@ -366,7 +447,9 @@ export function applyRailBreachV1Action(
     }
 
     if (cx !== start.x || cy !== start.y) {
-      segments.push({ from: start, to: { x: cx, y: cy }, kind: depth === 0 ? 'slide' : 'ricochet' });
+      const slideKind = depth === 0 ? 'slide' : 'ricochet';
+      segments.push({ from: start, to: { x: cx, y: cy }, kind: slideKind });
+      events.push({ type: 'unit_slide', enemyId: unit.id, from: start, to: { x: cx, y: cy }, kind: slideKind, step: stepCounter++ });
       unit.x = cx;
       unit.y = cy;
     }
@@ -374,6 +457,7 @@ export function applyRailBreachV1Action(
     if (hitBlocker) {
       chainCount += 1;
       const colDmg = depth === 0 ? 2 : 3;
+      impacts.push({ at: { x: hitBlocker.x, y: hitBlocker.y }, label: `连撞 -${colDmg}`, kind: 'ricochet' });
       if (unit.role === 'shield' && unit.shield > 0) triggerShieldShockwave(unit);
       if (hitBlocker.role === 'shield' && hitBlocker.shield > 0) triggerShieldShockwave(hitBlocker);
       damageEnemy(unit, colDmg, 'ricochet');
@@ -386,22 +470,23 @@ export function applyRailBreachV1Action(
       if (unit.role === 'shield' && unit.shield > 0) {
         triggerShieldShockwave(unit);
       } else {
-        damageEnemy(unit, 1, 'wall');
+        impacts.push({ at: { x: unit.x, y: unit.y }, label: '撞墙 -2', kind: 'wall' });
+        damageEnemy(unit, 2, 'wall');
       }
     }
   };
 
   // Free tactical pull does NOT end turn
   if (action.kind === 'pull') {
-    if (state.magnetCharge < 2) return { state, events: [], segments: [] };
+    if (state.magnetCharge < 2) return { state, events: [], segments: [], impacts: [] };
     const target = enemies.find((e) => e.id === action.enemyId && e.hp > 0);
-    if (!target) return { state, events: [], segments: [] };
+    if (!target) return { state, events: [], segments: [], impacts: [] };
     const pullDir = bestDirToward({ x: target.x, y: target.y }, { x: playerX, y: playerY });
     const d = dirDelta(pullDir);
     const nx = target.x + d.x;
     const ny = target.y + d.y;
     if (!inBounds(nx, ny) || (nx === playerX && ny === playerY) || findAt(nx, ny)) {
-      return { state, events: [], segments: [] };
+      return { state, events: [], segments: [], impacts: [] };
     }
     const from = { x: target.x, y: target.y };
     target.x = nx;
@@ -414,6 +499,7 @@ export function applyRailBreachV1Action(
       state: { ...state, magnetCharge, enemies: refreshed },
       events,
       segments,
+      impacts,
     };
   }
 
@@ -433,15 +519,14 @@ export function applyRailBreachV1Action(
       cx = nx;
       cy = ny;
     }
-    if (!target) return { state, events: [], segments: [] };
+    if (!target) return { state, events: [], segments: [], impacts: [] };
     const pStart = { x: playerX, y: playerY };
     playerX = cx;
     playerY = cy;
-    if (pStart.x !== playerX || pStart.y !== playerY) {
-      segments.push({ from: pStart, to: { x: playerX, y: playerY }, kind: 'dash' });
-      events.push({ type: 'ram_dash', from: pStart, to: { x: playerX, y: playerY }, step: stepCounter++ });
-    }
-    damageEnemy(target, 2, 'ram');
+    segments.push({ from: pStart, to: { x: playerX, y: playerY }, kind: 'dash' });
+    events.push({ type: 'ram_dash', from: pStart, to: { x: playerX, y: playerY }, step: stepCounter++ });
+    // Core toy: Ram deals 1 impact damage AND launches the target flying into walls/teammates!
+    damageEnemy(target, 1, 'ram');
     if (target.hp > 0) {
       slideUnit(target, action.dir, 0);
     } else if (target.role === 'shield' && target.shield > 0) {
@@ -449,16 +534,22 @@ export function applyRailBreachV1Action(
     }
   } else if (action.kind === 'reposition') {
     const dist = Math.abs(action.x - playerX) + Math.abs(action.y - playerY);
-    if (!inBounds(action.x, action.y) || dist < 1 || dist > 2 || (action.x !== playerX && action.y !== playerY) || findAt(action.x, action.y)) {
-      return { state, events: [], segments: [] };
+    if (
+      !inBounds(action.x, action.y) ||
+      dist < 1 ||
+      dist > 2 ||
+      (action.x !== playerX && action.y !== playerY) ||
+      findAt(action.x, action.y)
+    ) {
+      return { state, events: [], segments: [], impacts: [] };
     }
     const pStart = { x: playerX, y: playerY };
     playerX = action.x;
     playerY = action.y;
     segments.push({ from: pStart, to: { x: playerX, y: playerY }, kind: 'dash' });
+    events.push({ type: 'ram_dash', from: pStart, to: { x: playerX, y: playerY }, step: stepCounter++ });
   }
 
-  // Remove dead before enemy resolution
   enemies = enemies.filter((e) => e.hp > 0);
 
   // Enemy phase: resolve telegraphed intents (lasers hit ANY unit including enemies!)
@@ -478,11 +569,11 @@ export function applyRailBreachV1Action(
         const victim = findAt(cell.x, cell.y);
         if (victim && victim.id !== e.id) {
           chainCount += 1;
+          impacts.push({ at: cell, label: '激光友伤 -3', kind: 'laser' });
           damageEnemy(victim, e.intentDmg, 'laser_ff');
         }
       }
     } else {
-      // Pusher / Shield melee hits player if player is in intent cell, else advances 1 tile toward player
       const hitPlayer = e.intentCells.some((c) => c.x === playerX && c.y === playerY);
       if (hitPlayer) {
         hull = Math.max(0, hull - e.intentDmg);
@@ -493,8 +584,10 @@ export function applyRailBreachV1Action(
         const nx = e.x + d.x;
         const ny = e.y + d.y;
         if (inBounds(nx, ny) && !(nx === playerX && ny === playerY) && !findAt(nx, ny)) {
+          const from = { x: e.x, y: e.y };
           e.x = nx;
           e.y = ny;
+          events.push({ type: 'enemy_move', enemyId: e.id, from, to: { x: nx, y: ny }, step: stepCounter++ });
         }
       }
     }
@@ -548,16 +641,20 @@ export function applyRailBreachV1Action(
     },
     events,
     segments,
+    impacts,
   };
 }
 
-export function previewRailBreachV1Action(state: RailBreachV1State, action: RailBreachV1Action): ActionPreviewV1 {
-  const out = applyRailBreachV1Action(state, action);
+export function previewRailBreachAction(state: RailBreachState, action: RailBreachAction): ActionPreview {
+  const out = applyRailBreachAction(state, action);
   if (out.state === state) {
     return {
       legal: false,
       reason: 'Action not legal',
+      actionKind: action.kind,
+      playerEndPos: { x: state.playerX, y: state.playerY },
       segments: [],
+      impacts: [],
       killedIds: [],
       friendlyFireKills: 0,
       chainCount: 0,
@@ -567,7 +664,7 @@ export function previewRailBreachV1Action(state: RailBreachV1State, action: Rail
     };
   }
   const killedIds = out.events
-    .filter((e): e is Extract<RailBreachV1Event, { type: 'enemy_killed' }> => e.type === 'enemy_killed')
+    .filter((e): e is Extract<RailBreachEvent, { type: 'enemy_killed' }> => e.type === 'enemy_killed')
     .map((e) => e.id);
   const nextById = new Map(out.state.enemies.map((e) => [e.id, e]));
   const displaced: Array<{ id: number; to: GridPos }> = [];
@@ -579,7 +676,10 @@ export function previewRailBreachV1Action(state: RailBreachV1State, action: Rail
   }
   return {
     legal: true,
+    actionKind: action.kind,
+    playerEndPos: { x: out.state.playerX, y: out.state.playerY },
     segments: out.segments,
+    impacts: out.impacts,
     killedIds,
     friendlyFireKills: out.state.friendlyFireKills - state.friendlyFireKills,
     chainCount: out.state.lastChain,
@@ -589,7 +689,7 @@ export function previewRailBreachV1Action(state: RailBreachV1State, action: Rail
   };
 }
 
-export function findRailBreachV1Issues(state: RailBreachV1State): string[] {
+export function findRailBreachIssues(state: RailBreachState): string[] {
   const issues: string[] = [];
   if (!inBounds(state.playerX, state.playerY)) issues.push('player out of bounds');
   if (state.hull < 0 || state.hull > state.maxHull) issues.push('hull out of bounds');
@@ -604,12 +704,17 @@ export function findRailBreachV1Issues(state: RailBreachV1State): string[] {
   return issues;
 }
 
-export function validateRailBreachV1State(state: unknown): RailBreachV1State | null {
+export function validateRailBreachState(state: unknown): RailBreachState | null {
   if (typeof state !== 'object' || state === null) return null;
-  const s = state as Partial<RailBreachV1State>;
-  if (typeof s.playerX !== 'number' || typeof s.playerY !== 'number' || typeof s.hull !== 'number' || !Array.isArray(s.enemies)) {
+  const s = state as Partial<RailBreachState>;
+  if (
+    typeof s.playerX !== 'number' ||
+    typeof s.playerY !== 'number' ||
+    typeof s.hull !== 'number' ||
+    !Array.isArray(s.enemies)
+  ) {
     return null;
   }
-  const full = s as RailBreachV1State;
-  return findRailBreachV1Issues(full).length === 0 ? full : null;
+  const full = s as RailBreachState;
+  return findRailBreachIssues(full).length === 0 ? full : null;
 }

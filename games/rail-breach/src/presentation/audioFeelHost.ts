@@ -16,25 +16,25 @@ import {
   createTelemetryPlugin,
   type TelemetryService,
 } from '@game-kit/plugin-telemetry';
-import type { RailBreachV1Event } from '../core/types';
+import type { RailBreachEvent } from '../core/types';
 
-type V1Sfx = 'ram' | 'ricochet' | 'shockwave' | 'laser' | 'kill' | 'hurt' | 'clear';
+type RailSfx = 'ram' | 'ricochet' | 'shockwave' | 'laser' | 'kill' | 'hurt' | 'clear';
 
 const RECIPES: readonly FeedbackRecipe[] = [
-  { kind: 'ram', cascadeStaggerMs: 85, cameraPulsePx: 4, audio: { sfxKey: 'ram', pitchJitter: 0.05 } },
-  { kind: 'ricochet', cascadeStaggerMs: 85, hitstopMs: 45, cameraPulsePx: 6, lightPulseIntensity: 0.4, audio: { sfxKey: 'ricochet', comboScale: 'pentatonic' } },
-  { kind: 'shockwave', cascadeStaggerMs: 85, hitstopMs: 60, cameraPulsePx: 9, lightPulseIntensity: 0.65, audio: { sfxKey: 'shockwave', comboScale: 'pentatonic' } },
-  { kind: 'laser', cascadeStaggerMs: 85, cameraPulsePx: 5, lightPulseIntensity: 0.5, audio: { sfxKey: 'laser' } },
-  { kind: 'kill', cascadeStaggerMs: 85, hitstopMs: 55, cameraPulsePx: 7, lightPulseIntensity: 0.55, audio: { sfxKey: 'kill', comboScale: 'pentatonic' } },
+  { kind: 'ram', cascadeStaggerMs: 95, cameraPulsePx: 4, audio: { sfxKey: 'ram', pitchJitter: 0.05 } },
+  { kind: 'ricochet', cascadeStaggerMs: 95, hitstopMs: 45, cameraPulsePx: 6, lightPulseIntensity: 0.4, audio: { sfxKey: 'ricochet', comboScale: 'pentatonic' } },
+  { kind: 'shockwave', cascadeStaggerMs: 95, hitstopMs: 60, cameraPulsePx: 9, lightPulseIntensity: 0.65, audio: { sfxKey: 'shockwave', comboScale: 'pentatonic' } },
+  { kind: 'laser', cascadeStaggerMs: 95, cameraPulsePx: 5, lightPulseIntensity: 0.5, audio: { sfxKey: 'laser' } },
+  { kind: 'kill', cascadeStaggerMs: 95, hitstopMs: 55, cameraPulsePx: 7, lightPulseIntensity: 0.55, audio: { sfxKey: 'kill', comboScale: 'pentatonic' } },
   { kind: 'hurt', hitstopMs: 50, cameraPulsePx: 10, lightPulseIntensity: 0.5, audio: { sfxKey: 'hurt' } },
   { kind: 'clear', lightPulseIntensity: 0.7, audio: { sfxKey: 'clear' } },
 ];
 
-const EMPTY_ASSETS: Record<V1Sfx, string> = {
+const EMPTY_ASSETS: Record<RailSfx, string> = {
   ram: '', ricochet: '', shockwave: '', laser: '', kill: '', hurt: '', clear: '',
 };
 
-function synthV1Sfx(key: V1Sfx, s: SynthHelpers): void {
+function synthRailSfx(key: RailSfx, s: SynthHelpers): void {
   if (key === 'ram') { s.tone(0, 150, 95, 0.09, 'sawtooth', 0.12); s.noiseBurst(0.06, 'bandpass', 900, 1.5, 0.08); }
   else if (key === 'ricochet') { s.tone(0, 330, 520, 0.08, 'triangle', 0.12); s.tone(0.02, 495, 740, 0.07, 'sine', 0.09); }
   else if (key === 'shockwave') { s.tone(0, 120, 55, 0.16, 'sawtooth', 0.14); s.noiseBurst(0.14, 'lowpass', 600, 1.2, 0.12); }
@@ -44,25 +44,25 @@ function synthV1Sfx(key: V1Sfx, s: SynthHelpers): void {
   else if (key === 'clear') { s.tone(0, 523, 659, 0.12, 'triangle', 0.1); s.tone(0.06, 659, 1046, 0.18, 'sine', 0.11); }
 }
 
-export interface V1PresentationHost {
+export interface RailPresentationHost {
   readonly host: GameHost;
   readonly feel: FeelService;
   readonly audio: AudioEngine;
   readonly telemetry: TelemetryService;
-  dispatchEvents(events: readonly RailBreachV1Event[]): void;
+  dispatchEvent(ev: RailBreachEvent, chainIdx: number): void;
   tick(dtMs: number): void;
   toggleMute(): boolean;
   dispose(): Promise<void>;
 }
 
-export async function createV1PresentationHost(
+export async function createRailPresentationHost(
   hooks: { onShake: (px: number) => void; onFlash: (intensity: number, color: string) => void },
   telemetryEnabled: boolean,
-): Promise<V1PresentationHost> {
-  const host = createGameHost({ appId: 'rail-breach-v1' });
-  host.use(createAudioPlugin<V1Sfx, 'play', never>({ assets: EMPTY_ASSETS, preloadOrder: [], initialScene: 'play', scenes: { play: { bgmKey: null } }, synthSfx: synthV1Sfx }));
+): Promise<RailPresentationHost> {
+  const host = createGameHost({ appId: 'rail-breach' });
+  host.use(createAudioPlugin<RailSfx, 'play', never>({ assets: EMPTY_ASSETS, preloadOrder: [], initialScene: 'play', scenes: { play: { bgmKey: null } }, synthSfx: synthRailSfx }));
   host.use(createFeelPlugin({ recipes: RECIPES }));
-  host.use(createTelemetryPlugin({ enabled: telemetryEnabled, gameId: 'rail-breach-v1', coreActions: ['ram', 'pull'] }));
+  host.use(createTelemetryPlugin({ enabled: telemetryEnabled, gameId: 'rail-breach', coreActions: ['ram', 'pull'] }));
   await host.start();
 
   const audio = host.require(AUDIO_SERVICE);
@@ -87,17 +87,14 @@ export async function createV1PresentationHost(
     feel,
     audio,
     telemetry,
-    dispatchEvents(events) {
-      let chainIdx = 0;
-      for (const ev of events) {
-        if (ev.type === 'ram_dash') feel.emit({ kind: 'ram', intensity: 0.8, stepIndex: chainIdx++ });
-        else if (ev.type === 'shockwave') feel.emit({ kind: 'shockwave', intensity: 1, stepIndex: chainIdx++ });
-        else if (ev.type === 'collision') feel.emit({ kind: 'ricochet', intensity: 0.85, stepIndex: chainIdx++ });
-        else if (ev.type === 'laser_fire') feel.emit({ kind: 'laser', intensity: 0.8, stepIndex: chainIdx++ });
-        else if (ev.type === 'enemy_killed') feel.emit({ kind: 'kill', intensity: 0.95, stepIndex: chainIdx++ });
-        else if (ev.type === 'player_hit') feel.emit({ kind: 'hurt', intensity: 1, paletteToken: 'alert' });
-        else if (ev.type === 'wave_cleared') feel.emit({ kind: 'clear', intensity: 0.9 });
-      }
+    dispatchEvent(ev, chainIdx) {
+      if (ev.type === 'ram_dash') feel.emit({ kind: 'ram', intensity: 0.8, stepIndex: chainIdx });
+      else if (ev.type === 'shockwave') feel.emit({ kind: 'shockwave', intensity: 1, stepIndex: chainIdx });
+      else if (ev.type === 'collision') feel.emit({ kind: 'ricochet', intensity: 0.85, stepIndex: chainIdx });
+      else if (ev.type === 'laser_fire') feel.emit({ kind: 'laser', intensity: 0.8, stepIndex: chainIdx });
+      else if (ev.type === 'enemy_killed') feel.emit({ kind: 'kill', intensity: 0.95, stepIndex: chainIdx });
+      else if (ev.type === 'player_hit') feel.emit({ kind: 'hurt', intensity: 1, paletteToken: 'alert' });
+      else if (ev.type === 'wave_cleared') feel.emit({ kind: 'clear', intensity: 0.9 });
     },
     tick(dtMs) { feel.tick(dtMs); },
     toggleMute() {

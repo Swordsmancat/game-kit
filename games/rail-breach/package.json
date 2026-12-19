@@ -1,11 +1,11 @@
 {
-  "name": "@game-kit/rail-breach-v1",
+  "name": "@game-kit/rail-breach",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "折轨破阵 V1 (Spatial Topology / Collision Ricochet) 5x5 tactical whitebox.",
+  "description": "折轨破阵 (Rail Breach): 5x5 透明残局撞击传导战棋。",
   "gameKit": {
-    "id": "rail-breach-v1",
+    "id": "rail-breach",
     "devAdapter": "src/dev/adapter.ts"
   },
   "scripts": {
