@@ -1,0 +1,234 @@
+import type {
+  AvailableActionEntry,
+  AvailableActionsReport,
+  GameAdapter,
+  PolicyDefinition,
+} from '@game-kit/plugin-dev-console/pure';
+import type { ParameterSchema } from '@game-kit/plugin-tuning/pure';
+import { createHumanizedPolicy } from '@game-kit/sim-tools';
+import {
+  applyRailBreachV1Action,
+  createClimaxReproStateV1,
+  createInitialRailBreachV1State,
+  findRailBreachV1Issues,
+  listAvailableRailBreachV1Actions,
+  previewRailBreachV1Action,
+  validateRailBreachV1State,
+} from '../core/railBreachV1';
+import type {
+  RailBreachV1Action,
+  RailBreachV1Event,
+  RailBreachV1State,
+} from '../core/types';
+
+export interface RailBreachV1Checkpoint {
+  readonly phase: RailBreachV1State['phase'];
+  readonly wave: number;
+  readonly turn: number;
+  readonly hull: number;
+  readonly score: number;
+  readonly totalKills: number;
+  readonly friendlyFireKills: number;
+  readonly ricochetKills: number;
+}
+
+const PARAM_SCHEMA: ParameterSchema = {
+  version: '0.1.0',
+  parameters: [],
+};
+
+function evaluateV1Action(state: RailBreachV1State, action: RailBreachV1Action): number {
+  if (action.kind === 'restart') return -9999;
+  const p = previewRailBreachV1Action(state, action);
+  if (!p.legal) return -5000;
+  let score = p.killedIds.length * 160 + p.friendlyFireKills * 120 + p.chainCount * 55 + p.hullDelta * 140;
+  if (action.kind === 'ram') score += 45;
+  if (action.kind === 'pull') score += 30;
+  if (action.kind === 'end_turn') score -= 120;
+  return score;
+}
+
+const heuristicPolicy: PolicyDefinition<RailBreachV1State, RailBreachV1Action> = {
+  id: 'heuristic-bot',
+  description: 'Preview-driven tactical solver maximizing chain kills, laser friendly fire, and hull preservation.',
+  decideAction(state) {
+    if (state.phase !== 'play') return null;
+    const legal = listAvailableRailBreachV1Actions(state).filter((a) => a.kind !== 'restart');
+    let best = legal[0] ?? null;
+    let bestScore = -Infinity;
+    for (const action of legal) {
+      const s = evaluateV1Action(state, action);
+      if (s > bestScore) {
+        bestScore = s;
+        best = action;
+      }
+    }
+    return best;
+  },
+};
+
+function buildAvailableReport(state: RailBreachV1State): AvailableActionsReport {
+  const legal = listAvailableRailBreachV1Actions(state);
+  const availableActions: AvailableActionEntry[] = legal.map((action) => ({
+    kind: action.kind,
+    description:
+      action.kind === 'ram'
+        ? `ram ${action.dir}`
+        : action.kind === 'reposition'
+          ? `reposition (${action.x},${action.y})`
+          : action.kind === 'pull'
+            ? `pull #${action.enemyId}`
+            : action.kind,
+    action,
+  }));
+  return { availableActions, blockedActions: [] };
+}
+
+export function createRailBreachV1DevAdapter(): GameAdapter<
+  RailBreachV1State,
+  RailBreachV1Action,
+  RailBreachV1Event,
+  RailBreachV1Checkpoint
+> {
+  return {
+    id: 'rail-breach-v1',
+    title: '折轨破阵 V1 · 撞击传导',
+    gameVersion: '0.1.0',
+    contentVersion: '0.1.0',
+    modes: ['headless', 'replay'],
+    defaultScenario: 'standard',
+    scenarios: [
+      {
+        id: 'standard',
+        description: '5x5 空间拓扑撞击传导：3 波次、明牌激光友伤与护盾 3x3 震荡波。',
+        origin: 'gameplay',
+        defaultSeed: 101,
+        createInitialState: (seed) => createInitialRailBreachV1State(seed),
+      },
+      {
+        id: 'climax',
+        description: '15 秒签名瞬间：一撞触发护盾震荡波 + 二次弹射 + 激光友伤三杀。',
+        origin: 'gameplay',
+        defaultSeed: 901,
+        createInitialState: () => createClimaxReproStateV1(),
+      },
+    ],
+    actions: [
+      { kind: 'ram', description: 'Dash-ram along cardinal direction', example: { kind: 'ram', dir: 'right' } },
+      { kind: 'reposition', description: 'Move 1-2 tiles orthogonally', example: { kind: 'reposition', x: 2, y: 1 } },
+      { kind: 'pull', description: 'Spend 2 magnet charge to pull enemy 1 tile closer', example: { kind: 'pull', enemyId: 1 } },
+      { kind: 'end_turn', description: 'Hold position and resolve enemy intents', example: { kind: 'end_turn' } },
+      { kind: 'restart', description: 'Restart run', example: { kind: 'restart', seed: 101 } },
+    ],
+    parameters: PARAM_SCHEMA,
+    policies: [
+      {
+        id: 'naive-bot',
+        description: 'Holds position and never rams.',
+        decideAction: (state) => (state.phase === 'play' ? { kind: 'end_turn' } : null),
+      },
+      {
+        id: 'random-bot',
+        description: 'Uniform random selection from legal non-restart actions.',
+        decideAction: (state, _step, rng) => {
+          if (state.phase !== 'play') return null;
+          const legal = listAvailableRailBreachV1Actions(state).filter((a) => a.kind !== 'restart');
+          return legal.length > 0 ? rng.pick(legal) : null;
+        },
+      },
+      {
+        ...createHumanizedPolicy(heuristicPolicy, {
+          id: 'softmax-human',
+          softmaxTemperature: 95,
+          evalNoiseStdDev: 35,
+          scoreActions: (state) =>
+            listAvailableRailBreachV1Actions(state)
+              .filter((a) => a.kind !== 'restart')
+              .map((action) => ({ action, score: evaluateV1Action(state, action) })),
+        }),
+        description: 'Noisy human-like tactical player using Softmax preview scoring.',
+      },
+      heuristicPolicy,
+    ],
+    metrics: [
+      { id: 'finalScore', description: 'Final tactical score', unit: 'pts', higherIsBetter: true, requireCompleted: false, extract: (s) => s.score },
+      { id: 'won', description: '1 if all 3 waves cleared', unit: 'ratio', higherIsBetter: true, requireCompleted: false, extract: (s) => (s.phase === 'won' ? 1 : 0) },
+      { id: 'waveReached', description: 'Highest wave reached (1..3)', unit: 'wave', higherIsBetter: true, requireCompleted: false, extract: (s) => s.wave },
+      { id: 'friendlyFireKills', description: 'Enemy kills caused by enemy laser friendly fire', unit: 'kills', higherIsBetter: true, requireCompleted: false, extract: (s) => s.friendlyFireKills },
+    ],
+    applyAction: (state, action) => {
+      const out = applyRailBreachV1Action(state, action);
+      return { state: out.state, events: out.events };
+    },
+    summarizeState: (s) => ({
+      phase: s.phase,
+      wave: s.wave,
+      turn: s.turn,
+      hull: s.hull,
+      score: s.score,
+      enemies: s.enemies.length,
+      magnetCharge: s.magnetCharge,
+      friendlyFireKills: s.friendlyFireKills,
+      ricochetKills: s.ricochetKills,
+    }),
+    extractCheckpoint: (s) => ({
+      phase: s.phase,
+      wave: s.wave,
+      turn: s.turn,
+      hull: s.hull,
+      score: s.score,
+      totalKills: s.totalKills,
+      friendlyFireKills: s.friendlyFireKills,
+      ricochetKills: s.ricochetKills,
+    }),
+    isTerminal: (s) => s.phase !== 'play' || s.turn >= 40,
+    actionBoundary: (a) => (a.kind === 'restart' ? 'nextRun' : 'nextAction'),
+    validateState: validateRailBreachV1State,
+    listAvailableActions: buildAvailableReport,
+    detectAnomaly: (s) => {
+      const issues = findRailBreachV1Issues(s);
+      return issues.length > 0 ? issues.join('; ') : null;
+    },
+    extractPacing: (state, stepIndex, history) => {
+      const hullLossRatio = 1 - state.hull / Math.max(1, state.maxHull);
+      const threatened = state.enemies.some((e) =>
+        e.intentCells.some((c) => c.x === state.playerX && c.y === state.playerY),
+      );
+      const pressure = Math.max(0, Math.min(1, hullLossRatio * 0.7 + (threatened ? 0.35 : 0.08)));
+      const prevScore = stepIndex > 0 ? (history[stepIndex - 1]?.score ?? state.score) : 0;
+      const stepGain = Math.max(0, state.score - prevScore);
+      return {
+        pressure,
+        output: state.score,
+        synergyTriggered: state.lastChain >= 2 || state.friendlyFireKills > 0,
+        burstValue: stepGain,
+        droughtMiss: state.phase === 'play' && stepGain === 0 && stepIndex > 0,
+      };
+    },
+    extractBuildTags: (s) => {
+      const tags = [`wave:${s.wave}`];
+      if (s.ricochetKills > 0) tags.push('ricochet');
+      if (s.friendlyFireKills > 0) tags.push('laser_ff');
+      if (s.maxChain >= 2) tags.push('chain_2plus');
+      return tags;
+    },
+    classifyArchetype: (s) => {
+      if (s.friendlyFireKills >= 2) return 'laser-redirect';
+      if (s.ricochetKills >= 2) return 'ricochet-pinball';
+      return 'direct-ram';
+    },
+    isWin: (s) => s.phase === 'won',
+    previewAction: (state, action) => {
+      const p = previewRailBreachV1Action(state, action);
+      if (!p.legal) return { legal: false, reason: p.reason ?? 'illegal', deltas: [] };
+      const deltas = [];
+      if (p.hullDelta !== 0) {
+        deltas.push({ targetId: 'player', field: 'hull', before: state.hull, after: state.hull + p.hullDelta, tag: p.hullDelta < 0 ? ('risk' as const) : ('synergy' as const) });
+      }
+      if (p.killedIds.length > 0) {
+        deltas.push({ targetId: 'board', field: 'kills', before: 0, after: p.killedIds.length, tag: p.chainCount >= 2 ? ('synergy' as const) : ('positive' as const) });
+      }
+      return { legal: true, deltas };
+    },
+  };
+}

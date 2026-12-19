@@ -1,0 +1,25 @@
+{
+  "name": "@game-kit/rail-breach-v3",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "折轨破阵 V3 (Order-Timing Rewrite / Timeline Queue) 5x5 tactical whitebox.",
+  "gameKit": {
+    "id": "rail-breach-v3",
+    "devAdapter": "src/dev/adapter.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-audio": "0.1.0",
+    "@game-kit/plugin-dev-console": "0.1.0",
+    "@game-kit/plugin-feel": "0.1.0",
+    "@game-kit/plugin-telemetry": "0.1.0",
+    "@game-kit/plugin-tuning": "0.1.0",
+    "@game-kit/sim-tools": "0.1.0"
+  }
+}

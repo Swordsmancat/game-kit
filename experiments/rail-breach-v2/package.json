@@ -1,0 +1,25 @@
+{
+  "name": "@game-kit/rail-breach-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "折轨破阵 V2 (Resource Double-Edge / Overheat Overdraft) 5x5 tactical whitebox.",
+  "gameKit": {
+    "id": "rail-breach-v2",
+    "devAdapter": "src/dev/adapter.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-audio": "0.1.0",
+    "@game-kit/plugin-dev-console": "0.1.0",
+    "@game-kit/plugin-feel": "0.1.0",
+    "@game-kit/plugin-telemetry": "0.1.0",
+    "@game-kit/plugin-tuning": "0.1.0",
+    "@game-kit/sim-tools": "0.1.0"
+  }
+}
