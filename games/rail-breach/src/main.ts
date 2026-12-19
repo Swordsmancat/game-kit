@@ -214,6 +214,9 @@ const btnClimax = createArtifactButton(
   },
   '高潮残局',
 );
+if (blindTest) {
+  btnClimax.style.display = 'none';
+}
 const btnMute = createArtifactButton(
   {
     chrome: BRASS_THEME.chromeStyle,
@@ -231,10 +234,12 @@ const btnRestart = createArtifactButton(
     variant: 'alert',
     onClick: () => {
       playback = null;
+      presentation?.telemetry.record('restart', `wave_${state.wave}`);
       state = createInitialRailBreachState(101);
       pullMode = false;
       hoverPreview = null;
       syncHud();
+      telemetryWidget?.refresh();
     },
   },
   '重开',
@@ -438,7 +443,22 @@ function executeAction(action: RailBreachAction): void {
   if (out.state === prevState) return;
   pullMode = false;
   hoverPreview = null;
-  presentation?.telemetry.record(action.kind, `wave_${prevState.wave}`, action.kind === 'ram' ? 'core' : undefined);
+  presentation?.telemetry.record(
+    action.kind,
+    `wave_${prevState.wave}`,
+    action.kind === 'ram' || action.kind === 'pull' ? 'core' : undefined,
+  );
+  if (out.state.wave > prevState.wave) {
+    presentation?.telemetry.record('wave_cleared', `wave_${out.state.wave}`);
+  }
+  if (out.state.phase === 'won') {
+    presentation?.telemetry.record('run_won', `wave_${out.state.wave}`);
+  } else if (out.state.phase === 'lost') {
+    presentation?.telemetry.record('run_lost', `wave_${out.state.wave}`, 'failure');
+  } else if (out.state.hull < prevState.hull) {
+    presentation?.telemetry.record('player_hit', `wave_${out.state.wave}`, 'failure');
+  }
+  telemetryWidget?.refresh();
 
   const visualEvents = out.events.filter((e) => e.type !== 'wave_cleared');
   if (visualEvents.length === 0) {
@@ -656,7 +676,10 @@ void createRailPresentationHost(
   presentation = host;
   if (blindTest) {
     telemetryWidget = mountBlindTestExportWidget(host.telemetry, {
-      getExitState: () => ({ phase: state.phase, wave: state.wave, hull: state.hull, score: state.score }),
+      getExitState: () => {
+        const s = playback ? playback.finalState : state;
+        return { phase: s.phase, wave: s.wave, hull: s.hull, score: s.score };
+      },
     });
   }
 });
