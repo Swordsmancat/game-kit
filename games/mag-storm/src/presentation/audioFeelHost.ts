@@ -13,6 +13,11 @@ import {
   type FeedbackRecipe,
   type FeelService,
 } from '@game-kit/plugin-feel';
+import {
+  createTelemetryPlugin,
+  TELEMETRY_SERVICE,
+  type TelemetryService,
+} from '@game-kit/plugin-telemetry';
 import { isBossNodeKind, type GeoNodeKind, type MagStormDomainEvent, type StormPhase } from '../core/types';
 
 export type MagStormSfxKey =
@@ -144,6 +149,7 @@ export interface MagStormPresentationHost {
   readonly host: GameHost;
   readonly feel: FeelService;
   readonly audio: AudioEngine;
+  readonly telemetry: TelemetryService;
   readonly bitsCountUp: CountUpInterpolator;
   dispatchDomainEvents(events: readonly MagStormDomainEvent[]): void;
   emitRunLaunch(): void;
@@ -158,6 +164,7 @@ export interface MagStormPresentationHost {
 export async function createMagStormPresentationHost(
   hooks: PresentationHooks,
   initialBits: number,
+  telemetryEnabled = false,
 ): Promise<MagStormPresentationHost> {
   const host = createGameHost({ appId: 'mag-storm' });
 
@@ -176,10 +183,18 @@ export async function createMagStormPresentationHost(
     }),
   );
   host.use(createFeelPlugin({ recipes: MAG_STORM_RECIPES }));
+  host.use(
+    createTelemetryPlugin({
+      enabled: telemetryEnabled,
+      gameId: 'mag-storm',
+      coreActions: ['overdrive_started', 'skill_bought', 'run_launch'],
+    }),
+  );
   await host.start();
 
   const audio = host.require(AUDIO_SERVICE);
   const feel = host.require(FEEL_SERVICE);
+  const telemetry = host.require(TELEMETRY_SERVICE);
   const bitsCountUp = createCountUp(initialBits);
 
   let comboStep = 0;
@@ -218,6 +233,7 @@ export async function createMagStormPresentationHost(
     host,
     feel,
     audio,
+    telemetry,
     bitsCountUp,
     dispatchDomainEvents(events) {
       for (const ev of events) {
@@ -228,6 +244,7 @@ export async function createMagStormPresentationHost(
           hooks.onNodeBurst(ev.x, ev.y, ev.kind, ev.chain);
           if (isBossNodeKind(ev.kind)) {
             feel.emit({ kind: 'boss_break', intensity: 1, stepIndex: step, paletteToken: 'alert_reactor' });
+            telemetry.record('boss_break', 'run', 'core');
           } else if (ev.kind === 'gold' || ev.kind === 'fusion') {
             feel.emit({ kind: 'gold_break', intensity: 0.9, stepIndex: step, paletteToken: 'accent_gold_ore' });
           } else {
@@ -236,8 +253,10 @@ export async function createMagStormPresentationHost(
         } else if (ev.type === 'overdrive_started') {
           feel.emit({ kind: 'run_launch', intensity: 1, paletteToken: 'accent_gold_ore' });
           hooks.onLightPulse(0.45, 'accent_gold_ore');
+          telemetry.record('overdrive_started', 'run', 'core');
         } else if (ev.type === 'sector_unlocked') {
           feel.emit({ kind: 'boss_break', intensity: 0.85, paletteToken: 'accent_gold_ore' });
+          telemetry.record(`sector_unlocked_${ev.sector}`, 'run', 'milestone');
         } else if (ev.type === 'bit_collected') {
           comboDecayMs = 520;
           const step = comboStep;
@@ -248,14 +267,17 @@ export async function createMagStormPresentationHost(
           const step = comboStep;
           comboStep = Math.min(10, comboStep + 1);
           feel.emit({ kind: 'skill_buy', intensity: 0.88, stepIndex: step, paletteToken: 'accent_gold_ore' });
+          telemetry.record(`skill_bought:${ev.nodeId}`, 'tree', 'core');
         } else if (ev.type === 'run_finished') {
           feel.emit({ kind: 'run_end', intensity: 0.9 });
+          telemetry.record('run_finished', 'run');
         }
       }
     },
     emitRunLaunch() {
       comboStep = 0;
       feel.emit({ kind: 'run_launch', intensity: 0.85 });
+      telemetry.record('run_launch', 'run', 'core');
     },
     setPhaseScene(phase) {
       audio.setScene(phase);

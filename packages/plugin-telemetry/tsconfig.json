@@ -4,9 +4,8 @@
     "../../tsconfig.paths.json"
   ],
   "compilerOptions": {
-    "types": [
-      "node"
-    ]
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"]
   },
   "include": [
     "src/**/*.ts"

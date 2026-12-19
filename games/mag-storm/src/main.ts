@@ -1,4 +1,9 @@
 import './visual/industrialHud.css';
+import {
+  mountBlindTestExportWidget,
+  resolveBlindTestEnabled,
+  type BlindTestExportWidgetHandle,
+} from '@game-kit/plugin-telemetry';
 import { applyMagStormAction, createInitialMagStormState } from './core/magStormState';
 import { SECTOR_IDS, SECTOR_SPECS } from './core/sectors';
 import { ARENA_H, ARENA_W, type MagStormState, type SectorId, type StormNodeId } from './core/types';
@@ -13,6 +18,10 @@ if (!app) throw new Error('Missing #app');
 const params = new URLSearchParams(window.location.search);
 const sampleParam = params.get('sample');
 const showcaseMode = sampleParam === '1';
+const blindTestEnabled = resolveBlindTestEnabled(
+  window.location.search,
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_BLIND_TEST,
+);
 
 function buildShowcaseState(): MagStormState {
   const base = createInitialMagStormState(101);
@@ -132,6 +141,7 @@ let screenShake = 0;
 let animTime = showcaseMode ? 1.25 : 0;
 let lastFrameTime = performance.now();
 let presentation: MagStormPresentationHost | null = null;
+let telemetryWidget: BlindTestExportWidgetHandle | null = null;
 
 app.innerHTML = `
   <div id="rig-shell">
@@ -270,6 +280,7 @@ function renderSectorBar(): void {
       const sec = Number(btn.dataset.sector) as SectorId;
       const out = applyMagStormAction(state, { kind: 'select_sector', sector: sec });
       state = out.state;
+      presentation?.telemetry.record(`select_sector:${sec}`, 'tree');
       syncViews();
     });
   });
@@ -411,6 +422,7 @@ btnLaunch.addEventListener('click', () => {
 btnEarly.addEventListener('click', () => {
   const out = applyMagStormAction(state, { kind: 'end_run_early' });
   state = out.state;
+  presentation?.telemetry.record('end_run_early', 'run');
   presentation?.dispatchDomainEvents(out.events);
   syncViews();
 });
@@ -447,6 +459,7 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('beforeunload', () => {
+  telemetryWidget?.dispose();
   void presentation?.dispose();
 });
 
@@ -463,9 +476,22 @@ void createMagStormPresentationHost(
     },
   },
   state.bits,
+  blindTestEnabled,
 ).then((host) => {
   presentation = host;
   host.setPhaseScene(state.phase);
+  if (blindTestEnabled) {
+    telemetryWidget = mountBlindTestExportWidget(host.telemetry, {
+      getExitState: () => ({
+        phase: state.phase,
+        activeSector: state.activeSector,
+        runNumber: state.runNumber,
+        bits: state.bits,
+        lifetimeBits: state.lifetimeBits,
+        bossDefeated: state.bossDefeated,
+      }),
+    });
+  }
 });
 
 syncViews();

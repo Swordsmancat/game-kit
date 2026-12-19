@@ -138,3 +138,35 @@ export function createBlindTestRecorder(options: TelemetryOptions = {}): BlindTe
     },
   };
 }
+
+/**
+ * Pure build/URL switch resolver for blind-test playtest builds.
+ * Returns `false` by default so production bundles keep zero telemetry overhead.
+ */
+export function resolveBlindTestEnabled(search: string, buildFlag?: string | boolean): boolean {
+  const normalized = search.startsWith('?') ? search.slice(1) : search;
+  if (normalized.length > 0) {
+    for (const part of normalized.split('&')) {
+      const [rawKey, rawVal = ''] = part.split('=');
+      const key = rawKey?.toLowerCase();
+      if (key === 'blindtest' || key === 'telemetry') {
+        const val = rawVal.toLowerCase();
+        if (val === '0' || val === 'false' || val === 'off') return false;
+        if (val === '' || val === '1' || val === 'true' || val === 'on') return true;
+      }
+    }
+  }
+  if (typeof buildFlag === 'boolean') return buildFlag;
+  if (typeof buildFlag === 'string') {
+    const v = buildFlag.trim().toLowerCase();
+    return v === '1' || v === 'true' || v === 'on';
+  }
+  return false;
+}
+
+/** Builds a deterministic, filesystem-safe JSON filename for a blind-test export. */
+export function buildBlindTestExportFilename(gameId: string, startedAtMs: number): string {
+  const safeId = gameId.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'game';
+  const stamp = Math.max(0, Math.floor(startedAtMs));
+  return `blindtest-${safeId}-${stamp}.json`;
+}

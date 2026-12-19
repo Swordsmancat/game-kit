@@ -18,6 +18,7 @@
     "@game-kit/plugin-audio": "0.1.0",
     "@game-kit/plugin-dev-console": "0.1.0",
     "@game-kit/plugin-feel": "0.1.0",
+    "@game-kit/plugin-telemetry": "0.1.0",
     "@game-kit/plugin-tuning": "0.1.0",
     "@game-kit/sim-tools": "0.1.0"
   }

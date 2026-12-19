@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createGameHost } from '@game-kit/core';
 import {
+  buildBlindTestExportFilename,
   createBlindTestRecorder,
   createTelemetryPlugin,
+  mountBlindTestExportWidget,
+  resolveBlindTestEnabled,
   TELEMETRY_SERVICE,
 } from '@game-kit/plugin-telemetry';
 
@@ -57,5 +60,31 @@ describe('@game-kit/plugin-telemetry (blind-test timeline recorder)', () => {
     expect(telemetry.snapshot().eventCount).toBe(1);
     await host.dispose();
     expect(telemetry.snapshot().eventCount).toBe(0);
+  });
+
+  it('resolves blind-test toggle from URL/build flags and formats safe export filenames', () => {
+    expect(resolveBlindTestEnabled('')).toBe(false);
+    expect(resolveBlindTestEnabled('?sample=1')).toBe(false);
+    expect(resolveBlindTestEnabled('?blindtest=1')).toBe(true);
+    expect(resolveBlindTestEnabled('?telemetry=true')).toBe(true);
+    expect(resolveBlindTestEnabled('?blindtest=0', true)).toBe(false);
+    expect(resolveBlindTestEnabled('', '1')).toBe(true);
+    expect(resolveBlindTestEnabled('', 'false')).toBe(false);
+
+    expect(buildBlindTestExportFilename('mag-storm', 1700000000)).toBe('blindtest-mag-storm-1700000000.json');
+    expect(buildBlindTestExportFilename('my game/v2', 42)).toBe('blindtest-my-game-v2-42.json');
+  });
+
+  it('returns a zero-DOM no-op handle when recorder is disabled or document is absent', () => {
+    const disabled = createBlindTestRecorder({ enabled: false });
+    const h1 = mountBlindTestExportWidget(disabled);
+    expect(h1.element).toBeNull();
+    h1.refresh();
+    h1.dispose();
+
+    const enabled = createBlindTestRecorder({ enabled: true, gameId: 'mag-storm' });
+    const h2 = mountBlindTestExportWidget(enabled);
+    expect(h2.element).toBeNull();
+    h2.dispose();
   });
 });
