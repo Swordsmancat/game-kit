@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-web/
+dist-douyin/
 dist-electron/
 release/
 test-results/
@@ -7,3 +9,5 @@ playwright-report/
 .local/
 *.log
 *.tsbuildinfo
+__pycache__/
+*.pyc
