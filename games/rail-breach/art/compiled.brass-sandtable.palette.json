@@ -1,0 +1,58 @@
+{
+  "formatVersion": 1,
+  "preset": "brass-sandtable",
+  "ppu": 48,
+  "allColors": [
+    "#e8ab2e",
+    "#ffe28a",
+    "#54b4d3",
+    "#a3e4fa",
+    "#df5444",
+    "#ff9b8e",
+    "#16241f",
+    "#1e3029",
+    "#253a32",
+    "#8c6e46",
+    "#bd9760",
+    "#221c17",
+    "#4a4036",
+    "#efe5cf",
+    "#dfd1b4",
+    "#261d17",
+    "#382b22"
+  ],
+  "bgColors": [
+    "#16241f",
+    "#1e3029",
+    "#253a32",
+    "#8c6e46",
+    "#bd9760",
+    "#efe5cf",
+    "#dfd1b4",
+    "#261d17",
+    "#382b22"
+  ],
+  "fgColors": [
+    "#54b4d3",
+    "#a3e4fa",
+    "#8c6e46",
+    "#bd9760",
+    "#221c17",
+    "#4a4036",
+    "#efe5cf",
+    "#dfd1b4"
+  ],
+  "accentColors": [
+    "#e8ab2e",
+    "#ffe28a",
+    "#df5444",
+    "#ff9b8e"
+  ],
+  "readabilityGates": {
+    "min_halo_contrast": 0.18,
+    "max_bg_saturation": 0.35,
+    "max_alpha_fringe_ratio": 0.08,
+    "max_palette_drift_ratio": 0.14,
+    "halo_padding_px": 10
+  }
+}

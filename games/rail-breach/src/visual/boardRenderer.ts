@@ -1,25 +1,9 @@
 import { computeBoardAffordances } from '../core/railBreach';
 import { GRID_SIZE, type ActionPreview, type Dir, type EnemyUnit, type GridPos, type RailBreachState } from '../core/types';
+import type { BoardVisualTheme } from './themeAdapter';
 
 export const BOARD_PX = 500;
 export const CELL_PX = BOARD_PX / GRID_SIZE;
-
-const PALETTE = {
-  bg0: '#1c2128',
-  bg1: '#252c35',
-  bg2: '#313a46',
-  border: '#526072',
-  ink: '#f2f5f8',
-  muted: '#b9c5d3',
-  ally: '#3a9ad9',
-  allyHi: '#74c2f5',
-  foe: '#d9534f',
-  foeHi: '#f58a87',
-  accent: '#f0b429',
-  accentHi: '#ffe07d',
-  alert: '#e6492d',
-  shadow: 'rgba(7, 10, 15, 0.44)',
-} as const;
 
 export interface FloatingPop {
   x: number;
@@ -45,8 +29,47 @@ export interface RenderOverrides {
   readonly pullMode?: boolean;
 }
 
+const grainCache = new Map<string, CanvasPattern | null>();
+
+function getGrainPattern(ctx: CanvasRenderingContext2D, theme: BoardVisualTheme): CanvasPattern | null {
+  if (grainCache.has(theme.id)) return grainCache.get(theme.id) ?? null;
+  if (typeof document === 'undefined') return null;
+  const tile = document.createElement('canvas');
+  tile.width = 64;
+  tile.height = 64;
+  const g = tile.getContext('2d');
+  if (!g) return null;
+  // Deterministic micro-grain: brushed metal lines for foundry, woven felt dots for sandtable
+  let seed = theme.id === 'rail-foundry' ? 1337 : 7331;
+  const next = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0xffffffff;
+  };
+  for (let y = 0; y < 64; y += 2) {
+    for (let x = 0; x < 64; x += 2) {
+      const v = next();
+      if (v > 0.52) {
+        g.fillStyle = v > 0.78 ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.45)';
+        if (theme.id === 'rail-foundry') {
+          g.fillRect(x, y, 6, 1);
+        } else {
+          g.fillRect(x, y, 2, 2);
+        }
+      }
+    }
+  }
+  const pat = ctx.createPattern(tile, 'repeat');
+  grainCache.set(theme.id, pat);
+  return pat;
+}
+
 export function cellCenter(p: GridPos): { cx: number; cy: number } {
   return { cx: (p.x + 0.5) * CELL_PX, cy: (p.y + 0.5) * CELL_PX };
+}
+
+function shadowOffset(deg: number): { dx: number; dy: number } {
+  const rad = ((deg + 180) * Math.PI) / 180;
+  return { dx: Math.cos(rad) * 5, dy: Math.sin(rad) * 5 + 22 };
 }
 
 function drawArrow(
@@ -87,6 +110,7 @@ function dirArrowGlyph(dir: Dir): string {
 
 export function renderRailBoard(
   ctx: CanvasRenderingContext2D,
+  theme: BoardVisualTheme,
   state: RailBreachState,
   preview: ActionPreview | null,
   hoverCell: GridPos | null,
@@ -99,7 +123,7 @@ export function renderRailBoard(
   overrides: RenderOverrides = {},
 ): void {
   ctx.save();
-  ctx.fillStyle = PALETTE.bg0;
+  ctx.fillStyle = theme.bgOuter;
   ctx.fillRect(0, 0, BOARD_PX, BOARD_PX);
 
   if (shake > 0.2) {
@@ -108,28 +132,72 @@ export function renderRailBoard(
 
   const pulse = 0.5 + 0.5 * Math.sin(animTime * 5.2);
   const aff = overrides.isAnimating ? null : computeBoardAffordances(state);
+  const shOff = shadowOffset(theme.lightDirectionDeg);
 
-  // 1. 5x5 tactical tiles
+  // 1. 60% Ground: recessed tactical tiles + subtle rail/sandtable grooves
   for (let y = 0; y < GRID_SIZE; y++) {
     for (let x = 0; x < GRID_SIZE; x++) {
-      ctx.fillStyle = (x + y) % 2 === 0 ? PALETTE.bg1 : PALETTE.bg2;
-      ctx.fillRect(x * CELL_PX + 2, y * CELL_PX + 2, CELL_PX - 4, CELL_PX - 4);
-      ctx.strokeStyle = PALETTE.border;
+      const tx = x * CELL_PX + 3;
+      const ty = y * CELL_PX + 3;
+      const ts = CELL_PX - 6;
+      ctx.fillStyle = (x + y) % 2 === 0 ? theme.tileEven : theme.tileOdd;
+      ctx.fillRect(tx, ty, ts, ts);
+
+      // Subtle recessed rail track or brass sandtable corner ticks
+      ctx.save();
+      ctx.strokeStyle = theme.tileBorder;
+      ctx.globalAlpha = theme.id === 'rail-foundry' ? 0.55 : 0.45;
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(x * CELL_PX + 2, y * CELL_PX + 2, CELL_PX - 4, CELL_PX - 4);
+      ctx.strokeRect(tx, ty, ts, ts);
+      if (theme.id === 'rail-foundry') {
+        ctx.globalAlpha = 0.16;
+        ctx.strokeStyle = theme.tileRail;
+        ctx.beginPath();
+        ctx.moveTo(tx + 12, ty + ts * 0.5);
+        ctx.lineTo(tx + ts - 12, ty + ts * 0.5);
+        ctx.moveTo(tx + ts * 0.5, ty + 12);
+        ctx.lineTo(tx + ts * 0.5, ty + ts - 12);
+        ctx.stroke();
+      } else {
+        ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = theme.tileRail;
+        ctx.beginPath();
+        ctx.moveTo(tx + 4, ty + 11);
+        ctx.lineTo(tx + 4, ty + 4);
+        ctx.lineTo(tx + 11, ty + 4);
+        ctx.moveTo(tx + ts - 11, ty + ts - 4);
+        ctx.lineTo(tx + ts - 4, ty + ts - 4);
+        ctx.lineTo(tx + ts - 4, ty + ts - 11);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 
-  // 2. Always-on Move affordances (subtle cyan step markers)
+  // Micro-grain surface texture overlay
+  const grain = getGrainPattern(ctx, theme);
+  if (grain) {
+    ctx.save();
+    ctx.globalAlpha = theme.grainAlpha;
+    ctx.fillStyle = grain;
+    ctx.fillRect(0, 0, BOARD_PX, BOARD_PX);
+    ctx.restore();
+  }
+
+  // 2. Always-on Move affordances (subtle step markers)
   if (aff && !overrides.pullMode) {
     for (const c of aff.moveCells) {
       const { cx, cy } = cellCenter(c);
-      ctx.fillStyle = 'rgba(58, 154, 217, 0.14)';
-      ctx.fillRect(c.x * CELL_PX + 5, c.y * CELL_PX + 5, CELL_PX - 10, CELL_PX - 10);
-      ctx.fillStyle = 'rgba(116, 194, 245, 0.72)';
+      ctx.save();
+      ctx.fillStyle = theme.ally;
+      ctx.globalAlpha = 0.11;
+      ctx.fillRect(c.x * CELL_PX + 6, c.y * CELL_PX + 6, CELL_PX - 12, CELL_PX - 12);
+      ctx.globalAlpha = 0.78;
+      ctx.fillStyle = theme.allyHi;
       ctx.beginPath();
       ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -138,78 +206,82 @@ export function renderRailBoard(
     for (const e of state.enemies) {
       if (overrides.hiddenEnemyIds?.has(e.id)) continue;
       for (const c of e.intentCells) {
-        ctx.fillStyle = e.role === 'laser' ? 'rgba(230, 73, 45, 0.25)' : 'rgba(240, 180, 41, 0.18)';
-        ctx.fillRect(c.x * CELL_PX + 4, c.y * CELL_PX + 4, CELL_PX - 8, CELL_PX - 8);
+        ctx.save();
+        ctx.fillStyle = e.role === 'laser' ? theme.alert : theme.accent;
+        ctx.globalAlpha = e.role === 'laser' ? 0.2 : 0.14;
+        ctx.fillRect(c.x * CELL_PX + 5, c.y * CELL_PX + 5, CELL_PX - 10, CELL_PX - 10);
+        ctx.restore();
       }
       if (e.intentCells.length > 0) {
         const from = cellCenter({ x: e.x, y: e.y });
         const last = e.intentCells[e.intentCells.length - 1]!;
         const to = cellCenter(last);
         if (e.role === 'laser') {
-          drawArrow(ctx, from.cx, from.cy, to.cx, to.cy, PALETTE.alert, 3, true);
+          drawArrow(ctx, from.cx, from.cy, to.cx, to.cy, theme.alertHi, 3, true);
         } else {
           const mx = from.cx + (to.cx - from.cx) * 0.72;
           const my = from.cy + (to.cy - from.cy) * 0.72;
-          drawArrow(ctx, from.cx + (to.cx - from.cx) * 0.28, from.cy + (to.cy - from.cy) * 0.28, mx, my, 'rgba(240, 180, 41, 0.85)', 2.5, false);
+          drawArrow(
+            ctx,
+            from.cx + (to.cx - from.cx) * 0.28,
+            from.cy + (to.cy - from.cy) * 0.28,
+            mx,
+            my,
+            theme.accent,
+            2.5,
+            false,
+          );
         }
-        // Small damage badge on bottom-right of first threatened tile
         const badgeCell = e.intentCells[0]!;
-        ctx.fillStyle = e.role === 'laser' ? PALETTE.alert : '#c98a18';
+        ctx.fillStyle = e.role === 'laser' ? theme.alertHi : theme.accentHi;
         ctx.font = '800 10px "JetBrains Mono", monospace';
         ctx.textAlign = 'right';
-        ctx.fillText(`-${e.intentDmg}`, (badgeCell.x + 1) * CELL_PX - 7, (badgeCell.y + 1) * CELL_PX - 7);
+        ctx.fillText(`-${e.intentDmg}`, (badgeCell.x + 1) * CELL_PX - 7, (badgeCell.y + 1) * CELL_PX - 8);
       }
     }
   }
 
-  // 4. Always-on Ram target highlights (pulsing amber frame + direction glyph)
+  // 4. Always-on Ram target highlights
   const ramTargetIds = new Map<number, Dir>();
   if (aff && !overrides.pullMode) {
     for (const r of aff.ramTargets) {
       ramTargetIds.set(r.enemy.id, r.dir);
       ctx.save();
-      ctx.strokeStyle = PALETTE.accent;
-      ctx.globalAlpha = 0.55 + pulse * 0.45;
+      ctx.strokeStyle = theme.accent;
+      ctx.globalAlpha = 0.58 + pulse * 0.42;
       ctx.lineWidth = 3;
-      ctx.strokeRect(r.enemy.x * CELL_PX + 4, r.enemy.y * CELL_PX + 4, CELL_PX - 8, CELL_PX - 8);
+      ctx.strokeRect(r.enemy.x * CELL_PX + 5, r.enemy.y * CELL_PX + 5, CELL_PX - 10, CELL_PX - 10);
       ctx.restore();
     }
   }
-  // Pull mode highlights
   if (aff && overrides.pullMode) {
     for (const e of aff.pullTargets) {
       ctx.save();
-      ctx.strokeStyle = PALETTE.allyHi;
+      ctx.strokeStyle = theme.allyHi;
       ctx.lineWidth = 3;
-      ctx.strokeRect(e.x * CELL_PX + 4, e.y * CELL_PX + 4, CELL_PX - 8, CELL_PX - 8);
+      ctx.strokeRect(e.x * CELL_PX + 5, e.y * CELL_PX + 5, CELL_PX - 10, CELL_PX - 10);
       ctx.restore();
     }
   }
 
   // 5. Hover cell highlight + live preview trajectories
   if (hoverCell && !overrides.isAnimating) {
-    ctx.strokeStyle = PALETTE.accentHi;
+    ctx.strokeStyle = theme.accentHi;
     ctx.lineWidth = 3;
-    ctx.strokeRect(hoverCell.x * CELL_PX + 3, hoverCell.y * CELL_PX + 3, CELL_PX - 6, CELL_PX - 6);
+    ctx.strokeRect(hoverCell.x * CELL_PX + 4, hoverCell.y * CELL_PX + 4, CELL_PX - 8, CELL_PX - 8);
   }
 
   if (preview && preview.legal && !overrides.isAnimating) {
     for (const seg of preview.segments) {
       const a = cellCenter(seg.from);
       const b = cellCenter(seg.to);
-      const col =
-        seg.kind === 'dash'
-          ? PALETTE.allyHi
-          : seg.kind === 'laser'
-            ? PALETTE.alert
-            : PALETTE.accentHi;
+      const col = seg.kind === 'dash' ? theme.allyHi : seg.kind === 'laser' ? theme.alertHi : theme.accentHi;
       drawArrow(ctx, a.cx, a.cy, b.cx, b.cy, col, seg.kind === 'ricochet' ? 4 : 3, seg.kind !== 'dash');
     }
-    // Ghost player destination outline
     if (preview.playerEndPos.x !== state.playerX || preview.playerEndPos.y !== state.playerY) {
       const gp = cellCenter(preview.playerEndPos);
       ctx.save();
-      ctx.strokeStyle = PALETTE.allyHi;
+      ctx.strokeStyle = theme.allyHi;
       ctx.lineWidth = 2;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
@@ -219,13 +291,13 @@ export function renderRailBoard(
     }
   }
 
-  // 6. Active playback VFX (laser beam flash / expanding shockwave ring)
+  // 6. Active playback VFX
   for (const v of vfxList) {
     const ratio = Math.max(0, v.ttl / v.maxTtl);
     if (v.kind === 'shockwave') {
       const c = cellCenter(v.from);
       ctx.save();
-      ctx.strokeStyle = PALETTE.accentHi;
+      ctx.strokeStyle = theme.accentHi;
       ctx.lineWidth = 4 * ratio;
       ctx.globalAlpha = ratio;
       ctx.beginPath();
@@ -236,7 +308,7 @@ export function renderRailBoard(
       const a = cellCenter(v.from);
       const b = cellCenter(v.cells[v.cells.length - 1]!);
       ctx.save();
-      ctx.strokeStyle = PALETTE.alert;
+      ctx.strokeStyle = theme.alert;
       ctx.lineWidth = 14 * ratio;
       ctx.globalAlpha = ratio * 0.85;
       ctx.lineCap = 'round';
@@ -244,69 +316,79 @@ export function renderRailBoard(
       ctx.moveTo(a.cx, a.cy);
       ctx.lineTo(b.cx, b.cy);
       ctx.stroke();
-      ctx.strokeStyle = '#fff5d6';
+      ctx.strokeStyle = theme.accentHi;
       ctx.lineWidth = 4 * ratio;
       ctx.stroke();
       ctx.restore();
     }
   }
 
-  // 7. Draw enemies with distinct silhouettes + contact shadows
+  // 7. 30% Interactive Enemies with directional contact shadows & high-contrast silhouettes
   const killedSet = new Set(overrides.isAnimating ? [] : (preview?.killedIds ?? []));
   for (const e of state.enemies) {
     if (overrides.hiddenEnemyIds?.has(e.id)) continue;
     const pos = overrides.enemyPositions?.get(e.id) ?? { x: e.x, y: e.y };
-    drawEnemy(ctx, e, pos, killedSet.has(e.id), ramTargetIds.get(e.id));
+    drawEnemy(ctx, theme, shOff, e, pos, killedSet.has(e.id), ramTargetIds.get(e.id));
   }
 
-  // 8. Draw player Heavy Rammer
+  // 8. 30% Interactive Player Heavy Rammer
   const pPos = overrides.playerPos ?? { x: state.playerX, y: state.playerY };
   const pc = { cx: (pPos.x + 0.5) * CELL_PX, cy: (pPos.y + 0.5) * CELL_PX };
   if (aff?.playerInDanger) {
     ctx.save();
-    ctx.strokeStyle = PALETTE.alert;
+    ctx.strokeStyle = theme.alertHi;
     ctx.lineWidth = 3;
-    ctx.globalAlpha = 0.5 + pulse * 0.5;
+    ctx.globalAlpha = 0.55 + pulse * 0.45;
     ctx.beginPath();
     ctx.arc(pc.cx, pc.cy, 33, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
-  ctx.fillStyle = PALETTE.shadow;
+  ctx.fillStyle = theme.shadowRgba;
   ctx.beginPath();
-  ctx.ellipse(pc.cx, pc.cy + 26, 26, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(pc.cx + shOff.dx, pc.cy + shOff.dy, 27, 10, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = PALETTE.ally;
-  ctx.strokeStyle = PALETTE.allyHi;
+  // Heavy Rammer chassis + top specular highlight
+  ctx.fillStyle = theme.ally;
+  ctx.strokeStyle = theme.allyHi;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(pc.cx, pc.cy - 27);
-  ctx.lineTo(pc.cx + 25, pc.cy + 15);
+  ctx.lineTo(pc.cx + 25, pc.cy + 14);
   ctx.lineTo(pc.cx, pc.cy + 7);
-  ctx.lineTo(pc.cx - 25, pc.cy + 15);
+  ctx.lineTo(pc.cx - 25, pc.cy + 14);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = PALETTE.ink;
+  ctx.fillStyle = theme.allyHi;
+  ctx.beginPath();
+  ctx.moveTo(pc.cx, pc.cy - 20);
+  ctx.lineTo(pc.cx + 12, pc.cy + 4);
+  ctx.lineTo(pc.cx - 12, pc.cy + 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = theme.inkDark;
   ctx.font = '800 11px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('你', pc.cx, pc.cy - 3);
+  ctx.fillText('你', pc.cx, pc.cy + 1);
+  ctx.fillStyle = theme.ink;
   ctx.fillText(`HP ${state.hull}`, pc.cx, pc.cy + 34);
 
-  // 9. Preview impact callout pills (撞墙 -2 / 连撞 -2 / 激光友伤 -3)
+  // 9. Preview impact callout pills
   if (preview && preview.legal && !overrides.isAnimating) {
     for (const imp of preview.impacts) {
       const c = cellCenter(imp.at);
-      ctx.fillStyle = 'rgba(28, 33, 40, 0.92)';
-      ctx.strokeStyle = imp.kind === 'laser' ? PALETTE.alert : PALETTE.accentHi;
+      ctx.fillStyle = theme.bgOuter;
+      ctx.strokeStyle = imp.kind === 'laser' ? theme.alertHi : theme.accentHi;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(c.cx - 32, c.cy - 44, 64, 18, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = PALETTE.accentHi;
+      ctx.fillStyle = theme.accentHi;
       ctx.font = '800 10px "Inter", "Noto Sans SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(imp.label, c.cx, c.cy - 31);
@@ -321,6 +403,13 @@ export function renderRailBoard(
     ctx.fillText(pop.text, pop.x, pop.y);
   }
 
+  // 11. Subtle radial edge vignette from atmosphere tokens
+  const vig = ctx.createRadialGradient(BOARD_PX / 2, BOARD_PX / 2, BOARD_PX * 0.36, BOARD_PX / 2, BOARD_PX / 2, BOARD_PX * 0.72);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, theme.vignetteRgba);
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, BOARD_PX, BOARD_PX);
+
   if (flashAlpha > 0.01) {
     ctx.fillStyle = flashColor;
     ctx.globalAlpha = Math.min(0.28, flashAlpha);
@@ -331,6 +420,8 @@ export function renderRailBoard(
 
 function drawEnemy(
   ctx: CanvasRenderingContext2D,
+  theme: BoardVisualTheme,
+  shOff: { readonly dx: number; readonly dy: number },
   e: EnemyUnit,
   pos: { readonly x: number; readonly y: number },
   willDie: boolean,
@@ -339,15 +430,16 @@ function drawEnemy(
   const cx = (pos.x + 0.5) * CELL_PX;
   const cy = (pos.y + 0.5) * CELL_PX;
 
-  ctx.fillStyle = PALETTE.shadow;
+  // Directional contact shadow
+  ctx.fillStyle = theme.shadowRgba;
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 25, 24, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + shOff.dx, cy + shOff.dy, 25, 9, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.lineWidth = 2.5;
   if (e.role === 'laser') {
-    ctx.fillStyle = PALETTE.alert;
-    ctx.strokeStyle = PALETTE.accentHi;
+    ctx.fillStyle = theme.alert;
+    ctx.strokeStyle = theme.accentHi;
     ctx.beginPath();
     ctx.moveTo(cx, cy - 25);
     ctx.lineTo(cx + 24, cy);
@@ -356,9 +448,14 @@ function drawEnemy(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Bright emitter core
+    ctx.fillStyle = theme.accentHi;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 11, 4, 0, Math.PI * 2);
+    ctx.fill();
   } else if (e.role === 'shield') {
-    ctx.fillStyle = '#3b4a62';
-    ctx.strokeStyle = e.shield > 0 ? PALETTE.accentHi : PALETTE.foeHi;
+    ctx.fillStyle = theme.shieldBody;
+    ctx.strokeStyle = e.shield > 0 ? theme.accentHi : theme.foeHi;
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = (Math.PI / 3) * i - Math.PI / 6;
@@ -371,42 +468,44 @@ function drawEnemy(
     ctx.fill();
     ctx.stroke();
   } else {
-    ctx.fillStyle = PALETTE.foe;
-    ctx.strokeStyle = PALETTE.foeHi;
+    ctx.fillStyle = theme.foe;
+    ctx.strokeStyle = theme.foeHi;
     ctx.beginPath();
-    ctx.roundRect(cx - 21, cy - 20, 42, 38, 6);
+    ctx.roundRect(cx - 21, cy - 20, 42, 38, theme.id === 'rail-foundry' ? 4 : 8);
     ctx.fill();
     ctx.stroke();
+    // Top specular band for crisp value separation
+    ctx.fillStyle = theme.foeHi;
+    ctx.fillRect(cx - 15, cy - 16, 30, 5);
   }
 
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = '700 11px "JetBrains Mono", "Noto Sans SC", sans-serif';
+  const textColor = e.role === 'shield' && theme.id === 'brass-sandtable' ? theme.inkDark : theme.ink;
+  ctx.fillStyle = textColor;
+  ctx.font = '800 11px "JetBrains Mono", "Noto Sans SC", sans-serif';
   ctx.textAlign = 'center';
   const label = e.role === 'laser' ? '激光' : e.role === 'shield' ? (e.shield > 0 ? '护盾' : '破盾') : '推土';
-  ctx.fillText(label, cx, cy - 2);
+  ctx.fillText(label, cx, cy - 1);
   ctx.fillText(`${e.hp}/${e.maxHp}`, cx, cy + 14);
 
-  // Ram affordance tag (top-left) when directly rammable
   if (ramDir && !willDie) {
-    ctx.fillStyle = PALETTE.accent;
+    ctx.fillStyle = theme.accent;
     ctx.beginPath();
     ctx.roundRect(cx - 38, cy - 38, 34, 17, 4);
     ctx.fill();
-    ctx.fillStyle = '#1c2128';
+    ctx.fillStyle = theme.inkDark;
     ctx.font = '800 10px "Noto Sans SC", sans-serif';
     ctx.fillText(`${dirArrowGlyph(ramDir)}撞`, cx - 21, cy - 26);
   }
 
-  // Lethal skull indicator from previewAction
   if (willDie) {
-    ctx.fillStyle = '#1c2128';
-    ctx.strokeStyle = PALETTE.alert;
+    ctx.fillStyle = theme.bgOuter;
+    ctx.strokeStyle = theme.alertHi;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(cx + 22, cy - 22, 11, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = PALETTE.accentHi;
+    ctx.fillStyle = theme.accentHi;
     ctx.font = '800 12px sans-serif';
     ctx.fillText('☠', cx + 22, cy - 18);
   }

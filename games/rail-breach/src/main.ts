@@ -4,6 +4,12 @@ import {
   type BlindTestExportWidgetHandle,
 } from '@game-kit/plugin-telemetry';
 import {
+  createArtifactButton,
+  createArtifactPanel,
+  createLagMeter,
+  injectUiKitStyles,
+} from '@game-kit/plugin-ui-kit';
+import {
   applyRailBreachAction,
   computeBoardAffordances,
   createClimaxReproState,
@@ -28,12 +34,23 @@ import {
   type FloatingPop,
   type RenderOverrides,
 } from './visual/boardRenderer';
+import {
+  applyThemeCss,
+  RAIL_THEMES,
+  resolveInitialThemeId,
+  type RailThemeId,
+} from './visual/themeAdapter';
 
 const app = document.getElementById('app');
 if (!app) throw new Error('Missing #app');
 
 const params = new URLSearchParams(window.location.search);
 const blindTest = resolveBlindTestEnabled(window.location.search);
+let activeThemeId: RailThemeId = resolveInitialThemeId(window.location.search);
+let activeTheme = RAIL_THEMES[activeThemeId];
+
+injectUiKitStyles();
+applyThemeCss(activeTheme);
 
 let state: RailBreachState =
   params.get('repro') === 'climax' ? createClimaxReproState() : createInitialRailBreachState(101);
@@ -42,14 +59,13 @@ let hoverPreview: ActionPreview | null = null;
 let pullMode = false;
 let shake = 0;
 let flashAlpha = 0;
-let flashColor = '#f0b429';
+let flashColor = activeTheme.accent;
 let animTime = 0;
 const pops: FloatingPop[] = [];
 const vfxList: ActiveVfx[] = [];
 let presentation: RailPresentationHost | null = null;
 let telemetryWidget: BlindTestExportWidgetHandle | null = null;
 
-// Beat-by-beat playback state so actions never teleport in 1 frame
 interface PlaybackState {
   readonly startState: RailBreachState;
   readonly finalState: RailBreachState;
@@ -64,68 +80,233 @@ interface PlaybackState {
 }
 let playback: PlaybackState | null = null;
 
-app.innerHTML = `
-  <style>
-    *{box-sizing:border-box} body{margin:0;background:#1c2128;color:#f2f5f8;font-family:"Inter","Noto Sans SC",sans-serif;display:flex;justify-content:center;padding:16px}
-    .shell{width:544px;background:#222933;border:2px solid #526072;border-radius:4px;padding:14px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
-    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
-    .title{font-weight:800;font-size:18px;letter-spacing:.5px}
-    .badge{background:#313a46;border:1px solid #75869c;padding:3px 9px;border-radius:3px;font:700 12px "JetBrains Mono",monospace;color:#ffe07d}
-    .bar{display:flex;gap:7px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
-    .stat{background:#1c2128;border:1px solid #526072;padding:5px 9px;border-radius:3px;font:700 13px "JetBrains Mono",monospace}
-    .btn{background:#2d3643;color:#f2f5f8;border:2px solid #526072;border-radius:4px;padding:5px 10px;font:700 12px inherit;cursor:pointer}
-    .btn:hover{border-color:#f0b429}
-    .btn.ready{background:#f0b429;color:#1c2128;border-color:#ffe07d}
-    .btn.active{background:#74c2f5;color:#1c2128;border-color:#f2f5f8}
-    .btn.warn{border-color:#e6492d}
-    canvas{display:block;margin:0 auto;border:2px solid #75869c;border-radius:3px;cursor:pointer}
-    .status{margin-top:9px;padding:7px 10px;background:#1c2128;border:1px solid #526072;border-radius:3px;font:700 13px "Inter","Noto Sans SC",sans-serif;color:#ffe07d;min-height:34px;display:flex;align-items:center;justify-content:space-between}
-    .legend{margin-top:7px;display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#b9c5d3}
-    .legend span{background:#1c2128;border:1px solid #3c4858;padding:3px 7px;border-radius:3px}
-    .banner{margin-top:8px;padding:9px 11px;border-radius:3px;font-weight:700;font-size:13px;display:none}
-    .banner.won{display:block;background:rgba(58,154,217,.22);border:1px solid #74c2f5;color:#f2f5f8}
-    .banner.lost{display:block;background:rgba(230,73,45,.22);border:1px solid #ff7a59;color:#f2f5f8}
-  </style>
-  <div class="shell">
-    <div class="top">
-      <div class="title">折轨破阵 · Rail Breach</div>
-      <span class="badge" id="wave-badge">波次 1/3</span>
-    </div>
-    <div class="bar" id="hud-bar">
-      <div class="stat" id="hull-stat">装甲 6/6</div>
-      <div class="stat" id="score-stat">得分 0</div>
-      <button class="btn" id="btn-pull" type="button" style="display:none">⚡ 磁吸牵引</button>
-      <button class="btn" id="btn-climax" type="button">高潮残局</button>
-      <button class="btn" id="btn-mute" type="button">音效</button>
-      <button class="btn warn" id="btn-restart" type="button">重开</button>
-    </div>
-    <canvas id="board" width="${BOARD_PX}" height="${BOARD_PX}"></canvas>
-    <div class="status">
-      <span id="preview-text">点发光敌人【撞飞连撞】 · 点蓝点【移动躲避】</span>
-      <span id="danger-badge" style="color:#ff7a59"></span>
-    </div>
-    <div class="legend">
-      <span>■ 推土：撞墙/连撞即死</span>
-      <span>⬡ 护盾：撞击爆 3×3 震荡</span>
-      <span>◆ 激光：红线敌我不分</span>
-    </div>
-    <div class="banner" id="end-banner"></div>
-  </div>
+// Token-driven layout stylesheet (zero hardcoded palette hexes)
+const layoutStyle = document.createElement('style');
+layoutStyle.textContent = `
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--gk-ui-surface-alt);
+    color: var(--gk-ui-ink);
+    font-family: var(--gk-font-body);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 16px;
+  }
+  .rb-shell { width: 544px; display: flex; flex-direction: column; gap: 10px; }
+  .rb-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .rb-title { font-family: var(--gk-font-display); font-weight: 800; font-size: var(--gk-text-lg); letter-spacing: 0.04em; }
+  .rb-badge {
+    background: var(--gk-ui-surface-alt);
+    border: var(--gk-ui-border-width) solid var(--gk-ui-border);
+    border-radius: var(--gk-ui-corner);
+    padding: 4px 10px;
+    font: 700 var(--gk-text-xs) var(--gk-font-mono);
+    color: var(--gk-ui-accent);
+  }
+  .rb-bar { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  .rb-stat {
+    background: var(--gk-ui-surface-alt);
+    border: var(--gk-ui-border-width) solid var(--gk-ui-border);
+    border-radius: var(--gk-ui-corner);
+    padding: 5px 10px;
+    font: 700 var(--gk-text-sm) var(--gk-font-mono);
+    color: var(--gk-ui-accent);
+  }
+  .rb-hud-meter { width: 118px; }
+  .rb-hud-meter .gk-meter-label { color: var(--gk-token-surface-parchment, var(--gk-ui-ink)); }
+  .rb-bar .gk-btn { min-height: 30px; padding: 4px 10px; font-size: var(--gk-text-xs); }
+  .rb-board {
+    display: block;
+    margin: 0 auto;
+    border: var(--gk-ui-border-width) solid var(--gk-ui-border);
+    border-radius: var(--gk-ui-corner);
+    cursor: pointer;
+  }
+  .rb-status {
+    padding: 7px 10px;
+    background: var(--gk-ui-surface-alt);
+    border: var(--gk-ui-border-width) solid var(--gk-ui-border);
+    border-radius: var(--gk-ui-corner);
+    font: 700 var(--gk-text-sm) var(--gk-font-body);
+    color: var(--gk-ui-accent);
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .rb-danger { color: var(--gk-ui-alert); font-weight: 800; }
+  .rb-legend { display: flex; justify-content: space-between; gap: 6px; font-size: var(--gk-text-xs); }
+  .rb-legend span {
+    background: var(--gk-ui-surface-alt);
+    border: 1px solid var(--gk-ui-border);
+    border-radius: var(--gk-ui-corner);
+    padding: 4px 8px;
+    color: var(--gk-ui-accent);
+  }
+  .rb-banner {
+    padding: 9px 11px;
+    border-radius: var(--gk-ui-corner);
+    border: var(--gk-ui-border-width) solid var(--gk-ui-accent);
+    background: var(--gk-ui-surface-alt);
+    color: var(--gk-ui-accent);
+    font-weight: 800;
+    font-size: var(--gk-text-sm);
+    display: none;
+  }
+  .rb-banner.won, .rb-banner.lost { display: block; }
+  .rb-banner.lost { border-color: var(--gk-ui-alert); color: var(--gk-ui-alert); }
 `;
+document.head.appendChild(layoutStyle);
 
-const canvas = document.getElementById('board') as HTMLCanvasElement;
+const waveBadge = document.createElement('span');
+waveBadge.className = 'rb-badge';
+waveBadge.id = 'wave-badge';
+
+const titleEl = document.createElement('div');
+titleEl.className = 'rb-title';
+titleEl.textContent = '折轨破阵 · RAIL BREACH';
+
+const topRow = document.createElement('div');
+topRow.className = 'rb-top';
+topRow.append(titleEl, waveBadge);
+
+const hullMeter = createLagMeter({
+  max: state.maxHull,
+  initial: state.hull,
+  segments: state.maxHull,
+  unit: '装甲',
+  testId: 'hull-meter',
+});
+hullMeter.element.classList.add('rb-hud-meter');
+
+const scoreStat = document.createElement('div');
+scoreStat.className = 'rb-stat';
+scoreStat.id = 'score-stat';
+
+const btnPull = createArtifactButton(
+  {
+    chrome: activeTheme.chromeStyle,
+    variant: 'accent',
+    onClick: () => {
+      if (playback) finishPlayback();
+      if (state.magnetCharge >= 2) {
+        pullMode = !pullMode;
+        syncHud();
+      }
+    },
+  },
+  '⚡ 磁吸牵引',
+);
+btnPull.style.display = 'none';
+const btnTheme = createArtifactButton(
+  {
+    chrome: activeTheme.chromeStyle,
+    variant: 'default',
+    onClick: () => {
+      setTheme(activeThemeId === 'rail-foundry' ? 'brass-sandtable' : 'rail-foundry');
+    },
+  },
+  activeTheme.label,
+);
+const btnClimax = createArtifactButton(
+  {
+    chrome: activeTheme.chromeStyle,
+    variant: 'default',
+    onClick: () => {
+      playback = null;
+      state = createClimaxReproState();
+      pullMode = false;
+      hoverPreview = null;
+      syncHud();
+    },
+  },
+  '高潮残局',
+);
+const btnMute = createArtifactButton(
+  {
+    chrome: activeTheme.chromeStyle,
+    variant: 'default',
+    onClick: () => {
+      const muted = presentation?.toggleMute() ?? false;
+      btnMute.textContent = muted ? '静音' : '音效';
+    },
+  },
+  '音效',
+);
+const btnRestart = createArtifactButton(
+  {
+    chrome: activeTheme.chromeStyle,
+    variant: 'alert',
+    onClick: () => {
+      playback = null;
+      state = createInitialRailBreachState(101);
+      pullMode = false;
+      hoverPreview = null;
+      syncHud();
+    },
+  },
+  '重开',
+);
+
+const hudBar = document.createElement('div');
+hudBar.className = 'rb-bar';
+hudBar.id = 'hud-bar';
+hudBar.append(hullMeter.element, scoreStat, btnPull, btnTheme, btnClimax, btnMute, btnRestart);
+
+const canvas = document.createElement('canvas');
+canvas.id = 'board';
+canvas.className = 'rb-board';
+canvas.width = BOARD_PX;
+canvas.height = BOARD_PX;
 const ctx = canvas.getContext('2d')!;
-const waveBadge = document.getElementById('wave-badge')!;
-const hullStat = document.getElementById('hull-stat')!;
-const scoreStat = document.getElementById('score-stat')!;
-const previewText = document.getElementById('preview-text')!;
-const dangerBadge = document.getElementById('danger-badge')!;
-const endBanner = document.getElementById('end-banner')!;
-const btnPull = document.getElementById('btn-pull') as HTMLButtonElement;
-const btnClimax = document.getElementById('btn-climax')!;
-const btnMute = document.getElementById('btn-mute')!;
-const btnRestart = document.getElementById('btn-restart')!;
-const hudBar = document.getElementById('hud-bar')!;
+
+const previewText = document.createElement('span');
+previewText.id = 'preview-text';
+const dangerBadge = document.createElement('span');
+dangerBadge.id = 'danger-badge';
+dangerBadge.className = 'rb-danger';
+const statusRow = document.createElement('div');
+statusRow.className = 'rb-status';
+statusRow.append(previewText, dangerBadge);
+
+const legendRow = document.createElement('div');
+legendRow.className = 'rb-legend';
+for (const item of ['■ 推土：撞墙/连撞即死', '⬡ 护盾：撞击爆 3×3 震荡', '◆ 激光：红线敌我不分']) {
+  const sp = document.createElement('span');
+  sp.textContent = item;
+  legendRow.appendChild(sp);
+}
+
+const endBanner = document.createElement('div');
+endBanner.className = 'rb-banner';
+endBanner.id = 'end-banner';
+
+const shell = createArtifactPanel(
+  { class: 'rb-shell', chrome: activeTheme.chromeStyle },
+  topRow,
+  hudBar,
+  canvas,
+  statusRow,
+  legendRow,
+  endBanner,
+);
+app.replaceChildren(shell);
+
+function setTheme(nextId: RailThemeId): void {
+  activeThemeId = nextId;
+  activeTheme = RAIL_THEMES[nextId];
+  applyThemeCss(activeTheme);
+  shell.dataset.chrome = activeTheme.chromeStyle;
+  for (const b of [btnPull, btnTheme, btnClimax, btnMute, btnRestart]) {
+    b.dataset.chrome = activeTheme.chromeStyle;
+  }
+  btnTheme.textContent = activeTheme.label;
+  flashColor = activeTheme.accent;
+}
 
 function actionForCell(cell: GridPos): RailBreachAction | null {
   if (state.phase !== 'play') return null;
@@ -138,7 +319,6 @@ function actionForCell(cell: GridPos): RailBreachAction | null {
   if (ram) return { kind: 'ram', dir: ram.dir };
   const move = aff.moveCells.find((c) => c.x === cell.x && c.y === cell.y);
   if (move) return { kind: 'reposition', x: move.x, y: move.y };
-  // Also allow clicking any cell behind a rammable enemy along that same ray
   for (const r of aff.ramTargets) {
     if (
       (r.dir === 'right' && cell.y === state.playerY && cell.x >= r.enemy.x) ||
@@ -155,27 +335,26 @@ function actionForCell(cell: GridPos): RailBreachAction | null {
 function syncHud(): void {
   const aff = computeBoardAffordances(state);
   waveBadge.textContent = `波次 ${state.wave}/3`;
-  hullStat.textContent = `装甲 ${state.hull}/${state.maxHull}`;
+  hullMeter.setValue(state.hull, state.maxHull);
   scoreStat.textContent = `得分 ${state.score}`;
 
-  // Hide Magnet Pull until charged so Turn 1 stays zero-clutter
   if (state.magnetCharge >= 2) {
-    btnPull.style.display = 'inline-block';
-    btnPull.className = pullMode ? 'btn active' : 'btn ready';
-    btnPull.textContent = pullMode ? '点击敌人拉近1格' : `⚡ 磁吸牵引(${state.magnetCharge})`;
+    btnPull.style.display = 'inline-flex';
+    btnPull.dataset.variant = pullMode ? 'alert' : 'accent';
+    btnPull.textContent = pullMode ? '点敌人拉近1格' : `⚡ 磁吸(${state.magnetCharge})`;
   } else {
     btnPull.style.display = 'none';
     pullMode = false;
   }
 
-  dangerBadge.textContent = aff.playerInDanger ? '⚠ 当前在敌方火力内' : '';
+  dangerBadge.textContent = aff.playerInDanger ? '⚠ 处于火力内' : '';
   if (!hoverPreview) {
     previewText.textContent = pullMode
       ? '点击高亮蓝框敌人，将其拉近 1 格（不消耗回合）'
       : '点发光敌人【撞飞连撞】 · 点蓝点【移动躲避】';
   }
 
-  endBanner.className = state.phase === 'won' ? 'banner won' : state.phase === 'lost' ? 'banner lost' : 'banner';
+  endBanner.className = state.phase === 'won' ? 'rb-banner won' : state.phase === 'lost' ? 'rb-banner lost' : 'rb-banner';
   endBanner.textContent =
     state.phase === 'won'
       ? `胜利！总分 ${state.score}（友伤击杀 ${state.friendlyFireKills}，连撞击杀 ${state.ricochetKills}）`
@@ -208,7 +387,7 @@ function triggerBeatFx(ev: RailBreachEvent, idx: number): void {
           : ev.cause === 'laser_ff'
             ? `友伤 -${ev.dmg}`
             : `-${ev.dmg}`;
-    pops.push({ x: c.cx, y: c.cy - 14, text: label, color: '#ffe07d', ttl: 0.85 });
+    pops.push({ x: c.cx, y: c.cy - 14, text: label, color: activeTheme.accentHi, ttl: 0.85 });
   } else if (ev.type === 'enemy_killed') {
     playback?.hiddenEnemyIds.add(ev.id);
     const c = cellCenter(ev.at);
@@ -216,18 +395,18 @@ function triggerBeatFx(ev: RailBreachEvent, idx: number): void {
       x: c.cx,
       y: c.cy - 30,
       text: ev.cause === 'laser_ff' ? '激光友伤击破!' : '击破!',
-      color: '#ff7a59',
+      color: activeTheme.alertHi,
       ttl: 0.95,
     });
   } else if (ev.type === 'shockwave') {
     vfxList.push({ kind: 'shockwave', from: ev.at, ttl: 0.34, maxTtl: 0.34 });
     const c = cellCenter(ev.at);
-    pops.push({ x: c.cx, y: c.cy - 22, text: '3×3 震荡波!', color: '#74c2f5', ttl: 0.9 });
+    pops.push({ x: c.cx, y: c.cy - 22, text: '3×3 震荡波!', color: activeTheme.allyHi, ttl: 0.9 });
   } else if (ev.type === 'laser_fire') {
     vfxList.push({ kind: 'laser', from: ev.from, cells: ev.cells, ttl: 0.32, maxTtl: 0.32 });
   } else if (ev.type === 'player_hit') {
     const c = cellCenter(ev.at);
-    pops.push({ x: c.cx, y: c.cy - 24, text: `装甲 -${ev.dmg}`, color: '#ff7a59', ttl: 0.95 });
+    pops.push({ x: c.cx, y: c.cy - 24, text: `装甲 -${ev.dmg}`, color: activeTheme.alertHi, ttl: 0.95 });
   }
 }
 
@@ -299,48 +478,30 @@ canvas.addEventListener('click', () => {
   if (act) executeAction(act);
 });
 
-btnPull.addEventListener('click', () => {
-  if (playback) finishPlayback();
-  if (state.magnetCharge >= 2) {
-    pullMode = !pullMode;
-    syncHud();
-  }
-});
-btnClimax.addEventListener('click', () => {
-  playback = null;
-  state = createClimaxReproState();
-  pullMode = false;
-  hoverPreview = null;
-  syncHud();
-});
-btnRestart.addEventListener('click', () => {
-  playback = null;
-  state = createInitialRailBreachState(101);
-  pullMode = false;
-  hoverPreview = null;
-  syncHud();
-});
-btnMute.addEventListener('click', () => {
-  const muted = presentation?.toggleMute() ?? false;
-  btnMute.textContent = muted ? '静音' : '音效';
-});
 
 (window as unknown as { __getFrameMeta?: () => unknown }).__getFrameMeta = () => {
   const r = canvas.getBoundingClientRect();
   const sx = r.width / BOARD_PX;
   const sy = r.height / BOARD_PX;
   const hr = hudBar.getBoundingClientRect();
+  const unitBox = (gx: number, gy: number) => {
+    const cx = r.left + (gx + 0.5) * CELL_PX * sx;
+    const cy = r.top + (gy + 0.5) * CELL_PX * sy;
+    const w = 44 * sx;
+    const h = 44 * sy;
+    return { x: cx - w / 2, y: cy - h / 2, width: w, height: h };
+  };
   return {
-    preset: 'tactical-high-contrast',
+    preset: activeTheme.id,
     phase: state.phase,
     wave: state.wave,
     hull: state.hull,
     entities: [
-      { id: 'player', role: 'player', bbox: { x: r.left + state.playerX * CELL_PX * sx, y: r.top + state.playerY * CELL_PX * sy, width: CELL_PX * sx, height: CELL_PX * sy } },
+      { id: 'player', role: 'player', bbox: unitBox(state.playerX, state.playerY) },
       ...state.enemies.map((e) => ({
         id: `${e.role}_${e.id}`,
         role: 'enemy',
-        bbox: { x: r.left + e.x * CELL_PX * sx, y: r.top + e.y * CELL_PX * sy, width: CELL_PX * sx, height: CELL_PX * sy },
+        bbox: unitBox(e.x, e.y),
       })),
     ],
     hud: [{ id: 'hud_bar', bbox: { x: hr.left, y: hr.top, width: hr.width, height: hr.height } }],
@@ -405,6 +566,7 @@ function frame(now: number): void {
   const dt = dtMs / 1000;
   animTime += dt;
   presentation?.tick(dtMs);
+  hullMeter.tick(dtMs);
   if (shake > 0.1) shake *= 0.85;
   if (flashAlpha > 0.01) flashAlpha *= 0.88;
   for (let i = pops.length - 1; i >= 0; i--) {
@@ -418,14 +580,32 @@ function frame(now: number): void {
   }
   const overrides = stepPlayback(dtMs);
   const renderState = playback ? playback.startState : state;
-  renderRailBoard(ctx, renderState, hoverPreview, hoverCell, pops, vfxList, shake, flashAlpha, flashColor, animTime, overrides);
+  renderRailBoard(
+    ctx,
+    activeTheme,
+    renderState,
+    hoverPreview,
+    hoverCell,
+    pops,
+    vfxList,
+    shake,
+    flashAlpha,
+    flashColor,
+    animTime,
+    overrides,
+  );
   requestAnimationFrame(frame);
 }
 
 void createRailPresentationHost(
   {
-    onShake: (px) => { shake = Math.min(12, shake + px); },
-    onFlash: (intensity, color) => { flashAlpha = Math.max(flashAlpha, intensity * 0.4); flashColor = color; },
+    onShake: (px) => {
+      shake = Math.min(12, shake + px);
+    },
+    onFlash: (intensity, color) => {
+      flashAlpha = Math.max(flashAlpha, intensity * 0.4);
+      flashColor = color;
+    },
   },
   blindTest,
 ).then((host) => {
