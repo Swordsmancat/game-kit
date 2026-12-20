@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "survivor-like",
+  "title": "割草幸存者",
+  "timeModel": "fixed-step",
+  "teardowns": ["vampire-survivors"],
+  "shapeReference": {
+    "sessionMinutes": {"range": [15, 30], "basis": ["vampire-survivors#节奏与数值骨架"], "confidence": "sourced"},
+    "firstSpikeMinute": {"range": [1, 2], "basis": ["vampire-survivors#节奏与数值骨架"], "confidence": "inferred"},
+    "contentPool": {"range": [30, 60], "basis": ["vampire-survivors#节奏与数值骨架"], "confidence": "inferred"},
+    "decisionsPerMinute": {"range": [1, 3], "basis": ["vampire-survivors#节奏与数值骨架"], "confidence": "inferred"}
+  },
+  "coverage": {
+    "sim": "partial",
+    "agentPlaytest": "none",
+    "feel": "human",
+    "notes": "实时走位难以建模，模拟只能用简化走位策略估算构筑强度、升级节奏和时长；画面代理跟不上密集怪潮。走位手感、清屏爽感、满屏特效下还认不认得清自己和危险，只能由人判断。"
+  }
+}

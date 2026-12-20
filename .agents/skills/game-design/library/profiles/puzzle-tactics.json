@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "puzzle-tactics",
+  "title": "确定性解谜战术",
+  "timeModel": "action",
+  "teardowns": ["into-the-breach", "baba-is-you"],
+  "shapeReference": {
+    "sessionMinutes": {"range": [1, 30], "basis": ["into-the-breach#节奏与数值骨架", "baba-is-you#节奏与数值骨架"], "confidence": "inferred"},
+    "firstSpikeMinute": {"range": [0.2, 3], "basis": ["into-the-breach#节奏与数值骨架", "baba-is-you#节奏与数值骨架"], "confidence": "inferred"},
+    "contentPool": {"range": [2, 30], "basis": ["into-the-breach#节奏与数值骨架", "baba-is-you#节奏与数值骨架"], "confidence": "inferred"},
+    "decisionsPerMinute": {"range": [0.5, 4], "basis": ["into-the-breach#节奏与数值骨架", "baba-is-you#节奏与数值骨架"], "confidence": "inferred"}
+  },
+  "coverage": {
+    "sim": "full",
+    "agentPlaytest": "partial",
+    "feel": "human",
+    "notes": "规则确定、信息完整，模拟能穷举可解性、找出旁解和支配解；代理能查规则是否看画面就懂，但解不出难关不等于关卡不好。顿悟那一下的质量、解法是否优雅、难度曲线是否顺，只能由人判断。"
+  }
+}

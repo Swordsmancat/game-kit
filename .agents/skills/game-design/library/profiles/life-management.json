@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "life-management",
+  "title": "日循环经营",
+  "timeModel": "fixed-step",
+  "teardowns": ["stardew-valley", "dave-the-diver"],
+  "shapeReference": {
+    "sessionMinutes": {"range": [10, 25], "basis": ["stardew-valley#节奏与数值骨架", "dave-the-diver#节奏与数值骨架"], "confidence": "inferred"},
+    "firstSpikeMinute": {"range": [2, 16], "basis": ["stardew-valley#节奏与数值骨架", "dave-the-diver#节奏与数值骨架"], "confidence": "inferred"},
+    "contentPool": {"range": [11, 130], "basis": ["stardew-valley#节奏与数值骨架", "dave-the-diver#节奏与数值骨架"], "confidence": "inferred"},
+    "decisionsPerMinute": {"range": [1, 6], "basis": ["stardew-valley#节奏与数值骨架", "dave-the-diver#节奏与数值骨架"], "confidence": "inferred"}
+  },
+  "coverage": {
+    "sim": "partial",
+    "agentPlaytest": "partial",
+    "feel": "human",
+    "notes": "模拟只覆盖经济、日预算和双环产出能否互相喂养；探索、社交与叙事不在模拟里。日循环的松弛感、两种玩法切换的节奏、角色和世界的情感吸引，只能由人判断。"
+  }
+}

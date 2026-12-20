@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "idle-rpg-minigame",
+  "title": "放置养成小游戏",
+  "timeModel": "fixed-step",
+  "teardowns": ["xianyu-zhi-wang"],
+  "shapeReference": {
+    "sessionMinutes": {"range": [10, 30], "basis": ["xianyu-zhi-wang#节奏与数值骨架"], "confidence": "inferred"},
+    "firstSpikeMinute": {"range": [1, 5], "basis": ["xianyu-zhi-wang#节奏与数值骨架"], "confidence": "inferred"},
+    "contentPool": {"range": [10, 15], "basis": ["xianyu-zhi-wang#节奏与数值骨架"], "confidence": "inferred"},
+    "decisionsPerMinute": {"range": [1, 3], "basis": ["xianyu-zhi-wang#节奏与数值骨架"], "confidence": "inferred"}
+  },
+  "coverage": {
+    "sim": "full",
+    "agentPlaytest": "partial",
+    "feel": "human",
+    "notes": "养成曲线是纯数值，模拟能算出关卡卡点、离线收益时点和付费前后的进度差。数值膨胀爽不爽、广告和付费触点会不会让免费玩家觉得被勒索、长线留存，只能由人和真实数据判断。"
+  }
+}

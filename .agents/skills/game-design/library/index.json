@@ -1,0 +1,1473 @@
+{
+  "formatVersion": 1,
+  "teardowns": [
+    {
+      "id": "baba-is-you",
+      "title": "Baba Is You",
+      "originalTitle": "Baba Is You",
+      "year": 2019,
+      "scale": "indie",
+      "profiles": [
+        "puzzle-tactics"
+      ],
+      "laws": [
+        3,
+        4,
+        2
+      ],
+      "patterns": [
+        "rules-as-objects",
+        "one-verb-many-jobs",
+        "meta-unlock-breadth"
+      ],
+      "tags": [
+        "解谜",
+        "回合制",
+        "推箱子",
+        "规则改写",
+        "完全信息",
+        "单屏关卡"
+      ],
+      "principles": [
+        "cognitive-load",
+        "curiosity-gap",
+        "mastery-learning",
+        "open-loops",
+        "productive-failure",
+        "reward-prediction-error"
+      ],
+      "coreToy": "推动写着单词的方块拼成「名词 IS 属性」的句子，句子一成立世界规则立刻改写，一拆开立刻失效。",
+      "path": "teardowns/baba-is-you.md"
+    },
+    {
+      "id": "backpack-battles",
+      "title": "背包乱斗",
+      "originalTitle": "Backpack Battles",
+      "year": 2024,
+      "scale": "indie",
+      "profiles": [
+        "roguelike-deckbuilder"
+      ],
+      "laws": [
+        5,
+        2
+      ],
+      "patterns": [
+        "spatial-packing",
+        "transform-on-combine",
+        "voluntary-greed",
+        "hard-clock"
+      ],
+      "tags": [
+        "构筑",
+        "自走棋",
+        "异步PvP",
+        "背包管理",
+        "肉鸽",
+        "合成"
+      ],
+      "principles": [
+        "curiosity-gap",
+        "loss-aversion",
+        "mastery-learning",
+        "meaningful-choice",
+        "social-pressure",
+        "variable-reinforcement"
+      ],
+      "coreToy": "玩家把形状各异的道具拖进一块可重排的网格背包，摆在哪里决定谁给谁加成、谁和谁合成，然后背包自动和别人的背包对打。",
+      "path": "teardowns/backpack-battles.md"
+    },
+    {
+      "id": "balatro",
+      "title": "小丑牌",
+      "originalTitle": "Balatro",
+      "year": 2024,
+      "scale": "indie",
+      "profiles": [
+        "roguelike-deckbuilder"
+      ],
+      "laws": [
+        3,
+        5,
+        2
+      ],
+      "patterns": [
+        "additive-vs-multiplicative",
+        "rules-as-objects",
+        "dilution-vs-thinning",
+        "pick-one-of-few",
+        "voluntary-greed",
+        "meta-unlock-breadth",
+        "staged-payoff-reveal"
+      ],
+      "tags": [
+        "构筑",
+        "回合制",
+        "肉鸽",
+        "扑克牌型",
+        "计分攻击",
+        "单人开发"
+      ],
+      "principles": [
+        "cognitive-load",
+        "emergent-depth",
+        "game-feel",
+        "open-loops",
+        "reward-prediction-error",
+        "variable-reinforcement"
+      ],
+      "coreToy": "从 8 张手牌里挑至多 5 张凑扑克牌型打出，牌型给「筹码 × 倍率」，5 个小丑槽里的被动件逐个改写这道乘法，分数一路翻滚直到计分板着火。",
+      "path": "teardowns/balatro.md"
+    },
+    {
+      "id": "dave-the-diver",
+      "title": "潜水员戴夫",
+      "originalTitle": "Dave the Diver",
+      "year": 2023,
+      "scale": "mid",
+      "profiles": [
+        "life-management"
+      ],
+      "laws": [
+        7,
+        5
+      ],
+      "patterns": [
+        "twin-loop-feed",
+        "day-budget",
+        "voluntary-greed",
+        "meta-unlock-breadth"
+      ],
+      "tags": [
+        "经营",
+        "动作采集",
+        "双循环",
+        "日夜分段",
+        "餐厅"
+      ],
+      "principles": [
+        "fun-taxonomy",
+        "game-feel",
+        "loss-aversion",
+        "open-loops",
+        "self-determination",
+        "variable-reinforcement"
+      ],
+      "coreToy": "白天在每次都会重新生成的海洞里用鱼叉射鱼、掂量氧气和负重后上浮，夜里把亲手捞上来的鱼做成寿司端给客人，世界用当晚的营收、口碑和新解锁回应。",
+      "path": "teardowns/dave-the-diver.md"
+    },
+    {
+      "id": "grab-goose",
+      "title": "抓大鹅",
+      "originalTitle": "抓大鹅",
+      "year": 2023,
+      "scale": "minigame",
+      "profiles": [
+        "casual-minigame"
+      ],
+      "laws": [
+        2,
+        1,
+        5
+      ],
+      "patterns": [
+        "slot-pressure",
+        "near-miss-retry",
+        "tutorial-cliff",
+        "hard-clock"
+      ],
+      "tags": [
+        "三消",
+        "3D 堆叠",
+        "槽位",
+        "体感",
+        "IAA",
+        "收集",
+        "社交裂变"
+      ],
+      "principles": [
+        "dark-patterns",
+        "game-feel",
+        "habit-cue",
+        "loss-aversion",
+        "meaningful-choice",
+        "near-miss",
+        "open-loops",
+        "productive-failure"
+      ],
+      "coreToy": "玩家从一口堆满写实 3D 物件的锅里点出三件相同的东西送进底部 7 格栏凑齐即消，物理堆随之塌落重排，摇手机能「颠锅」，清空整锅就抓到一只鹅。",
+      "path": "teardowns/grab-goose.md"
+    },
+    {
+      "id": "into-the-breach",
+      "title": "陷阵之志",
+      "originalTitle": "Into the Breach",
+      "year": 2018,
+      "scale": "indie",
+      "profiles": [
+        "puzzle-tactics"
+      ],
+      "laws": [
+        3,
+        2
+      ],
+      "patterns": [
+        "telegraphed-intent",
+        "voluntary-greed",
+        "meta-unlock-breadth",
+        "hard-clock"
+      ],
+      "tags": [
+        "回合制",
+        "战棋",
+        "解谜",
+        "肉鸽",
+        "确定性",
+        "意图明牌",
+        "推挤"
+      ],
+      "principles": [
+        "cognitive-load",
+        "emergent-depth",
+        "flow",
+        "loss-aversion",
+        "open-loops",
+        "productive-failure"
+      ],
+      "coreToy": "玩家在 8×8 棋盘上推挤已公开攻击意图的巨虫，让它们的攻击落空、误伤同类或撞进地形，棋盘用箭头与弹道线即时预演每一步的后果。",
+      "path": "teardowns/into-the-breach.md"
+    },
+    {
+      "id": "merge-watermelon",
+      "title": "合成大西瓜",
+      "originalTitle": "合成大西瓜",
+      "year": 2021,
+      "scale": "minigame",
+      "profiles": [
+        "casual-minigame"
+      ],
+      "laws": [
+        1,
+        6
+      ],
+      "patterns": [
+        "transform-on-combine",
+        "near-miss-retry",
+        "one-verb-many-jobs",
+        "spatial-packing"
+      ],
+      "tags": [
+        "合成",
+        "物理",
+        "下落堆叠",
+        "休闲",
+        "社交传播"
+      ],
+      "principles": [
+        "dark-patterns",
+        "game-feel",
+        "near-miss",
+        "productive-failure",
+        "reward-prediction-error",
+        "social-pressure"
+      ],
+      "coreToy": "玩家左右拖动一颗随机水果、松手让它掉进箱子，重力和圆形碰撞把它滚进果堆；两颗同种水果一碰就“啪”地合成更大的一颗，并把四周挤开。",
+      "path": "teardowns/merge-watermelon.md"
+    },
+    {
+      "id": "sheep-a-sheep",
+      "title": "羊了个羊",
+      "originalTitle": "羊了个羊",
+      "year": 2022,
+      "scale": "minigame",
+      "profiles": [
+        "casual-minigame"
+      ],
+      "laws": [
+        2,
+        1
+      ],
+      "patterns": [
+        "slot-pressure",
+        "near-miss-retry",
+        "tutorial-cliff"
+      ],
+      "tags": [
+        "堆叠消除",
+        "槽位",
+        "每日一关",
+        "地区对抗",
+        "激励视频",
+        "社交裂变"
+      ],
+      "principles": [
+        "curiosity-gap",
+        "dark-patterns",
+        "loss-aversion",
+        "near-miss",
+        "self-determination",
+        "social-pressure"
+      ],
+      "coreToy": "点一张没被压住的图块，它掉进底部的暂存槽，凑齐三张同图就消掉，槽满即死。",
+      "path": "teardowns/sheep-a-sheep.md"
+    },
+    {
+      "id": "slay-the-spire",
+      "title": "杀戮尖塔",
+      "originalTitle": "Slay the Spire",
+      "year": 2019,
+      "scale": "indie",
+      "profiles": [
+        "roguelike-deckbuilder"
+      ],
+      "laws": [
+        5,
+        3
+      ],
+      "patterns": [
+        "pick-one-of-few",
+        "dilution-vs-thinning",
+        "telegraphed-intent",
+        "voluntary-greed",
+        "meta-unlock-breadth"
+      ],
+      "tags": [
+        "构筑",
+        "回合制",
+        "肉鸽",
+        "卡牌",
+        "意图明牌",
+        "单人"
+      ],
+      "principles": [
+        "emergent-depth",
+        "flow",
+        "open-loops",
+        "productive-failure",
+        "reward-prediction-error"
+      ],
+      "coreToy": "玩家每回合用 3 点能量从一手新牌里打出攻击与格挡，去对冲敌人头顶明码标出的下一步行动；算对了，敌人的重击被精确挡成零伤害。",
+      "path": "teardowns/slay-the-spire.md"
+    },
+    {
+      "id": "stardew-valley",
+      "title": "星露谷物语",
+      "originalTitle": "Stardew Valley",
+      "year": 2016,
+      "scale": "indie",
+      "profiles": [
+        "life-management"
+      ],
+      "laws": [
+        7,
+        5
+      ],
+      "patterns": [
+        "day-budget",
+        "twin-loop-feed",
+        "meta-unlock-breadth"
+      ],
+      "tags": [
+        "生活模拟",
+        "农场经营",
+        "日循环",
+        "双循环",
+        "收集解锁",
+        "低压长线"
+      ],
+      "principles": [
+        "loss-aversion",
+        "motivation-diversity",
+        "open-loops",
+        "peak-end",
+        "self-determination"
+      ],
+      "coreToy": "玩家拿一套耗体力的农具在荒地上开垦播种，作物一夜一长、机器一夜一出货，世界在每天清晨把昨天的劳动兑现成看得见的变化。",
+      "path": "teardowns/stardew-valley.md"
+    },
+    {
+      "id": "vampire-survivors",
+      "title": "吸血鬼幸存者",
+      "originalTitle": "Vampire Survivors",
+      "year": 2022,
+      "scale": "indie",
+      "profiles": [
+        "survivor-like"
+      ],
+      "laws": [
+        2,
+        1
+      ],
+      "patterns": [
+        "pick-one-of-few",
+        "transform-on-combine",
+        "additive-vs-multiplicative",
+        "one-verb-many-jobs",
+        "meta-unlock-breadth",
+        "hard-clock",
+        "staged-payoff-reveal"
+      ],
+      "tags": [
+        "割草",
+        "自动攻击",
+        "肉鸽",
+        "构筑",
+        "单摇杆",
+        "进化"
+      ],
+      "principles": [
+        "cognitive-load",
+        "curiosity-gap",
+        "flow",
+        "machine-zone",
+        "reward-prediction-error",
+        "variable-reinforcement"
+      ],
+      "coreToy": "玩家只管走位，角色按冷却自动甩出武器；世界用四面涌来的怪潮和满地经验宝石回应，每次升级从 3–4 件里挑一件，把一根鞭子堆成满屏弹幕。",
+      "path": "teardowns/vampire-survivors.md"
+    },
+    {
+      "id": "xianyu-zhi-wang",
+      "title": "咸鱼之王",
+      "originalTitle": "咸鱼之王",
+      "year": 2021,
+      "scale": "minigame",
+      "profiles": [
+        "idle-rpg-minigame"
+      ],
+      "laws": [
+        2,
+        5
+      ],
+      "patterns": [],
+      "tags": [
+        "放置",
+        "卡牌",
+        "三国",
+        "混合变现",
+        "小游戏",
+        "挂机"
+      ],
+      "principles": [
+        "cognitive-load",
+        "dark-patterns",
+        "habit-cue",
+        "loss-aversion",
+        "social-pressure",
+        "variable-reinforcement"
+      ],
+      "coreToy": "玩家把三国咸鱼武将排进阵容、点屏幕给它们加速，咸鱼们在厨房里自动一关关打退入侵者，下线后时间继续替你推关攒箱子。",
+      "path": "teardowns/xianyu-zhi-wang.md"
+    }
+  ],
+  "patterns": [
+    {
+      "id": "additive-vs-multiplicative",
+      "title": "加法与乘法分层",
+      "laws": [
+        5
+      ],
+      "teardowns": [
+        "balatro",
+        "vampire-survivors"
+      ],
+      "principles": [
+        "emergent-depth",
+        "mastery-learning",
+        "meaningful-choice"
+      ],
+      "problem": "把产出拆成「底数 × 倍率」并让成长件各归一层，目标线超线性上涨，逼玩家从堆加法件转向凑乘法件，构筑由此出现可感知的阶段跃迁而不是匀速变大。",
+      "path": "patterns/additive-vs-multiplicative.md"
+    },
+    {
+      "id": "day-budget",
+      "title": "日预算",
+      "laws": [
+        5,
+        7
+      ],
+      "teardowns": [
+        "stardew-valley",
+        "dave-the-diver"
+      ],
+      "principles": [
+        "loss-aversion",
+        "meaningful-choice",
+        "open-loops"
+      ],
+      "problem": "把长线经营切成一天一天、每天发一份不可储存且多轴计价的预算，让「今天做什么」成为每天重来的配比题，并在每天收尾留下「明天会怎样」的钩子。",
+      "path": "patterns/day-budget.md"
+    },
+    {
+      "id": "dilution-vs-thinning",
+      "title": "稀释与精简",
+      "laws": [
+        5
+      ],
+      "teardowns": [
+        "slay-the-spire",
+        "balatro"
+      ],
+      "principles": [
+        "mastery-learning",
+        "meaningful-choice"
+      ],
+      "problem": "让「变多」不等于「变强」：每加一件都会降低核心组合的命中率或占掉稀缺位置，玩家必须在加入与删减之间权衡，构筑质量由密度而不是数量决定。",
+      "path": "patterns/dilution-vs-thinning.md"
+    },
+    {
+      "id": "hard-clock",
+      "title": "硬时钟收束",
+      "laws": [
+        2,
+        3
+      ],
+      "teardowns": [
+        "vampire-survivors",
+        "into-the-breach",
+        "backpack-battles",
+        "grab-goose"
+      ],
+      "principles": [
+        "flow",
+        "meaningful-choice",
+        "peak-end"
+      ],
+      "problem": "用一个固定的时间或回合上限结束一个单元，让时长可预期、拖延无利可图，并把「撑到点」或「赶在点前」变成目标本身。",
+      "path": "patterns/hard-clock.md"
+    },
+    {
+      "id": "meta-unlock-breadth",
+      "title": "局外扩池",
+      "laws": [
+        4
+      ],
+      "teardowns": [
+        "baba-is-you",
+        "balatro",
+        "dave-the-diver",
+        "into-the-breach",
+        "slay-the-spire",
+        "stardew-valley",
+        "vampire-survivors"
+      ],
+      "principles": [
+        "mastery-learning",
+        "open-loops",
+        "outcome-uncertainty"
+      ],
+      "problem": "用「下一局能遇到的新东西」代替「下一局更强的数值」做跨局进度，让单局的难度曲线和贪稳代价不被长期成长冲淡。",
+      "path": "patterns/meta-unlock-breadth.md"
+    },
+    {
+      "id": "near-miss-retry",
+      "title": "差一点再来",
+      "laws": [
+        5,
+        2
+      ],
+      "teardowns": [
+        "sheep-a-sheep",
+        "merge-watermelon",
+        "grab-goose"
+      ],
+      "principles": [
+        "loss-aversion",
+        "near-miss",
+        "productive-failure"
+      ],
+      "problem": "让失败停在「看起来只差一步」的位置，并把重开成本压到近乎为零，使挫败转成「再来一局」而不是弃坑；付费或广告续命只放在这个瞬间。",
+      "path": "patterns/near-miss-retry.md"
+    },
+    {
+      "id": "one-verb-many-jobs",
+      "title": "单动词多职能",
+      "laws": [
+        1,
+        2
+      ],
+      "teardowns": [
+        "baba-is-you",
+        "merge-watermelon",
+        "vampire-survivors"
+      ],
+      "principles": [
+        "cognitive-load",
+        "emergent-depth",
+        "meaningful-choice"
+      ],
+      "problem": "用一个极简输入撑起完整深度：同一个动作同时牵动好几个系统，玩家每次出手都在几种职能之间取舍，而不必学更多按键。",
+      "path": "patterns/one-verb-many-jobs.md"
+    },
+    {
+      "id": "pick-one-of-few",
+      "title": "少选一",
+      "laws": [
+        2,
+        5
+      ],
+      "teardowns": [
+        "slay-the-spire",
+        "balatro",
+        "vampire-survivors"
+      ],
+      "principles": [
+        "cognitive-load",
+        "meaningful-choice",
+        "outcome-uncertainty"
+      ],
+      "problem": "把每次变强压缩成「从极少几个随机候选里只留一个，或一个都不留」的点选，让成长本身成为有代价的取舍，而不是全收的流水账。",
+      "path": "patterns/pick-one-of-few.md"
+    },
+    {
+      "id": "rules-as-objects",
+      "title": "规则可操作",
+      "laws": [
+        3
+      ],
+      "teardowns": [
+        "baba-is-you",
+        "balatro"
+      ],
+      "principles": [
+        "curiosity-gap",
+        "emergent-depth"
+      ],
+      "problem": "把通常写死在代码里的默认规则（谁是主角、怎样算赢、怎样计分、什么挡路）做成场上看得见、拿得到、能改写的物件，让玩家的动作对象从「状态」升到「规则」，同一套小底座生出大量非预设的玩法。",
+      "path": "patterns/rules-as-objects.md"
+    },
+    {
+      "id": "slot-pressure",
+      "title": "槽位压力",
+      "laws": [
+        1,
+        5
+      ],
+      "teardowns": [
+        "sheep-a-sheep",
+        "grab-goose"
+      ],
+      "principles": [
+        "curiosity-gap",
+        "meaningful-choice",
+        "outcome-uncertainty"
+      ],
+      "problem": "当核心操作只剩「挑一件拿走」时，用一条硬上限的公共暂存槽把每次点击变成风险预算，让不限步数的消除也有可累积、可预见的失败压力。",
+      "path": "patterns/slot-pressure.md"
+    },
+    {
+      "id": "spatial-packing",
+      "title": "空间拼放",
+      "laws": [
+        5,
+        3
+      ],
+      "teardowns": [
+        "backpack-battles",
+        "merge-watermelon"
+      ],
+      "principles": [
+        "emergent-depth",
+        "meaningful-choice",
+        "outcome-uncertainty"
+      ],
+      "problem": "把「有多少东西」变成「东西放在哪」：有限容器里的位置同时决定容量和部件之间的关系，让每次获取都附带一道摆放题。",
+      "path": "patterns/spatial-packing.md"
+    },
+    {
+      "id": "staged-payoff-reveal",
+      "title": "分段兑现演出",
+      "laws": [
+        2
+      ],
+      "teardowns": [
+        "vampire-survivors",
+        "balatro"
+      ],
+      "principles": [
+        "game-feel",
+        "outcome-uncertainty",
+        "peak-end",
+        "reward-prediction-error"
+      ],
+      "problem": "系统瞬间就算出的奖励或分数，故意拆成逐步揭晓、逐级升温的演出，让一次结算变成一段可期待、可截图的高潮，并顺带把「为什么是这个结果」讲给玩家。",
+      "path": "patterns/staged-payoff-reveal.md"
+    },
+    {
+      "id": "telegraphed-intent",
+      "title": "意图明牌",
+      "laws": [
+        3
+      ],
+      "teardowns": [
+        "slay-the-spire",
+        "into-the-breach"
+      ],
+      "principles": [
+        "cognitive-load",
+        "meaningful-choice",
+        "productive-failure"
+      ],
+      "problem": "在玩家出手前公开对手下一步的目标、数值和先后顺序，把每回合从猜测变成一道资源有限、可以算准的残局题。",
+      "path": "patterns/telegraphed-intent.md"
+    },
+    {
+      "id": "transform-on-combine",
+      "title": "合成质变",
+      "laws": [
+        2,
+        5
+      ],
+      "teardowns": [
+        "vampire-survivors",
+        "backpack-battles",
+        "merge-watermelon"
+      ],
+      "principles": [
+        "meaningful-choice",
+        "near-miss",
+        "self-determination"
+      ],
+      "problem": "让成长出现可见的形态跃迁而不只是数字变大：几件已持有的部件满足条件后被消耗，换成一件行为不同的新部件。",
+      "path": "patterns/transform-on-combine.md"
+    },
+    {
+      "id": "tutorial-cliff",
+      "title": "保送关加断崖",
+      "laws": [
+        1,
+        2
+      ],
+      "teardowns": [
+        "sheep-a-sheep",
+        "grab-goose"
+      ],
+      "principles": [
+        "productive-failure",
+        "self-determination",
+        "social-pressure"
+      ],
+      "problem": "先用一个几乎不可能失败的首关让玩家确认「规则很简单、我会了」，紧接着把第二关陡升到极低通过率，把「明明会却过不去」的落差变成不甘和可晒的社交话题。",
+      "path": "patterns/tutorial-cliff.md"
+    },
+    {
+      "id": "twin-loop-feed",
+      "title": "双环互喂",
+      "laws": [
+        7,
+        5
+      ],
+      "teardowns": [
+        "stardew-valley",
+        "dave-the-diver"
+      ],
+      "principles": [
+        "fun-taxonomy",
+        "open-loops"
+      ],
+      "problem": "让两种手感截然不同的玩法互为原料与出口：一边的产出解开另一边的瓶颈、另一边的需求给这一边下达目标，玩家永远有「为了那边去做这边」的理由，单一玩法的疲劳被节奏切换冲掉。",
+      "path": "patterns/twin-loop-feed.md"
+    },
+    {
+      "id": "voluntary-greed",
+      "title": "主动贪婪",
+      "laws": [
+        3,
+        5
+      ],
+      "teardowns": [
+        "slay-the-spire",
+        "balatro",
+        "backpack-battles",
+        "into-the-breach",
+        "dave-the-diver"
+      ],
+      "principles": [
+        "outcome-uncertainty",
+        "productive-failure",
+        "self-determination"
+      ],
+      "problem": "让玩家在一条永远走得通的稳路线旁边，随时看到一个明码标价的「冒险换更多」选项，由玩家自己决定何时押上续航资源去换成长资源，使高手有施展空间、每一局的风险曲线由玩家亲手塑造。",
+      "path": "patterns/voluntary-greed.md"
+    }
+  ],
+  "principles": [
+    {
+      "id": "cognitive-load",
+      "title": "认知负荷与可读性",
+      "originalTitle": "Cognitive Load Theory / Working Memory Capacity / Hick–Hyman Law / Signifiers",
+      "layer": "craft",
+      "evidence": "moderate",
+      "related": [
+        "game-feel",
+        "productive-failure",
+        "curiosity-gap"
+      ],
+      "definition": "认知负荷理论认为工作记忆容量有限，任务占用的心智资源一旦超过容量，学习与表现就会受损；成人能同时保持的独立组块约 3–5 个。",
+      "teardowns": [
+        "baba-is-you",
+        "balatro",
+        "into-the-breach",
+        "vampire-survivors",
+        "xianyu-zhi-wang"
+      ],
+      "patterns": [
+        "one-verb-many-jobs",
+        "pick-one-of-few",
+        "telegraphed-intent"
+      ],
+      "path": "principles/cognitive-load.md"
+    },
+    {
+      "id": "curiosity-gap",
+      "title": "好奇心与信息缺口",
+      "originalTitle": "Information-Gap Theory of Curiosity",
+      "layer": "need",
+      "evidence": "moderate",
+      "related": [
+        "open-loops",
+        "outcome-uncertainty",
+        "intrinsic-motivation",
+        "emergent-depth",
+        "cognitive-load",
+        "variable-reinforcement"
+      ],
+      "definition": "好奇心是一种认知诱发的剥夺感：人察觉到自己的知识或理解存在缺口时产生，驱使他去填补这个缺口。",
+      "teardowns": [
+        "baba-is-you",
+        "backpack-battles",
+        "sheep-a-sheep",
+        "vampire-survivors"
+      ],
+      "patterns": [
+        "rules-as-objects",
+        "slot-pressure"
+      ],
+      "path": "principles/curiosity-gap.md"
+    },
+    {
+      "id": "dark-patterns",
+      "title": "操控性设计与监管红线",
+      "originalTitle": "Dark Patterns in Game Design and Regulatory Limits",
+      "layer": "boundary",
+      "evidence": "practitioner",
+      "related": [
+        "variable-reinforcement",
+        "near-miss",
+        "loss-aversion",
+        "social-pressure",
+        "open-loops",
+        "gaming-disorder",
+        "machine-zone"
+      ],
+      "definition": "黑暗设计模式是设计者有意使用、让玩家在不知情或未同意的情况下承受违背其自身利益的负面体验的模式；Zagal 等把它分为时间、金钱和社会资本三类。",
+      "teardowns": [
+        "grab-goose",
+        "merge-watermelon",
+        "sheep-a-sheep",
+        "xianyu-zhi-wang"
+      ],
+      "patterns": [],
+      "path": "principles/dark-patterns.md"
+    },
+    {
+      "id": "emergent-depth",
+      "title": "简单规则生深度",
+      "originalTitle": "Emergence and Strategic Depth",
+      "layer": "craft",
+      "evidence": "practitioner",
+      "related": [
+        "mastery-learning",
+        "meaningful-choice",
+        "cognitive-load",
+        "outcome-uncertainty",
+        "motivation-diversity"
+      ],
+      "definition": "涌现指少量规则相互组合，产生大量规则里没有直接写出的局面与策略；深度指一个游戏能持续吸收钻研、让玩家一级级变强的能力。",
+      "teardowns": [
+        "balatro",
+        "into-the-breach",
+        "slay-the-spire"
+      ],
+      "patterns": [
+        "additive-vs-multiplicative",
+        "one-verb-many-jobs",
+        "rules-as-objects",
+        "spatial-packing"
+      ],
+      "path": "principles/emergent-depth.md"
+    },
+    {
+      "id": "flow",
+      "title": "心流",
+      "originalTitle": "Flow (Optimal Experience)",
+      "layer": "experience",
+      "evidence": "contested",
+      "related": [
+        "machine-zone",
+        "mastery-learning",
+        "outcome-uncertainty",
+        "cognitive-load",
+        "game-feel",
+        "self-determination"
+      ],
+      "definition": "心流是 Csikszentmihalyi 提出的最佳体验：人完全投入眼前的活动，注意力、行动与目标合为一体，体验本身就是回报。",
+      "teardowns": [
+        "into-the-breach",
+        "slay-the-spire",
+        "vampire-survivors"
+      ],
+      "patterns": [
+        "hard-clock"
+      ],
+      "path": "principles/flow.md"
+    },
+    {
+      "id": "fun-taxonomy",
+      "title": "乐趣的种类",
+      "originalTitle": "Taxonomies of Fun (MDA Aesthetics, Four Keys to Fun, Caillois' Forms of Play)",
+      "layer": "experience",
+      "evidence": "practitioner",
+      "related": [
+        "motivation-diversity",
+        "outcome-uncertainty",
+        "game-feel",
+        "flow",
+        "curiosity-gap",
+        "emergent-depth",
+        "machine-zone"
+      ],
+      "definition": "「好玩」不是单一体验，而是一组可区分的情感反应；MDA 把它称为美学，即玩家与游戏系统互动时被唤起的、设计者想要的情感反应。",
+      "teardowns": [
+        "dave-the-diver"
+      ],
+      "patterns": [
+        "twin-loop-feed"
+      ],
+      "path": "principles/fun-taxonomy.md"
+    },
+    {
+      "id": "game-feel",
+      "title": "反馈与手感",
+      "originalTitle": "Game Feel / Juiciness",
+      "layer": "experience",
+      "evidence": "contested",
+      "related": [
+        "cognitive-load",
+        "curiosity-gap",
+        "self-determination",
+        "productive-failure"
+      ],
+      "definition": "手感是「在模拟空间里实时控制虚拟物体，并由润色强调交互」时玩家感到的体验；juiciness 指一次动作触发大量冗余的视听反馈。润色指不改变底层模拟、只人为强化交互的效果，如尘土粒子、碰撞声、镜头震动、挤压拉伸。",
+      "teardowns": [
+        "balatro",
+        "dave-the-diver",
+        "grab-goose",
+        "merge-watermelon"
+      ],
+      "patterns": [
+        "staged-payoff-reveal"
+      ],
+      "path": "principles/game-feel.md"
+    },
+    {
+      "id": "gaming-disorder",
+      "title": "游戏障碍：临床定义与争议",
+      "originalTitle": "Gaming Disorder (ICD-11 6C51) and Internet Gaming Disorder (DSM-5-TR)",
+      "layer": "boundary",
+      "evidence": "contested",
+      "related": [
+        "machine-zone",
+        "wanting-vs-liking",
+        "variable-reinforcement",
+        "dark-patterns",
+        "self-determination"
+      ],
+      "definition": "ICD-11 的游戏障碍是一种持续或反复的游戏行为模式：对游戏失去控制、游戏优先于其他生活兴趣与日常活动、出现负面后果仍继续或加码，并造成明显痛苦或个人、家庭、社交、学业、职业等重要功能的显著受损。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/gaming-disorder.md"
+    },
+    {
+      "id": "habit-cue",
+      "title": "习惯与线索",
+      "originalTitle": "Habit Formation / Context-Cued Habits",
+      "layer": "reinforce",
+      "evidence": "moderate",
+      "related": [
+        "variable-reinforcement",
+        "wanting-vs-liking",
+        "machine-zone",
+        "intrinsic-motivation",
+        "peak-end"
+      ],
+      "definition": "习惯是在反复出现的情境里重复同一反应、逐渐学到的情境—反应联结；形成之后，察觉到情境就直接触发反应，不再需要当下的目标做中介。",
+      "teardowns": [
+        "grab-goose",
+        "xianyu-zhi-wang"
+      ],
+      "patterns": [],
+      "path": "principles/habit-cue.md"
+    },
+    {
+      "id": "intrinsic-motivation",
+      "title": "内在动机与过度辩护效应",
+      "originalTitle": "Intrinsic Motivation and the Overjustification Effect (Cognitive Evaluation Theory)",
+      "layer": "need",
+      "evidence": "contested",
+      "related": [
+        "self-determination",
+        "curiosity-gap",
+        "variable-reinforcement",
+        "social-pressure",
+        "dark-patterns"
+      ],
+      "definition": "内在动机是因活动本身有趣而去做；过度辩护效应指给本已感兴趣的活动加上预期中的外在奖励后，撤去奖励时自发投入下降。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/intrinsic-motivation.md"
+    },
+    {
+      "id": "loss-aversion",
+      "title": "损失厌恶、禀赋与沉没成本",
+      "originalTitle": "Loss Aversion, Endowment Effect and Sunk Cost",
+      "layer": "reinforce",
+      "evidence": "contested",
+      "related": [
+        "open-loops",
+        "habit-cue",
+        "productive-failure",
+        "outcome-uncertainty",
+        "dark-patterns",
+        "machine-zone"
+      ],
+      "definition": "人按相对参照点的得失而不是最终总量来评价结果，同等大小的损失通常比收益分量更重（损失厌恶）；由此衍生出「到手的东西卖价高于买价」（禀赋效应）和「已经投入就更倾向继续」（沉没成本效应）。",
+      "teardowns": [
+        "backpack-battles",
+        "dave-the-diver",
+        "grab-goose",
+        "into-the-breach",
+        "sheep-a-sheep",
+        "stardew-valley",
+        "xianyu-zhi-wang"
+      ],
+      "patterns": [
+        "day-budget",
+        "near-miss-retry"
+      ],
+      "path": "principles/loss-aversion.md"
+    },
+    {
+      "id": "machine-zone",
+      "title": "机器区与无停点循环",
+      "originalTitle": "The Machine Zone / Dark Flow",
+      "layer": "reinforce",
+      "evidence": "moderate",
+      "related": [
+        "flow",
+        "variable-reinforcement",
+        "near-miss",
+        "wanting-vs-liking",
+        "gaming-disorder",
+        "dark-patterns"
+      ],
+      "definition": "机器区是老虎机玩家自己的说法，指一种出神状态：独自、快速、连续地玩，吸引力不在赢的刺激，而在待在「区」里本身；Dixon 等把这种完全沉浸、令人享受却有害的状态称为「暗心流」。",
+      "teardowns": [
+        "vampire-survivors"
+      ],
+      "patterns": [],
+      "path": "principles/machine-zone.md"
+    },
+    {
+      "id": "mastery-learning",
+      "title": "学会即乐趣",
+      "originalTitle": "Fun as Learning (Theory of Fun / Skill Atoms)",
+      "layer": "experience",
+      "evidence": "practitioner",
+      "related": [
+        "flow",
+        "curiosity-gap",
+        "emergent-depth",
+        "productive-failure",
+        "intrinsic-motivation",
+        "cognitive-load"
+      ],
+      "definition": "游戏的乐趣主要来自掌握新规律的过程：大脑在识别、吃透一个模式时感到快乐，模式被吃透后乐趣消退为无聊。",
+      "teardowns": [
+        "baba-is-you",
+        "backpack-battles"
+      ],
+      "patterns": [
+        "additive-vs-multiplicative",
+        "dilution-vs-thinning",
+        "meta-unlock-breadth"
+      ],
+      "path": "principles/mastery-learning.md"
+    },
+    {
+      "id": "meaningful-choice",
+      "title": "有意义的选择",
+      "originalTitle": "Meaningful Play / Interesting Decisions",
+      "layer": "experience",
+      "evidence": "practitioner",
+      "related": [
+        "self-determination",
+        "outcome-uncertainty",
+        "emergent-depth",
+        "cognitive-load",
+        "game-feel"
+      ],
+      "definition": "有意义的玩法指行动与结果之间的关系既可辨识（玩家知道刚才发生了什么），又被整合进整局（这个结果会影响之后的局面）。",
+      "teardowns": [
+        "backpack-battles",
+        "grab-goose"
+      ],
+      "patterns": [
+        "additive-vs-multiplicative",
+        "day-budget",
+        "dilution-vs-thinning",
+        "hard-clock",
+        "one-verb-many-jobs",
+        "pick-one-of-few",
+        "slot-pressure",
+        "spatial-packing",
+        "telegraphed-intent",
+        "transform-on-combine"
+      ],
+      "path": "principles/meaningful-choice.md"
+    },
+    {
+      "id": "motivation-diversity",
+      "title": "玩家动机差异",
+      "originalTitle": "Player Motivation Diversity (Bartle Player Types, Yee Motivation Components)",
+      "layer": "need",
+      "evidence": "moderate",
+      "related": [
+        "self-determination",
+        "fun-taxonomy",
+        "intrinsic-motivation",
+        "social-pressure"
+      ],
+      "definition": "玩家从游戏里得到乐趣的来源因人而异，且可以拆成若干相对独立的动机维度来测量，如成就、社交、沉浸。",
+      "teardowns": [
+        "stardew-valley"
+      ],
+      "patterns": [],
+      "path": "principles/motivation-diversity.md"
+    },
+    {
+      "id": "near-miss",
+      "title": "差一点效应",
+      "originalTitle": "Near-Miss Effect",
+      "layer": "reinforce",
+      "evidence": "contested",
+      "related": [
+        "wanting-vs-liking",
+        "variable-reinforcement",
+        "productive-failure",
+        "machine-zone",
+        "dark-patterns"
+      ],
+      "definition": "差一点效应指外观上接近成功的失败（老虎机两个樱桃加一个柠檬、只差一两步过关）比普通失败更能促使人继续玩；在纯机会游戏里，这种失败不含任何关于下次胜率的信息。",
+      "teardowns": [
+        "grab-goose",
+        "merge-watermelon",
+        "sheep-a-sheep"
+      ],
+      "patterns": [
+        "near-miss-retry",
+        "transform-on-combine"
+      ],
+      "path": "principles/near-miss.md"
+    },
+    {
+      "id": "open-loops",
+      "title": "未完成张力",
+      "originalTitle": "Open Loops (Ovsiankina Resumption Effect, Unfulfilled Goals)",
+      "layer": "reinforce",
+      "evidence": "moderate",
+      "related": [
+        "curiosity-gap",
+        "habit-cue",
+        "near-miss",
+        "machine-zone",
+        "peak-end",
+        "dark-patterns"
+      ],
+      "definition": "被打断、尚未完成的目标会留下一股指向完成的张力：有机会时人倾向于主动回去把它做完（Ovsiankina 效应），未完成的目标还会侵入无关的思考；「没做完的事记得更牢」（Zeigarnik 效应）则基本没有得到重复。",
+      "teardowns": [
+        "baba-is-you",
+        "balatro",
+        "dave-the-diver",
+        "grab-goose",
+        "into-the-breach",
+        "slay-the-spire",
+        "stardew-valley"
+      ],
+      "patterns": [
+        "day-budget",
+        "meta-unlock-breadth",
+        "twin-loop-feed"
+      ],
+      "path": "principles/open-loops.md"
+    },
+    {
+      "id": "outcome-uncertainty",
+      "title": "结果不确定性",
+      "originalTitle": "Outcome Uncertainty and Suspense",
+      "layer": "experience",
+      "evidence": "contested",
+      "related": [
+        "flow",
+        "meaningful-choice",
+        "near-miss",
+        "variable-reinforcement",
+        "productive-failure",
+        "peak-end"
+      ],
+      "definition": "结果不确定性指玩家在揭晓前无法确知自己能否达成目标；它通过悬念影响享受，被许多设计者视为游戏的必要成分。",
+      "teardowns": [],
+      "patterns": [
+        "meta-unlock-breadth",
+        "pick-one-of-few",
+        "slot-pressure",
+        "spatial-packing",
+        "staged-payoff-reveal",
+        "voluntary-greed"
+      ],
+      "path": "principles/outcome-uncertainty.md"
+    },
+    {
+      "id": "peak-end",
+      "title": "峰终定律与节奏",
+      "originalTitle": "Peak-End Rule / Duration Neglect",
+      "layer": "craft",
+      "evidence": "moderate",
+      "related": [
+        "productive-failure",
+        "near-miss",
+        "reward-prediction-error",
+        "habit-cue"
+      ],
+      "definition": "人在事后评价一段经历时，主要依据最强烈的时刻（峰）和结尾（终），而几乎不计它持续了多久（时长忽视）。",
+      "teardowns": [
+        "stardew-valley"
+      ],
+      "patterns": [
+        "hard-clock",
+        "staged-payoff-reveal"
+      ],
+      "path": "principles/peak-end.md"
+    },
+    {
+      "id": "productive-failure",
+      "title": "失败的乐趣与归因",
+      "originalTitle": "Paradox of Failure / Attribution Theory of Achievement",
+      "layer": "experience",
+      "evidence": "moderate",
+      "related": [
+        "self-determination",
+        "near-miss",
+        "game-feel",
+        "cognitive-load",
+        "peak-end"
+      ],
+      "definition": "玩家明知大概率失败、失败时也不快乐，却仍主动选择挑战并从中得到乐趣，Juul 称之为失败悖论；失败会变成「再来」还是「放弃」，取决于玩家把原因放在内外、稳定性、可控性三个维度的哪一端。",
+      "teardowns": [
+        "baba-is-you",
+        "grab-goose",
+        "into-the-breach",
+        "merge-watermelon",
+        "slay-the-spire"
+      ],
+      "patterns": [
+        "near-miss-retry",
+        "telegraphed-intent",
+        "tutorial-cliff",
+        "voluntary-greed"
+      ],
+      "path": "principles/productive-failure.md"
+    },
+    {
+      "id": "reward-prediction-error",
+      "title": "奖励预测误差",
+      "originalTitle": "Reward Prediction Error",
+      "layer": "reinforce",
+      "evidence": "moderate",
+      "related": [
+        "wanting-vs-liking",
+        "variable-reinforcement",
+        "outcome-uncertainty",
+        "habit-cue"
+      ],
+      "definition": "奖励预测误差是「实际得到的奖励」减去「事先预期的奖励」；中脑多巴胺神经元的相位放电编码的是这个差值，而不是奖励本身。",
+      "teardowns": [
+        "baba-is-you",
+        "balatro",
+        "merge-watermelon",
+        "slay-the-spire",
+        "vampire-survivors"
+      ],
+      "patterns": [
+        "staged-payoff-reveal"
+      ],
+      "path": "principles/reward-prediction-error.md"
+    },
+    {
+      "id": "self-determination",
+      "title": "自我决定论",
+      "originalTitle": "Self-Determination Theory (Competence, Autonomy, Relatedness)",
+      "layer": "need",
+      "evidence": "moderate",
+      "related": [
+        "intrinsic-motivation",
+        "motivation-diversity",
+        "flow",
+        "meaningful-choice",
+        "social-pressure",
+        "gaming-disorder"
+      ],
+      "definition": "人有胜任、自主、关系三种先天心理需要；环境满足它们时内在动机与幸福感上升，挫败它们时动机与幸福感下降。",
+      "teardowns": [
+        "dave-the-diver",
+        "sheep-a-sheep",
+        "stardew-valley"
+      ],
+      "patterns": [
+        "transform-on-combine",
+        "tutorial-cliff",
+        "voluntary-greed"
+      ],
+      "path": "principles/self-determination.md"
+    },
+    {
+      "id": "social-pressure",
+      "title": "社会比较、互惠与义务",
+      "originalTitle": "Social Comparison, Reciprocity and Social Obligation",
+      "layer": "reinforce",
+      "evidence": "moderate",
+      "related": [
+        "self-determination",
+        "motivation-diversity",
+        "loss-aversion",
+        "habit-cue",
+        "dark-patterns"
+      ],
+      "definition": "人有评估自身能力与观点的驱力，评估多半要靠和他人比较来完成（社会比较）；收到别人的好处会产生回报的规范压力（互惠）；两者在游戏里共同制造「为别人而上线」的社会义务。",
+      "teardowns": [
+        "backpack-battles",
+        "merge-watermelon",
+        "sheep-a-sheep",
+        "xianyu-zhi-wang"
+      ],
+      "patterns": [
+        "tutorial-cliff"
+      ],
+      "path": "principles/social-pressure.md"
+    },
+    {
+      "id": "variable-reinforcement",
+      "title": "可变奖励与强化程序",
+      "originalTitle": "Schedules of Reinforcement / Partial Reinforcement Extinction Effect",
+      "layer": "reinforce",
+      "evidence": "moderate",
+      "related": [
+        "reward-prediction-error",
+        "wanting-vs-liking",
+        "near-miss",
+        "outcome-uncertainty",
+        "dark-patterns"
+      ],
+      "definition": "强化程序规定行为在什么条件下得到强化：按动作次数（比率）或按经过时间（间隔），固定或可变；不同程序产生稳定可辨的反应模式。间歇强化下习得的行为在奖励停止后消退得更慢，称部分强化消退效应。",
+      "teardowns": [
+        "backpack-battles",
+        "balatro",
+        "dave-the-diver",
+        "vampire-survivors",
+        "xianyu-zhi-wang"
+      ],
+      "patterns": [],
+      "path": "principles/variable-reinforcement.md"
+    },
+    {
+      "id": "wanting-vs-liking",
+      "title": "渴求与喜欢的分离",
+      "originalTitle": "Incentive Salience (Wanting vs. Liking)",
+      "layer": "reinforce",
+      "evidence": "moderate",
+      "related": [
+        "reward-prediction-error",
+        "variable-reinforcement",
+        "near-miss",
+        "machine-zone",
+        "gaming-disorder"
+      ],
+      "definition": "激励显著性理论把奖励拆成两个可分离的成分：「渴求」（wanting，线索被赋予吸引力并驱动趋近）和「喜欢」（liking，得到奖励那一刻的享乐体验）；前者依赖中脑边缘多巴胺，后者不依赖。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/wanting-vs-liking.md"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "casual-minigame",
+      "title": "休闲小游戏",
+      "timeModel": "action",
+      "teardowns": [
+        "sheep-a-sheep",
+        "merge-watermelon",
+        "grab-goose"
+      ],
+      "path": "profiles/casual-minigame.json"
+    },
+    {
+      "id": "idle-rpg-minigame",
+      "title": "放置养成小游戏",
+      "timeModel": "fixed-step",
+      "teardowns": [
+        "xianyu-zhi-wang"
+      ],
+      "path": "profiles/idle-rpg-minigame.json"
+    },
+    {
+      "id": "life-management",
+      "title": "日循环经营",
+      "timeModel": "fixed-step",
+      "teardowns": [
+        "stardew-valley",
+        "dave-the-diver"
+      ],
+      "path": "profiles/life-management.json"
+    },
+    {
+      "id": "puzzle-tactics",
+      "title": "确定性解谜战术",
+      "timeModel": "action",
+      "teardowns": [
+        "into-the-breach",
+        "baba-is-you"
+      ],
+      "path": "profiles/puzzle-tactics.json"
+    },
+    {
+      "id": "roguelike-deckbuilder",
+      "title": "构筑肉鸽",
+      "timeModel": "action",
+      "teardowns": [
+        "slay-the-spire",
+        "balatro",
+        "backpack-battles"
+      ],
+      "path": "profiles/roguelike-deckbuilder.json"
+    },
+    {
+      "id": "survivor-like",
+      "title": "割草幸存者",
+      "timeModel": "fixed-step",
+      "teardowns": [
+        "vampire-survivors"
+      ],
+      "path": "profiles/survivor-like.json"
+    }
+  ]
+}

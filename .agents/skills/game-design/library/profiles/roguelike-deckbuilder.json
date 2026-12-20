@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "roguelike-deckbuilder",
+  "title": "构筑肉鸽",
+  "timeModel": "action",
+  "teardowns": ["slay-the-spire", "balatro", "backpack-battles"],
+  "shapeReference": {
+    "sessionMinutes": {"range": [20, 70], "basis": ["slay-the-spire#节奏与数值骨架", "balatro#节奏与数值骨架", "backpack-battles#节奏与数值骨架"], "confidence": "inferred"},
+    "firstSpikeMinute": {"range": [3, 12], "basis": ["slay-the-spire#节奏与数值骨架", "balatro#节奏与数值骨架", "backpack-battles#节奏与数值骨架"], "confidence": "inferred"},
+    "contentPool": {"range": [150, 290], "basis": ["slay-the-spire#节奏与数值骨架", "balatro#节奏与数值骨架", "backpack-battles#节奏与数值骨架"], "confidence": "inferred"},
+    "decisionsPerMinute": {"range": [3, 8], "basis": ["slay-the-spire#节奏与数值骨架", "balatro#节奏与数值骨架", "backpack-battles#节奏与数值骨架"], "confidence": "inferred"}
+  },
+  "coverage": {
+    "sim": "full",
+    "agentPlaytest": "full",
+    "feel": "human",
+    "notes": "按动作结算、种子可复现，模拟能测胜率、构筑协同、断档和支配策略；代理能凭画面无时间压力地打完一局。构筑成型那一下的「原来还能这样」、结算演出爽不爽、局外解锁能不能撑起再来一局，只能由人判断。"
+  }
+}

@@ -1,0 +1,367 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+
+const pythonBin = process.platform === 'win32' ? 'python' : 'python3';
+const script = '.agents/skills/game-design/scripts/library.py';
+const tempDirs: string[] = [];
+
+interface Finding {
+  file: string;
+  line?: number;
+  message: string;
+}
+interface Result {
+  status: number | null;
+  out: { ok: boolean; problems?: Finding[]; [key: string]: unknown };
+}
+
+afterAll(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
+
+function run(args: string[]): Result {
+  const res = spawnSync(pythonBin, [script, ...args], { encoding: 'utf8' });
+  return { status: res.status, out: JSON.parse(res.stdout) };
+}
+
+const SECTIONS: Record<string, string> = {
+  入选依据: '- 首月售出 100 万份 [S1]',
+  核心玩具: '玩家把牌打出去，敌人当场改变站位。',
+  循环: ['- **30 秒**：选一张牌', '- **5 分钟**：打完一场战斗', '- **一局**：爬完三层', '- **局外**：解锁新角色'].join('\n'),
+  招牌时刻: '最后一张牌清场。',
+  决策结构: '拿强牌还是保持精简。',
+  规则交互: ['- 力量改写了每次攻击的伤害', '- 消耗改写了牌组厚度', '- 遗物改写了回合起手'].join('\n'),
+  心理机制: ['- 明牌意图下的出牌取舍 [原理:flow]', '- 遗物组合越叠越强 [原理:flow]', '- 每局结束解锁新角色 [原理:loop]'].join('\n'),
+  节奏与数值骨架: '- sessionMinutes：一局约 45 分钟 [推断]',
+  '前 60 秒': '看到地图，打第一场。',
+  反馈与美术签名: '大字伤害数字。',
+  可借的结构: '公开意图下的出牌取舍。',
+  不可搬的外皮: '尖塔外观。',
+  反例: '同类作品没有公开意图。',
+};
+
+function teardown(id: string, opts: { profiles: string[]; patterns?: string[]; tags?: string[]; sections?: Record<string, string> }): string {
+  const meta = {
+    formatVersion: 1,
+    id,
+    title: `作品${id}`,
+    originalTitle: id,
+    year: 2020,
+    platforms: ['PC'],
+    scale: 'indie',
+    profiles: opts.profiles,
+    laws: [5],
+    patterns: opts.patterns ?? [],
+    tags: opts.tags ?? ['构筑'],
+    sources: [{ id: 'S1', kind: 'wiki', title: 'W', url: 'https://example.com/w', accessed: '2026-12-20' }],
+  };
+  const body = Object.entries({ ...SECTIONS, ...opts.sections }).map(([name, text]) => `## ${name}\n${text}`);
+  return ['---', JSON.stringify(meta), '---', `# ${id}`, ...body].join('\n') + '\n';
+}
+
+function pattern(id: string, teardowns: string[], numbers = '每层出现 3 个候选 [推断]', mechanism = '定期少选一 [原理:flow]。'): string {
+  const meta = { formatVersion: 1, id, title: `模式${id}`, laws: [2], teardowns };
+  const body = [
+    '## 解决的问题\n选择太多时玩家失焦。',
+    `## 机制\n${mechanism}`,
+    '## 成立前提\n候选彼此有取舍。',
+    `## 数值特征\n${numbers}`,
+    '## 常见失败\n候选同质。',
+    `## 实例\n${teardowns.map((t) => `- [拆解:${t}#决策结构] 选牌。`).join('\n')}`,
+  ];
+  return ['---', JSON.stringify(meta), '---', ...body].join('\n') + '\n';
+}
+
+function profile(id: string, teardowns: string[]): string {
+  return JSON.stringify({
+    formatVersion: 1,
+    id,
+    title: `档案${id}`,
+    timeModel: 'action',
+    teardowns,
+    shapeReference: {
+      sessionMinutes: { range: [30, 60], basis: [`${teardowns[0]}#节奏与数值骨架`], confidence: 'inferred' },
+      decisionsPerMinute: { range: [2, 6], basis: [`${teardowns[0]}#决策结构`], confidence: 'inferred' },
+    },
+    coverage: { sim: 'full', agentPlaytest: 'partial', feel: 'auto', notes: '长线留存无法自动判断' },
+  });
+}
+
+const PRINCIPLE_SECTIONS: Record<string, string> = {
+  定义: '挑战与能力匹配时的全神贯注。',
+  机制: '清晰目标 → 即时反馈 → 忘记时间 → 继续玩。',
+  证据: '- 挑战与能力匹配和心流相关 [S1]',
+  在游戏里: '- [拆解:alpha#决策结构] 每回合的取舍。\n- [拆解:beta#决策结构] 同上。',
+  设计杠杆: '难度曲线。',
+  过量与误用: '一直卡在高压区会疲劳。',
+  观测信号: '`idleGaps` 变少。',
+  常见误读: '心流不等于好玩。',
+};
+
+function principle(id: string, layer: string, sections: Record<string, string> = {}, evidence = 'moderate'): string {
+  const meta = {
+    formatVersion: 1,
+    id,
+    title: `原理${id}`,
+    originalTitle: id,
+    layer,
+    evidence,
+    related: [],
+    sources: [{ id: 'S1', kind: 'paper', title: 'P', url: 'https://example.com/p', accessed: '2026-12-20' }],
+  };
+  const body = Object.entries({ ...PRINCIPLE_SECTIONS, ...sections }).map(([name, text]) => `## ${name}\n${text}`);
+  return ['---', JSON.stringify(meta), '---', ...body].join('\n') + '\n';
+}
+
+const DEFAULT_PRINCIPLES: Record<string, string> = {
+  'principles/flow.md': principle('flow', 'experience'),
+  'principles/loop.md': principle('loop', 'reinforce'),
+};
+
+function makeLibrary(files: Record<string, string>, principles = DEFAULT_PRINCIPLES): string {
+  const dir = mkdtempSync(join(tmpdir(), 'game-kit-library-'));
+  tempDirs.push(dir);
+  for (const sub of ['teardowns', 'patterns', 'principles', 'profiles']) mkdirSync(join(dir, sub));
+  for (const [path, text] of Object.entries({ ...principles, ...files })) writeFileSync(join(dir, path), text, 'utf8');
+  return dir;
+}
+
+function consistentLibrary(): string {
+  return makeLibrary({
+    'teardowns/alpha.md': teardown('alpha', { profiles: ['deck'], patterns: ['pick'] }),
+    'teardowns/beta.md': teardown('beta', { profiles: ['deck'], patterns: ['pick'] }),
+    'patterns/pick.md': pattern('pick', ['alpha', 'beta']),
+    'profiles/deck.json': profile('deck', ['alpha', 'beta']),
+  });
+}
+
+const messages = (res: Result) => (res.out.problems ?? []).map((p) => p.message);
+
+describe('game-design distillation library (library.py)', () => {
+  it('accepts a consistent library and rejects it once index.json goes stale', () => {
+    const dir = consistentLibrary();
+    expect(run(['--library', dir, 'index']).out.ok).toBe(true);
+    const fresh = run(['--library', dir, 'validate']);
+    expect(fresh.out.problems).toEqual([]);
+    expect(fresh.status).toBe(0);
+
+    writeFileSync(join(dir, 'teardowns/beta.md'), teardown('beta', { profiles: ['deck'], patterns: ['pick'], tags: ['回合'] }), 'utf8');
+    const stale = run(['--library', dir, 'validate']);
+    expect(stale.status).toBe(1);
+    expect(messages(stale)).toEqual(['索引已过期，运行 library.py index']);
+  });
+
+  it('flags unsourced numbers, inference in 入选依据 and dangling source ids at their lines', () => {
+    const dir = makeLibrary({
+      'teardowns/gamma.md': teardown('gamma', {
+        profiles: ['deck'],
+        sections: {
+          入选依据: '- 首月售出 100 万份 [S1]\n- 口碑极好 [推断]',
+          决策结构: '每回合拿还是不拿 3 张牌。\n- **前 3 层**：保守 [S9]',
+          反例: '《杀戮尖塔2》之前的同类作品没有公开意图。',
+        },
+      }),
+    });
+    const res = run(['--library', dir, 'validate', '--file', join(dir, 'teardowns/gamma.md')]);
+    expect(res.status).toBe(1);
+    expect(res.out.problems).toEqual([
+      { file: 'teardowns/gamma.md', line: 7, message: '「入选依据」的每一行都要带 [S#] 来源' },
+      { file: 'teardowns/gamma.md', line: 18, message: '含数字的行必须带来源标记或 [推断]' },
+      { file: 'teardowns/gamma.md', line: 19, message: '引用了不存在的来源 S9' },
+    ]);
+  });
+
+  it('requires patterns and profiles to register teardowns in both directions', () => {
+    const dir = makeLibrary({
+      'teardowns/alpha.md': teardown('alpha', { profiles: ['deck'], patterns: ['pick', 'solo'] }),
+      'teardowns/beta.md': teardown('beta', { profiles: ['deck'] }),
+      'patterns/pick.md': pattern('pick', ['alpha', 'beta']),
+      'patterns/solo.md': pattern('solo', ['alpha']),
+      'profiles/deck.json': profile('deck', ['alpha']),
+    });
+    run(['--library', dir, 'index']);
+    expect(messages(run(['--library', dir, 'validate']))).toEqual([
+      'teardowns 至少要有 2 份不重复的拆解',
+      '声明了档案 deck，但该档案的 teardowns 没有登记本拆解',
+      '登记了拆解 beta，但该拆解的 patterns 没有声明本模式',
+    ]);
+  });
+
+  it('traces pattern numbers to the clause that sources them in the cited teardown section', () => {
+    const tagged = { profiles: ['deck'], patterns: ['pick'] };
+    const dir = makeLibrary({
+      'teardowns/alpha.md': teardown('alpha', { ...tagged, sections: { 决策结构: '- 卡池 72 张 [S1]，一局约 45 分钟 [推断]' } }),
+      'teardowns/beta.md': teardown('beta', tagged),
+      'patterns/pick.md': pattern(
+        'pick',
+        ['alpha', 'beta'],
+        [
+          '- 首月售出 100 万份 [拆解:alpha#入选依据]',
+          '- 卡池 72 张 [拆解:alpha#决策结构]',
+          '- 一局约 45 分钟 [拆解:alpha#决策结构]',
+          '- 每层 7 个候选 [拆解:alpha#决策结构]',
+          '- 合计 172 个 [推断]',
+        ].join('\n'),
+      ),
+    });
+    const res = run(['--library', dir, 'validate', '--file', join(dir, 'patterns/pick.md')]);
+    expect(res.out.problems).toEqual([
+      { file: 'patterns/pick.md', line: 13, message: '数字 45 在所引拆解里是 [推断]，这里也要标 [推断]' },
+      { file: 'patterns/pick.md', line: 14, message: '数字 7 不在所引拆解章节里；自己推算的数要标 [推断]' },
+    ]);
+  });
+
+  it('validates principles: evidence grade, sourced evidence lines and at least two teardown examples', () => {
+    const dir = makeLibrary({
+      'principles/dopamine.md': principle(
+        'dopamine',
+        'reinforce',
+        { 证据: '- 多巴胺编码预测误差 [S1]\n- 游戏和毒品一样上瘾', 在游戏里: '- [拆解:alpha#决策结构] 开宝箱。' },
+        'proven',
+      ),
+    });
+    const res = run(['--library', dir, 'validate', '--file', join(dir, 'principles/dopamine.md')]);
+    expect(res.status).toBe(1);
+    expect(res.out.problems).toEqual([
+      { file: 'principles/dopamine.md', message: 'evidence 必须是 strong | moderate | contested | practitioner' },
+      { file: 'principles/dopamine.md', line: 10, message: '「证据」的每一行都要带 [S#] 来源' },
+      { file: 'principles/dopamine.md', message: '「在游戏里」至少引用 2 份不同的拆解，现有 1 份' },
+      { file: 'principles/dopamine.md', line: 12, message: '引用了不存在的拆解 alpha' },
+    ]);
+  });
+
+  it('requires teardowns to explain both why a moment is fun and why players return, and patterns to cite a principle', () => {
+    const dir = makeLibrary({
+      'teardowns/alpha.md': teardown('alpha', {
+        profiles: ['deck'],
+        patterns: ['pick'],
+        sections: { 心理机制: '- 明牌取舍 [原理:flow]\n- 解锁新角色 [原理:loop]\n- 大字伤害数字' },
+      }),
+      'teardowns/beta.md': teardown('beta', {
+        profiles: ['deck'],
+        patterns: ['pick'],
+        sections: { 心理机制: '- 明牌取舍 [原理:flow]\n- 遗物叠加 [原理:flow]\n- 解锁新角色 [原理:flow]' },
+      }),
+      'patterns/pick.md': pattern('pick', ['alpha', 'beta'], undefined, '定期少选一 [原理:ghost]。'),
+      'profiles/deck.json': profile('deck', ['alpha', 'beta']),
+    });
+    run(['--library', dir, 'index']);
+    expect(run(['--library', dir, 'validate']).out.problems).toEqual([
+      { file: 'teardowns/alpha.md', line: 25, message: '「心理机制」每一条都要引用原理 [原理:<id>]' },
+      { file: 'teardowns/beta.md', message: '「心理机制」至少要有一条讲玩家为什么回来（reinforce 层的原理）' },
+      { file: 'patterns/pick.md', line: 7, message: '引用了不存在的原理 ghost' },
+    ]);
+  });
+
+  it('prescreens visual design cards: diagram, text budgets, step order, library contrast and full shape', () => {
+    const dir = consistentLibrary();
+    run(['--library', dir, 'index']);
+    const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400">${body}</svg>`;
+    const blocks = Array.from({ length: 16 }, (_, i) => `<rect x="${i * 20}" y="40" width="16" height="16"/>`).join('');
+    writeFileSync(join(dir, 'tide.svg'), svg(`${blocks}<text>看潮表</text><text>晾牌</text><text>满潮翻面</text>`), 'utf8');
+    writeFileSync(join(dir, 'flat.svg'), svg('<rect width="10" height="10"/><text>一个框</text>'), 'utf8');
+    const card = (o: {
+      diagram: string;
+      hook: string;
+      steps: string[];
+      why: string;
+      interactions: string[];
+      contrast: string;
+      shape: string[];
+    }) =>
+      [
+        '# 设计卡：潮汐',
+        `![玩法示意](${o.diagram})`,
+        `- **一句话**：${o.hook}`,
+        '- **三步**：',
+        ...o.steps.map((s, i) => `  ${i + 1}. ${s}`),
+        '- **核心张力**：现在出牌还是等潮翻面。',
+        `- **为什么好玩**：${o.why}`,
+        '- **借用**：《杀戮尖塔》的明牌意图 [拆解:alpha#决策结构]',
+        '- **改动**：敌人意图换成公开的潮汐表。',
+        '- **新选择**：故意拖一回合等潮水翻面。',
+        '- **规则交互**：',
+        ...o.interactions.map((i) => `  - ${i}`),
+        '- **游戏形状**：[档案:deck]',
+        ...o.shape.map((s) => `  - ${s}`),
+        `- **对照**：${o.contrast}`,
+        '- **反例**：一直等退潮 → 涨潮时敌人回血。',
+        '- **砍掉**：商店。',
+      ].join('\n');
+
+    const good = join(dir, 'good.md');
+    writeFileSync(
+      good,
+      card({
+        diagram: 'tide.svg',
+        hook: '潮水涨落把手里的牌翻成另一面。',
+        steps: ['看到：潮汐表写着第三回合满潮。', '操作：把雾号晾上窗台，硬吃一击。', '结果：满潮翻面，船影齐退。'],
+        why: '算准潮时的一回合翻盘让人觉得是自己赢的 [原理:flow]',
+        interactions: ['涨潮 × 重牌 → 伤害翻倍', '退潮 × 敌人 → 搁浅', '月相 × 牌库 → 换牌'],
+        contrast: '[模式:pick] 候选同质会让少选一失效，所以两面效果互斥。',
+        shape: ['sessionMinutes: 90', 'decisionsPerMinute: 4'],
+      }),
+      'utf8',
+    );
+    const ok = run(['--library', dir, 'check-card', good]);
+    expect(ok.out.problems).toEqual([]);
+    expect(ok.out.shape).toEqual([
+      { metric: 'sessionMinutes', declared: 90, reference: [30, 60], inRange: false },
+      { metric: 'decisionsPerMinute', declared: 4, reference: [2, 6], inRange: true },
+    ]);
+
+    const bad = join(dir, 'bad.md');
+    writeFileSync(
+      bad,
+      card({
+        diagram: 'flat.svg',
+        hook: '潮水涨落会把你手里所有的牌都翻成另外一面，然后敌人也会跟着潮水移动。',
+        steps: ['操作：晾牌。', '看到：潮汐表。', '结果：翻面。'],
+        why: '翻盘很爽。',
+        interactions: ['涨潮 × 重牌 → 伤害翻倍', '退潮让敌人搁浅'],
+        contrast: '候选同质会让少选一失效。',
+        shape: ['sessionMinutes: 40'],
+      }),
+      'utf8',
+    );
+    const res = run(['--library', dir, 'check-card', bad]);
+    expect(res.status).toBe(1);
+    expect(messages(res)).toEqual([
+      '玩法示意图只有 1 个图形，要画出具体物件（至少 15 个）',
+      '玩法示意图至少要有 3 处标注（看到、操作、结果）',
+      '「一句话」这一条 34 字，上限 30 字',
+      '「三步」要正好三条，依次以 看到、操作、结果 开头',
+      '「规则交互」至少要 3 条「A × B → 结果」，现有 1 条',
+      '「为什么好玩」要引用至少一条原理，如 [原理:flow]',
+      '「对照」要引用库里的反例或模式，如 [拆解:balatro#反例]、[模式:near-miss-retry]',
+      '缺少指标 decisionsPerMinute（每分钟有真实取舍的决策数）',
+    ]);
+  });
+
+  it('search returns at most 3 teardowns with the profile match ranked first, plus the principles they cite', () => {
+    const others = ['b1', 'b2', 'b3', 'b4'];
+    const dir = makeLibrary({
+      'teardowns/a1.md': teardown('a1', { profiles: ['deck'], tags: ['消除'] }),
+      ...Object.fromEntries(others.map((id) => [`teardowns/${id}.md`, teardown(id, { profiles: ['other'], tags: ['构筑'] })])),
+      'profiles/deck.json': profile('deck', ['a1']),
+      'profiles/other.json': profile('other', others),
+    });
+    const res = run(['--library', dir, 'search', '--profile', 'deck', '--tags', '构筑']);
+    const hits = res.out.teardowns as Array<{ id: string }>;
+    expect(hits).toHaveLength(3);
+    expect(hits[0]?.id).toBe('a1');
+    const principles = res.out.principles as Array<{ id: string; layer: string; evidence: string }>;
+    expect(principles.map(({ id, layer, evidence }) => ({ id, layer, evidence }))).toEqual([
+      { id: 'flow', layer: 'experience', evidence: 'moderate' },
+      { id: 'loop', layer: 'reinforce', evidence: 'moderate' },
+    ]);
+  });
+
+  it('keeps the bundled library valid', () => {
+    const res = run(['validate']);
+    expect(res.out.problems).toEqual([]);
+  });
+});
