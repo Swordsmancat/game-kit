@@ -38,7 +38,8 @@ const fields = {
   analyzer: text, field: text, metric: text,
   baselinePolicy: text, targetPolicy: text, lowThreshold: { type: 'number', minimum: 0, maximum: 1 },
   strategy: { type: 'string', enum: ['grid', 'adaptive'] },
-  visual: flag, frame: text, frameMeta: text, bible: text, contactFrames: { ...strings, minItems: 2 },
+  visual: flag, frame: text, frameMeta: text, bible: text, contactFrames: { ...strings, minItems: 2 }, strict: flag,
+  searchBudget: nonnegative,
 } as const satisfies Record<string, Property>;
 
 type Field = keyof typeof fields;

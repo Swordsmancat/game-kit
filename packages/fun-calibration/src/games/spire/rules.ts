@@ -3,7 +3,7 @@
  * and state validation. Combat arithmetic lives in `combat.ts`.
  * ZERO DOM / ZERO Node I/O.
  */
-import { mixSeed } from '@game-kit/core';
+import { mixSeed, Rng } from '@game-kit/core';
 import type { CalibrationVariant } from '../../variants';
 import { endTurn, openingCombat, playCard } from './combat';
 import {
@@ -11,8 +11,9 @@ import {
   PLAYER_MAX_HP, REWARD_POOL, STARTER_DECK,
 } from './content';
 import { shuffle, withRng } from './deck';
+import { isBlessedRun } from './fate';
 import { CARD_IDS } from './types';
-import type { CardId, EnemyState, SpireAction, SpireEvent, SpireState, StepReport } from './types';
+import type { CardId, EnemyState, Intent, SpireAction, SpireEvent, SpireState, StepReport } from './types';
 
 const QUIET: StepReport = { damage: 0, block: 0, hpLost: 0, synergy: false, drought: false };
 
@@ -153,6 +154,53 @@ export function applyAction(state: SpireState, action: SpireAction): { state: Sp
 
 export function isTerminal(state: SpireState): boolean {
   return state.phase === 'won' || state.phase === 'lost';
+}
+
+const RESAMPLE_SALT = 0x68696464;
+
+function sameIntent(a: Intent, b: Intent): boolean {
+  return a.damage === b.damage && a.hits === b.hits && a.block === b.block && a.strength === b.strength
+    && a.weak === b.weak && a.vulnerable === b.vulnerable && a.enrage === b.enrage;
+}
+
+/** Cycle offsets under which every intent shown this fight (moves `0..moveCount`) reads the same. */
+function consistentCycleOffsets(state: SpireState): number[] {
+  const def = enemyDef(state.variant, state.enemy.id, state.seed);
+  const { moveCount, cycleOffset } = state.enemy;
+  const offsets: number[] = [];
+  for (let offset = 0; offset < def.cycle.length; offset += 1) {
+    let consistent = true;
+    for (let k = def.opening.length; k <= moveCount && consistent; k += 1) {
+      consistent = sameIntent(intentAt(def, k, offset), intentAt(def, k, cycleOffset));
+    }
+    if (consistent) offsets.push(offset);
+  }
+  return offsets;
+}
+
+/**
+ * Redraws what the player cannot see: the order of the face-down draw pile (its contents stay,
+ * they are deck minus hand, discard and exhausted), the enemy's place in its move cycle beyond
+ * what the intents shown this fight pin down, the run rng (future shuffles, enemy cycle offsets,
+ * reward offers) and the run seed behind the `luck` rubble / spring rolls. The `luck` fate coin is
+ * kept: the current enemy's HP and intent already reveal it. Everything shown is unchanged.
+ */
+export function resampleHidden(state: SpireState, seed: number): SpireState {
+  const rng = new Rng(mixSeed(seed, RESAMPLE_SALT));
+  let runSeed = rng.nextU32();
+  if (state.variant === 'luck') {
+    const blessed = isBlessedRun(state.seed);
+    while (isBlessedRun(runSeed) !== blessed) runSeed = rng.nextU32();
+  }
+  const draw = shuffle([...state.combat.draw].sort(), rng);
+  const cycleOffset = rng.pick(consistentCycleOffsets(state));
+  return {
+    ...state,
+    seed: runSeed,
+    rng: rng.nextU32(),
+    combat: { ...state.combat, draw },
+    enemy: { ...state.enemy, cycleOffset },
+  };
 }
 
 const CARD_SET: ReadonlySet<string> = new Set(CARD_IDS);

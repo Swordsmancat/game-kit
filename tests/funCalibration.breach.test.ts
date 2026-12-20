@@ -4,7 +4,13 @@ import { createCalibrationAdapter } from '../packages/fun-calibration/src/games/
 import { scoreActions } from '../packages/fun-calibration/src/games/breach/bots';
 import { createWork, forecastEnemyPhase, type Forecast } from '../packages/fun-calibration/src/games/breach/combat';
 import { VARIANT_RULES } from '../packages/fun-calibration/src/games/breach/content';
-import { applyAction, createInitialState, listActions, simulateAct } from '../packages/fun-calibration/src/games/breach/rules';
+import {
+  applyAction,
+  createInitialState,
+  listActions,
+  resampleHidden,
+  simulateAct,
+} from '../packages/fun-calibration/src/games/breach/rules';
 import type { BreachAction, BreachEvent, BreachState } from '../packages/fun-calibration/src/games/breach/types';
 import { CALIBRATION_VARIANTS, type CalibrationVariant } from '../packages/fun-calibration/src/variants';
 
@@ -205,6 +211,39 @@ describe('cal-breach', () => {
     expect(flat.nonAdditive).toBe(0);
     const original = additivity('original');
     expect(original.nonAdditive).toBeGreaterThan(0);
+  });
+
+  describe('resampleHidden', () => {
+    const hidden = (s: BreachState): Omit<BreachState, 'seed' | 'luckSeed'> => {
+      const { seed: _seed, luckSeed: _luck, ...visible } = s;
+      return visible;
+    };
+
+    it('redraws only the hidden seeds and keeps every visible field and legal action', () => {
+      for (const variant of CALIBRATION_VARIANTS) {
+        let diverged = 0;
+        for (let seed = 1; seed <= 3; seed += 1) {
+          const states: BreachState[] = [];
+          run(variant, seed, 'heuristic-bot', (s) => states.push(s));
+          for (const state of states) {
+            const snapshot = structuredClone(state);
+            const a = resampleHidden(state, 11);
+            expect(resampleHidden(state, 11)).toEqual(a);
+            expect(state).toEqual(snapshot);
+            expect(hidden(a)).toEqual(hidden(state));
+            expect(listActions(a)).toEqual(listActions(state));
+            expect(adapter.validateState!(a)).not.toBeNull();
+            if (state.phase !== 'play') continue;
+            const b = resampleHidden(state, 12);
+            const next = { kind: 'end-turn' } as const;
+            const ra = hidden(applyAction(a, next).state);
+            const rb = hidden(applyAction(b, next).state);
+            if (JSON.stringify(ra) !== JSON.stringify(rb)) diverged += 1;
+          }
+        }
+        expect(diverged, variant).toBeGreaterThan(0);
+      }
+    });
   });
 
   it('stays within the action budget and reports pacing in range', () => {

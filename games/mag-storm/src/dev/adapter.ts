@@ -16,6 +16,7 @@ import {
   getSkillCost,
   isSkillUnlocked,
   listAvailableMagStormActions,
+  resampleMagStormHidden,
   validateMagStormState,
 } from '../core/magStormState';
 import {
@@ -320,6 +321,7 @@ export function createMagStormDevAdapter(): GameAdapter<
     isTerminal: (s) => s.phase === 'won' || s.runNumber >= 5,
     actionBoundary: (a) => (a.kind === 'restart' ? 'nextRun' : 'nextAction'),
     validateState: validateMagStormState,
+    resampleHidden: resampleMagStormHidden,
     listAvailableActions: buildAvailableReport,
     detectAnomaly: (s) => {
       const issues = findMagStormStateIssues(s);

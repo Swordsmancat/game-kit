@@ -203,6 +203,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
         ? flags.get('contact-frames')!.split(',').map((s) => s.trim()).filter(Boolean)
         : undefined,
       artifactDir: flags.get('artifact-dir') ?? 'test-results/game-kit',
+      strict: boolFlags.has('strict') || undefined,
+      searchBudget: flags.has('search-budget') ? Number(flags.get('search-budget')) : undefined,
     };
 
     return { request, daemonPort, human, outputPath };

@@ -85,6 +85,23 @@ function startBlind(state: BalatroState, blindIndex: number): BalatroStep {
   };
 }
 
+/**
+ * Redraws what the player cannot see: the order of the face-down draw pile (its contents stay, the
+ * player can count them) and the run seed behind every future draw (next blinds' decks, boss
+ * debuffs, shop offers and rerolls, luck rolls). Everything shown — hand, debuffed suit, shop,
+ * money, jokers, score — is kept, so the legal actions are unchanged.
+ */
+export function resampleHidden(state: BalatroState, seed: number): BalatroState {
+  const rng = new Rng(mixSeed(seed, 0x68696464));
+  // Identical remaining cards and sampling seed must give the same view for any real deck order.
+  const drawPile = [...state.drawPile].sort((a, b) => a - b);
+  for (let i = drawPile.length - 1; i > 0; i -= 1) {
+    const j = rng.int(i + 1);
+    [drawPile[i], drawPile[j]] = [drawPile[j]!, drawPile[i]!];
+  }
+  return { ...state, seed: rng.nextU32(), drawPile };
+}
+
 export function createInitialState(seed: number, variant: CalibrationVariant): BalatroState {
   const blank: BalatroState = {
     variant,

@@ -7,7 +7,7 @@ import { readVariant, VARIANT_PARAMETER } from '../../variants';
 import { jarHeight } from './board';
 import { createMergePolicies } from './bots';
 import { COLUMNS, FRUITS } from './content';
-import { applyDrop, createInitialState, listDropActions, previewDrop, progressOf, rulesOf } from './rules';
+import { applyDrop, createInitialState, listDropActions, previewDrop, progressOf, resampleHidden, rulesOf } from './rules';
 import type { MergeAction, MergeEvent, MergeState } from './types';
 import { findMergeIssue, validateMergeState } from './validate';
 
@@ -77,6 +77,7 @@ export function createCalibrationAdapter(): GameAdapter<MergeState, MergeAction,
     isWin: (s) => s.phase === 'won',
     actionBoundary: () => 'nextAction',
     validateState: validateMergeState,
+    resampleHidden,
     detectAnomaly: (s) => findMergeIssue(s),
     listAvailableActions: (s) => ({
       availableActions: listDropActions(s).map(({ kind, decision }) => ({ kind, action: { kind, decision }, label: `drop column ${decision}` })),

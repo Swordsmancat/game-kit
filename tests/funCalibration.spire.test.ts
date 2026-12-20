@@ -1,9 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { mixSeed, Rng } from '@game-kit/core';
 import { createCalibrationAdapter } from '../packages/fun-calibration/src/games/spire/adapter';
 import { evaluateState } from '../packages/fun-calibration/src/games/spire/bots';
-import { applyAction, createInitialState, listLegalActions, validateState } from '../packages/fun-calibration/src/games/spire/rules';
-import { cardEffect } from '../packages/fun-calibration/src/games/spire/content';
+import { applyAction, createInitialState, listLegalActions, resampleHidden, validateState } from '../packages/fun-calibration/src/games/spire/rules';
+import { ACT, cardEffect, enemyDef, intentAt } from '../packages/fun-calibration/src/games/spire/content';
 import type { CardId, SpireState } from '../packages/fun-calibration/src/games/spire/types';
 import { CALIBRATION_VARIANTS, type CalibrationVariant } from '../packages/fun-calibration/src/variants';
 
@@ -226,5 +227,56 @@ describe('cal-spire variants', () => {
       for (const [both, a, b] of pairEffects(state)) if (both[0] > a[0] + b[0]) synergistic += 1;
     }
     expect(synergistic).toBeGreaterThan(0);
+  });
+});
+
+describe('resampleHidden', () => {
+  const visible = (s: SpireState) => {
+    const { seed: _seed, rng: _rng, combat, enemy, ...rest } = s;
+    const { draw: _draw, ...shownCombat } = combat;
+    const { cycleOffset: _offset, ...shownEnemy } = enemy;
+    return { ...rest, combat: shownCombat, enemy: shownEnemy };
+  };
+  /** Every intent shown this fight, plus the act's enemy stats (which reveal the `luck` fate coin). */
+  const shownIntents = (s: SpireState) => {
+    const def = enemyDef(s.variant, s.enemy.id, s.seed);
+    return {
+      intents: Array.from({ length: s.enemy.moveCount + 1 }, (_, k) => intentAt(def, k, s.enemy.cycleOffset)),
+      act: ACT.map((id) => enemyDef(s.variant, id, s.seed)),
+    };
+  };
+
+  it('redraws only draw-pile order, unrevealed enemy moves and future randomness', () => {
+    const policy = adapter.policies[policyIndex('heuristic-bot')]!;
+    const listAvailableActions = adapter.listAvailableActions!;
+    let redrawn = 0;
+    let offsetRedrawn = 0;
+    for (const variant of CALIBRATION_VARIANTS) {
+      const params = { variant };
+      for (const seed of [1, 2, 3]) {
+        const rng = new Rng(mixSeed(seed, 0x5eed));
+        let state = createInitialState(seed, variant);
+        for (let step = 0; !adapter.isTerminal!(state); step += 1) {
+          const snapshot = structuredClone(state);
+          const a = resampleHidden(state, 11);
+          const combat = { ...state.combat, draw: [...state.combat.draw].reverse() };
+          expect(adapter.resampleHidden!({ ...state, combat }, 11)).toEqual(a);
+          expect(state).toEqual(snapshot);
+          expect(visible(a)).toEqual(visible(state));
+          expect([...a.combat.draw].sort()).toEqual([...state.combat.draw].sort());
+          expect(shownIntents(a)).toEqual(shownIntents(state));
+          expect(listAvailableActions(a, params)).toEqual(listAvailableActions(state, params));
+          expect(validateState(a)).not.toBeNull();
+          const b = resampleHidden(state, 12);
+          if (a.enemy.cycleOffset !== b.enemy.cycleOffset) offsetRedrawn += 1;
+          const action = policy.decideAction(state, step, rng);
+          if (!action) break;
+          if (!isDeepStrictEqual(visible(applyAction(a, action).state), visible(applyAction(b, action).state))) redrawn += 1;
+          state = applyAction(state, action).state;
+        }
+      }
+    }
+    expect(redrawn).toBeGreaterThan(0);
+    expect(offsetRedrawn).toBeGreaterThan(0);
   });
 });

@@ -2,7 +2,7 @@ import { Rng, mixSeed } from '@game-kit/core';
 import { describe, expect, it } from 'vitest';
 import { createCalibrationAdapter } from '../packages/fun-calibration/src/games/merge/adapter';
 import { flatJuicePoints, VARIANT_RULES, WIN_BONUS } from '../packages/fun-calibration/src/games/merge/content';
-import { applyDrop, createInitialState, previewDrop } from '../packages/fun-calibration/src/games/merge/rules';
+import { applyDrop, createInitialState, previewDrop, resampleHidden } from '../packages/fun-calibration/src/games/merge/rules';
 import type { MergeAction, MergeState } from '../packages/fun-calibration/src/games/merge/types';
 import { CALIBRATION_VARIANTS, type CalibrationVariant } from '../packages/fun-calibration/src/variants';
 
@@ -46,6 +46,36 @@ function stdDev(values: readonly number[]): number {
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
   return Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length);
 }
+
+describe('resampleHidden', () => {
+  it('redraws only the RNG behind future pieces and fate rolls', () => {
+    const params = {};
+    let futureDiffers = false;
+    for (const variant of CALIBRATION_VARIANTS) {
+      for (const seed of [1, 2, 3]) {
+        for (const state of runPolicy(variant, 'heuristic-bot', seed)) {
+          const before = structuredClone(state);
+          const a = resampleHidden(state, 11);
+          expect(adapter.resampleHidden!({ ...state, seed: 99, rngState: 42 }, 11)).toEqual(a);
+          expect(state).toEqual(before);
+          expect(adapter.listAvailableActions!(a, params)).toEqual(adapter.listAvailableActions!(state, params));
+          const { seed: _s, rngState: _r, ...visible } = state;
+          const { seed: _t, rngState: _a, ...visibleA } = a;
+          expect(visibleA).toEqual(visible);
+          expect(adapter.validateState!(a)).toBe(a);
+          if (state.phase !== 'play') continue;
+          const action: MergeAction = { kind: 'drop', decision: 0 };
+          const outA = applyDrop(a, action).state;
+          const outB = applyDrop(resampleHidden(state, 12), action).state;
+          const { seed: _i, rngState: _x, ...shownA } = outA;
+          const { seed: _j, rngState: _y, ...shownB } = outB;
+          if (JSON.stringify(shownA) !== JSON.stringify(shownB)) futureDiffers = true;
+        }
+      }
+    }
+    expect(futureDiffers).toBe(true);
+  });
+});
 
 describe('merge calibration mini', () => {
   it('is deterministic for a fixed seed and policy', () => {

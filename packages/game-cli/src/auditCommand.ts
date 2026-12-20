@@ -5,7 +5,7 @@
  * whitebox variant filtering so humans only review surviving candidates. Gate behaviour is
  * calibrated by `packages/fun-calibration` (`npm run calibrate:fun`).
  */
-import { createMemoryStorage } from '@game-kit/core';
+import { createMemoryStorage, mixSeed } from '@game-kit/core';
 import {
   CONSOLE_PROTOCOL_VERSION,
   type ConsoleResponse,
@@ -14,10 +14,8 @@ import {
 import { validateParameterOverrides, type ParameterValue } from '@game-kit/plugin-tuning/pure';
 import {
   analyzeActionEntropy,
-  analyzeAgency,
   analyzeArchetypeEnvelopes,
   analyzeBurstConcentration,
-  analyzeChallenge,
   analyzeChoiceConcentration,
   analyzeDroughtTail,
   analyzeFirstSynergyTiming,
@@ -26,13 +24,16 @@ import {
   analyzeSynergyLift,
   analyzeSynergyPresence,
   analyzeTension,
+  blindToHidden,
   parseBalanceExperiment,
   runPairedComparison,
   type BalanceParamValue,
+  type BalancePolicy,
   type ExperimentCandidate,
   type ExperimentSpec,
 } from '@game-kit/sim-tools';
 
+import { auditExpert, reservedPolicy, uniformPlayer } from './auditExpert';
 import { runVisualAudit, type VisualAuditSummary } from './visualAudit';
 
 export interface AuditCommandRequest {
@@ -50,7 +51,25 @@ export interface AuditCommandRequest {
   readonly bible?: string;
   readonly contactFrames?: readonly string[];
   readonly artifactDir?: string;
+  /** Fail the audit when any fun gate is `warn` or `uncovered`, not only on hard failures. */
+  readonly strict?: boolean;
+  /** Rollout steps the search player may spend per run (default 20000); 0 turns it off. */
+  readonly searchBudget?: number;
 }
+
+const DEFAULT_SEARCH_BUDGET = 20_000;
+
+/** Gates `--strict` requires to pass; hard gates (validation, invalid states, constraints, visual) always fail the audit. */
+const STRICT_GATES = [
+  'actionEntropy',
+  'dominantOption',
+  'skillGap',
+  'tension',
+  'agency',
+  'challenge',
+  'synergy',
+  'expertPlay',
+] as const;
 
 export interface WhiteboxVariantAudit {
   readonly id: string;
@@ -106,6 +125,10 @@ export function runAuditCommand(
   // 1. Run registered content/asset validation & adapter diagnostics
   const validation = manager.runDiagnostics({ game: gameId, kind: 'validate', requestId: `${requestId}:validate` });
 
+  const defaults: Record<string, ParameterValue> = Object.create(null);
+  for (const p of adapter.parameters.parameters) defaults[p.id] = p.defaultValue;
+  const automatic = !req.experiment && !adapter.policies.length && adapter.listAvailableActions && adapter.resampleHidden && adapter.isTerminal
+    ? uniformPlayer(adapter, defaults) : null;
   // 2. Resolve experiment (explicit or synthesized defaults from adapter)
   let exp: ExperimentSpec;
   let seeds: readonly number[];
@@ -116,17 +139,20 @@ export function runAuditCommand(
     exp = parsed.experiment;
     seeds = parsed.seeds;
   } else {
-    const policies = adapter.policies.map((p) => p.id);
+    const policies = automatic ? [automatic.id] : adapter.policies.map((p) => p.id);
     const metrics = adapter.metrics.map((m) => m.id);
     if (policies.length === 0 || metrics.length === 0) {
       return {
         ...envelope,
-        ok: validation.ok,
+        ok: validation.ok && !req.strict,
+        ...(req.strict ? { error: { code: 'VALIDATION_FAILED' as const, message: 'Strict audit requires simulation coverage.' } } : {}),
         data: {
           game: gameId,
           gameVersion: adapter.gameVersion,
           contentVersion: adapter.contentVersion,
           validation: validation.data ?? null,
+          gateStatuses: { validation: validation.ok ? 'pass' : 'fail', ...Object.fromEntries(STRICT_GATES.map((key) => [key, 'uncovered'])) },
+          ...(req.strict ? { strict: { failingGates: STRICT_GATES } } : {}),
           gates: null,
           variants: null,
           summary: 'No simulation policies/metrics registered; ran static validation only.',
@@ -134,7 +160,7 @@ export function runAuditCommand(
       };
     }
     seeds = [101, 202, 303, 404, 505];
-    exp = { game: gameId, policies, seeds, metrics, maxStepsPerRun: 64 };
+    exp = { game: gameId, policies, seeds, metrics, maxStepsPerRun: 240 };
   }
 
   const scenarioId = exp.scenario ?? adapter.defaultScenario;
@@ -142,11 +168,14 @@ export function runAuditCommand(
   if (!scenario) {
     return { ...envelope, ok: false, error: { code: 'SCENARIO_NOT_FOUND', message: `Unknown scenario "${scenarioId}"` } };
   }
-  const policies = [];
+  const resampleHidden = adapter.resampleHidden;
+  const policies: BalancePolicy<unknown, { readonly kind: string }>[] = [];
   for (const id of exp.policies) {
-    const p = adapter.policies.find((x) => x.id === id);
+    if (!automatic && reservedPolicy(id)) return invalid(`Policy id "${id}" is reserved for audit`);
+    const p = automatic ?? adapter.policies.find((x) => x.id === id);
     if (!p) return invalid(`Unknown policy "${id}" for game "${adapter.id}"`);
-    policies.push(p);
+    // Authored bots receive the full state; a redraw of what the player cannot see keeps them from peeking.
+    policies.push(resampleHidden ? blindToHidden(p, resampleHidden) : p);
   }
   const metrics = [];
   for (const id of exp.metrics) {
@@ -155,8 +184,6 @@ export function runAuditCommand(
     metrics.push(m);
   }
 
-  const defaults: Record<string, ParameterValue> = Object.create(null);
-  for (const p of adapter.parameters.parameters) defaults[p.id] = p.defaultValue;
   const baseOverrides = exp.base && exp.base !== 'default' ? exp.base : {};
   const base = Object.freeze({ ...defaults, ...baseOverrides });
   const baseCheck = validateParameterOverrides(adapter.parameters, defaults, baseOverrides);
@@ -174,6 +201,8 @@ export function runAuditCommand(
     return merged;
   };
 
+  // Use the trial index for the policy stream. Never hand a bot the world seed through its RNG.
+  const policySeeds = new Map(seeds.map((seed, trial) => [seed, mixSeed(0x504c4159, trial)]));
   const common = {
     gameVersion: adapter.gameVersion,
     contentVersion: adapter.contentVersion,
@@ -187,6 +216,7 @@ export function runAuditCommand(
     detectAnomaly: adapter.detectAnomaly,
     extractCheckpoint: adapter.extractCheckpoint,
     episodeCache: new Map<string, unknown>(),
+    policySeed: (seed: number) => policySeeds.get(seed)!,
     createInitialState: (seed: number, overrides: Overrides) =>
       scenario.createInitialState(seed, resolveParams(overrides), createMemoryStorage()),
     applyAction: (state: unknown, action: { readonly kind: string }, overrides: Overrides) =>
@@ -200,48 +230,31 @@ export function runAuditCommand(
 
   const paired = runPairedComparison({ ...common, candidates: [] });
   const primarySpec = metrics.find((m) => m.id === primaryMetric);
-  const primaryMeans = paired.matchedBaseMetrics[primaryMetric];
-  const direction = primaryMeans?.higherIsBetter === false ? -1 : 1;
-  let bestPolicy = exp.policies[exp.policies.length - 1]!;
-  for (const id of exp.policies) {
-    const m = primaryMeans?.policyMeans[id];
-    const best = primaryMeans?.policyMeans[bestPolicy];
-    if (m !== null && m !== undefined && (best === null || best === undefined || direction * (m - best) > 0)) bestPolicy = id;
-  }
+  const extractPacing = adapter.extractPacing;
+  const { expert, expertPolicy, expertPlay, listActions, agency, challenge, invalidRuns } = auditExpert({
+    adapter, params: base, runs: common, primary: primarySpec!,
+    primaryMeans: paired.matchedBaseMetrics[primaryMetric]?.policyMeans ?? {},
+    budget: req.searchBudget ?? DEFAULT_SEARCH_BUDGET,
+  });
   // Policies here are skill levels, so "one policy beats the rest" is expected; judge whether the
-  // best player's options collapse onto one instead (`analyze dominant-strategy` stays for
+  // strongest player's options collapse onto one instead (`analyze dominant-strategy` stays for
   // experiments whose policies are rival strategies).
-  const listAvailable = adapter.listAvailableActions;
   const dominantOption = analyzeChoiceConcentration({
-    ...common,
-    policy: bestPolicy,
-    listOptions: listAvailable
-      ? (state) => listAvailable(state, base).availableActions.map((entry) => entry.action)
-      : undefined,
+    ...expert,
+    policy: expertPolicy,
+    listOptions: listActions,
   });
   const entropy = analyzeActionEntropy(common);
-  const isWin = adapter.isWin;
-  const challenge = isWin ? analyzeChallenge({ ...common, isWin }) : null;
-  const agency = analyzeAgency({
-    ...common,
-    outcome: isWin ? 'win' : primaryMetric,
-    higherIsBetter: isWin ? true : primarySpec?.higherIsBetter !== false,
-    extractOutcome: (ep) => {
-      if (isWin) return isWin(ep.state) ? 1 : 0;
-      return primarySpec ? primarySpec.extract(ep.state, ep.stepsExecuted, ep.history) : null;
-    },
-  });
   const baselinePolicy = req.baselinePolicy ?? exp.policies[0]!;
   const targetPolicy = req.targetPolicy ?? exp.policies[exp.policies.length - 1]!;
   const skillGap =
     exp.policies.length >= 2 && exp.policies.includes(baselinePolicy) && exp.policies.includes(targetPolicy)
       ? analyzeSkillGap(paired, { metric: primaryMetric, baselinePolicy, targetPolicy })
       : null;
-  const extractPacing = adapter.extractPacing;
   const synergy = extractPacing
     ? analyzeSynergyPresence({
-        ...common,
-        policy: bestPolicy,
+        ...expert,
+        policy: expertPolicy,
         isSynergyTriggered: (state, stepIndex, history) => Boolean(extractPacing(state, stepIndex, history).synergyTriggered),
       })
     : null;
@@ -391,9 +404,10 @@ export function runAuditCommand(
         })
       : null;
 
+  const invalidStateCount = paired.base.invalidStateCount + invalidRuns;
   const gateStatuses = {
     validation: validation.ok ? 'pass' : 'fail',
-    invalidStates: paired.base.invalidStateCount === 0 ? 'pass' : 'fail',
+    invalidStates: invalidStateCount === 0 ? 'pass' : 'fail',
     constraints: paired.base.constraintsPassed ? 'pass' : 'fail',
     actionEntropy: entropy.status,
     dominantOption: dominantOption.status,
@@ -402,14 +416,13 @@ export function runAuditCommand(
     agency: agency.status,
     challenge: challenge?.status ?? 'uncovered',
     synergy: synergy?.status ?? 'uncovered',
+    expertPlay: expertPlay.status,
     ...(visualReport ? { visual: visualReport.status } : {}),
   } as const;
 
-  const hardFail =
-    !validation.ok ||
-    paired.base.invalidStateCount > 0 ||
-    !paired.base.constraintsPassed ||
-    visualReport?.status === 'fail';
+  const failures = Object.entries(gateStatuses).filter(([, status]) => req.strict ? status !== 'pass' : status === 'fail');
+  const strictFailures = req.strict ? failures.map(([gate]) => gate) : [];
+  const hardFail = failures.length > 0;
   return {
     ...envelope,
     ok: !hardFail,
@@ -418,10 +431,12 @@ export function runAuditCommand(
       game: gameId,
       gameVersion: adapter.gameVersion,
       contentVersion: adapter.contentVersion,
+      simulation: { scenario: scenarioId, seeds, policies: exp.policies, metric: primaryMetric, maxStepsPerRun: common.maxStepsPerRun, base: baseOverrides },
       gateStatuses,
+      ...(req.strict ? { strict: { failingGates: strictFailures } } : {}),
       validation: validation.data ?? null,
       gates: {
-        invalidStateCount: paired.base.invalidStateCount,
+        invalidStateCount,
         constraints: paired.base.constraints,
         actionEntropy: entropy,
         dominantOption,
@@ -430,6 +445,7 @@ export function runAuditCommand(
         agency,
         challenge,
         synergy,
+        expertPlay,
       },
       ...(visualReport ? { visual: visualReport } : {}),
       advisoryDiagnostics: {
@@ -446,7 +462,9 @@ export function runAuditCommand(
       ? {
           error: {
             code: 'VALIDATION_FAILED' as const,
-            message: 'One or more hard quality gates failed during audit',
+            message: strictFailures.length > 0
+              ? `Strict audit: gates not passing: ${strictFailures.join(', ')}`
+              : 'One or more hard quality gates failed during audit',
           },
         }
       : {}),

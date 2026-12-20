@@ -689,6 +689,16 @@ export function previewRailBreachAction(state: RailBreachState, action: RailBrea
   };
 }
 
+/**
+ * Redraws hidden information from `seed`. The board is fully transparent (enemy intents are
+ * telegraphed and resolved deterministically), so the only hidden part is `rngState`, which
+ * places the next wave's spawns. Hide its initial seed until the restart action reveals it.
+ */
+export function resampleRailBreachHidden(state: RailBreachState, seed: number): RailBreachState {
+  if (state.phase !== 'play') return state;
+  return { ...state, seed, rngState: seed | 0 };
+}
+
 export function findRailBreachIssues(state: RailBreachState): string[] {
   const issues: string[] = [];
   if (!inBounds(state.playerX, state.playerY)) issues.push('player out of bounds');

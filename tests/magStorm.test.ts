@@ -4,10 +4,14 @@ import {
   STORM_NODE_IDS,
   applyMagStormAction,
   createInitialMagStormState,
+  listAvailableMagStormActions,
+  resampleMagStormHidden,
+  validateMagStormState,
 } from '../games/mag-storm/src/core/magStormState';
 import { splitExactDrop } from '../games/mag-storm/src/core/nodeFactory';
 import { SECTOR_IDS } from '../games/mag-storm/src/core/sectors';
-import { heuristicPolicy } from '../games/mag-storm/src/dev/adapter';
+import { createMagStormDevAdapter, heuristicPolicy } from '../games/mag-storm/src/dev/adapter';
+import type { MagStormState } from '../games/mag-storm/src/core/types';
 
 describe('MagStorm (games/mag-storm) Core, Economy & Audit', () => {
   it('auto-discovers mag-storm adapter via workspaceAdapters', () => {
@@ -104,5 +108,51 @@ describe('MagStorm (games/mag-storm) Core, Economy & Audit', () => {
     expect(data.advisoryDiagnostics?.firstSynergyTiming).toBeTruthy();
     expect(data.advisoryDiagnostics?.burstConcentration).toBeTruthy();
     expect(data.advisoryDiagnostics?.droughtTail).toBeTruthy();
+    // Verify that a low authored win rate can be challenged by actual completed runs.
+    expect(res.data).toMatchObject({ gates: {
+      expertPlay: { status: 'pass', improvedSeeds: expect.arrayContaining([expect.any(Number)]) },
+      challenge: { classification: 'healthy', unfinishedRuns: 0 },
+    } });
+  }, 60_000);
+});
+
+describe('resampleHidden', () => {
+  const visible = (s: MagStormState): Omit<MagStormState, 'seed'> => {
+    const { seed: _seed, ...rest } = s;
+    return rest;
+  };
+
+  it('redraws only the future RNG and keeps the visible arena and legal actions', () => {
+    const adapter = createMagStormDevAdapter();
+    const listActions = adapter.listAvailableActions!;
+    let futureDiffers = false;
+    let checked = 0;
+    for (const seed of [101, 202, 303]) {
+      let st = createInitialMagStormState(seed);
+      for (let step = 0; step < 60 && st.phase !== 'won'; step += 1) {
+        const snapshot = structuredClone(st);
+        const a = resampleMagStormHidden(st, 7 + step);
+        const b = resampleMagStormHidden(st, 9001 + step);
+        expect(resampleMagStormHidden(st, 7 + step)).toEqual(a);
+        expect(st).toEqual(snapshot);
+        expect(listAvailableMagStormActions(a)).toEqual(listAvailableMagStormActions(st));
+        expect(listActions(a, {})).toEqual(listActions(st, {}));
+        expect(visible(a)).toEqual(visible(st));
+        expect(validateMagStormState(a)).not.toBeNull();
+        const act = heuristicPolicy.decideAction(st, step, null as never);
+        if (!act) break;
+        if (
+          !futureDiffers &&
+          JSON.stringify(applyMagStormAction(a, act).state.nodes) !==
+            JSON.stringify(applyMagStormAction(b, act).state.nodes)
+        ) {
+          futureDiffers = true;
+        }
+        checked += 1;
+        st = applyMagStormAction(st, act).state;
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+    expect(futureDiffers).toBe(true);
   });
 });

@@ -251,10 +251,10 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
   },
   {
     id: 'audit', group: 'diagnostics', access: 'read', mcp: kind('game_validate', 'audit'),
-    description: 'Run unified quality gates (validation, action-entropy, skill-gap, tension, dominant-strategy), advisory ceiling diagnostics, optional whitebox variant filtering, and optional visual readability / VLM v2 rubric packaging.',
+    description: 'Run unified quality gates (validation, action-entropy, dominant-option, skill-gap, tension, agency, challenge, synergy, expert-play with a hidden-information-safe search player), advisory ceiling diagnostics, optional whitebox variant filtering, and optional visual readability / VLM v2 rubric packaging. `strict` fails on any gate that is not pass; the CLI writes audit-report.json under the artifact directory.',
     inputSchema: alternatives([
-      input(['game'], ['field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold', 'visual', 'frame', 'frameMeta', 'bible', 'contactFrames']),
-      input(['experiment'], ['game', 'split', 'field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold', 'visual', 'frame', 'frameMeta', 'bible', 'contactFrames']),
+      input(['game'], ['field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold', 'visual', 'frame', 'frameMeta', 'bible', 'contactFrames', 'strict', 'searchBudget']),
+      input(['experiment'], ['game', 'split', 'field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold', 'visual', 'frame', 'frameMeta', 'bible', 'contactFrames', 'strict', 'searchBudget']),
     ]),
     errorCodes: ['GAME_NOT_FOUND', 'SCENARIO_NOT_FOUND', 'VALIDATION_FAILED', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
     example: { command: 'audit', game: 'p1-2d-outpost' },

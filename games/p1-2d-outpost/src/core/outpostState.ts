@@ -378,3 +378,14 @@ export function validateOutpostState(candidate: unknown): OutpostState | null {
   }
   return candidate as OutpostState;
 }
+
+/**
+ * Audit hook: redraws what the player cannot see. The only hidden information is `seed`, which drives
+ * the gold rolls of future `decide` turns (the shop and quest were already derived from it and stay as
+ * shown). Bag, shop, event, score and settlement are all on screen. A settled run is left untouched:
+ * its seed is surfaced in the legal `restart` action and no further randomness remains in the run.
+ */
+export function resampleOutpostHidden(state: OutpostState, seed: number): OutpostState {
+  if (state.phase === 'settled') return state;
+  return { ...state, seed: mixSeed(seed, 0x0b5e) };
+}

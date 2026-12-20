@@ -7,7 +7,7 @@ import { readVariant, VARIANT_PARAMETER } from '../../variants';
 import { SPIRE_POLICIES } from './bots';
 import { incomingDamage } from './combat';
 import { cardEffect } from './content';
-import { applyAction, createInitialState, isLegal, isTerminal, listLegalActions, validateState } from './rules';
+import { applyAction, createInitialState, isLegal, isTerminal, listLegalActions, resampleHidden, validateState } from './rules';
 import type { SpireAction, SpireEvent, SpireState } from './types';
 
 export interface SpireCheckpoint {
@@ -101,6 +101,7 @@ export function createCalibrationAdapter(): GameAdapter<SpireState, SpireAction,
     isTerminal,
     isWin: (s) => s.phase === 'won',
     validateState,
+    resampleHidden,
     listAvailableActions: availableReport,
     extractPacing: pacing,
     extractBuildTags: (s) => [...new Set(s.picked)],

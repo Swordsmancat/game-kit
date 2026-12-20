@@ -1011,6 +1011,16 @@ export function findMagStormStateIssues(state: MagStormState): readonly string[]
   return issues;
 }
 
+/**
+ * Every future random event (node kinds/positions/HP of spawns, bit scatter, the next run's layout,
+ * a seedless restart) is drawn from `Rng(mixSeed(state.seed, rngStep, …))`, so `seed` is the only
+ * hidden field: everything else is either on screen or a deterministic timer/counter. Reseeding it
+ * redraws the whole future while leaving the visible arena, economy and skill tree untouched.
+ */
+export function resampleMagStormHidden(state: MagStormState, seed: number): MagStormState {
+  return { ...state, seed: mixSeed(seed, 0x6d61_6773) };
+}
+
 export function validateMagStormState(raw: unknown): MagStormState | null {
   if (!raw || typeof raw !== 'object') return null;
   const s = raw as Partial<MagStormState>;

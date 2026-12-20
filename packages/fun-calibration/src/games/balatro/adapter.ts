@@ -7,7 +7,7 @@ import { createHumanizedPolicy } from '@game-kit/sim-tools';
 import { VARIANT_PARAMETER, readVariant } from '../../variants';
 import { HANDS_PER_BLIND, TOTAL_BLINDS } from './content';
 import { heuristicPolicy, naivePolicy, randomPolicy, scoreBalatroActions } from './bots';
-import { applyAction, createInitialState, listActions, scoringContext } from './rules';
+import { applyAction, createInitialState, listActions, resampleHidden, scoringContext } from './rules';
 import { scorePlay } from './scoring';
 import type { BalatroAction, BalatroEvent, BalatroState } from './types';
 import { validateBalatroState } from './validate';
@@ -132,6 +132,7 @@ export function createCalibrationAdapter(): GameAdapter<BalatroState, BalatroAct
     isTerminal: (s) => s.phase === 'won' || s.phase === 'lost',
     isWin: (s) => s.phase === 'won',
     validateState: validateBalatroState,
+    resampleHidden,
     listAvailableActions: availableReport,
     extractPacing: pacing,
     extractBuildTags: (s) => s.jokers.map((slot) => slot.id),

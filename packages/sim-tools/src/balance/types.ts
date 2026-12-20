@@ -59,6 +59,8 @@ export interface EpisodeOptions<TState, TAction> {
    * Scope one cache to one set of episode options (same rules, step cap and policies).
    */
   readonly episodeCache?: Map<string, unknown>;
+  /** An independent policy stream can be paired by trial number without revealing the scenario seed. */
+  readonly policySeed?: (scenarioSeed: number) => number;
 }
 
 export interface BalanceRunOptions<TState, TAction> extends EpisodeOptions<TState, TAction> {

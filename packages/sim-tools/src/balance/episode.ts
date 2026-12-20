@@ -30,7 +30,7 @@ export function runEpisode<TState, TAction>(
   if (cached) return cached as EpisodeResult<TState, TAction>;
 
   let state = options.createInitialState(seed, overrides);
-  const rng = new Rng(seed ^ 0x9e3779b9);
+  const rng = new Rng(options.policySeed?.(seed) ?? (seed ^ 0x9e3779b9));
   const history: TState[] = [state];
   const inputs: TAction[] = [];
   let outcome: RunOutcome;

@@ -13,6 +13,7 @@ import {
   findRailBreachIssues,
   listAvailableRailBreachActions,
   previewRailBreachAction,
+  resampleRailBreachHidden,
   validateRailBreachState,
 } from '../core/railBreach';
 import type {
@@ -184,6 +185,7 @@ export function createRailBreachDevAdapter(): GameAdapter<
     isTerminal: (s) => s.phase !== 'play' || s.turn >= 40,
     actionBoundary: (a) => (a.kind === 'restart' ? 'nextRun' : 'nextAction'),
     validateState: validateRailBreachState,
+    resampleHidden: resampleRailBreachHidden,
     listAvailableActions: buildAvailableReport,
     detectAnomaly: (s) => {
       const issues = findRailBreachIssues(s);

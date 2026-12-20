@@ -67,6 +67,8 @@ export interface DispatchRequest {
   readonly bible?: string;
   readonly contactFrames?: readonly string[];
   readonly artifactDir?: string;
+  readonly strict?: boolean;
+  readonly searchBudget?: number;
 }
 
 export interface GameCliDispatcher {
@@ -307,8 +309,14 @@ export function createGameCliDispatcher(options: {
             requestId,
           });
         }
-        case 'audit':
-          return runAuditCommand(manager, req, requestId);
+        case 'audit': {
+          const res = runAuditCommand(manager, { ...req, artifactDir }, requestId);
+          if (!artifactDir || res.data === undefined) return res;
+          // On-disk evidence (`source: 'sim'`) for later gates; failing audits are kept too.
+          const report = { source: 'sim', requestId, ok: res.ok, error: res.error ?? null, ...(res.data as Record<string, unknown>) };
+          const reportPath = writeArtifactJson(artifactDir, requestId, 'audit-report.json', report);
+          return { ...res, artifacts: { ...(res.artifacts ?? {}), auditReport: reportPath } };
+        }
         default:
           return makeErr(requestId, 'UNSUPPORTED_CAPABILITY', `Unsupported command "${req.command}"`);
       }

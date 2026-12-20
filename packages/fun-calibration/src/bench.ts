@@ -20,6 +20,8 @@ export interface CalibrationOptions {
   readonly maxStepsPerRun?: number;
   /** Override the adapter set (tests); defaults to the registered calibration games. */
   readonly adapters?: readonly GameAdapter[];
+  /** Audit's search-player budget (rollout steps per run); defaults to audit's own default. */
+  readonly searchBudget?: number;
 }
 
 export interface CalibrationReport extends CalibrationJudgment {
@@ -112,6 +114,7 @@ export function runCalibration(options: CalibrationOptions = {}): CalibrationRep
             seeds,
             maxStepsPerRun,
           },
+          searchBudget: options.searchBudget,
         },
         `calibrate:${adapter.id}:${variant}`,
       );

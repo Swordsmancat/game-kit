@@ -21,6 +21,7 @@ import {
   applyOutpostAction,
   canPurchaseOffer,
   createInitialOutpostState,
+  resampleOutpostHidden,
   validateOutpostState,
   type OpeningDoctrine,
   type OutpostAction,
@@ -459,6 +460,7 @@ export function createOutpostDevAdapter(): GameAdapter<
     isTerminal: (state) => state.phase === 'settled',
     actionBoundary: (action) => action.kind === 'restart' ? 'nextRun' : 'nextAction',
     validateState: validateOutpostState,
+    resampleHidden: resampleOutpostHidden,
     listAvailableActions: (state) => listOutpostAvailableActions(state),
     detectAnomaly: (state) =>
       state.gold < 0 || state.hull < 0 ? `invalid_resource:gold=${state.gold},hull=${state.hull}` : null,

@@ -33,6 +33,14 @@ export function createInitialState(seed: number, variant: CalibrationVariant): M
   };
 }
 
+/**
+ * Redraws the hidden future: `rngState` drives every piece after the shown `next` preview and
+ * every luck-variant fate roll. Replace the original seed too, since it reproduces the stream.
+ */
+export function resampleHidden(state: MergeState, seed: number): MergeState {
+  return { ...state, seed, rngState: mixSeed(seed, 0x72657361) };
+}
+
 export function rulesOf(state: MergeState): MergeRules {
   return VARIANT_RULES[state.variant];
 }

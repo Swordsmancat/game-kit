@@ -7,7 +7,7 @@ import { VARIANT_PARAMETER } from '../../variants';
 import { heuristicPolicy, scoreAction, scoreActions } from './bots';
 import { createWork, forecastEnemyPhase } from './combat';
 import { VARIANT_RULES, WEAPON_IDS } from './content';
-import { applyAction, createInitialState, listActions } from './rules';
+import { applyAction, createInitialState, listActions, resampleHidden } from './rules';
 import { DIR_NAMES, type BreachAction, type BreachEvent, type BreachState } from './types';
 import { findStateIssues, validateState } from './validate';
 
@@ -93,6 +93,7 @@ export function createCalibrationAdapter(): GameAdapter<BreachState, BreachActio
       },
     ],
     applyAction: (state, action) => applyAction(state, action),
+    resampleHidden,
     summarizeState: (s) => ({
       variant: s.variant,
       phase: s.phase,

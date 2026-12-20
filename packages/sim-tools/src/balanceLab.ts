@@ -22,3 +22,4 @@ export * from './balance/adaptiveSearch';
 export * from './balance/pacingDiagnostics';
 export * from './balance/ceilingMetricsV2';
 export * from './balance/redTeamPolicy';
+export * from './balance/searchPolicy';

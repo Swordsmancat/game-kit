@@ -9,10 +9,12 @@ describe('fun-detection calibration', () => {
     const table = renderCalibrationMarkdown(report, { evidence: true });
 
     expect(report.cells.filter((c) => c.error), table).toEqual([]);
+    expect(report.cells.filter((c) => c.gates?.expertPlay !== 'pass'), table).toEqual([]);
+    expect(report.totals).toMatchObject({ broken: 20, caughtByCriterion: 20, cleanOriginals: 4 });
     expect(report.falseAlarms, table).toEqual([]);
     expect(
       report.verdicts.filter((v) => !v.caughtByCriterion).map((v) => `${v.game}/${v.variant}`),
       table,
     ).toEqual([]);
-  }, 120_000);
+  }, 300_000);
 });

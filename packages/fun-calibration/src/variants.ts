@@ -35,7 +35,8 @@ export type AuditGateId =
   | 'tension'
   | 'agency'
   | 'challenge'
-  | 'synergy';
+  | 'synergy'
+  | 'expertPlay';
 
 export const VARIANT_FLAWS: Readonly<Record<BrokenVariant, VariantFlaw>> = {
   luck: {

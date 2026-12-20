@@ -21,7 +21,7 @@ export interface RenderableReport {
 }
 
 const PLAYFEEL_GATES: readonly AuditGateId[] = [
-  'actionEntropy', 'dominantOption', 'skillGap', 'tension', 'agency', 'challenge', 'synergy',
+  'actionEntropy', 'dominantOption', 'skillGap', 'tension', 'agency', 'challenge', 'synergy', 'expertPlay',
 ];
 const MARK: Readonly<Record<GateStatus, string>> = { pass: '✓', warn: '⚠', fail: '✗', uncovered: '—' };
 

@@ -46,6 +46,21 @@ function median(sortedAsc: readonly number[]): number {
   return sortedAsc.length % 2 === 1 ? sortedAsc[mid]! : (sortedAsc[mid - 1]! + sortedAsc[mid]!) / 2;
 }
 
+/** Median over the typical-play policies that finished runs, or over every policy when none did. */
+function typicalMedian(values: Readonly<Record<string, number>>, typical: readonly string[] | undefined): number {
+  const ids = Object.keys(values);
+  const pool = typical ? ids.filter((id) => typical.includes(id)) : ids;
+  return median((pool.length > 0 ? pool : ids).map((id) => values[id]!).sort((a, b) => a - b));
+}
+
+interface TypicalPlayOption {
+  /**
+   * Policies whose results define typical play (the median). Default: all. Leave expert players
+   * such as audit's search player out, so they can only raise the best result.
+   */
+  readonly typicalPolicies?: readonly string[];
+}
+
 export type ChallengeClassification = 'healthy' | 'hopeless' | 'trivial' | 'uncovered';
 
 export interface ChallengeReport {
@@ -66,7 +81,7 @@ export interface ChallengeReport {
  * wins. `trivial`: the median policy (typical play) almost always wins.
  */
 export function analyzeChallenge<TState, TAction>(
-  options: BalanceRunOptions<TState, TAction> & {
+  options: BalanceRunOptions<TState, TAction> & TypicalPlayOption & {
     readonly isWin: (finalState: TState) => boolean;
     readonly minBestWinRate?: number;
     readonly maxMedianWinRate?: number;
@@ -90,15 +105,15 @@ export function analyzeChallenge<TState, TAction>(
     if (winRates[o.policyId]! > winRates[bestPolicy]!) bestPolicy = o.policyId;
   }
   const bestWinRate = winRates[bestPolicy]!;
-  const medianWinRate = median(Object.values(winRates).sort((a, b) => a - b));
+  const medianWinRate = typicalMedian(winRates, options.typicalPolicies);
   const classification: ChallengeClassification =
     bestWinRate < minBestWinRate ? 'hopeless' : medianWinRate > maxMedianWinRate ? 'trivial' : 'healthy';
   const pct = (v: number): string => `${(v * 100).toFixed(0)}%`;
   const summary =
     classification === 'hopeless'
-      ? `Even the best policy "${bestPolicy}" wins only ${pct(bestWinRate)} (< ${pct(minBestWinRate)}): the run cannot be won.`
+      ? `Best measured win rate is ${pct(bestWinRate)} ("${bestPolicy}", below ${pct(minBestWinRate)}). Check difficulty and policy coverage.`
       : classification === 'trivial'
-        ? `Typical play wins ${pct(medianWinRate)} (median policy, > ${pct(maxMedianWinRate)}): the run cannot be lost.`
+        ? `Typical play wins ${pct(medianWinRate)} (median policy, above ${pct(maxMedianWinRate)}). Check for insufficient challenge.`
         : `Win rates span best ${pct(bestWinRate)} ("${bestPolicy}") to median ${pct(medianWinRate)}.`;
   return {
     ...base,
@@ -132,7 +147,7 @@ export interface AgencyReport {
  * play, decides.
  */
 export function analyzeAgency<TState, TAction>(
-  options: BalanceRunOptions<TState, TAction> & {
+  options: BalanceRunOptions<TState, TAction> & TypicalPlayOption & {
     /** Label of the outcome being measured (e.g. `win` or a metric id). */
     readonly outcome: string;
     readonly extractOutcome: (episode: EpisodeResult<TState, TAction>) => number | null;
@@ -165,7 +180,7 @@ export function analyzeAgency<TState, TAction>(
     varianceSum += o.values.reduce((acc, v) => acc + (v - m) * (v - m), 0) / o.values.length;
     if (direction * (m - policyMeans[bestPolicy]!) > 0) bestPolicy = o.policyId;
   }
-  const medianMean = median(Object.values(policyMeans).sort((a, b) => a - b));
+  const medianMean = typicalMedian(policyMeans, options.typicalPolicies);
   const pooledStdDev = Math.sqrt(varianceSum / outcomes.length);
   const gap = direction * (policyMeans[bestPolicy]! - medianMean);
   const effect = gap <= 1e-12 ? 0 : gap / Math.max(pooledStdDev, 1e-9);

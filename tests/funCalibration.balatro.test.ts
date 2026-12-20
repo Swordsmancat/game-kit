@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '@game-kit/core';
 import type { PolicyDefinition } from '@game-kit/plugin-dev-console/pure';
@@ -160,5 +161,41 @@ describe('cal-balatro adapter', () => {
       if (scorePlay(standard, cards).score !== standardParts) originalBroken += 1;
     }
     expect(originalBroken).toBeGreaterThan(100);
+  });
+});
+
+describe('resampleHidden', () => {
+  const resample = adapter.resampleHidden!;
+  const available = adapter.listAvailableActions!;
+  const visible = ({ seed: _seed, drawPile: _drawPile, ...rest }: BalatroState) => rest;
+
+  it('redraws only the draw-pile order and future randomness', () => {
+    let redrawn = 0;
+    for (const variant of CALIBRATION_VARIANTS) {
+      const params = { variant };
+      for (const seed of SEEDS.slice(0, 3)) {
+        const decide = policy('heuristic-bot');
+        const rng = new Rng(seed ^ 0x5bd1e995);
+        let state = createInitialState(seed, variant);
+        for (let step = 0; step < 200 && !adapter.isTerminal!(state); step += 1) {
+          const snapshot = structuredClone(state);
+          const a = resample(state, 11);
+          expect(resample({ ...state, drawPile: [...state.drawPile].reverse() }, 11)).toEqual(a);
+          expect(state).toEqual(snapshot);
+          expect(visible(a)).toEqual(visible(state));
+          expect([...a.drawPile].sort((x, y) => x - y)).toEqual([...state.drawPile].sort((x, y) => x - y));
+          expect(available(a, params)).toEqual(available(state, params));
+          expect(adapter.validateState!(a)).not.toBeNull();
+          const action = decide.decideAction(state, step, rng);
+          if (!action) break;
+          const b = resample(state, 12);
+          if (!isDeepStrictEqual(visible(adapter.applyAction(a, action, params).state), visible(adapter.applyAction(b, action, params).state))) {
+            redrawn += 1;
+          }
+          state = adapter.applyAction(state, action, params).state;
+        }
+      }
+    }
+    expect(redrawn).toBeGreaterThan(0);
   });
 });

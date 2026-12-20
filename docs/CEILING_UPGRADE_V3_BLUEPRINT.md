@@ -384,16 +384,18 @@ export interface EvidenceRef {
 
 **落点**：`packages/game-cli/src/auditCommand.ts`、`packages/plugin-dev-console/src/protocol.ts`。
 
-- 新增严格模式 `--strict`：熵、支配策略、技巧差、张力任何一项是 `warn` 或 `uncovered`，审计即不通过。
+- 已支持 `npm run game-kit -- audit --game <id> --strict`。常规模式保留警告，严格模式要求报告里的每个门禁都是 `pass`，包含请求的视觉检查。缺少模拟能力时严格模式不通过。CLI 在 `artifacts.auditReport` 返回 `audit-report.json` 路径，失败的审计也保留报告。可用 `--artifact-dir` 指定父目录。
 - 把已有引擎接进审计：
   - 协同诊断换成 `analyzeStratifiedSynergyLift`，删除 `audit` 里对未分层版本的调用。
-  - 四线对照：当 adapter 提供 `listAvailableActions` 时，`audit` 自动用主指标合成 `createLookaheadRedTeamPolicy`。红队均值超过熟练策略 25%（初始值）时，导出对应种子和动作序列作为复现记录。是漏洞还是精通，由判官对照反例判断。
+  - 已接入独立搜索玩家。适配器提供 `listAvailableActions`、`isTerminal` 和 `resampleHidden` 后，`audit-search` 在重采样的局面里用主指标向前看两步。没有自带策略时，以随机合法操作为对照。若仍判为胜率过低或没有胜负数据，`audit-rollout` 再用基准策略推演到终局。每次最多比较 6 个动作，替代动作须在 4 个样本里都不差、至少 2 个更好。步数耗尽时放弃未完成的比较。`--search-budget` 限制每局的额外推演步数，默认 20000，设为 0 会关闭搜索并把 `expertPlay` 标为 `uncovered`。
+  - `challenge` 和 `agency` 的最优结果包含搜索玩家，典型水平的中位数只取对照策略。`expertPlay` 比较双方都完成、结果有效的同种子对局，记录改善种子；均值按优化方向领先超过基准绝对值的 25% 时保留动作序列。完整对局胜率和配对均值的分母可能不同。`expertPlay` 通过只表示取得对照数据，搜索未赢不能证明游戏无解。
+  - `resampleHidden` 要保留手牌、当前意图、预告和合法操作，重新抽取未揭示的牌序、后续随机事件与计划。同一个采样种子下，改变真实暗牌顺序须得到相同的观察。搜索和自带策略都用这个接口，缺失时不在真实隐藏状态上搜索。框架依赖适配器准确划分可见信息。
   - `analyzeBreakpointSensitivity`：对声明为整数的参数自动扫描。
   - `analyzeCounterfactualAblation`：adapter 提供 `suppressTagOverrides` 时运行。
 - 参数表为空时，拐点和剥离两项报 `uncovered`，严格模式下不通过。
 - 默认样本改为调校集和留出集各 50 个种子（初始值），每局步数上限取自声明的游戏形状，不再写死。
 - 品类档案的 `sim` 为 `partial` 或 `none` 时，做不了的项报 `uncovered` 并写明原因，交人试玩时列入「请重点感受」清单。
-- 审计报告落盘为 `audit-report.json`，作为 `source: 'sim'` 的证据。
+- 已落盘的报告标注 `source: 'sim'`。`simulation` 记录场景、种子、步数上限和参数。自动构造的实验默认使用 5 个种子，每局至多 240 步。正式比较可用 `--experiment` 明确指定种子和完整局长。
 
 **审计校准（已落地）**：`packages/fun-calibration` 收了 4 款爆款的极小版本（Balatro、Slay the Spire、合成大西瓜、Into the Breach），每款配 5 个只改规则、不改 bot 的坏版本，对应 `player-psychology.md` 第 5 节的判据：运气定胜负、一招通吃、不会输、赢不了、没有组合。`npm run calibrate:fun` 对每个版本跑真实的 `audit`，`tests/funCalibration.test.ts` 守住结果。
 
@@ -406,7 +408,7 @@ export interface EvidenceRef {
 - 发现：旧 `skill-gap` 拿被动 bot 当基线，运气版也有几倍差距；`action-entropy` 混入随机 bot，一招通吃也测不出来；旧支配策略比的是策略之间，熟练策略本来就该赢，于是误报原版。这三项在校准里没有按对应判据抓到任何坏版本。
 - 阈值只用前三款定，Into the Breach 是事后加入的留出样本，5 个坏版本全中、原版无误报；但运气版的 `agency` 只有 0.32σ，离阈值不远。5、8、16、32 个种子下结论都一样。
 - 边界：`challenge`、`agency` 测的量基本就是「不会输 / 赢不了 / 运气定胜负」的定义；`synergy` 依赖游戏自己报告 `synergyTriggered`；只测结构，测不了手感、题材、新鲜感；样本只有 4 款。
-- 同时修了性能：`audit` 内各项分析共用一份确定性的局缓存（`episodeCache`），4 款 × 6 版从 58 秒降到约 4 秒。
+- `audit` 内各项分析共用一份确定性的局缓存（`episodeCache`）。接入搜索前，4 款 × 6 版从 58 秒降到约 4 秒，搜索推演另计。
 
 ### J6. 锚点与校准（不需要人）
 

@@ -313,6 +313,16 @@ function endTurn(state: BreachState, events: BreachEvent[]): BreachState {
   return freeze(state, w, { turn: state.turn + 1, rngStep, nextEnemyId, spawns }, report, 0, null);
 }
 
+/**
+ * Redraws what the player cannot see: `seed` (with `rngStep`) drives future emergence types, enemy
+ * move/target tie-breaks and next spawn markers; `luckSeed` drives hidden resistance rolls and
+ * tremors. Everything on the board (terrain, units, telegraphed intents and locks, current spawn
+ * markers), counters and stats stay as they are.
+ */
+export function resampleHidden(state: BreachState, seed: number): BreachState {
+  return { ...state, seed: mixSeed(seed, 0x5eed), luckSeed: mixSeed(seed, 0x10c4) };
+}
+
 export function applyAction(
   state: BreachState,
   action: BreachAction,

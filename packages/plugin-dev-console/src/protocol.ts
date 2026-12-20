@@ -253,6 +253,14 @@ export interface GameAdapter<
   readonly extractBuildTags?: (finalState: TState, history: readonly TState[]) => readonly string[];
   readonly classifyArchetype?: (finalState: TState, history: readonly TState[]) => string | null;
   readonly isWin?: (finalState: TState) => boolean;
+  /**
+   * Redraws everything the player cannot see from `seed` (draw-pile order, the RNG behind future
+   * random events, unrevealed enemy plans) and keeps everything the player can see identical, so
+   * the legal actions do not change. `audit` hands every simulated player a resampled copy, so no
+   * policy, authored or search, can read hidden information. Pure and deterministic in
+   * `(state, seed)`; a game with neither hidden state nor future randomness returns `state`.
+   */
+  readonly resampleHidden?: (state: TState, seed: number) => TState;
   /** Optional pure pre-action consequence preview for UI transparency and lookahead evaluation. */
   readonly previewAction?: (
     state: TState,

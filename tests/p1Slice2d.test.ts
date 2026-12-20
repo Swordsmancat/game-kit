@@ -8,6 +8,8 @@ import {
   type OutpostState,
 } from '../games/p1-2d-outpost/src/core/outpostState';
 import { createRealtimeStressState, stepRealtimeStress } from '../games/p1-2d-outpost/src/core/realtimeStress';
+import { createOutpostDevAdapter } from '../games/p1-2d-outpost/src/dev/adapter';
+import { createMemoryStorage, Rng } from '@game-kit/core';
 
 describe('P1 2D Outpost vertical slice: headless repro & realtime fixed-step determinism', () => {
   it('verifies unified repro (item bagged mid-animation exit) and full strategy loop headlessly', () => {
@@ -82,5 +84,43 @@ describe('P1 2D Outpost vertical slice: headless repro & realtime fixed-step det
     expect(r50.tick).toBe(50);
     expect(r25).toEqual(r50);
     expect(r100).toEqual(r50);
+  });
+});
+
+describe('resampleHidden', () => {
+  it('redraws only the future-roll seed and keeps everything visible and legal identical', () => {
+    const adapter = createOutpostDevAdapter();
+    const resample = adapter.resampleHidden!;
+    const params = {};
+    const visible = (s: OutpostState) => {
+      const { seed: _hidden, ...rest } = s;
+      return rest;
+    };
+    let redrawn = false;
+    for (const scenario of adapter.scenarios) {
+      for (const policyId of ['merchant-first', 'engineer-first', 'alchemist-first']) {
+        const policy = adapter.policies!.find((p) => p.id === policyId)!;
+        for (const runSeed of [101, 7, 4242]) {
+          let state = scenario.createInitialState(runSeed, params, createMemoryStorage());
+          for (let step = 0; step < 20; step += 1) {
+            const snapshot = structuredClone(state);
+            const a = resample(state, 11);
+            expect(resample(state, 11)).toEqual(a);
+            expect(state).toEqual(snapshot);
+            expect(adapter.listAvailableActions!(a, params)).toEqual(adapter.listAvailableActions!(state, params));
+            expect(visible(a)).toEqual(visible(state));
+            expect(adapter.validateState!(a)).not.toBeNull();
+            const action = policy.decideAction(state, step, new Rng(step));
+            if (!action) break;
+            const nextA = adapter.applyAction(a, action, params).state;
+            const nextB = adapter.applyAction(resample(state, 12), action, params).state;
+            if (JSON.stringify(visible(nextA)) !== JSON.stringify(visible(nextB))) redrawn = true;
+            state = adapter.applyAction(state, action, params).state;
+          }
+          expect(state.phase).toBe('settled');
+        }
+      }
+    }
+    expect(redrawn).toBe(true);
   });
 });
