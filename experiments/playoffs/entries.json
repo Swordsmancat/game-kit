@@ -1,0 +1,42 @@
+{
+  "277519fa3e": {
+    "brief": "comet",
+    "condition": "kit"
+  },
+  "334d838d41": {
+    "brief": "pearl",
+    "condition": "kit"
+  },
+  "33926dd80a": {
+    "brief": "dumpling",
+    "condition": "kit"
+  },
+  "51b54ca0b7": {
+    "brief": "snow",
+    "condition": "direct"
+  },
+  "75dfec064f": {
+    "brief": "pearl",
+    "condition": "direct"
+  },
+  "8a5120a9c2": {
+    "brief": "dumpling",
+    "condition": "direct"
+  },
+  "988536fa8c": {
+    "brief": "snow",
+    "condition": "kit"
+  },
+  "c3c97d2d0a": {
+    "brief": "comet",
+    "condition": "direct"
+  },
+  "c966157728": {
+    "brief": "mask",
+    "condition": "kit"
+  },
+  "d1425961d1": {
+    "brief": "mask",
+    "condition": "direct"
+  }
+}

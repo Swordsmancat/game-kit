@@ -27,6 +27,9 @@
     "game-kit": "node scripts/game-kit.mjs",
     "bench:game-tools": "node scripts/game-kit.mjs --bench",
     "calibrate:fun": "node scripts/game-kit.mjs --calibrate",
+    "bench:generation": "node scripts/game-kit.mjs --generation",
+    "play:blind": "node experiments/playoffs/server.mjs",
+    "audit:blind": "node experiments/playoffs/audit.mjs",
     "verify:game-tools": "node scripts/verify-game-tools.mjs",
     "game-kit:mcp": "node scripts/game-kit.mjs --mcp"
   },

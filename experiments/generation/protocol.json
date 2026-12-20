@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "auditRevision": "f4e343172db39c6bff03ae29bdc4b619d84b66ee",
+  "scope": "六个新题目的按动作结算白盒。只评结构，未做真人试玩或视觉评审。",
+  "briefs": [
+    { "id": "kiln", "title": "窑火", "prompt": "把一窑脆弱的陶坯烧成能交付的瓷器，让火候在玩家手上。" },
+    { "id": "rookery", "title": "候鸟", "prompt": "带一群候鸟穿过不断变化的峡谷，让群体走位决定谁能飞到终点。" },
+    { "id": "echo", "title": "回声", "prompt": "在逐渐坍塌的洞穴里用回声救出迷路的矿工。" },
+    { "id": "graft", "title": "嫁接", "prompt": "在有限的树冠里嫁接枝条，赶在霜降前结出一树稀有果实。" },
+    { "id": "press", "title": "活字", "prompt": "用会反复回到手里的铅字排印急件，越用越顺手也越容易出错。" },
+    { "id": "flood", "title": "分洪", "prompt": "河水暴涨，靠开闸和蓄水保住河谷里的村落。" }
+  ],
+  "selection": "每题三张不同核心张力的设计卡，独立审稿并修正。只按贴合题意、规则相互改写、失败原因可见的顺序择优，平手取卡号小的。模拟前确定，每题保留一个样本。选卡为实验操作，不代表人认可。",
+  "policies": ["random", "humanized", "heuristic"],
+  "metric": "score",
+  "maxStepsPerRun": 240,
+  "searchBudget": 20000,
+  "seeds": {
+    "diagnosis": { "start": 4211, "stride": 7907, "count": 24 },
+    "holdout": { "start": 2000003, "stride": 104729, "count": 48 }
+  },
+  "structuralGates": ["challenge", "agency", "dominantOption", "synergy"],
+  "otherGates": ["actionEntropy", "skillGap", "tension", "expertPlay", "validation", "invalidStates", "constraints"],
+  "decision": "分母永远是六题。逐项区分 warn、uncovered 与执行错误，难度再分过易和过难。主指标为至少一项结构警告的题数，同时报告覆盖缺口、严格未通过题数和全部单项。截断、无报告或缺少配对不得记为通过。",
+  "intervention": "只查看诊断集。优先处理警告最多的结构门禁，平手按 structuralGates 顺序；若没有结构警告则优先补覆盖，再看其他门禁。先核查原因，改相应生成环节，再按同一新规则从原卡重新推导六题，保留原始版本。已满足的样本保持不变。不得更改门禁、换题、按种子特判、削弱策略、重定义胜负或伪造交互。",
+  "comparison": "两版锁定后在同一留出集上配对审计，每题列出改善与回退，不按留出集继续调参。只代表本批设计在该流程下的变化，不能证明新题成功率或真人乐趣。"
+}

@@ -1,0 +1,4 @@
+{
+  "extends": "../generation/tsconfig.core.json",
+  "include": ["src/core/**/*.ts"]
+}

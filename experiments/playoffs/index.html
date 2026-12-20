@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#17181b">
+  <title>双生游艺场 · 五组盲玩</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/studio.css">
+  <script defer src="/play.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><svg width="33" height="28" viewBox="0 0 33 28" aria-hidden="true"><path fill="currentColor" d="M0 3Q0 0 3 0H14V28H3Q0 28 0 25V18A4 4 0 0 0 0 10ZM18 0H30Q33 0 33 3V10A4 4 0 0 0 33 18V25Q33 28 30 28H18Z"/><path fill="#17181b" d="M6 8L12 14 6 20ZM21 8L27 14 21 20Z"/></svg>双生游艺场</div>
+    <div id="progress"></div>
+    <div class="tools"><button id="sound" type="button" aria-pressed="true">声音开</button><button id="help" type="button">玩法</button></div>
+  </header>
+  <main id="desk" hidden>
+    <section class="cabinet" aria-label="游戏区">
+      <div class="bar"><h1 id="title"></h1><div id="sides"></div><button id="restart" class="restart" type="button">重新开始</button></div>
+      <div id="glass">
+        <div class="playfield"></div>
+        <div id="ending" hidden></div>
+      </div>
+    </section>
+    <aside class="rail">
+      <div id="ticket"></div>
+      <div id="prompt" aria-live="polite"></div>
+      <div id="ballot"></div>
+      <div class="line"></div>
+      <nav id="pairs" aria-label="五组进度"></nav>
+      <p class="saved">本机自动保存 · 可随时回来</p>
+    </aside>
+  </main>
+  <section id="results" hidden></section>
+  <dialog id="info">
+    <form method="dialog"><button class="close" aria-label="关闭">×</button></form>
+    <div id="sheet"></div>
+  </dialog>
+  <div id="notice" role="alert" hidden></div>
+</body>
+</html>
