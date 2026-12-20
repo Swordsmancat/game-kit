@@ -1,8 +1,9 @@
 /**
  * Unified single-command quality gate (`audit`) and whitebox variant filter.
  * Aggregates content/asset validation, adapter diagnostics, playfeel telemetry gates
- * (action-entropy, dominant-strategy, skill-gap, tension), and optional whitebox
- * variant filtering so humans only review surviving candidates.
+ * (action-entropy, dominant-option, skill-gap, tension, agency, challenge, synergy), and optional
+ * whitebox variant filtering so humans only review surviving candidates. Gate behaviour is
+ * calibrated by `packages/fun-calibration` (`npm run calibrate:fun`).
  */
 import { createMemoryStorage } from '@game-kit/core';
 import {
@@ -13,14 +14,17 @@ import {
 import { validateParameterOverrides, type ParameterValue } from '@game-kit/plugin-tuning/pure';
 import {
   analyzeActionEntropy,
+  analyzeAgency,
   analyzeArchetypeEnvelopes,
   analyzeBurstConcentration,
-  analyzeDominantStrategy,
+  analyzeChallenge,
+  analyzeChoiceConcentration,
   analyzeDroughtTail,
   analyzeFirstSynergyTiming,
   analyzePacingCurve,
   analyzeSkillGap,
   analyzeSynergyLift,
+  analyzeSynergyPresence,
   analyzeTension,
   parseBalanceExperiment,
   runPairedComparison,
@@ -182,6 +186,7 @@ export function runAuditCommand(
     isTerminal: adapter.isTerminal,
     detectAnomaly: adapter.detectAnomaly,
     extractCheckpoint: adapter.extractCheckpoint,
+    episodeCache: new Map<string, unknown>(),
     createInitialState: (seed: number, overrides: Overrides) =>
       scenario.createInitialState(seed, resolveParams(overrides), createMemoryStorage()),
     applyAction: (state: unknown, action: { readonly kind: string }, overrides: Overrides) =>
@@ -194,8 +199,38 @@ export function runAuditCommand(
   }
 
   const paired = runPairedComparison({ ...common, candidates: [] });
-  const dominant = analyzeDominantStrategy(paired, { metric: primaryMetric });
+  const primarySpec = metrics.find((m) => m.id === primaryMetric);
+  const primaryMeans = paired.matchedBaseMetrics[primaryMetric];
+  const direction = primaryMeans?.higherIsBetter === false ? -1 : 1;
+  let bestPolicy = exp.policies[exp.policies.length - 1]!;
+  for (const id of exp.policies) {
+    const m = primaryMeans?.policyMeans[id];
+    const best = primaryMeans?.policyMeans[bestPolicy];
+    if (m !== null && m !== undefined && (best === null || best === undefined || direction * (m - best) > 0)) bestPolicy = id;
+  }
+  // Policies here are skill levels, so "one policy beats the rest" is expected; judge whether the
+  // best player's options collapse onto one instead (`analyze dominant-strategy` stays for
+  // experiments whose policies are rival strategies).
+  const listAvailable = adapter.listAvailableActions;
+  const dominantOption = analyzeChoiceConcentration({
+    ...common,
+    policy: bestPolicy,
+    listOptions: listAvailable
+      ? (state) => listAvailable(state, base).availableActions.map((entry) => entry.action)
+      : undefined,
+  });
   const entropy = analyzeActionEntropy(common);
+  const isWin = adapter.isWin;
+  const challenge = isWin ? analyzeChallenge({ ...common, isWin }) : null;
+  const agency = analyzeAgency({
+    ...common,
+    outcome: isWin ? 'win' : primaryMetric,
+    higherIsBetter: isWin ? true : primarySpec?.higherIsBetter !== false,
+    extractOutcome: (ep) => {
+      if (isWin) return isWin(ep.state) ? 1 : 0;
+      return primarySpec ? primarySpec.extract(ep.state, ep.stepsExecuted, ep.history) : null;
+    },
+  });
   const baselinePolicy = req.baselinePolicy ?? exp.policies[0]!;
   const targetPolicy = req.targetPolicy ?? exp.policies[exp.policies.length - 1]!;
   const skillGap =
@@ -203,11 +238,21 @@ export function runAuditCommand(
       ? analyzeSkillGap(paired, { metric: primaryMetric, baselinePolicy, targetPolicy })
       : null;
   const extractPacing = adapter.extractPacing;
+  const synergy = extractPacing
+    ? analyzeSynergyPresence({
+        ...common,
+        policy: bestPolicy,
+        isSynergyTriggered: (state, stepIndex, history) => Boolean(extractPacing(state, stepIndex, history).synergyTriggered),
+      })
+    : null;
   const tensionField = req.field ?? (extractPacing ? 'pacing.safety' : 'hull');
   const tension = analyzeTension({
     ...common,
     resource: tensionField,
     lowThresholdRatio: req.lowThreshold,
+    // Warn only on too few close calls. Calibration flagged a faithful Slay-the-Spire core for
+    // "too many", near-miss wins have no replicated fun benefit, and `challenge` covers "can't win".
+    maxCloseCallRatioWarn: 1,
     extractResource: (state) => {
       if (req.field || !extractPacing) return readField(state, tensionField);
       const p = extractPacing(state, 0, [state]).pressure;
@@ -218,7 +263,6 @@ export function runAuditCommand(
 
   // Advisory-only ceiling diagnostics (never affect hardFail / gateStatuses)
   // Prefer explicit GameAdapter hooks (V2) over fallback field heuristics.
-  const primarySpec = metrics.find((m) => m.id === primaryMetric);
   const pacingCurve = analyzePacingCurve({
     ...common,
     extractPressure: (state, stepIndex) =>
@@ -352,9 +396,12 @@ export function runAuditCommand(
     invalidStates: paired.base.invalidStateCount === 0 ? 'pass' : 'fail',
     constraints: paired.base.constraintsPassed ? 'pass' : 'fail',
     actionEntropy: entropy.status,
-    dominantStrategy: dominant.status,
+    dominantOption: dominantOption.status,
     skillGap: skillGap?.status ?? 'uncovered',
     tension: tension.status,
+    agency: agency.status,
+    challenge: challenge?.status ?? 'uncovered',
+    synergy: synergy?.status ?? 'uncovered',
     ...(visualReport ? { visual: visualReport.status } : {}),
   } as const;
 
@@ -377,9 +424,12 @@ export function runAuditCommand(
         invalidStateCount: paired.base.invalidStateCount,
         constraints: paired.base.constraints,
         actionEntropy: entropy,
-        dominantStrategy: dominant,
+        dominantOption,
         skillGap,
         tension,
+        agency,
+        challenge,
+        synergy,
       },
       ...(visualReport ? { visual: visualReport } : {}),
       advisoryDiagnostics: {

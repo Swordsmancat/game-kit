@@ -26,7 +26,8 @@ export interface ActionEntropyReport extends PolicyEntropySummary {
   readonly summary: string;
 }
 
-function defaultActionKey<TAction>(action: TAction): string {
+/** `kind:detail` key for an action, where detail is its `itemId`, `decision` or `doctrine`. */
+export function actionChoiceKey<TAction>(action: TAction): string {
   if (typeof action === 'object' && action !== null && 'kind' in action) {
     const rec = action as Record<string, unknown>;
     const detail = rec.itemId ?? rec.decision ?? rec.doctrine;
@@ -98,7 +99,7 @@ export function analyzeActionEntropy<TState, TAction>(
     readonly maxTopShareWarn?: number;
   },
 ): ActionEntropyReport {
-  const extractKey = options.extractActionKey ?? ((action: TAction) => defaultActionKey(action));
+  const extractKey = options.extractActionKey ?? ((action: TAction) => actionChoiceKey(action));
   const onlyCompleted = options.onlyCompleted !== false;
   const minEntropyWarn = options.minEntropyWarn ?? 0.5;
   const maxTopShareWarn = options.maxTopShareWarn ?? 0.85;

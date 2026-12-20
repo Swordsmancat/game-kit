@@ -129,7 +129,7 @@ python <skill目录>/scripts/library.py check-card <设计卡.md>
 | 在游戏里 | 至少引用 2 份不同拆解 `[拆解:<id>#<章节>]`，写具体物件或时刻如何触发它；可补库外作品 |
 | 设计杠杆 | 设计者能拧的旋钮，往哪个方向拧会发生什么 |
 | 过量与误用 | 拧过头、或拿来操控玩家时会怎样；越界用法和监管风险 |
-| 观测信号 | 试玩和遥测里怎么看出它在起作用或已失效。能对应 game-kit 指标的写明指标名：`idleGaps`（≥10 秒无操作）、首个核心动作时间、退出快照、`action-entropy`、`skill-gap`、`tension`、`pacing-curve`、`synergy-lift`、`firstSynergyTiming`、`burstConcentration`、`droughtTail` |
+| 观测信号 | 试玩和遥测里怎么看出它在起作用或已失效。能对应 game-kit 指标的写明指标名：`idleGaps`（≥10 秒无操作）、首个核心动作时间、退出快照、`agency`、`challenge`、`dominant-option`、`synergy`、`action-entropy`、`skill-gap`、`tension`、`pacing-curve`、`synergy-lift`、`firstSynergyTiming`、`burstConcentration`、`droughtTail` |
 | 常见误读 | 流行说法里的错误或夸大，以及更正 |
 
 ## 档案格式

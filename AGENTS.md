@@ -19,6 +19,7 @@ Run these after modifying any package, plugin, or template:
 - `npm test`
 - `npm run build:starter` and `npm run build:starter:standalone`
 - `npm run test:e2e` (Playwright on system Edge; writes visual inspection screenshot to `templates/starter-game/test-results/smoke.png`)
+- `npm run calibrate:fun` whenever changing an `audit` gate or `sim-tools` analyzer threshold: every broken variant of the hit-game mini cores in `packages/fun-calibration` must stay flagged by its criterion's gate and no original may be flagged (`tests/funCalibration.test.ts` enforces this in `npm test`).
 
 ## Architecture Invariants (Do Not Break)
 
@@ -51,7 +52,7 @@ This repository bundles the complete commercial-grade **`game-design`** skill at
 Keep creative direction, engineering execution, and playfeel polish in **short, cleanly separated sessions** rather than one compacted mega-thread (full specs in `docs/CEILING_UPGRADE_BLUEPRINT.md` and `docs/CEILING_UPGRADE_V2_BLUEPRINT.md`):
 
 1. **Phase 1 — Orthogonal Expressive Whiteboxes & Taste Gate 1 (3 min human)**:
-   - For new games, incubate 2–3 **orthogonally distinct** expressive whiteboxes under `experiments/<id>-v1..v3` (auto-discovered by `scripts/workspaceAdapters.mjs`, no shop/meta/dialogue/multi-chapter; include crisp silhouettes, contact shadow, `plugin-feel` cascade + synth pitch rise, pure `previewAction` for strategy/card games, and a 15s signature-moment `?repro=` anchor). Each must deliver its core climax within 60 seconds and pass P0-1 floor gates (`action-entropy`, `skill-gap`, `tension`, `humanizedPolicy`).
+   - For new games, incubate 2–3 **orthogonally distinct** expressive whiteboxes under `experiments/<id>-v1..v3` (auto-discovered by `scripts/workspaceAdapters.mjs`, no shop/meta/dialogue/multi-chapter; include crisp silhouettes, contact shadow, `plugin-feel` cascade + synth pitch rise, pure `previewAction` for strategy/card games, and a 15s signature-moment `?repro=` anchor). Each must deliver its core climax within 60 seconds and pass the calibrated `audit` floor gates (`agency`, `challenge`, `dominant-option`, `synergy`; `tension` warns on runs with too few close calls), with a `humanizedPolicy` among its policies and `isWin` / `listAvailableActions` / `extractPacing` on its adapter so those gates are covered.
    - **Taste Gate 1**: Human playtests passing whiteboxes, picks **1 soul** to promote into `games/<id>`, and physically deletes losing prototypes.
    - For features on existing games, run a no-code Design session (`≤40`-line brief via `docs/FEATURE_BRIEF_TEMPLATE.md`) with a Rule Interaction Matrix and an explicit deletion list.
 2. **Phase 2 — Visual SSoT Container & Taste Gate 2 (2 min human)**:

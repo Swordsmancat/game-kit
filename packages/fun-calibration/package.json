@@ -1,0 +1,18 @@
+{
+  "name": "@game-kit/fun-calibration",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fun-detection calibration bench: mini cores of hit games plus deliberately broken rule variants, scored by game-kit audit.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/game-cli": "0.1.0",
+    "@game-kit/plugin-dev-console": "0.1.0",
+    "@game-kit/plugin-tuning": "0.1.0",
+    "@game-kit/sim-tools": "0.1.0"
+  }
+}

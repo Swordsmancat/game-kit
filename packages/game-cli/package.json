@@ -5,7 +5,8 @@
   "type": "module",
   "description": "AI-first unified game-kit CLI, local IPC/NDJSON persistent session daemon, and Balance Lab experiment runner.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./audit": "./src/auditCommand.ts"
   },
   "dependencies": {
     "@game-kit/core": "0.1.0",

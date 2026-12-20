@@ -66,14 +66,16 @@
 | 判据 | 自问 | 可观测信号 | 原理 |
 |---|---|---|---|
 | 剥掉奖励仍想做 | 关掉经验、成就和货币后，核心动作还有人想做吗 | 去奖励版本的试玩时长与主动重开 | intrinsic-motivation、self-determination |
-| 一直有东西可学 | 第 N 局还会出现新打法吗 | `skill-gap` 健康、`synergy-lift`、`firstSynergyTiming` | mastery-learning、emergent-depth |
-| 失败可归因，难度经试玩校准 | 卡关时玩家说得出下次怎么改吗；难度能否在玩法里自选 | `tension` 的险胜比例与逆转、卡关处的 `idleGaps`、`skill-gap` | flow、productive-failure |
-| 每个选择都有分量 | 有没有一个选项总是对的 | `action-entropy`、dominant-strategy | meaningful-choice |
-| 结果未定到最后 | 悬念来自哪里，坏运气的尾巴多长 | `tension` 逆转次数、`droughtTail` P95 | outcome-uncertainty、variable-reinforcement |
+| 一直有东西可学 | 第 N 局还会出现新打法吗 | `synergy`†（最强打法多数局里触发过组合）、`synergy-lift`、`firstSynergyTiming` | mastery-learning、emergent-depth |
+| 失败可归因，难度经试玩校准 | 卡关时玩家说得出下次怎么改吗；难度能否在玩法里自选 | `agency`†（最强打法领先常规打法几个种子波动）、`challenge`†（最强打法赢得了）、卡关处的 `idleGaps` | flow、productive-failure |
+| 每个选择都有分量 | 有没有一个选项总是对的 | `dominant-option`†（最强打法在某类决策里，某个选项一出现就选它） | meaningful-choice |
+| 结果未定到最后 | 悬念来自哪里，坏运气的尾巴多长 | `challenge`†（常规打法不会几乎必胜）、`tension` 险胜比例、`droughtTail` P95 | outcome-uncertainty、variable-reinforcement |
 | 一眼看懂 | 同屏要同时追踪的东西是否超过约 4 个 | 首个核心动作时间、首屏 `idleGaps` | cognitive-load |
 | 有峰有谷，结束在高点 | 一局最爽的那一下在哪，结束时玩家处在什么状态 | `burstConcentration`、退出快照 | peak-end |
 | 回来是因为期待 | 断签或离开几天后，玩家是带着期待回来，还是不回来了 | 留存与满意度是否背离；回访后首个动作 | wanting-vs-liking、habit-cue、loss-aversion |
 | 为谁做说得清 | 目标玩家的主要动机是什么，别的动机砍了什么 | 分人群的留存与评价 | motivation-diversity |
+
+† 是 `audit` 中经过校准的检测。`npm run calibrate:fun` 用 4 款爆款的极小版本（Balatro、Slay the Spire、合成大西瓜、Into the Breach）各配 5 个故意弄坏的版本（运气定胜负、一招通吃、不会输、赢不了、没有组合）跑 `audit`：20 个坏版本都被对应判据的 † 检测抓到，4 个原版无误报；Into the Breach 是阈值定完后才加入的留出样本。校准只证明这些检测认得出这 5 类结构缺陷，测不了手感、题材和新鲜感；`synergy` 依赖游戏自己报告的 `synergyTriggered`。`skill-gap` 和 `action-entropy` 在同一校准里没有分开任何坏版本，只作参考。
 
 ## 6. 证据纪律：哪些能当前提，哪些只是假设
 

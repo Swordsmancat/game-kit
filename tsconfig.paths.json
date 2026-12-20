@@ -28,6 +28,9 @@
       "@game-kit/desktop-host/preload": [
         "./packages/desktop-host/src/preload.ts"
       ],
+      "@game-kit/fun-calibration/pure": [
+        "./packages/fun-calibration/src/pure.ts"
+      ],
       "@game-kit/plugin-dev-workbench": [
         "./packages/plugin-dev-workbench/src/index.ts"
       ],
@@ -88,11 +91,17 @@
       "@game-kit/plugin-telemetry": [
         "./packages/plugin-telemetry/src/index.ts"
       ],
+      "@game-kit/fun-calibration": [
+        "./packages/fun-calibration/src/index.ts"
+      ],
       "@game-kit/plugin-fairness": [
         "./packages/plugin-fairness/src/index.ts"
       ],
       "@game-kit/plugin-tutorial": [
         "./packages/plugin-tutorial/src/index.ts"
+      ],
+      "@game-kit/game-cli/audit": [
+        "./packages/game-cli/src/auditCommand.ts"
       ],
       "@game-kit/plugin-runtime": [
         "./packages/plugin-runtime/src/index.ts"

@@ -395,6 +395,19 @@ export interface EvidenceRef {
 - 品类档案的 `sim` 为 `partial` 或 `none` 时，做不了的项报 `uncovered` 并写明原因，交人试玩时列入「请重点感受」清单。
 - 审计报告落盘为 `audit-report.json`，作为 `source: 'sim'` 的证据。
 
+**审计校准（已落地）**：`packages/fun-calibration` 收了 4 款爆款的极小版本（Balatro、Slay the Spire、合成大西瓜、Into the Breach），每款配 5 个只改规则、不改 bot 的坏版本，对应 `player-psychology.md` 第 5 节的判据：运气定胜负、一招通吃、不会输、赢不了、没有组合。`npm run calibrate:fun` 对每个版本跑真实的 `audit`，`tests/funCalibration.test.ts` 守住结果。
+
+| | 坏版本被对应判据抓到 | 原版误报 |
+|---|---|---|
+| 校准前的 `audit` | 2/20 | 2/4 |
+| 校准后的 `audit` | 20/20 | 0/4 |
+
+- 改动：新增 `agency`（最强策略领先中位策略几个种子波动，<0.5σ 警告）、`challenge`（最强策略胜率 <15% 或中位策略胜率 >85% 警告）、`synergy`（最强策略触发组合的局 <50% 警告）；`dominantStrategy` 换成 `dominantOption`（最强策略在某类决策里，某选项出现时被选 >75% 且出现在过半决策里就警告）；`tension` 去掉「险胜太多」的上限；胜负类检测只计完成的局。
+- 发现：旧 `skill-gap` 拿被动 bot 当基线，运气版也有几倍差距；`action-entropy` 混入随机 bot，一招通吃也测不出来；旧支配策略比的是策略之间，熟练策略本来就该赢，于是误报原版。这三项在校准里没有按对应判据抓到任何坏版本。
+- 阈值只用前三款定，Into the Breach 是事后加入的留出样本，5 个坏版本全中、原版无误报；但运气版的 `agency` 只有 0.32σ，离阈值不远。5、8、16、32 个种子下结论都一样。
+- 边界：`challenge`、`agency` 测的量基本就是「不会输 / 赢不了 / 运气定胜负」的定义；`synergy` 依赖游戏自己报告 `synergyTriggered`；只测结构，测不了手感、题材、新鲜感；样本只有 4 款。
+- 同时修了性能：`audit` 内各项分析共用一份确定性的局缓存（`episodeCache`），4 款 × 6 版从 58 秒降到约 4 秒。
+
 ### J6. 锚点与校准（不需要人）
 
 **落点**：新增 `calibration/anchors.<品类>.json`（提交，只含来源链接、哈希和分组）；第三方原图放在 `.local/calibration/`（已被忽略，不提交）。

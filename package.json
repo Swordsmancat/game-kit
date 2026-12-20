@@ -26,6 +26,7 @@
     "verify:p3": "node scripts/verify-p3-channels.mjs",
     "game-kit": "node scripts/game-kit.mjs",
     "bench:game-tools": "node scripts/game-kit.mjs --bench",
+    "calibrate:fun": "node scripts/game-kit.mjs --calibrate",
     "verify:game-tools": "node scripts/verify-game-tools.mjs",
     "game-kit:mcp": "node scripts/game-kit.mjs --mcp"
   },

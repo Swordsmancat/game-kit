@@ -3,6 +3,11 @@ import type { BalanceParamValue, BalancePolicy, EpisodeOptions, RunOutcome } fro
 
 const EMPTY_OVERRIDES = Object.freeze({});
 
+function episodeKey(policyId: string, seed: number, overrides: Readonly<Record<string, BalanceParamValue>>): string {
+  const entries = Object.keys(overrides).sort().map((key) => [key, overrides[key]]);
+  return `${policyId}\u0000${seed}\u0000${JSON.stringify(entries)}`;
+}
+
 export interface EpisodeResult<TState, TAction> {
   readonly outcome: RunOutcome;
   readonly state: TState;
@@ -19,6 +24,11 @@ export function runEpisode<TState, TAction>(
   seed: number,
   overrides: Readonly<Record<string, BalanceParamValue>> = options.baseOverrides ?? EMPTY_OVERRIDES,
 ): EpisodeResult<TState, TAction> {
+  const cache = options.episodeCache;
+  const key = cache ? episodeKey(policy.id, seed, overrides) : '';
+  const cached = cache?.get(key);
+  if (cached) return cached as EpisodeResult<TState, TAction>;
+
   let state = options.createInitialState(seed, overrides);
   const rng = new Rng(seed ^ 0x9e3779b9);
   const history: TState[] = [state];
@@ -49,5 +59,7 @@ export function runEpisode<TState, TAction>(
     state = options.applyAction(state, action, overrides);
     history.push(state);
   }
-  return { outcome, state, stepsExecuted: inputs.length, history, inputs, anomaly };
+  const result = { outcome, state, stepsExecuted: inputs.length, history, inputs, anomaly };
+  cache?.set(key, result);
+  return result;
 }

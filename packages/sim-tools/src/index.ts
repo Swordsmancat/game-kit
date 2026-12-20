@@ -43,10 +43,14 @@ export {
 } from './assetManifest';
 
 export {
+  actionChoiceKey,
   analyzeActionEntropy,
+  analyzeAgency,
   analyzeArchetypeEnvelopes,
   analyzeBreakpointSensitivity,
   analyzeBurstConcentration,
+  analyzeChallenge,
+  analyzeChoiceConcentration,
   analyzeCounterfactualAblation,
   analyzeDeadStat,
   analyzeDominantStrategy,
@@ -58,6 +62,7 @@ export {
   analyzeSkillGap,
   analyzeStratifiedSynergyLift,
   analyzeSynergyLift,
+  analyzeSynergyPresence,
   analyzeTension,
   buildInfeasibilityDiagnosis,
   computeConstraintViolation,
@@ -111,6 +116,11 @@ export {
   type RejectedSearchCandidate,
   type RunOutcome,
   type ActionEntropyReport,
+  type AgencyReport,
+  type ChallengeClassification,
+  type ChallengeReport,
+  type ChoiceConcentrationReport,
+  type ChoiceFamilySummary,
   type BoundaryHitSummary,
   type ConstraintConflictPair,
   type ConstraintViolationStats,
@@ -147,4 +157,5 @@ export {
   type RedTeamLookaheadOptions,
   type StratifiedSynergyEntry,
   type StratifiedSynergyReport,
+  type SynergyPresenceReport,
 } from './balanceLab';

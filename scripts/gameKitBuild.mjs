@@ -44,6 +44,7 @@ function registryPlugin(source) {
 /** Discover new entries shallowly, then check only the files used in this transport's last bundle. */
 export async function prepareGameKitBundle(repoRoot, transport) {
   const entry = transport === 'bench' ? join(repoRoot, 'scripts', 'bench-game-tools.mjs')
+    : transport === 'calibrate' ? join(repoRoot, 'packages', 'fun-calibration', 'src', 'bin.ts')
     : join(repoRoot, 'packages', `game-${transport}`, 'src', 'bin.ts');
   const cacheDir = join(repoRoot, 'node_modules', '.cache', 'game-kit-cli');
   const outFile = join(cacheDir, `${transport}.mjs`);

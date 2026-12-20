@@ -54,6 +54,11 @@ export interface EpisodeOptions<TState, TAction> {
   /** Returns true when state has naturally reached a terminal state (e.g. settled / victory / defeat). */
   readonly isTerminal?: (state: TState) => boolean;
   readonly detectAnomaly?: (state: TState, stepIndex: number) => string | null;
+  /**
+   * Shares deterministic episodes between analyzers that replay the same policy, seed and overrides.
+   * Scope one cache to one set of episode options (same rules, step cap and policies).
+   */
+  readonly episodeCache?: Map<string, unknown>;
 }
 
 export interface BalanceRunOptions<TState, TAction> extends EpisodeOptions<TState, TAction> {
