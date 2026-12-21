@@ -17,11 +17,12 @@ import type { ParameterBoundary, ParameterValue } from '@game-kit/plugin-tuning/
 import type { BalanceParamValue, ReproRecord } from '@game-kit/sim-tools';
 import { createUniqueRequestId, writeArtifactJson } from './artifactStore';
 import { runSimulationCommand, type ExperimentSpec } from './simulationCommands';
-import { runAuditCommand } from './auditCommand';
+import { runAuditCommand, type AuditCommandRequest } from './auditCommand';
+import { verifyPlayable } from './playableVerification';
 
 export type { ExperimentSpec } from './simulationCommands';
 
-export interface DispatchRequest {
+export interface DispatchRequest extends Pick<AuditCommandRequest, 'profiles' | 'goals'> {
   readonly command: string;
   readonly requestId?: string;
   readonly game?: string;
@@ -48,6 +49,8 @@ export interface DispatchRequest {
   readonly ids?: readonly string[];
   readonly boundary?: ParameterBoundary;
   readonly record?: ReproRecord<unknown, { readonly kind: string }, unknown>;
+  readonly level?: string;
+  readonly searchTimeoutMs?: number;
   readonly allowVersionMismatch?: boolean;
   readonly experiment?: ExperimentSpec;
   readonly split?: string;
@@ -282,6 +285,20 @@ export function createGameCliDispatcher(options: {
             overrides: req.overrides,
             requestId,
           });
+        }
+        case 'verify.playable': {
+          const adapter = manager.getAdapter(req.game!);
+          if (!adapter) return makeErr(requestId, 'GAME_NOT_FOUND', `Unknown game "${req.game}"`);
+          if (req.level && !adapter.playableLevels?.some(level => level.id === req.level)) {
+            return makeErr(requestId, 'INVALID_PLAN', `Unknown playable level "${req.level}" for game "${req.game}"`);
+          }
+          const data = verifyPlayable(adapter, req, requestId);
+          const response = { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId, ok: true, data };
+          if (!artifactDir) return response;
+          const playableReport = writeArtifactJson(artifactDir, requestId, 'playable-report.json', {
+            source: 'sim', requestId, ...data, record: req.record ?? null,
+          });
+          return { ...response, artifacts: { playableReport } };
         }
         case 'sim.run':
         case 'sim.compare':

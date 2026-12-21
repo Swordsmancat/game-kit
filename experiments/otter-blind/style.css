@@ -1,0 +1,50 @@
+:root {
+  color-scheme: dark;
+  --bg: #111417;
+  --surface: #1a2025;
+  --surface-2: #232b31;
+  --fg: #edf2f4;
+  --muted: #a8b4bb;
+  --border: #39464d;
+  --accent: #7ed6c4;
+  --accent-strong: #f2c879;
+  --danger: #ef9a9a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, sans-serif; }
+button, textarea { font: inherit; }
+button { border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--fg); padding: .6rem .9rem; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #10201e; font-weight: 700; }
+.shell { width: min(1020px, calc(100% - 2rem)); margin: 0 auto; padding: 1.25rem 0 3rem; }
+.topbar { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.eyebrow { color: var(--muted); font-size: .78rem; letter-spacing: .12em; margin: 0; text-transform: uppercase; }
+h1, h2 { margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); }
+h2 { font-size: 1.25rem; }
+.session { color: var(--muted); text-align: right; }
+.intro, .study { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: clamp(1rem, 3vw, 1.5rem); }
+.intro { max-width: 700px; margin: 3rem auto; }
+.intro p { color: var(--muted); }
+.intro li { margin: .4rem 0; }
+.intro button { margin-top: .75rem; }
+.progress-row { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); margin-bottom: .75rem; }
+.board-wrap { width: 100%; max-width: 640px; margin: 0 auto; border: 1px solid var(--border); background: #0f1316; border-radius: 10px; overflow: hidden; }
+canvas { display: block; width: 100%; height: auto; image-rendering: auto; }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin: 1rem 0 .6rem; }
+.controls button[data-dir] { min-width: 3rem; font-size: 1.2rem; }
+.instruction { margin: .6rem 0 .2rem; color: var(--fg); }
+.event { min-height: 1.6em; margin: .2rem 0; color: var(--accent-strong); }
+.transition { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; }
+.transition p { color: var(--muted); }
+.transition button { margin-top: .5rem; }
+.response { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; }
+.response label { display: block; margin: .85rem 0; color: var(--muted); }
+textarea { display: block; width: 100%; resize: vertical; margin-top: .35rem; padding: .65rem; border: 1px solid var(--border); border-radius: 8px; background: #101519; color: var(--fg); }
+@media (max-width: 680px) {
+  .shell { width: min(100% - 1rem, 640px); padding-top: .75rem; }
+  .topbar { align-items: start; }
+  .progress-row { font-size: .88rem; }
+  .controls button { padding: .55rem .7rem; }
+}

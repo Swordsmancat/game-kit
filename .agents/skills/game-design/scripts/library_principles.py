@@ -6,6 +6,7 @@ Standard library only; format in `../library/README.md`, synthesis in `../refere
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from library_docs import (
@@ -52,6 +53,10 @@ def validate_principle(doc: Doc, report: Report) -> None:
         report.error(doc.where, f"layer 必须是 {' | '.join(LAYERS)}")
     if meta.get("evidence") not in EVIDENCE:
         report.error(doc.where, f"evidence 必须是 {' | '.join(EVIDENCE)}")
+    for key in ("symptoms", "aliases"):
+        phrases = meta.get(key, [])
+        if not isinstance(phrases, list) or not all(isinstance(p, str) and p.strip() for p in phrases):
+            report.error(doc.where, f"{key} 必须是非空字符串组成的数组")
     related = meta.get("related")
     if not (isinstance(related, list) and all(isinstance(x, str) for x in related) and len(set(related)) == len(related)):
         report.error(doc.where, "related 必须是不重复的原理标识数组（可为空）")
@@ -84,6 +89,29 @@ def check_principle_links(grouped: dict[str, dict[str, Doc]], report: Report) ->
             report.error(doc.where, "「心理机制」至少要有一条讲玩家为什么回来（reinforce 层的原理）")
 
 
+def principle_teardown_refs(doc: Doc) -> list[dict[str, Any]]:
+    """Keep opposite uses of a case separate, even when both occur on one line."""
+    found: dict[tuple[str, bool], dict[str, Any]] = {}
+    for no, line in doc.sections.get("在游戏里", []):
+        labelled = bool(re.match(r"^\s*(?:[-*]\s+)?(?:\*\*)?反例(?:\*\*|[：:。\s])", line))
+        for tid, section in TEARDOWN_REF_RE.findall(line):
+            target = f"{tid}#{section}" if section else tid
+            counterexample = section == "反例" or labelled
+            key = (target, counterexample)
+            if key not in found:
+                found[key] = {
+                    "id": tid, "section": section, "target": target,
+                    "relation": "counterexample" if counterexample else "example",
+                    "counterexample": counterexample, "source": f"{doc.where}#在游戏里",
+                    "line": no, "context": line.strip(),
+                }
+            elif no != found[key]["line"]:
+                lines = found[key].setdefault("additionalLines", [])
+                if not lines or lines[-1] != no:
+                    lines.append(no)
+    return list(found.values())
+
+
 def principle_entries(docs: list[Doc]) -> list[dict[str, Any]]:
     citers: dict[str, dict[str, list[str]]] = {}
     for doc in sorted(docs, key=lambda d: d.id):
@@ -94,8 +122,10 @@ def principle_entries(docs: list[Doc]) -> list[dict[str, Any]]:
         {
             "id": d.id,
             **{k: d.meta.get(k) for k in ("title", "originalTitle", "layer", "evidence", "related")},
+            **{k: d.meta[k] for k in ("symptoms", "aliases") if k in d.meta},
             "definition": lead(d, "定义"),
             "teardowns": citers.get(d.id, {}).get("teardown", []),
+            "teardownRefs": principle_teardown_refs(d),
             "patterns": citers.get(d.id, {}).get("pattern", []),
             "path": f"{d.path.parent.name}/{d.path.name}",
         }

@@ -66,12 +66,15 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     const arg = argv[i]!;
     if (arg.startsWith('--')) {
       const eq = arg.indexOf('=');
+      const key = arg.slice(2, eq === -1 ? undefined : eq);
+      if ((key === 'profiles' || key === 'goals') && flags.has(key)) {
+        return { request: null, human: boolFlags.has('human'), parseError: `Use one comma-separated --${key} list` };
+      }
       if (eq !== -1) {
-        flags.set(arg.slice(2, eq), arg.slice(eq + 1));
-      } else if (booleanOptions.includes(arg.slice(2))) {
-        boolFlags.add(arg.slice(2));
+        flags.set(key, arg.slice(eq + 1));
+      } else if (booleanOptions.includes(key)) {
+        boolFlags.add(key);
       } else {
-        const key = arg.slice(2);
         const next = argv[i + 1];
         if (next !== undefined && !next.startsWith('--')) {
           flags.set(key, next);
@@ -111,6 +114,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     return { request: null, human, parseError: 'Missing command. Try: inspect --game p1-2d-outpost --json' };
   }
 
+  if (cmd0 !== 'audit' && (flags.has('profiles') || flags.has('goals'))) {
+    return { request: null, human, parseError: '--profiles and --goals require audit' };
+  }
   if (cmd0 === 'daemon') {
     return { request: null, human, startDaemon: true, daemonPort: daemonPort ?? 0 };
   }
@@ -120,7 +126,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     cmd0 === 'session' ||
     cmd0 === 'snapshot' ||
     cmd0 === 'replay' ||
-    cmd0 === 'sim'
+    cmd0 === 'sim' ||
+    cmd0 === 'verify'
   ) {
     if (!cmd1) {
       return { request: null, human, parseError: `Missing subcommand for "${cmd0}"` };
@@ -182,6 +189,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       ids,
       boundary: flags.get('boundary') as ParameterBoundary | undefined,
       record,
+      level: flags.get('level'),
+      searchTimeoutMs: flags.has('search-timeout-ms') ? Number(flags.get('search-timeout-ms')) : undefined,
       allowVersionMismatch: boolFlags.has('allow-version-mismatch') || undefined,
       experiment,
       split: flags.get('split'),
@@ -204,6 +213,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
         : undefined,
       artifactDir: flags.get('artifact-dir') ?? 'test-results/game-kit',
       strict: boolFlags.has('strict') || undefined,
+      profiles: flags.get('profiles')?.split(',').map((s) => s.trim()) as DispatchRequest['profiles'],
+      goals: flags.get('goals')?.split(',').map((s) => s.trim()) as DispatchRequest['goals'],
       searchBudget: flags.has('search-budget') ? Number(flags.get('search-budget')) : undefined,
     };
 

@@ -1,0 +1,89 @@
+# 按体验选择 audit 诊断
+
+先写下本次想验证的体验，再用 `--profiles` 选品类、用 `--goals` 选具体目标。两者可以单用，也可以合用。多个值用英文逗号分隔，每个参数只写一次。名称区分大小写，空项、重复项和未知名称会被拒绝。
+
+```bash
+node scripts/game-kit.mjs inspect --game p1-2d-outpost
+node scripts/game-kit.mjs audit --game p1-2d-outpost --profiles management
+node scripts/game-kit.mjs audit --game p1-2d-outpost --profiles single-button,physics --goals beatSync
+node scripts/game-kit.mjs audit --game p1-2d-outpost --goals dominantOption,skillGap --baseline-policy naive-bot --target-policy merchant-first --metric finalScore
+node scripts/game-kit.mjs audit --game p1-2d-outpost --profiles narrative,sandbox --strict
+```
+
+这些例子用同一示例游戏展示不同提问方式。品类由调用者声明。工具不会根据游戏名、按钮数或运行结果替你选题。对照时固定版本、场景、种子、策略和参数，保留每次的范围与结果。实验文件沿用 [AI 游戏控制台与数值实验](AI_GAME_TOOLS.md) 的 `--experiment` 和 `--split` 用法。
+
+本地调度器、守护进程与 MCP 使用字符串数组。下面是 MCP 工具 `game_validate` 的参数。调度器和守护进程把 `kind` 换成 `command`，值仍为 `audit`。
+
+```json
+{
+  "kind": "audit",
+  "experiment": {
+    "game": "p1-2d-outpost",
+    "policies": ["naive-bot", "merchant-first"],
+    "seeds": [101, 202, 303],
+    "metrics": ["finalScore"],
+    "constraints": [{ "metric": "invalidStateCount", "op": "equals", "value": 0 }]
+  },
+  "profiles": ["management", "deckbuilding"],
+  "goals": ["battleReadability"]
+}
+```
+
+## 如何读结果
+
+先看 `ok`、`error`、`data.gateStatuses` 和 `data.strict`。校验失败、非法状态、实验硬约束失败、搜索中的非法状态和视觉检查失败照常影响结果。输入错误和运行异常仍会中止命令。未得到报告时查错误信息。`--strict` 仍按全部原始门槛判断，包括本次体验不关注的项。两种选择参数都省略时，沿用原有 `audit` 输出和判定。
+
+选定范围后，多看 `data.diagnosis`。CLI 保存的 `artifacts.auditReport` 文件中，`diagnosis` 位于顶层。
+
+| 字段 | 含义 |
+| --- | --- |
+| `profiles`、`goals` | 声明的品类和展开后的目标并集。指定资源字段或低值阈值会加入 `tension`，指定对照策略会加入 `skillGap`，实验声明流派区间会加入 `archetypeEnvelopes`。 |
+| `risks` | `fail` 为硬失败，`warn` 为范围内的风险线索。按 `id` 回查原报告。 |
+| `uncovered` | 证据不足。按 `next` 取证。某项可能已有风险，同时还缺部分样本。 |
+| `notApplicable` | 本次未选用的仿真门槛和参考报告。原始结果保留。 |
+| `measured` | 选定目标中已有测量且未标出风险的项目。只能据此描述实际样本。 |
+
+例如单键游戏可能在 `gateStatuses.actionEntropy` 得到 `warn`。选择 `single-button` 时，`actionEntropy` 列入 `notApplicable`，`inputTiming` 列入 `uncovered`。加 `--strict` 后，低动作熵仍会导致严格审计失败。即使 `ok` 为真，也要单独处理 `uncovered`。不要把退出码当成体验评分。
+
+原始证据仍在 `validation`、`gates`、`advisoryDiagnostics`、`visual` 和 `variants` 中。候选方案保留原筛选理由，品类不改变候选去留。样本、搜索设置和校准阈值不随品类调整。缺少仿真条件时，选了范围仍会执行明确请求的视觉检查。
+
+## 品类与目标
+
+表中每个目标都可单独传给 `--goals`。想跳过某个预设中的假设时，直接列出适用目标。比如无胜负的拼图创作可用 `--goals solvability,expression,closure`。
+
+| `--profiles` | 目标 | 取证重点 |
+| --- | --- | --- |
+| `single-button` 单键 | `inputTiming` | 同起点早按、晚按、松开，逐帧比对响应。 |
+| `action` 动作 | `inputTiming`, `collisionControl`, `tension`, `pacingCurve` | 记录操作窗口、碰撞、受击与压力变化。 |
+| `physics` 物理 | `inputTiming`, `collisionControl` | 固定初速度，比较轨迹、落点、可修正范围。 |
+| `rhythm` 音游 | `inputTiming`, `beatSync` | 对齐输入、谱面、判定和真实声轨。只有规则事件时仍缺听觉证据。 |
+| `management` 经营 | `cashFlow`, `dominantOption`, `skillGap`, `agency`, `tension`, `pacingCurve` | 同资源比较消费、囤积与空等的逐步收支和等待代价。 |
+| `puzzle` 解谜 | `solvability`, `expertPlay` | 留下可解操作序列，从疑似死局分叉，换题观察迁移。 |
+| `deckbuilding` 构筑 | `buildImpact`, `actionEntropy`, `dominantOption`, `skillGap`, `agency`, `challenge`, `expertPlay`, `synergy`, `synergyLift`, `firstSynergyTiming`, `burstConcentration`, `droughtTail` | 同起点只替换或移除一个组件，比较战局与代价。 |
+| `auto-battler` 自动战斗 | `buildImpact`, `battleReadability`, `dominantOption`, `agency`, `challenge`, `expertPlay`, `synergy`, `synergyLift`, `burstConcentration` | 同阵容换站位，让玩家指出关键触发及受影响单位。 |
+| `narrative` 叙事 | `choiceConsequences`, `closure` | 从选择前分叉，核对即时与延迟后果，询问收尾感受。 |
+| `sandbox` 自由创造 | `expression`, `closure` | 保存不同作品与操作过程，请创作者描述意图和停止原因。 |
+
+另可选 `archetypeEnvelopes`，配合实验中的同名字段核对每个流派的成型胜率区间和全局上限。未成型的流派单列为缺口。这项沿用参考报告的性质，硬性数值要求写入实验的 `constraints`。
+
+## 关联交接与证据
+
+先用 `audit` 选定目标，保留 `artifacts.auditReport`。在 [PowerShell 录制示例](PLAY_EVIDENCE.md#用同一开局比较两种打法)得到 `$a`、`$b` 后，可把交接稿中的一句意图、操作、预期和反例附在同一份报告里。
+
+```powershell
+$r = node scripts/game-kit.mjs audit --game p1-2d-outpost --goals cashFlow,choiceConsequences | ConvertFrom-Json
+node scripts/play-evidence/acceptance.mjs --audit $r.artifacts.auditReport --seed 101 --intent '开局选择改变资源' --action '商人买罗盘，对照工程师加固' --expect '余额和道具分化' --counterexample '选择后结算完全相同' $a.dir $b.dir --out acceptance.json
+```
+
+- 已有[设计记忆](DESIGN_WORKFLOW.md#设计记忆的读写)时可用 `--decision ID` 代替 `--intent`，读取当前游戏未被替代的决定或开放问题，保留原来源与版本。这些交接参数都可省略。
+- 关联 `solvability` 时，传 `--playable` 和[逐关回放](AI_GAME_TOOLS.md#逐关回放)产出的 `artifacts.playableReport`。工具用当前适配器重新验证内含路线。每次关联一个种子，场景默认取审计记录。仅静态审计时需另给 `--scenario`。
+- `audit` 保存原报告及严格判定。`evidence.playable` 和 `evidence.pair` 分别列出重验结果和录制位置、设备、校验值、输入与终态是否相同。普通开局、参数、历史、版本、检查点或文件校验不匹配时，原因写入 `uncovered`。录制需保留从开局开始的历史。只截取分叉之后的状态不足以还原起点。
+- `auto`、`manual` 分列。默认不读玩家自述。确认已获本次用途的同意后才可加 `--feedback-consented`，只关联有效手动录制旁的 `feedback.json` 位置与来源，正文留在本机。该开关是操作者声明。
+- `uncovered` 保留原诊断及分项缺口，包括其余种子和待评阅的体验。规则终态相同仍可能有视听差异。退出码沿用原审计成败，输入错误为 2。`--out` 只写新文件，省略时只输出 JSON。
+
+## 证据边界
+
+- `inputTiming`、`collisionControl`、`beatSync`、`cashFlow`、`solvability`、`buildImpact`、`battleReadability`、`choiceConsequences`、`expression` 和 `closure` 需要独立取证。当前 `audit` 不读取真人评价、声轨或外部对照记录，这些项会保留在 `uncovered`。把补取的材料和报告一起交给评审。
+- 未注册策略时，随机操作和搜索可能仍有原始读数。范围内的模拟目标保留为待取证。缺少指标或无法仿真时查看 `simulation` 缺口。未完成的策略对局也会单列。
+- 无 `isWin` 时，`challenge`、`agency`、`expertPlay`、`synergyLift` 和 `archetypeEnvelopes` 选中后仍待取证。得分和自然收尾不能直接解释成获胜。无胜负作品可按表达、选择后果或满意收尾评审。
+- 未采集联动或落空标记时，查看 `synergy` 和 `droughtTail` 的取证提示。联动次数和组件共现只能提出线索，实际收益要看同起点对照。未注册校验、未接入非法状态检测、约束读数缺失等情况也要核对缺口。

@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": [], "lib": ["ES2022"] },
-  "include": ["game.ts", "entries/*/src/core/**/*.ts", "v32/contract.ts", "v32/**/core/**/*.ts", "v33/**/core/**/*.ts"]
+  "include": ["game.ts", "entries/*/src/core/**/*.ts", "v32/contract.ts", "v32/**/core/**/*.ts", "v33/**/core/**/*.ts", "v34/**/core/**/*.ts"]
 }

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>双版本试玩室</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="stylesheet" href="/play.css">
+  <script type="module" src="/play.js"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="/mark.svg" width="42" alt="">双版本试玩室</h1>
+    <div class="track"><span id="count"></span><progress max="6" value="0"></progress></div>
+    <button id="summary" disabled>查看答卷</button>
+  </header>
+  <main>
+    <section id="board" aria-label="试玩区">
+      <nav><div id="topics" aria-label="题目"></div><div id="items" aria-label="版本"></div></nav>
+      <div class="stage"><div class="viewport"><iframe width="800" height="560" title="匿名试玩作品" sandbox="allow-scripts" allow="autoplay"></iframe></div></div>
+      <div class="transport">
+        <button id="reload">重新载入</button><button id="expand">放大试玩</button>
+        <span id="progress"></span><button id="next">下一版</button>
+      </div>
+    </section>
+    <aside>
+      <div class="heading"><h2 id="title"></h2><span id="version"></span></div>
+      <p id="brief"></p>
+      <form>
+        <label for="reason">最记得哪一下？遇到了什么问题？</label>
+        <textarea id="reason" rows="3" maxlength="800" placeholder="选了评价请留一句印象，也可以只标记玩过。"></textarea>
+        <div id="questions"></div>
+        <button id="save" class="primary" type="submit">玩过了，保存记录</button>
+        <p class="hint">仅将主动提交的答卷保存在本机。</p>
+      </form>
+    </aside>
+    <section id="prefer">
+      <div class="heading"><h2 id="prompt">两版比较</h2><span class="hint" id="hint"></span></div>
+      <div id="choices"></div>
+    </section>
+    <p id="status" role="status"></p>
+  </main>
+  <dialog aria-labelledby="recap-title">
+    <h2 id="recap-title">我的答卷</h2>
+    <div id="recap"></div>
+    <p id="warning"></p>
+    <div class="actions"><button id="back">返回试玩</button><button id="lock" class="primary">确认锁票</button></div>
+  </dialog>
+</body>
+</html>

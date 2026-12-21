@@ -11,6 +11,14 @@ export {
 } from './repro';
 
 export {
+  PlayableRouteError,
+  replayPlayable,
+  type PlayableEvidence,
+  type PlayableGoal,
+  type PlayableRules,
+} from './playable';
+
+export {
   validateContentPack,
   type AssetFieldRule,
   type ContentIssueCode,
@@ -75,6 +83,13 @@ export {
   isBalanceValueList,
   parseBalanceExperiment,
   runEpisode,
+  runOperationMargin,
+  type OperationMarginOptions,
+  type OperationMarginReport,
+  type OperationRun,
+  type OperationStep,
+  type OperationPoint,
+  type OperationPolicy,
   dominates,
   evaluateExperimentConstraint,
   runConstrainedSearch,

@@ -42,6 +42,9 @@
     "play:arcade:v33": "node experiments/playoffs/v33/server.mjs",
     "audit:arcade:v33": "node experiments/playoffs/v33/audit.mjs",
     "report:arcade:v33": "node experiments/playoffs/v33/report.mjs",
+    "play:arcade:v34": "node experiments/playoffs/v34/server.mjs",
+    "audit:arcade:v34": "node experiments/playoffs/v34/audit.mjs",
+    "report:arcade:v34": "node experiments/playoffs/v34/report.mjs",
     "verify:game-tools": "node scripts/verify-game-tools.mjs",
     "game-kit:mcp": "node scripts/game-kit.mjs --mcp"
   },

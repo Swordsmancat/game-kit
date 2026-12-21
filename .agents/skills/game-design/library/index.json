@@ -803,8 +803,77 @@
         "meaningful-choice",
         "productive-failure"
       ],
+      "symptoms": [
+        "撞墙",
+        "撞弯",
+        "过弯",
+        "转不过",
+        "来不及",
+        "按不准",
+        "总是按晚",
+        "知道怎么做",
+        "看得懂",
+        "会说不会做"
+      ],
+      "aliases": [
+        "难度拆分",
+        "执行窗口",
+        "输入窗口",
+        "输入容错",
+        "操作余量",
+        "反应时间",
+        "速度与精度",
+        "小目标",
+        "命中区域",
+        "触控精度",
+        "迟半拍",
+        "慢半拍",
+        "错过时机"
+      ],
       "definition": "把同一手的挑战拆成理解成本（能否预测动作后果）、决策成本（如何权衡后果）和执行成本（能否按计划做成），找出玩家想练的那一项。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "slay-the-spire",
+          "section": "反例",
+          "target": "slay-the-spire#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/challenge-clarity.md#在游戏里",
+          "line": 36,
+          "context": "- [拆解:slay-the-spire#反例] 原型里敌方下一手不可见，攻防靠猜。改为精确意图后，玩家敢趁安全回合打高费能力牌 [拆解:slay-the-spire#决策结构]。看懂威胁后，何时放弃眼前输出换后劲才值得琢磨 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "决策结构",
+          "target": "slay-the-spire#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/challenge-clarity.md#在游戏里",
+          "line": 36,
+          "context": "- [拆解:slay-the-spire#反例] 原型里敌方下一手不可见，攻防靠猜。改为精确意图后，玩家敢趁安全回合打高费能力牌 [拆解:slay-the-spire#决策结构]。看懂威胁后，何时放弃眼前输出换后劲才值得琢磨 [推断]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "前 60 秒",
+          "target": "baba-is-you#前 60 秒",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/challenge-clarity.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:baba-is-you#前 60 秒] 开局能直接推石头碰旗，下一关却没有现成的 WIN。玩家已经会推，难的是想到墙也能成为胜利条件。后期有评论抱怨词义含糊 [拆解:baba-is-you#反例]。给出词义能保留推理，标出该把 WIN 接在哪个词后面就泄了题 [推断]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "反例",
+          "target": "baba-is-you#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/challenge-clarity.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:baba-is-you#前 60 秒] 开局能直接推石头碰旗，下一关却没有现成的 WIN。玩家已经会推，难的是想到墙也能成为胜利条件。后期有评论抱怨词义含糊 [拆解:baba-is-you#反例]。给出词义能保留推理，标出该把 WIN 接在哪个词后面就泄了题 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/challenge-clarity.md"
     },
@@ -819,6 +888,26 @@
         "productive-failure",
         "curiosity-gap"
       ],
+      "symptoms": [
+        "看不清",
+        "看不过来",
+        "眼花",
+        "被挡住",
+        "太乱",
+        "信息太多",
+        "找不到自己",
+        "分不出",
+        "混在一起",
+        "背景太亮",
+        "遮住",
+        "谁先出手"
+      ],
+      "aliases": [
+        "可读性",
+        "视觉拥挤",
+        "信息过载",
+        "认知负荷"
+      ],
       "definition": "认知负荷理论认为工作记忆容量有限，任务占用的心智资源一旦超过容量，学习与表现就会受损；成人能同时保持的独立组块约 3–5 个。",
       "teardowns": [
         "baba-is-you",
@@ -826,6 +915,78 @@
         "into-the-breach",
         "vampire-survivors",
         "xianyu-zhi-wang"
+      ],
+      "teardownRefs": [
+        {
+          "id": "into-the-breach",
+          "section": "反馈与美术签名",
+          "target": "into-the-breach#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cognitive-load.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:into-the-breach#反馈与美术签名]：曲射、直射、近战三种线，一格地块只带一种效果，为可读性砍掉焦痕等表现；先定「一屏看懂所有威胁」，再反推内容 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "反馈与美术签名",
+          "target": "slay-the-spire#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cognitive-load.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:slay-the-spire#反馈与美术签名]：意图曾用小剑、弯刀、斧头等图标表示伤害区间，结果比直接给数字更累，最终改回精确数字。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "节奏与数值骨架",
+          "target": "baba-is-you#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cognitive-load.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:baba-is-you#节奏与数值骨架]：作者发现关卡初始生效规则一多，就迅速难以负荷，这是设计上最大的限制之一；生效与失效的文字用颜色区分，见 [拆解:baba-is-you#反馈与美术签名]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "反馈与美术签名",
+          "target": "baba-is-you#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cognitive-load.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:baba-is-you#节奏与数值骨架]：作者发现关卡初始生效规则一多，就迅速难以负荷，这是设计上最大的限制之一；生效与失效的文字用颜色区分，见 [拆解:baba-is-you#反馈与美术签名]。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "反馈与美术签名",
+          "target": "sheep-a-sheep#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cognitive-load.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:sheep-a-sheep#反馈与美术签名]：亮的能点、暗的被压；遮挡是有意的谜题，难点在「下面压着什么」，而不在看不懂 [推断]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "可借的结构",
+          "target": "vampire-survivors#可借的结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cognitive-load.md#在游戏里",
+          "line": 52,
+          "context": "- [拆解:vampire-survivors#可借的结构]：只走位、全自动攻击，把执行负荷压到最低，心智全部留给构筑与路线。"
+        },
+        {
+          "id": "balatro",
+          "section": "前 60 秒",
+          "target": "balatro#前 60 秒",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cognitive-load.md#在游戏里",
+          "line": 53,
+          "context": "- [拆解:balatro#前 60 秒]：点选几张牌，左侧立刻显示会按哪种牌型计分，但不直接给最终分数；查表交给界面，估算留给玩家 [推断]。"
+        }
       ],
       "patterns": [
         "one-verb-many-jobs",
@@ -855,6 +1016,58 @@
         "sheep-a-sheep",
         "vampire-survivors"
       ],
+      "teardownRefs": [
+        {
+          "id": "baba-is-you",
+          "section": "招牌时刻",
+          "target": "baba-is-you#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/curiosity-gap.md#在游戏里",
+          "line": 49,
+          "context": "- Baba Is You 第二关把 Baba 围在墙里，场上只有 BABA IS YOU 和 WALL IS STOP，没有现成的 WIN [拆解:baba-is-you#招牌时刻]；缺口明确，而答案的材料就摆在场上，正落在「有点头绪」的区间。"
+        },
+        {
+          "id": "backpack-battles",
+          "section": "循环",
+          "target": "backpack-battles#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/curiosity-gap.md#在游戏里",
+          "line": 50,
+          "context": "- 背包乱斗的配方书用黑色剪影记录还没合成过的道具 [拆解:backpack-battles#循环]：剪影就是「我知道有它、但不知道怎么来」的半个答案。"
+        },
+        {
+          "id": "grab-goose",
+          "section": "核心玩具",
+          "target": "grab-goose#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/curiosity-gap.md#在游戏里",
+          "line": 51,
+          "context": "- 抓大鹅的遮挡堆每取走一件都改写哪些东西看得见，看不到第三件就摇手机换视角 [拆解:grab-goose#核心玩具]；每次点击都在买信息。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "决策结构",
+          "target": "merge-watermelon#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/curiosity-gap.md#在游戏里",
+          "line": 52,
+          "context": "- 合成大西瓜看不到下一颗是什么，合成链终点只能靠合出来才见到 [拆解:merge-watermelon#决策结构]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "反馈与美术签名",
+          "target": "vampire-survivors#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/curiosity-gap.md#在游戏里",
+          "line": 53,
+          "context": "- 吸血鬼幸存者的宝箱先转老虎机转轴、放烟花再揭晓 [拆解:vampire-survivors#反馈与美术签名]，把一个已定的结果拖成一段等待答案的时间，和「提前知道结果也有价值」同源 [S4]。"
+        }
+      ],
       "patterns": [
         "rules-as-objects",
         "slot-pressure"
@@ -883,6 +1096,71 @@
         "sheep-a-sheep",
         "xianyu-zhi-wang"
       ],
+      "teardownRefs": [
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "节奏与数值骨架",
+          "target": "xianyu-zhi-wang#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/dark-patterns.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:xianyu-zhi-wang#节奏与数值骨架]：挂机满固定时长才出宝箱、离线收益封顶且超出作废，接近 Zagal 等的「约玩」；[拆解:xianyu-zhi-wang#决策结构] 的盐罐要免费玩家全天多次上线才收满，是以时间换货币的刷。",
+          "additionalLines": [
+            49
+          ]
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "决策结构",
+          "target": "xianyu-zhi-wang#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/dark-patterns.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:xianyu-zhi-wang#节奏与数值骨架]：挂机满固定时长才出宝箱、离线收益封顶且超出作废，接近 Zagal 等的「约玩」；[拆解:xianyu-zhi-wang#决策结构] 的盐罐要免费玩家全天多次上线才收满，是以时间换货币的刷。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "决策结构",
+          "target": "sheep-a-sheep#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/dark-patterns.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:sheep-a-sheep#决策结构]：道具要分享到群聊或看广告才拿得到；[拆解:sheep-a-sheep#不可搬的外皮] 记录该作曾因「欺骗误导强迫用户」被工信部通报。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "不可搬的外皮",
+          "target": "sheep-a-sheep#不可搬的外皮",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/dark-patterns.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:sheep-a-sheep#决策结构]：道具要分享到群聊或看广告才拿得到；[拆解:sheep-a-sheep#不可搬的外皮] 记录该作曾因「欺骗误导强迫用户」被工信部通报。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "不可搬的外皮",
+          "target": "merge-watermelon#不可搬的外皮",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/dark-patterns.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:merge-watermelon#不可搬的外皮]：结算页旁的礼物抽奖入口因话费券陷入诈骗质疑，拆解明确列为不应照搬。"
+        },
+        {
+          "id": "backpack-battles",
+          "section": "反例",
+          "target": "backpack-battles#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/dark-patterns.md#在游戏里",
+          "line": 52,
+          "context": "- [拆解:backpack-battles#反例]：《The Bazaar》排位要门票、完整奖励要订阅、普通模式不给进度，被玩家视为付费墙；《背包乱斗》一次买断。"
+        }
+      ],
       "patterns": [],
       "path": "principles/dark-patterns.md"
     },
@@ -897,8 +1175,85 @@
         "game-feel",
         "meaningful-choice"
       ],
+      "symptoms": [
+        "画出来",
+        "怎么画",
+        "画什么",
+        "画来画去",
+        "随便画",
+        "涂鸦",
+        "画一笔",
+        "怎么摆",
+        "怎么捏",
+        "拖不动",
+        "不跟手",
+        "留不下",
+        "只能照抄"
+      ],
+      "aliases": [
+        "直接操纵",
+        "直接操作",
+        "拖放",
+        "试摆",
+        "笔势",
+        "笔触",
+        "手势",
+        "轨迹预览"
+      ],
       "definition": "直接操纵让人对着所见对象表达意图，缩短从想法到操作的距离。当玩家动手是为了弄清一件事，动作本身就承担了部分推演。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "backpack-battles",
+          "section": "前 60 秒",
+          "target": "backpack-battles#前 60 秒",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/direct-manipulation.md#在游戏里",
+          "line": 36,
+          "context": "- [拆解:backpack-battles#前 60 秒] 拿起物件便能旋转、看星格落在哪。把快攻小件挪到 Goobert 的星格里，出手还能推动回血 [拆解:backpack-battles#规则交互]。能否挨上靠摆，值不值得挤掉另一件仍要判断 [推断]。"
+        },
+        {
+          "id": "backpack-battles",
+          "section": "规则交互",
+          "target": "backpack-battles#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/direct-manipulation.md#在游戏里",
+          "line": 36,
+          "context": "- [拆解:backpack-battles#前 60 秒] 拿起物件便能旋转、看星格落在哪。把快攻小件挪到 Goobert 的星格里，出手还能推动回血 [拆解:backpack-battles#规则交互]。能否挨上靠摆，值不值得挤掉另一件仍要判断 [推断]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "规则交互",
+          "target": "baba-is-you#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/direct-manipulation.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:baba-is-you#规则交互] 推散 WALL IS STOP 就能穿墙。拆错了可以撤销 [拆解:baba-is-you#决策结构]。这让「究竟哪句话在挡我」成为能亲手验证的猜想，即使操作对象是抽象词语 [推断]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "决策结构",
+          "target": "baba-is-you#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/direct-manipulation.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:baba-is-you#规则交互] 推散 WALL IS STOP 就能穿墙。拆错了可以撤销 [拆解:baba-is-you#决策结构]。这让「究竟哪句话在挡我」成为能亲手验证的猜想，即使操作对象是抽象词语 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "反馈与美术签名",
+          "target": "slay-the-spire#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/direct-manipulation.md#在游戏里",
+          "line": 38,
+          "context": "- [拆解:slay-the-spire#反馈与美术签名] 用不同刀剑代指伤害区间的版本反而更费解，最终改回精确数字。要判断格挡够不够，先把刀形翻译成数值就多绕了一步 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/direct-manipulation.md"
     },
@@ -914,8 +1269,73 @@
         "meaningful-choice",
         "self-determination"
       ],
+      "symptoms": [
+        "做了什么",
+        "干了什么",
+        "干了啥",
+        "做了啥",
+        "怎么赢的",
+        "不知道怎么赢",
+        "和我无关",
+        "没参与感",
+        "自动打完",
+        "挂机也能",
+        "只看演出",
+        "没区别",
+        "没起作用"
+      ],
+      "aliases": [
+        "结果归因",
+        "能动感",
+        "亲手触发",
+        "控制感",
+        "自动演出",
+        "连锁反应"
+      ],
       "definition": "能动感指感到自己在控制行动并引起外界变化，既受结果是否随行动而变的影响，也会被事后的成败反馈改写。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "balatro",
+          "section": "规则交互",
+          "target": "balatro#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/earned-payoff.md#在游戏里",
+          "line": 35,
+          "context": "- [拆解:balatro#规则交互] [拆解:balatro#反馈与美术签名] 有 Baron 和 Mime 时，玩家刻意把 K 留在手里，再打出别的牌。逐项结算让人看见，没打出去的 K 给了倍率，Mime 又让它生效一次 [推断]。"
+        },
+        {
+          "id": "balatro",
+          "section": "反馈与美术签名",
+          "target": "balatro#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/earned-payoff.md#在游戏里",
+          "line": 35,
+          "context": "- [拆解:balatro#规则交互] [拆解:balatro#反馈与美术签名] 有 Baron 和 Mime 时，玩家刻意把 K 留在手里，再打出别的牌。逐项结算让人看见，没打出去的 K 给了倍率，Mime 又让它生效一次 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "招牌时刻",
+          "target": "into-the-breach#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/earned-payoff.md#在游戏里",
+          "line": 36,
+          "context": "- [拆解:into-the-breach#招牌时刻] 先把虫推进另一只虫的射线，确认先后手，再结束回合。敌人自动开火也能兑现玩家亲手安排的误伤 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "决策结构",
+          "target": "into-the-breach#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/earned-payoff.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:into-the-breach#决策结构] 反看建筑随机抵抗，玩家漏防也可能保住楼，开发者提到这条规则惹恼过玩家。同样是楼没倒，这次找不到那一步救楼的操作 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/earned-payoff.md"
     },
@@ -932,11 +1352,93 @@
         "outcome-uncertainty",
         "motivation-diversity"
       ],
+      "symptoms": [
+        "打法都一样",
+        "打法一样",
+        "打法没变",
+        "换装备",
+        "换配件",
+        "换卡",
+        "只加数值",
+        "一招通吃",
+        "没有配合",
+        "套路雷同"
+      ],
+      "aliases": [
+        "涌现深度",
+        "构筑",
+        "流派",
+        "组件组合",
+        "连锁反应",
+        "规则交互",
+        "联动",
+        "配装",
+        "配队",
+        "组合技",
+        "同质化",
+        "一套打法",
+        "连锁",
+        "骨牌",
+        "碰撞顺序",
+        "传导路径"
+      ],
       "definition": "涌现指少量规则相互组合，产生大量规则里没有直接写出的局面与策略；深度指一个游戏能持续吸收钻研、让玩家一级级变强的能力。",
       "teardowns": [
         "balatro",
         "into-the-breach",
         "slay-the-spire"
+      ],
+      "teardownRefs": [
+        {
+          "id": "baba-is-you",
+          "section": "规则交互",
+          "target": "baba-is-you#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/emergent-depth.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:baba-is-you#规则交互]：词块对所有物体一致生效，少数词能拼出改写墙、身份、胜利条件乃至规则本身的组合 [推断]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "反例",
+          "target": "baba-is-you#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/emergent-depth.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:baba-is-you#反例]：《Scribblenauts》词汇以千计、物体属性浅，内容多却解法廉价，说明深度来自交互而非数量 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "规则交互",
+          "target": "slay-the-spire#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/emergent-depth.md#在游戏里",
+          "line": 52,
+          "context": "- [拆解:slay-the-spire#规则交互]：Corruption、Dark Embrace 与 Dead Branch 互相改写「消耗」的含义，组合成规则里没写的永动引擎 [推断]。"
+        },
+        {
+          "id": "balatro",
+          "section": "规则交互",
+          "target": "balatro#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/emergent-depth.md#在游戏里",
+          "line": 53,
+          "context": "- [拆解:balatro#规则交互]：Pareidolia 改写人头牌判定，让重触发人头牌的小丑变成重触发整手；Blueprint 让小丑栏的左右顺序成为构筑变量 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "规则交互",
+          "target": "into-the-breach#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/emergent-depth.md#在游戏里",
+          "line": 54,
+          "context": "- [拆解:into-the-breach#规则交互]：推挤、攻击顺序与直线弹道叠加，玩家把一只虫推进另一只的射线，让敌人互相消灭 [推断]。"
+        }
       ],
       "patterns": [
         "additive-vs-multiplicative",
@@ -957,8 +1459,60 @@
         "cognitive-load",
         "emergent-depth"
       ],
+      "symptoms": [
+        "等动画",
+        "等演出",
+        "等结算",
+        "看动画",
+        "等播完",
+        "等它播",
+        "干等",
+        "只能等",
+        "光等",
+        "下一步做什么",
+        "接不上"
+      ],
+      "aliases": [
+        "连续变化",
+        "预判落点",
+        "无效等待",
+        "下一步操作",
+        "前摇"
+      ],
       "definition": "连续动作中的预测控制指人能预判当前动作何时完成，提前准备下一步，在游戏里可用它检查上一步留下的变化能否让玩家提前看出接下来能做什么。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "into-the-breach",
+          "section": "招牌时刻",
+          "target": "into-the-breach#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/evolving-affordances.md#在游戏里",
+          "line": 37,
+          "context": "- 《陷阵之志》把虫子推入另一只虫的射线后，弹道和出手顺序仍可查 [拆解:into-the-breach#招牌时刻]。刚才盯着即将挨打的楼，现在要查挡枪的虫会不会先出手。玩家可以核对完再结束回合 [推断]。"
+        },
+        {
+          "id": "dave-the-diver",
+          "section": "决策结构",
+          "target": "dave-the-diver#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/evolving-affordances.md#在游戏里",
+          "line": 38,
+          "context": "- 《潜水员戴夫》一条鱼入箱后若超载，游速就会下降，氧气仍在消耗 [拆解:dave-the-diver#决策结构]。刚还在瞄下一条鱼，现在得看离出口多远。若照这个速度游不回去，就先丢掉低价鱼 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "反例",
+          "target": "into-the-breach#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/evolving-affordances.md#在游戏里",
+          "line": 39,
+          "context": "- **反例**。《陷阵之志》早期让敌人只瞄机甲，走开就能解围，加难只好堆满危险格 [拆解:into-the-breach#反例]。瞄准线一直在变，玩家却只需重复找空地。加入不会走开的建筑后，移走自己仍得处理那条射线 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/evolving-affordances.md"
     },
@@ -981,6 +1535,58 @@
         "into-the-breach",
         "slay-the-spire",
         "vampire-survivors"
+      ],
+      "teardownRefs": [
+        {
+          "id": "vampire-survivors",
+          "section": "循环",
+          "target": "vampire-survivors#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/flow.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:vampire-survivors#循环]：只走位、自动攻击、经验满即暂停选升级，目标与反馈都极清楚；怪潮按时间轴加压，玩家技能随构筑一起长，接近心流通道 [推断]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "决策结构",
+          "target": "vampire-survivors#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/flow.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:vampire-survivors#决策结构]：满槽满级后决策密度主动塌缩，挑战跟不上技能，这段体验更接近被动观看爆发而非心流 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "反馈与美术签名",
+          "target": "into-the-breach#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/flow.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:into-the-breach#反馈与美术签名]：弹道线、攻击顺序与动画说明书把每个行动的后果当场画出来，反馈即时而清楚，满足心流的前提 [推断]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "可借的结构",
+          "target": "baba-is-you#可借的结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/flow.md#在游戏里",
+          "line": 52,
+          "context": "- [拆解:baba-is-you#可借的结构]：开放地图加 Extra 标记，难关不堵主线，玩家自己挑难度，正是自选难度条件下中等挑战才最有动力的情形 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "循环",
+          "target": "slay-the-spire#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/flow.md#在游戏里",
+          "line": 53,
+          "context": "- [拆解:slay-the-spire#循环]：每通关一次才开放下一级进阶，难度由玩家主动上调，而不是系统暗中调节 [推断]。"
+        }
       ],
       "patterns": [
         "hard-clock"
@@ -1006,6 +1612,88 @@
       "teardowns": [
         "dave-the-diver"
       ],
+      "teardownRefs": [
+        {
+          "id": "balatro",
+          "section": "核心玩具",
+          "target": "balatro#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/fun-taxonomy.md#在游戏里",
+          "line": 49,
+          "context": "- 小丑牌把机运和竞争绑在一起：牌是抽来的，构筑与出牌决定成败 [拆解:balatro#核心玩具]；计分板一环环结算、分数够高时燃起火焰，再叠上一层感官乐趣 [拆解:balatro#反馈与美术签名]。"
+        },
+        {
+          "id": "balatro",
+          "section": "反馈与美术签名",
+          "target": "balatro#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/fun-taxonomy.md#在游戏里",
+          "line": 49,
+          "context": "- 小丑牌把机运和竞争绑在一起：牌是抽来的，构筑与出牌决定成败 [拆解:balatro#核心玩具]；计分板一环环结算、分数够高时燃起火焰，再叠上一层感官乐趣 [拆解:balatro#反馈与美术签名]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "核心玩具",
+          "target": "vampire-survivors#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/fun-taxonomy.md#在游戏里",
+          "line": 50,
+          "context": "- 吸血鬼幸存者攻击全自动、玩家只管走位，满屏弹幕 [拆解:vampire-survivors#核心玩具]，主打感官与消遣；宝箱的老虎机转轴演出借来了机运的味道 [拆解:vampire-survivors#反馈与美术签名]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "反馈与美术签名",
+          "target": "vampire-survivors#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/fun-taxonomy.md#在游戏里",
+          "line": 50,
+          "context": "- 吸血鬼幸存者攻击全自动、玩家只管走位，满屏弹幕 [拆解:vampire-survivors#核心玩具]，主打感官与消遣；宝箱的老虎机转轴演出借来了机运的味道 [拆解:vampire-survivors#反馈与美术签名]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "招牌时刻",
+          "target": "into-the-breach#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/fun-taxonomy.md#在游戏里",
+          "line": 51,
+          "context": "- 陷阵之志主打挑战：把一只虫推进另一只虫的射线、楼一栋没碎的那一下 [拆解:into-the-breach#招牌时刻]，正是困难乐趣先算后爽的结构。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "招牌时刻",
+          "target": "baba-is-you#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/fun-taxonomy.md#在游戏里",
+          "line": 52,
+          "context": "- Baba Is You 的「监狱变终点」一幕 [拆解:baba-is-you#招牌时刻] 是发现带来的惊奇，同时是解谜的困难乐趣。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "招牌时刻",
+          "target": "sheep-a-sheep#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/fun-taxonomy.md#在游戏里",
+          "line": 53,
+          "context": "- 羊了个羊满槽失败页下面是省份排名和好友头像上的墓碑 [拆解:sheep-a-sheep#招牌时刻]，失败本身被做成与人同玩的乐趣和话题。"
+        },
+        {
+          "id": "grab-goose",
+          "section": "核心玩具",
+          "target": "grab-goose#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/fun-taxonomy.md#在游戏里",
+          "line": 54,
+          "context": "- 抓大鹅摇手机「颠锅」让整锅食材翻起 [拆解:grab-goose#核心玩具]，是轻度的身体与感官扰动，接近眩晕一类的小剂量 [推断]。"
+        }
+      ],
       "patterns": [
         "twin-loop-feed"
       ],
@@ -1023,12 +1711,92 @@
         "self-determination",
         "productive-failure"
       ],
+      "symptoms": [
+        "没分量",
+        "轻飘飘",
+        "刹不住",
+        "不跟手",
+        "按了没反应",
+        "手感差",
+        "停不下来车"
+      ],
+      "aliases": [
+        "打击感",
+        "操作手感",
+        "输入延迟",
+        "镜头预判",
+        "动量",
+        "惯性",
+        "碰撞反馈"
+      ],
       "definition": "手感是「在模拟空间里实时控制虚拟物体，并由润色强调交互」时玩家感到的体验；juiciness 指一次动作触发大量冗余的视听反馈。润色指不改变底层模拟、只人为强化交互的效果，如尘土粒子、碰撞声、镜头震动、挤压拉伸。",
       "teardowns": [
         "balatro",
         "dave-the-diver",
         "grab-goose",
         "merge-watermelon"
+      ],
+      "teardownRefs": [
+        {
+          "id": "balatro",
+          "section": "反馈与美术签名",
+          "target": "balatro#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/game-feel.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:balatro#反馈与美术签名]：计分不直接出结果，一张牌一个小丑地滚动结算，分数够高计分板着火；被放大的正是「这手为什么这么大」的因果链 [推断]。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "反馈与美术签名",
+          "target": "merge-watermelon#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/game-feel.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:merge-watermelon#反馈与美术签名]：每次合成「啪」地喷果汁，多重合并是一串连续爆破音，合成大西瓜时暗屏撒彩带：反馈强度随结果分级 [推断]。"
+        },
+        {
+          "id": "grab-goose",
+          "section": "反馈与美术签名",
+          "target": "grab-goose#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/game-feel.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:grab-goose#反馈与美术签名]：摇手机「颠锅」让整锅物件物理翻动，只换视角不换解法，是纯粹的身体手感 [推断]。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "反馈与美术签名",
+          "target": "stardew-valley#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/game-feel.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:stardew-valley#反馈与美术签名]：体力见底时每挥一次工具角色就抖动冒汗，手感反馈同时承担资源预警，不用弹框。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "反馈与美术签名",
+          "target": "vampire-survivors#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/game-feel.md#在游戏里",
+          "line": 52,
+          "context": "- [拆解:vampire-survivors#反馈与美术签名]：满屏弹幕里玩家仍能一眼找到自己；放大的混乱没有盖住「我在哪」这条信息 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "反馈与美术签名",
+          "target": "into-the-breach#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/game-feel.md#在游戏里",
+          "line": 53,
+          "context": "- [拆解:into-the-breach#反馈与美术签名]：回合制、没有实时控制，按 Swink 的定义不属于完整手感 [S1]；它的爽来自预演清楚的因果，说明「反馈好」不等于「手感好」[推断]。"
+        }
       ],
       "patterns": [
         "staged-payoff-reveal"
@@ -1050,6 +1818,48 @@
       ],
       "definition": "ICD-11 的游戏障碍是一种持续或反复的游戏行为模式：对游戏失去控制、游戏优先于其他生活兴趣与日常活动、出现负面后果仍继续或加码，并造成明显痛苦或个人、家庭、社交、学业、职业等重要功能的显著受损。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "stardew-valley",
+          "section": "反馈与美术签名",
+          "target": "stardew-valley#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/gaming-disorder.md#在游戏里",
+          "line": 53,
+          "context": "- [拆解:stardew-valley#反馈与美术签名]：每天睡后弹出收益明细再存档，是一个内建的收尾仪式，给玩家一个自然停下的点。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "决策结构",
+          "target": "stardew-valley#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/gaming-disorder.md#在游戏里",
+          "line": 54,
+          "context": "- [拆解:stardew-valley#决策结构]：熬夜下矿会扣次日体力、凌晨昏倒丢钱，透支在游戏内就有代价，代价封顶且不删档。"
+        },
+        {
+          "id": "grab-goose",
+          "section": "节奏与数值骨架",
+          "target": "grab-goose#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/gaming-disorder.md#在游戏里",
+          "line": 55,
+          "context": "- [拆解:grab-goose#节奏与数值骨架]：每日挑战次数有限，天然限制了单日时长；它同时把回访钉成每日打卡，需看是否演变为放不下。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "决策结构",
+          "target": "xianyu-zhi-wang#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/gaming-disorder.md#在游戏里",
+          "line": 56,
+          "context": "- [拆解:xianyu-zhi-wang#决策结构]：盐罐要免费玩家从早到晚多次上线才收满，用「肝」换货币；当游戏日程开始与睡眠、上课、工作冲突时，就触到了 ICD 所说的优先于日常活动 [S1]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/gaming-disorder.md"
     },
@@ -1071,6 +1881,58 @@
         "grab-goose",
         "xianyu-zhi-wang"
       ],
+      "teardownRefs": [
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "可借的结构",
+          "target": "xianyu-zhi-wang#可借的结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/habit-cue.md#在游戏里",
+          "line": 46,
+          "context": "- [拆解:xianyu-zhi-wang#可借的结构]：离线满固定时长才掉高价值物、再加封顶，把回访钉成一天几次的固定节律。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "招牌时刻",
+          "target": "xianyu-zhi-wang#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/habit-cue.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:xianyu-zhi-wang#招牌时刻]：早上醒来点开微信，离线弹窗里堆着一夜的金币和宝箱，「起床」成了线索 [推断]。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "循环",
+          "target": "sheep-a-sheep#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/habit-cue.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:sheep-a-sheep#循环]：每天换一关、全服同题，「今天那关」成为固定的日常话题和回访点 [推断]。"
+        },
+        {
+          "id": "grab-goose",
+          "section": "节奏与数值骨架",
+          "target": "grab-goose#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/habit-cue.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:grab-goose#节奏与数值骨架]：每天挑战次数有限，用完即止；限量既造出「每天来一次」的节律，也给了停点 [推断]。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "节奏与数值骨架",
+          "target": "stardew-valley#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/habit-cue.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:stardew-valley#节奏与数值骨架]：游戏里的一天只有十几分钟，回访靠的是「明天会怎样」的未完成张力，不是现实时间线索；它和日历式每日签到是两种机制 [推断]，见 [原理:open-loops]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/habit-cue.md"
     },
@@ -1089,6 +1951,68 @@
       ],
       "definition": "内在动机是因活动本身有趣而去做；过度辩护效应指给本已感兴趣的活动加上预期中的外在奖励后，撤去奖励时自发投入下降。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "baba-is-you",
+          "section": "决策结构",
+          "target": "baba-is-you#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/intrinsic-motivation.md#在游戏里",
+          "line": 51,
+          "context": "- Baba Is You 的关卡从不判负，卡死只需撤销或重开 [拆解:baba-is-you#决策结构]，通关换来的只是地图上新开的路和一组新词 [拆解:baba-is-you#循环]；回报就是更多谜题，行为原因很难被改归为奖励。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "循环",
+          "target": "baba-is-you#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/intrinsic-motivation.md#在游戏里",
+          "line": 51,
+          "context": "- Baba Is You 的关卡从不判负，卡死只需撤销或重开 [拆解:baba-is-you#决策结构]，通关换来的只是地图上新开的路和一组新词 [拆解:baba-is-you#循环]；回报就是更多谜题，行为原因很难被改归为奖励。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "核心玩具",
+          "target": "stardew-valley#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/intrinsic-motivation.md#在游戏里",
+          "line": 52,
+          "context": "- 星露谷物语的回报是劳动的自然结果：作物不浇水只是停长，清晨兑现昨天的劳动 [拆解:stardew-valley#核心玩具]；奖励读作「我种成了」，属于信息性。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "循环",
+          "target": "vampire-survivors#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/intrinsic-motivation.md#在游戏里",
+          "line": 53,
+          "context": "- 吸血鬼幸存者的局外挑战解锁新武器、新关卡和新模式，金币买新角色和永久属性 [拆解:vampire-survivors#循环]；前者的奖励本身就是更多玩法，不与玩法争夺理由 [推断]，同类结构见 [模式:meta-unlock-breadth]。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "决策结构",
+          "target": "xianyu-zhi-wang#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/intrinsic-motivation.md#在游戏里",
+          "line": 54,
+          "context": "- 咸鱼之王把看广告领火把、分享给好友加挂机时长挂在推关上 [拆解:xianyu-zhi-wang#决策结构]；自动推关本身可玩性低，外在奖励在这里是引擎而非破坏者 [推断]，符合「低兴趣任务上奖励提升动机」[S4]。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "决策结构",
+          "target": "sheep-a-sheep#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/intrinsic-motivation.md#在游戏里",
+          "line": 55,
+          "context": "- 羊了个羊的道具要分享到群聊或看广告才拿得到 [拆解:sheep-a-sheep#决策结构]，奖励带着「你必须做某事」的控制意味。"
+        }
+      ],
       "patterns": [],
       "path": "principles/intrinsic-motivation.md"
     },
@@ -1116,6 +2040,78 @@
         "stardew-valley",
         "xianyu-zhi-wang"
       ],
+      "teardownRefs": [
+        {
+          "id": "stardew-valley",
+          "section": "核心玩具",
+          "target": "stardew-valley#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/loss-aversion.md#在游戏里",
+          "line": 46,
+          "context": "- [拆解:stardew-valley#核心玩具]：作物不浇水不会死，只是停长——惩罚是「慢」而不是「失去」，刻意绕开了损失框架。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "可借的结构",
+          "target": "stardew-valley#可借的结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/loss-aversion.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:stardew-valley#可借的结构]：失败只扣一部分资源且封顶、不删档，让贪的代价可见又承受得起。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "决策结构",
+          "target": "into-the-breach#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/loss-aversion.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:into-the-breach#决策结构]：早期的付费修理方案让玩家不敢拿机甲挡刀，被砍掉；已有血量一旦变成长期资产，玩家就开始护着它而不是用它。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "循环",
+          "target": "slay-the-spire#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/loss-aversion.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:slay-the-spire#循环]：胜负都攒分解锁新内容，把一局失败的损失部分转成收益。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "循环",
+          "target": "sheep-a-sheep#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/loss-aversion.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:sheep-a-sheep#循环]：失败无法存档、只能从头再挖；[拆解:sheep-a-sheep#决策结构] 的复活入口正好放在「眼看要失去这一局」的瞬间。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "决策结构",
+          "target": "sheep-a-sheep#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/loss-aversion.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:sheep-a-sheep#循环]：失败无法存档、只能从头再挖；[拆解:sheep-a-sheep#决策结构] 的复活入口正好放在「眼看要失去这一局」的瞬间。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "节奏与数值骨架",
+          "target": "xianyu-zhi-wang#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/loss-aversion.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:xianyu-zhi-wang#节奏与数值骨架]：离线收益封顶、超出部分作废，不上线就是在「损失」本该到手的产出。"
+        }
+      ],
       "patterns": [
         "day-budget",
         "near-miss-retry"
@@ -1140,6 +2136,58 @@
       "teardowns": [
         "vampire-survivors"
       ],
+      "teardownRefs": [
+        {
+          "id": "vampire-survivors",
+          "section": "决策结构",
+          "target": "vampire-survivors#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/machine-zone.md#在游戏里",
+          "line": 45,
+          "context": "- [拆解:vampire-survivors#决策结构]：武器与被动满级后升级只剩金币或烤鸡，决策密度在后段塌缩，体验交给满屏爆发，玩家可能滑向被动沉浸 [推断]；但 [拆解:vampire-survivors#循环] 的一局有时限、到点收割者登场，给了自然停点。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "循环",
+          "target": "vampire-survivors#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/machine-zone.md#在游戏里",
+          "line": 45,
+          "context": "- [拆解:vampire-survivors#决策结构]：武器与被动满级后升级只剩金币或烤鸡，决策密度在后段塌缩，体验交给满屏爆发，玩家可能滑向被动沉浸 [推断]；但 [拆解:vampire-survivors#循环] 的一局有时限、到点收割者登场，给了自然停点。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "决策结构",
+          "target": "merge-watermelon#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/machine-zone.md#在游戏里",
+          "line": 46,
+          "context": "- [拆解:merge-watermelon#决策结构]：循环同样极短，但每次松手都是一次真实的落点取舍、节奏由玩家决定，还有越线即终局；沉浸来自决策，更接近心流 [推断]。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "节奏与数值骨架",
+          "target": "xianyu-zhi-wang#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/machine-zone.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:xianyu-zhi-wang#节奏与数值骨架]：自动推关期间决策趋近零，玩家并不沉在操作里，而是被一天多次的收取节拍拉回来；这是低沉浸、高线索的另一种留人方式，见 [原理:habit-cue]。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "循环",
+          "target": "sheep-a-sheep#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/machine-zone.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:sheep-a-sheep#循环]：每天只换一关、失败只能从头再来；限次本身就是停点，玩家很难连续几小时陷在里面 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/machine-zone.md"
     },
@@ -1162,6 +2210,58 @@
         "baba-is-you",
         "backpack-battles"
       ],
+      "teardownRefs": [
+        {
+          "id": "baba-is-you",
+          "section": "循环",
+          "target": "baba-is-you#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/mastery-learning.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:baba-is-you#循环]：每个子世界引入一组新词，每关只藏一个把戏；拼出「墙即胜利」那一下就是规律被吃透的瞬间 [推断]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "反例",
+          "target": "baba-is-you#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/mastery-learning.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:baba-is-you#反例]：后期变量叠加、词义含糊被批评疲惫且不满足，规律超出工作记忆就从学习滑向噪声；《Scribblenauts》词多而属性浅，规律太早被看穿 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "规则交互",
+          "target": "slay-the-spire#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/mastery-learning.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:slay-the-spire#规则交互]：Runic Dome 拿走意图显示，玩家只能靠背熟敌人的固定行动规律补回信息，已学会的模式变成新挑战的工具 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "反例",
+          "target": "into-the-breach#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/mastery-learning.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:into-the-breach#反例]：废案中机甲是唯一目标时明牌威胁无关紧要、走开就行，可学的规律太浅，只能靠堆敌人加难 [推断]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "决策结构",
+          "target": "vampire-survivors#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/mastery-learning.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:vampire-survivors#决策结构]：满槽之后一局内已无新东西可学，局外解锁新武器和新角色给下一局补上新规律 [推断]。"
+        }
+      ],
       "patterns": [
         "additive-vs-multiplicative",
         "dilution-vs-thinning",
@@ -1180,8 +2280,69 @@
         "emergent-depth",
         "meaningful-choice"
       ],
+      "symptoms": [
+        "一套动作",
+        "同一套",
+        "照搬",
+        "背板",
+        "老套路",
+        "原样照做",
+        "换个地图",
+        "换张图",
+        "换张地图",
+        "换关",
+        "换个关",
+        "换一关"
+      ],
+      "aliases": [
+        "迁移",
+        "学以致用",
+        "关卡变式",
+        "换图",
+        "换地图",
+        "新地图",
+        "地图换",
+        "换场景",
+        "重复操作",
+        "重复动作",
+        "换皮",
+        "同一条线",
+        "同一路线"
+      ],
       "definition": "类比迁移指认出新旧问题共享的关系，把已学的解法用到新情境中，比较不同实例有助于提取这种关系。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "into-the-breach",
+          "section": "规则交互",
+          "target": "into-the-breach#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/mastery-transfer.md#在游戏里",
+          "line": 36,
+          "context": "- [拆解:into-the-breach#规则交互] 同样推一只虫，挡炮时要卡在射手与楼之间，堵出土时要压住地上的标记。旧本事是算准落点，新判断是救眼前的楼还是少放出一只虫 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "反例",
+          "target": "into-the-breach#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/mastery-transfer.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:into-the-breach#反例] 早期只有机甲挨打，走开就能化解威胁。继续堆敌人和危险区让盘面更难读，却没给「替别的目标挡一下」留下用途 [推断]。"
+        },
+        {
+          "id": "balatro",
+          "section": "规则交互",
+          "target": "balatro#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/mastery-transfer.md#在游戏里",
+          "line": 38,
+          "context": "- [拆解:balatro#规则交互] 有 Baron 时，凑对子仍要认点数。拿着一对 K 和一对小牌，玩家还得比较打 K 的筹码与留 K 的倍率，原本不起眼的小对子有了用途 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/mastery-transfer.md"
     },
@@ -1198,10 +2359,81 @@
         "cognitive-load",
         "game-feel"
       ],
+      "symptoms": [
+        "一套动作",
+        "一招鲜",
+        "一招通吃",
+        "照搬",
+        "怎么选都",
+        "选哪个都",
+        "没有取舍",
+        "无脑选",
+        "都走同一",
+        "永远选"
+      ],
+      "aliases": [
+        "伪选择",
+        "有效决策",
+        "主导策略",
+        "选择后果",
+        "路线取舍"
+      ],
       "definition": "有意义的玩法指行动与结果之间的关系既可辨识（玩家知道刚才发生了什么），又被整合进整局（这个结果会影响之后的局面）。",
       "teardowns": [
         "backpack-battles",
         "grab-goose"
+      ],
+      "teardownRefs": [
+        {
+          "id": "slay-the-spire",
+          "section": "决策结构",
+          "target": "slay-the-spire#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/meaningful-choice.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:slay-the-spire#决策结构]：战后三选一或跳过、篝火只能回血或升级二选一，每个选项都有写明的代价，并随牌组延续到后面的战斗 [推断]。"
+        },
+        {
+          "id": "backpack-battles",
+          "section": "循环",
+          "target": "backpack-battles#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/meaningful-choice.md#在游戏里",
+          "line": 52,
+          "context": "- [拆解:backpack-battles#循环]：拿起道具时 ★ 格亮起，摆位的后果当场可见；随后的自动战斗再兑现这次摆位，可辨识与可整合都齐了 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "可借的结构",
+          "target": "into-the-breach#可借的结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/meaningful-choice.md#在游戏里",
+          "line": 53,
+          "context": "- [拆解:into-the-breach#可借的结构]：每场的奖励目标改变「最该保什么」，避免玩家形成固定的决策序列，这正是依情境而变的选择 [推断]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "决策结构",
+          "target": "vampire-survivors#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/meaningful-choice.md#在游戏里",
+          "line": 54,
+          "context": "- [拆解:vampire-survivors#决策结构]：被动件同时是进化钥匙，选错会关掉一条进化线；满槽之后选择塌缩，只剩金币或烤鸡 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "反例",
+          "target": "slay-the-spire#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/meaningful-choice.md#在游戏里",
+          "line": 55,
+          "context": "- [拆解:slay-the-spire#反例]：设计者否定「想要什么卡就拿什么」，因为没有约束的选择让每局打法都一样 [推断]。"
+        }
       ],
       "patterns": [
         "additive-vs-multiplicative",
@@ -1233,6 +2465,48 @@
       "teardowns": [
         "stardew-valley"
       ],
+      "teardownRefs": [
+        {
+          "id": "stardew-valley",
+          "section": "核心玩具",
+          "target": "stardew-valley#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/motivation-diversity.md#在游戏里",
+          "line": 51,
+          "context": "- 星露谷物语把农场、镇子社交、矿洞战斗、钓鱼并联，全部争同一天的时钟与体力 [拆解:stardew-valley#核心玩具]；不同动机的玩家各有主线，又被同一份预算绑在一起 [推断]。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "循环",
+          "target": "merge-watermelon#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/motivation-diversity.md#在游戏里",
+          "line": 52,
+          "context": "- 合成大西瓜没有养成和解锁，只有技巧积累和社交排行 [拆解:merge-watermelon#循环]，主动放弃了收集与成长动机，换来极窄而纯的受众面 [推断]。"
+        },
+        {
+          "id": "dave-the-diver",
+          "section": "核心玩具",
+          "target": "dave-the-diver#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/motivation-diversity.md#在游戏里",
+          "line": 53,
+          "context": "- 潜水员戴夫白天射鱼、夜里经营寿司店，导演认为「抓到鱼就想到寿司」是吸引轻度玩家的关键 [拆解:dave-the-diver#核心玩具]；动作与经营两类动机通过同一条鱼互相导流。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "循环",
+          "target": "sheep-a-sheep#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/motivation-diversity.md#在游戏里",
+          "line": 54,
+          "context": "- 羊了个羊的核心是极简三消，留人的却是省份排名和羊皮肤 [拆解:sheep-a-sheep#循环]，竞争与归属动机被嫁接到很薄的玩法上。"
+        }
+      ],
       "patterns": [],
       "path": "principles/motivation-diversity.md"
     },
@@ -1254,6 +2528,58 @@
         "grab-goose",
         "merge-watermelon",
         "sheep-a-sheep"
+      ],
+      "teardownRefs": [
+        {
+          "id": "merge-watermelon",
+          "section": "招牌时刻",
+          "target": "merge-watermelon#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/near-miss.md#在游戏里",
+          "line": 46,
+          "context": "- [拆解:merge-watermelon#招牌时刻]：两块柠檬无限接近却碰不到、差一颗葡萄合不成西瓜；落点是玩家自己选的，这是技能型近失，玩家说得出下次怎么改 [推断]。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "招牌时刻",
+          "target": "sheep-a-sheep#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/near-miss.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:sheep-a-sheep#招牌时刻]：桌面只剩几张、槽位逼满，失败页立刻弹出复活；而 [拆解:sheep-a-sheep#节奏与数值骨架] 的纺锤形牌堆让「剩牌少」多半是遮挡造成的错觉，更接近机会型近失 [推断]。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "节奏与数值骨架",
+          "target": "sheep-a-sheep#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/near-miss.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:sheep-a-sheep#招牌时刻]：桌面只剩几张、槽位逼满，失败页立刻弹出复活；而 [拆解:sheep-a-sheep#节奏与数值骨架] 的纺锤形牌堆让「剩牌少」多半是遮挡造成的错觉，更接近机会型近失 [推断]。"
+        },
+        {
+          "id": "grab-goose",
+          "section": "反馈与美术签名",
+          "target": "grab-goose#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/near-miss.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:grab-goose#反馈与美术签名]：进度百分比常驻，失败时直接看到离成功多近，大鹅还在失败时嘲讽激将，把挫败推向「再来」。"
+        },
+        {
+          "id": "grab-goose",
+          "section": "反例",
+          "target": "grab-goose#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/near-miss.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:grab-goose#反例]：羊被评为「更像随机生成、靠运气过关」，鹅被认为能靠记形状、挖掘和道具时机努力通过；失败能否归因于自己，决定近失被读成「我差一点」还是「被安排了」。"
+        }
       ],
       "patterns": [
         "near-miss-retry",
@@ -1285,6 +2611,68 @@
         "slay-the-spire",
         "stardew-valley"
       ],
+      "teardownRefs": [
+        {
+          "id": "stardew-valley",
+          "section": "可借的结构",
+          "target": "stardew-valley#可借的结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/open-loops.md#在游戏里",
+          "line": 44,
+          "context": "- [拆解:stardew-valley#可借的结构]：出货、升级、机器产出都在睡后统一揭晓，每天结束时留下一个「明天会怎样」的未完成目标；[拆解:stardew-valley#反馈与美术签名] 里升级只提示「有新想法要睡一觉」，次日才兑现。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "反馈与美术签名",
+          "target": "stardew-valley#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/open-loops.md#在游戏里",
+          "line": 44,
+          "context": "- [拆解:stardew-valley#可借的结构]：出货、升级、机器产出都在睡后统一揭晓，每天结束时留下一个「明天会怎样」的未完成目标；[拆解:stardew-valley#反馈与美术签名] 里升级只提示「有新想法要睡一觉」，次日才兑现。"
+        },
+        {
+          "id": "backpack-battles",
+          "section": "循环",
+          "target": "backpack-battles#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/open-loops.md#在游戏里",
+          "line": 45,
+          "context": "- [拆解:backpack-battles#循环]：配方书用黑色剪影记录还没合成过的道具，一排空位就是一排看得见的未完成目标。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "循环",
+          "target": "slay-the-spire#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/open-loops.md#在游戏里",
+          "line": 46,
+          "context": "- [拆解:slay-the-spire#循环]：每通关一次才开放下一级进阶，赢一局的同时打开了一个新的待完成目标。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "规则交互",
+          "target": "vampire-survivors#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/open-loops.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:vampire-survivors#规则交互]：成就解锁条件写明「把某武器升到几级」「同时持有几把武器」，下一局有了具体的完成目标。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "节奏与数值骨架",
+          "target": "xianyu-zhi-wang#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/open-loops.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:xianyu-zhi-wang#节奏与数值骨架]：挂机满固定时长才出宝箱、离线收益有封顶，把未完成的收菜钉在固定时点，这已经接近操控边界。"
+        }
+      ],
       "patterns": [
         "day-budget",
         "meta-unlock-breadth",
@@ -1308,6 +2696,58 @@
       ],
       "definition": "结果不确定性指玩家在揭晓前无法确知自己能否达成目标；它通过悬念影响享受，被许多设计者视为游戏的必要成分。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "slay-the-spire",
+          "section": "可借的结构",
+          "target": "slay-the-spire#可借的结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/outcome-uncertainty.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:slay-the-spire#可借的结构]：敌人意图完全明牌，随机只留在抽牌和奖励里，不确定性被放在决策之前，玩家仍能做完整信息下的解题 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "决策结构",
+          "target": "into-the-breach#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/outcome-uncertainty.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:into-the-breach#决策结构]：在完全确定的回合里塞进建筑抵抗几率这种结果随机，开发者承认它惹恼过玩家 [推断]。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "决策结构",
+          "target": "merge-watermelon#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/outcome-uncertainty.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:merge-watermelon#决策结构]：看不到下一颗是什么，物理滚动让落点只决定起点；[拆解:merge-watermelon#反例] 里《西瓜游戏》补上下一颗预告，给了规划依据 [推断]。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "反例",
+          "target": "merge-watermelon#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/outcome-uncertainty.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:merge-watermelon#决策结构]：看不到下一颗是什么，物理滚动让落点只决定起点；[拆解:merge-watermelon#反例] 里《西瓜游戏》补上下一颗预告，给了规划依据 [推断]。"
+        },
+        {
+          "id": "balatro",
+          "section": "反馈与美术签名",
+          "target": "balatro#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/outcome-uncertainty.md#在游戏里",
+          "line": 52,
+          "context": "- [拆解:balatro#反馈与美术签名]：分数不直接出结果，逐张牌、逐个小丑一环一环结算，把揭晓拉长成悬念 [推断]。"
+        }
+      ],
       "patterns": [
         "meta-unlock-breadth",
         "pick-one-of-few",
@@ -1334,6 +2774,68 @@
       "teardowns": [
         "stardew-valley"
       ],
+      "teardownRefs": [
+        {
+          "id": "balatro",
+          "section": "招牌时刻",
+          "target": "balatro#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/peak-end.md#在游戏里",
+          "line": 46,
+          "context": "- [拆解:balatro#招牌时刻]：最后一手越过目标线，计分板逐项滚动后燃起火焰，峰和终叠在同一刻 [推断]。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "反馈与美术签名",
+          "target": "stardew-valley#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/peak-end.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:stardew-valley#反馈与美术签名]：每天睡后先弹当日收益明细、再存档进入新一天，结算屏就是每一天的「终」。"
+        },
+        {
+          "id": "dave-the-diver",
+          "section": "规则交互",
+          "target": "dave-the-diver#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/peak-end.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:dave-the-diver#规则交互]：氧气见底不是死亡，而是只保留一件物品，满载的收获可以在最后几秒归零；一趟下潜的终能抹掉整趟的好 [推断]。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "招牌时刻",
+          "target": "merge-watermelon#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/peak-end.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:merge-watermelon#招牌时刻]：合成大西瓜时暗屏、撒彩带、喝彩，是一局的峰；但一局总以果堆越线失败收尾 [推断]。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "招牌时刻",
+          "target": "sheep-a-sheep#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/peak-end.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:sheep-a-sheep#招牌时刻]：一局的终是满槽失败页，上面是复活广告、省份排名和好友墓碑；失败结尾被设计成社交展示和续命入口 [推断]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "循环",
+          "target": "vampire-survivors#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/peak-end.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:vampire-survivors#循环]：一局到时限清场、收割者登场，结尾是固定而可预期的仪式，而不是在混战中被慢慢耗死 [推断]。"
+        }
+      ],
       "patterns": [
         "hard-clock",
         "staged-payoff-reveal"
@@ -1353,6 +2855,24 @@
         "cognitive-load",
         "peak-end"
       ],
+      "symptoms": [
+        "撞墙",
+        "反复失手",
+        "总是失败",
+        "怎么死的",
+        "输在哪",
+        "错在哪",
+        "为什么输",
+        "怪运气",
+        "不想重试",
+        "没法补救"
+      ],
+      "aliases": [
+        "失败归因",
+        "重试成本",
+        "失误恢复",
+        "试错成本"
+      ],
       "definition": "玩家明知大概率失败、失败时也不快乐，却仍主动选择挑战并从中得到乐趣，Juul 称之为失败悖论；失败会变成「再来」还是「放弃」，取决于玩家把原因放在内外、稳定性、可控性三个维度的哪一端。",
       "teardowns": [
         "baba-is-you",
@@ -1360,6 +2880,68 @@
         "into-the-breach",
         "merge-watermelon",
         "slay-the-spire"
+      ],
+      "teardownRefs": [
+        {
+          "id": "into-the-breach",
+          "section": "决策结构",
+          "target": "into-the-breach#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/productive-failure.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:into-the-breach#决策结构]：敌人意图全部公开、回合内完全确定，输掉的城市几乎总能追到自己的某一步；开发者往确定性里塞进的建筑抵抗几率惹恼过玩家。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "节奏与数值骨架",
+          "target": "slay-the-spire#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/productive-failure.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:slay-the-spire#节奏与数值骨架]：失败是常态而且来得快，败局远短于胜局；头顶写着精确伤害的意图让每次掉血都能追到自己的出牌 [推断]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "决策结构",
+          "target": "baba-is-you#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/productive-failure.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:baba-is-you#决策结构]：关卡从不判负，卡死只需撤销或重开，失败成本只剩思考时间，于是玩家敢去拆核心规则。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "决策结构",
+          "target": "merge-watermelon#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/productive-failure.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:merge-watermelon#决策结构]：失败可归咎于随机和物理、成功归功于规划，再来一局的心理成本很低；这是对失败的外部归因在降低重开门槛 [推断]。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "规则交互",
+          "target": "sheep-a-sheep#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/productive-failure.md#在游戏里",
+          "line": 52,
+          "context": "- [拆解:sheep-a-sheep#规则交互]：下层被遮住、图块随机，失败时玩家无从判断是不是自己的错；失败被做成好友墓碑和复活入口，而不是学习材料 [推断]。"
+        },
+        {
+          "id": "grab-goose",
+          "section": "反馈与美术签名",
+          "target": "grab-goose#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/productive-failure.md#在游戏里",
+          "line": 53,
+          "context": "- [拆解:grab-goose#反馈与美术签名]：失败时大鹅嘲讽「就这？」，进度百分比常驻；激将加上「离成功多近」，把失败推向「下次能行」的暂时性归因 [推断]。"
+        }
       ],
       "patterns": [
         "near-miss-retry",
@@ -1389,6 +2971,58 @@
         "slay-the-spire",
         "vampire-survivors"
       ],
+      "teardownRefs": [
+        {
+          "id": "balatro",
+          "section": "反馈与美术签名",
+          "target": "balatro#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/reward-prediction-error.md#在游戏里",
+          "line": 46,
+          "context": "- [拆解:balatro#反馈与美术签名]：计分不直接给终值，而是逐张牌、逐个小丑结算，玩家每一步都在修正对终值的预期；最后计分板起火是一次被拆开铺垫的大正误差，见 [模式:staged-payoff-reveal]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "反馈与美术签名",
+          "target": "vampire-survivors#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/reward-prediction-error.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:vampire-survivors#反馈与美术签名]：宝箱开奖借用老虎机转轴与烟花，不同件数配不同音乐；演出本身成了预示奖励的线索，兴奋前移到转轴启动那一刻 [推断]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "节奏与数值骨架",
+          "target": "vampire-survivors#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/reward-prediction-error.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:vampire-survivors#节奏与数值骨架]：新存档前几个宝箱的件数是写死的，相当于先让玩家建立预期，再放开随机 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "决策结构",
+          "target": "slay-the-spire#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/reward-prediction-error.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:slay-the-spire#决策结构]：意图显示精确数字后，玩家对敌人下一步的预期被校准，敢在安全回合投资能力牌；惊喜从「被偷袭」移到「构筑兑现」上 [推断]。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "招牌时刻",
+          "target": "xianyu-zhi-wang#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/reward-prediction-error.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:xianyu-zhi-wang#招牌时刻]：离线收益是可预期的，铂金宝箱里开出红将是不可预期的；两者叠在同一个早晨的开箱动作里 [推断]。"
+        }
+      ],
       "patterns": [
         "staged-payoff-reveal"
       ],
@@ -1405,8 +3039,55 @@
         "curiosity-gap",
         "productive-failure"
       ],
+      "symptoms": [
+        "看不出规律",
+        "靠蒙",
+        "靠猜",
+        "背答案",
+        "照攻略",
+        "只会照着",
+        "瞎试"
+      ],
+      "aliases": [
+        "规律发现",
+        "试探规则",
+        "验证猜想",
+        "反例教学"
+      ],
       "definition": "当几种解释都符合眼前现象时，能让它们预言不同结果的试探，才有助于区分这些解释。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "baba-is-you",
+          "section": "规则交互",
+          "target": "baba-is-you#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/rule-discovery.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:baba-is-you#规则交互] 拆散 WALL IS STOP，墙还在却能穿过。保留墙的外观，只改句子，正好能检验「墙天生挡路」 [推断]。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "反例",
+          "target": "baba-is-you#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/rule-discovery.md#在游戏里",
+          "line": 38,
+          "context": "- [拆解:baba-is-you#反例] 早期构想里冰默认会化。若沿用这版，拿掉一句话后还得猜冰自带什么，空白处也藏着规则 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "规则交互",
+          "target": "into-the-breach#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/rule-discovery.md#在游戏里",
+          "line": 39,
+          "context": "- [拆解:into-the-breach#规则交互] 烟里的敌虫不能攻击。让己方机甲也站进烟里，就能区分「只封敌人」与「封住格内的单位」 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/rule-discovery.md"
     },
@@ -1430,6 +3111,68 @@
         "sheep-a-sheep",
         "stardew-valley"
       ],
+      "teardownRefs": [
+        {
+          "id": "slay-the-spire",
+          "section": "决策结构",
+          "target": "slay-the-spire#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/self-determination.md#在游戏里",
+          "line": 52,
+          "context": "- **自主**：杀戮尖塔每场战后三选一或跳过、地图分叉自选路线，构筑方向由玩家拍板 [拆解:slay-the-spire#决策结构]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "核心玩具",
+          "target": "into-the-breach#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/self-determination.md#在游戏里",
+          "line": 53,
+          "context": "- **胜任**：陷阵之志把敌方意图和每一步后果在棋盘上预演，输了也能指出是哪一步算错 [拆解:into-the-breach#核心玩具]；胜任感来自后果可预测，不来自必胜。"
+        },
+        {
+          "id": "baba-is-you",
+          "section": "决策结构",
+          "target": "baba-is-you#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/self-determination.md#在游戏里",
+          "line": 54,
+          "context": "- **胜任**：Baba Is You 从不判负，卡死只需撤销，「拆规则」的代价只剩思考时间 [拆解:baba-is-you#决策结构]，玩家敢试，成功就完全归于自己。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "循环",
+          "target": "sheep-a-sheep#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/self-determination.md#在游戏里",
+          "line": 55,
+          "context": "- **关系**：羊了个羊通关后为所在省份羊群加一只羊 [拆解:sheep-a-sheep#循环]；星露谷物语送礼名额稀缺，「今天去见谁」本身是排程题 [拆解:stardew-valley#决策结构]。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "决策结构",
+          "target": "stardew-valley#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/self-determination.md#在游戏里",
+          "line": 55,
+          "context": "- **关系**：羊了个羊通关后为所在省份羊群加一只羊 [拆解:sheep-a-sheep#循环]；星露谷物语送礼名额稀缺，「今天去见谁」本身是排程题 [拆解:stardew-valley#决策结构]。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "核心玩具",
+          "target": "xianyu-zhi-wang#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/self-determination.md#在游戏里",
+          "line": 56,
+          "context": "- **对照**：咸鱼之王把战斗交给自动推关，手点被火把道具代劳 [拆解:xianyu-zhi-wang#核心玩具]；胜任与自主的操作来源被移走，留人主要靠离线收益和囤货节奏 [推断]。"
+        }
+      ],
       "patterns": [
         "transform-on-combine",
         "tutorial-cliff",
@@ -1448,8 +3191,73 @@
         "motivation-diversity",
         "intrinsic-motivation"
       ],
+      "symptoms": [
+        "没任务",
+        "没有任务",
+        "去掉任务",
+        "取消任务",
+        "撤掉任务",
+        "不用做任务",
+        "没有目标",
+        "不给目标",
+        "自己定",
+        "自己决定",
+        "不知道玩什么",
+        "不知道干什么"
+      ],
+      "aliases": [
+        "自发目标",
+        "自定目标",
+        "自由创作",
+        "自由创造",
+        "个人痕迹",
+        "自由表达",
+        "收手",
+        "无胜负",
+        "无任务",
+        "任务撤掉",
+        "取消目标",
+        "没有奖励",
+        "自己的喜好",
+        "满意离开",
+        "主动结束",
+        "自由建造",
+        "自己想做"
+      ],
       "definition": "自发目标是玩家自己提出的「这回我想做到什么」，同一个人的几个目标既能争用时间，也能互相帮助。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "stardew-valley",
+          "section": "规则交互",
+          "target": "stardew-valley#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/self-set-goals.md#在游戏里",
+          "line": 38,
+          "context": "- 《星露谷物语》雨天免浇水，河里又有雨天才出现的鲶鱼。下矿带回的材料能造洒水器 [拆解:stardew-valley#规则交互]。想把清晨都留给钓鱼的人，今天可能忍住不去河边，先下矿替以后的自己腾时间 [推断]。"
+        },
+        {
+          "id": "dave-the-diver",
+          "section": "决策结构",
+          "target": "dave-the-diver#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/self-set-goals.md#在游戏里",
+          "line": 39,
+          "context": "- 《潜水员戴夫》能用网捕或麻醉活捉，也能用鱼叉快速备货。超载会拖慢回程 [拆解:dave-the-diver#决策结构]。备齐晚餐后，玩家可以给自己加一条「今天只带活捉的鱼回去」，氧气吃紧时也能作罢。若只为多拿鱼肉，同样的换枪动作就不能证明这个目标存在 [推断]。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "反例",
+          "target": "stardew-valley#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/self-set-goals.md#在游戏里",
+          "line": 40,
+          "context": "- **反例**。《Harvest Moon: The Lost Valley》取消村镇中心，商人到家门口，推进剧情还得等角色来访 [拆解:stardew-valley#反例]。在这段流程里，出门顺访某人的机会消失了。单把等待缩短也恢复不了这个绕路理由 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/self-set-goals.md"
     },
@@ -1472,6 +3280,78 @@
         "merge-watermelon",
         "sheep-a-sheep",
         "xianyu-zhi-wang"
+      ],
+      "teardownRefs": [
+        {
+          "id": "sheep-a-sheep",
+          "section": "规则交互",
+          "target": "sheep-a-sheep#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/social-pressure.md#在游戏里",
+          "line": 46,
+          "context": "- [拆解:sheep-a-sheep#规则交互]：只有通关的羊才能加入省份羊群，个人通关变成为省争光；好友今日失败次数被显示成墓碑，失败越多墓碑越高级。"
+        },
+        {
+          "id": "sheep-a-sheep",
+          "section": "反例",
+          "target": "sheep-a-sheep#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/social-pressure.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:sheep-a-sheep#反例]：降难度后通关人数天天顶满，玩家称胜负欲不再被满足，热度随之下滑——比较的驱动力来自名次稀缺。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "循环",
+          "target": "merge-watermelon#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/social-pressure.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:merge-watermelon#循环]：没有养成，结算页提示「你击败了全球百分之几的玩家」，给晒分提供资本；[拆解:merge-watermelon#反例] 里《西瓜游戏》补上了日、月、总排行榜，给了可信的比较目标。"
+        },
+        {
+          "id": "merge-watermelon",
+          "section": "反例",
+          "target": "merge-watermelon#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/social-pressure.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:merge-watermelon#循环]：没有养成，结算页提示「你击败了全球百分之几的玩家」，给晒分提供资本；[拆解:merge-watermelon#反例] 里《西瓜游戏》补上了日、月、总排行榜，给了可信的比较目标。"
+        },
+        {
+          "id": "grab-goose",
+          "section": "循环",
+          "target": "grab-goose#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/social-pressure.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:grab-goose#循环]：通关的鹅为省份与村子排名加分，并有好友同屏对战，把每日限次的挑战挂到集体身份上。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "可借的结构",
+          "target": "xianyu-zhi-wang#可借的结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/social-pressure.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:xianyu-zhi-wang#可借的结构]：离线收益旁的分享按钮让好友点链接即给自己加钟，拉新与留存共用一个按钮，互惠被直接接到产出上。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "决策结构",
+          "target": "stardew-valley#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/social-pressure.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:stardew-valley#决策结构]：给镇民送礼每人每周有限额，互惠对象是 NPC，没有真人义务，节奏由玩家自己定。"
+        }
       ],
       "patterns": [
         "tutorial-cliff"
@@ -1499,6 +3379,68 @@
         "vampire-survivors",
         "xianyu-zhi-wang"
       ],
+      "teardownRefs": [
+        {
+          "id": "vampire-survivors",
+          "section": "反馈与美术签名",
+          "target": "vampire-survivors#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/variable-reinforcement.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:vampire-survivors#反馈与美术签名]：宝箱用老虎机转轴开奖，每次开几件是变的，期待来自可变的那部分 [推断]；[拆解:vampire-survivors#节奏与数值骨架] 里新存档前几个宝箱件数写死，先固定、后随机 [推断]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "节奏与数值骨架",
+          "target": "vampire-survivors#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/variable-reinforcement.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:vampire-survivors#反馈与美术签名]：宝箱用老虎机转轴开奖，每次开几件是变的，期待来自可变的那部分 [推断]；[拆解:vampire-survivors#节奏与数值骨架] 里新存档前几个宝箱件数写死，先固定、后随机 [推断]。"
+        },
+        {
+          "id": "backpack-battles",
+          "section": "循环",
+          "target": "backpack-battles#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/variable-reinforcement.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:backpack-battles#循环]：商店刷新是玩家主动触发的可变比率，每刷一次都可能出现配方缺的那件；刷新价随次数上涨，给这个循环装了刹车 [推断]。"
+        },
+        {
+          "id": "balatro",
+          "section": "决策结构",
+          "target": "balatro#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/variable-reinforcement.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:balatro#决策结构]：连刷商店是花钱买随机抽取，但刷不刷、要什么由构筑需求决定，随机结果是下一步决策的材料 [推断]。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "节奏与数值骨架",
+          "target": "xianyu-zhi-wang#节奏与数值骨架",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/variable-reinforcement.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:xianyu-zhi-wang#节奏与数值骨架]：挂机满时长才出箱是固定间隔，箱子按概率出红将是可变比率；玩家既按点上线、又反复开箱 [推断]。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "循环",
+          "target": "stardew-valley#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/variable-reinforcement.md#在游戏里",
+          "line": 51,
+          "context": "- [拆解:stardew-valley#循环]：每晚出货结算是固定节拍，钓鱼和矿洞下探的收获是可变的；固定的给规划，可变的给每天的悬念 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/variable-reinforcement.md"
     },
@@ -1517,6 +3459,48 @@
       ],
       "definition": "激励显著性理论把奖励拆成两个可分离的成分：「渴求」（wanting，线索被赋予吸引力并驱动趋近）和「喜欢」（liking，得到奖励那一刻的享乐体验）；前者依赖中脑边缘多巴胺，后者不依赖。",
       "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "sheep-a-sheep",
+          "section": "招牌时刻",
+          "target": "sheep-a-sheep#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/wanting-vs-liking.md#在游戏里",
+          "line": 47,
+          "context": "- [拆解:sheep-a-sheep#招牌时刻]：满槽失败页立刻弹出「看广告复活」，挫败和想继续同时到顶，变现入口正挂在这一刻 [推断]；同构的实验结果见 [S6]。"
+        },
+        {
+          "id": "xianyu-zhi-wang",
+          "section": "循环",
+          "target": "xianyu-zhi-wang#循环",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/wanting-vs-liking.md#在游戏里",
+          "line": 48,
+          "context": "- [拆解:xianyu-zhi-wang#循环]：一天上线多次收挂机、开箱、刷黑市、占盐罐，每个离线弹窗和待领取都是线索；「上线清日常」常常是想要多于喜欢 [推断]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "反馈与美术签名",
+          "target": "vampire-survivors#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/wanting-vs-liking.md#在游戏里",
+          "line": 49,
+          "context": "- [拆解:vampire-survivors#反馈与美术签名]：宝箱开奖的转轴和烟花是被刻意放大的线索；箱里常常只是给已有物件升级，演出制造的「想要」可以大于物品带来的「喜欢」[推断]。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "反馈与美术签名",
+          "target": "stardew-valley#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/wanting-vs-liking.md#在游戏里",
+          "line": 50,
+          "context": "- [拆解:stardew-valley#反馈与美术签名]：夜间结算屏逐行滚出当天收益，线索指向的是亲手种出的作物和看得见的农场变化，想要与喜欢指向同一样东西 [推断]。"
+        }
+      ],
       "patterns": [],
       "path": "principles/wanting-vs-liking.md"
     }

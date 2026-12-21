@@ -1,0 +1,26 @@
+[
+  {
+    "project": "playoffs", "id": "baking-clarity", "topic": "操作反馈", "kind": "observation",
+    "origin": "playtest", "version": "V3.2 A", "source": "docs/CEILING_UPGRADE_V3_3_BLUEPRINT.md#为什么改",
+    "text": "一份试玩记录中，烘焙第 3、11 拍均有双份出炉，玩家仍评价两版都是做数学题。",
+    "reason": "触发效果只能证明效果发生，不能证明玩家享受过程。"
+  },
+  {
+    "project": "playoffs", "id": "arena-keep", "topic": "保留意愿", "kind": "observation",
+    "origin": "playtest", "version": "V3.3", "source": "docs/CEILING_UPGRADE_V3_4_BLUEPRINT.md:3",
+    "text": "雷鸣祭一份正式记录的保留票投给《迎刃擂台》。",
+    "reason": "保留点子和当下想继续玩是两个问题。"
+  },
+  {
+    "project": "playoffs", "id": "survival-replay", "topic": "复玩意愿", "kind": "observation",
+    "origin": "playtest", "version": "V3.3", "source": "docs/CEILING_UPGRADE_V3_4_BLUEPRINT.md:3",
+    "text": "同一份记录中口头更想玩《风暴幸存者》，两款单项均选说不准。",
+    "reason": "不能从保留票推断实际复玩，也不能从一份答卷推断普遍偏好。"
+  },
+  {
+    "project": "playoffs", "id": "after-winning", "topic": "复玩意愿", "kind": "question", "requires": "playtest",
+    "origin": "designer", "version": "V3.4", "source": "docs/CEILING_UPGRADE_V3_4_BLUEPRINT.md#如何判断结果",
+    "text": "玩家赢过一次后还会主动再开吗？",
+    "reason": "上一轮一份记录中四次重开都发生在失败之后。"
+  }
+]

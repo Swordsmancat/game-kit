@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { prepareGameKitBundle } from '../scripts/gameKitBuild.mjs';
 import { checkWorkspaceBoundaries } from '../scripts/check-boundaries.mjs';
 import { scaffoldNewGame } from '../scripts/new-game.mjs';
 import { discoverTypecheckConfigs } from '../scripts/typecheck-workspace.mjs';
@@ -17,41 +18,36 @@ function runBin(binName: string, args: string[], cwd: string): void {
     cwd,
     encoding: 'utf8',
     shell: process.platform === 'win32',
+    env: binName === 'vite' ? { ...process.env, NODE_ENV: 'production' } : process.env,
   });
   if (res.status !== 0) {
     throw new Error(`${binName} ${args.join(' ')} failed (exit ${res.status}):\n${res.stdout}\n${res.stderr}`);
   }
 }
 
-describe('P0: new-game scaffold generates isolated games without manual path edits', () => {
-  const createdDirs: string[] = [];
-
-  afterEach(async () => {
-    while (createdDirs.length > 0) {
-      await rm(createdDirs.pop()!, { recursive: true, force: true });
-    }
-  });
-
+describe('new-game scaffold generates isolated games without manual path edits', () => {
   it(
     'scaffolds two distinct games with isolated ids/storage/outputs that typecheck, pass boundaries, and build independently',
     async () => {
       const pathsBefore = await readFile(join(REPO_ROOT, 'tsconfig.paths.json'), 'utf8');
 
-      const alphaDir = join(REPO_ROOT, 'games', 'scaffold-test-alpha');
-      const betaDir = join(REPO_ROOT, 'games', 'scaffold-test-beta');
-      await rm(alphaDir, { recursive: true, force: true });
-      await rm(betaDir, { recursive: true, force: true });
-      createdDirs.push(alphaDir, betaDir);
+      // Isolate discovery from concurrently running registry tests, retaining workspace module resolution.
+      const root = await mkdtemp(join(REPO_ROOT, '.scaffold-'));
+      onTestFinished(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
+      await symlink(join(REPO_ROOT, 'packages'), join(root, 'packages'), 'junction');
 
       const alpha = scaffoldNewGame({
         repoRoot: REPO_ROOT,
         slug: 'scaffold-test-alpha',
         title: 'Alpha Tactics',
+        targetDir: join(root, 'games', 'scaffold-test-alpha'),
       });
       const beta = scaffoldNewGame({
         repoRoot: REPO_ROOT,
         slug: 'scaffold-test-beta',
-        title: 'Beta Forge',
+        title: "Beta's Forge",
+        targetDir: join(root, 'games', 'scaffold-test-beta'),
+        devTools: true,
       });
 
       // 1. Isolation of identifiers, storage keys, ports, and output directories.
@@ -66,12 +62,35 @@ describe('P0: new-game scaffold generates isolated games without manual path edi
       expect(pathsAfter).toBe(pathsBefore);
 
       // 3. Auto-discovered by typecheck & boundary checks.
-      const discovered = discoverTypecheckConfigs(REPO_ROOT).map((p) => p.replace(/\\/g, '/'));
+      const discovered = discoverTypecheckConfigs(root).map((p) => p.replace(/\\/g, '/'));
       expect(discovered.some((p) => p.endsWith('games/scaffold-test-alpha/tsconfig.core.json'))).toBe(true);
       expect(discovered.some((p) => p.endsWith('games/scaffold-test-beta/tsconfig.core.json'))).toBe(true);
 
-      const boundaries = checkWorkspaceBoundaries(REPO_ROOT);
+      const boundaries = checkWorkspaceBoundaries(root);
       expect(boundaries.violations).toEqual([]);
+
+      expect(existsSync(join(alpha.targetDir, 'src/dev'))).toBe(false);
+      const minimal = JSON.parse(await readFile(join(alpha.targetDir, 'package.json'), 'utf8'));
+      expect(Object.keys({ ...minimal.dependencies, ...minimal.devDependencies }))
+        .not.toContainEqual(expect.stringMatching(/^@game-kit\/plugin-dev-/));
+      const bundle = await prepareGameKitBundle(root, 'cli');
+      const cli = (args: string[], data?: unknown) => JSON.parse(execFileSync(process.execPath, [bundle, ...args], {
+        cwd: root, encoding: 'utf8', input: JSON.stringify(data),
+      })).data;
+      expect(cli(['inspect']).games).toMatchObject([{ id: beta.slug }]);
+      expect(cli(['inspect', '--game', beta.slug])).toMatchObject({
+        title: beta.title, policies: [], metrics: [], modes: ['headless', 'replay'],
+      });
+      const { repro } = cli(['execute', '--game', beta.slug, '--plan', '-', '--include-repro'], {
+        seed: 5, steps: [{ action: { kind: 'roll' } }, { action: { kind: 'reset', seed: 7 } }],
+      });
+      expect(repro.checkpoints).toMatchObject([
+        { stepIndex: 0, value: { seed: 5, turn: 1 } },
+        { stepIndex: 1, value: { seed: 5, turn: 2, lastRoll: expect.any(Number) } },
+        { stepIndex: 2, value: { seed: 7, turn: 1, lastRoll: null } },
+      ]);
+      expect(cli(['replay', 'run', '--game', beta.slug, '--record', '-'], repro))
+        .toMatchObject({ verifiedCheckpoints: true, finalState: repro.checkpoints[2].value });
 
       // 4. Independent typecheck + web build + standalone Electron build for both games.
       for (const game of [alpha, beta]) {
@@ -93,6 +112,13 @@ describe('P0: new-game scaffold generates isolated games without manual path edi
         expect(existsSync(join(game.targetDir, 'dist-electron', 'main.cjs'))).toBe(true);
         expect(existsSync(join(game.targetDir, 'dist-electron', 'preload.cjs'))).toBe(true);
 
+        const dist = join(game.targetDir, 'dist');
+        for (const file of await readdir(dist, { recursive: true, withFileTypes: true })) {
+          if (!file.isFile()) continue;
+          expect(file.name).toMatch(/\.(?:html|js|css)$/);
+          const content = await readFile(join(file.parentPath, file.name), 'utf8');
+          expect(content).not.toMatch(/__GAME_KIT_DEV__|gameKitDev|replay\.record|replay\.run|createStarterDevAdapter/);
+        }
         const mainBundle = await readFile(join(game.targetDir, 'dist-electron', 'main.cjs'), 'utf8');
         expect(mainBundle).toContain(game.appId);
         expect(mainBundle).toContain(game.settingsKey);

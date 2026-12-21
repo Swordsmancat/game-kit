@@ -14,6 +14,10 @@ const querySession = input(['session'], [], sessionModes);
 const pagedQuery = input(['session'], ['cursor', 'limit'], sessionModes);
 const pauseOrResume = alternatives([input(['session'], ['expectedRevision']), visual([], ['expectedRevision'])]);
 const experimentInput = input(['experiment'], ['game', 'split']);
+const auditOptions = [
+  'field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold', 'visual', 'frame', 'frameMeta', 'bible',
+  'contactFrames', 'strict', 'searchBudget', 'profiles', 'goals',
+] as const;
 const experiment = {
   game: 'p1-2d-outpost', policies: ['merchant-first'], seeds: [101, 202], metrics: ['finalScore'],
 };
@@ -189,6 +193,16 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
     },
   },
   {
+    id: 'verify.playable', group: 'diagnostics', access: 'read', mcp: { tool: 'game_verify' },
+    description: 'Verify declared levels from a ReproRecord or report gaps. searchTimeoutMs records an external timeout for one level and seed.',
+    inputSchema: alternatives([
+      input(['game'], ['record', 'level'], sessionModes),
+      input(['game', 'level', 'seed', 'searchTimeoutMs'], [], sessionModes),
+    ]),
+    errorCodes: ['GAME_NOT_FOUND', 'INVALID_PLAN'],
+    example: { command: 'verify.playable', game: 'rail-breach' },
+  },
+  {
     id: 'capture', group: 'replay', access: 'read', mcp: { tool: 'game_capture' },
     description: 'Capture a frame from a live game client at an explicit CDP endpoint.',
     inputSchema: visual(),
@@ -251,10 +265,10 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
   },
   {
     id: 'audit', group: 'diagnostics', access: 'read', mcp: kind('game_validate', 'audit'),
-    description: 'Run unified quality gates (validation, action-entropy, dominant-option, skill-gap, tension, agency, challenge, synergy, expert-play with a hidden-information-safe search player), advisory ceiling diagnostics, optional whitebox variant filtering, and optional visual readability / VLM v2 rubric packaging. `strict` fails on any gate that is not pass; the CLI writes audit-report.json under the artifact directory.',
+    description: 'Run validation, play and search gates, advisory diagnostics, optional whitebox filtering and visual checks. Supply profiles and/or goals before running for a diagnosis of risks, missing evidence and inapplicable reports. All raw results remain available. `strict` still requires every gate to pass. The CLI writes audit-report.json.',
     inputSchema: alternatives([
-      input(['game'], ['field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold', 'visual', 'frame', 'frameMeta', 'bible', 'contactFrames', 'strict', 'searchBudget']),
-      input(['experiment'], ['game', 'split', 'field', 'metric', 'baselinePolicy', 'targetPolicy', 'lowThreshold', 'visual', 'frame', 'frameMeta', 'bible', 'contactFrames', 'strict', 'searchBudget']),
+      input(['game'], auditOptions),
+      input(['experiment'], ['game', 'split', ...auditOptions]),
     ]),
     errorCodes: ['GAME_NOT_FOUND', 'SCENARIO_NOT_FOUND', 'VALIDATION_FAILED', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
     example: { command: 'audit', game: 'p1-2d-outpost' },

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实机对照</title>
+<style>
+  * {box-sizing:border-box}
+  body {background:#0d121a;color:#e1e9f7;font:14px/1.55 system-ui,sans-serif;margin:0 auto;max-width:1760px;padding:18px 2.5%}
+  header,nav,h2,footer {display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  h1,h2,p {margin:0} h1 {font-size:21px} h2 {font-size:16px} h2 span {color:var(--accent)}
+  small,p,footer {color:#acb9d0;font-size:13px}
+  nav {margin:15px 0;background:#172133;border-radius:10px;padding:10px}
+  button,select {background:#223149;border:1px solid #374963;border-radius:6px;padding:6px 10px;color:inherit;font:inherit;cursor:pointer}
+  button:hover,select:hover {background:#324967} button:disabled {opacity:.45;cursor:default}
+  input {flex:1;min-width:120px;accent-color:#67ddca} output,time {font-variant-numeric:tabular-nums}
+  main {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  section {min-width:0;--accent:#7de0d6} section+section {--accent:#ffc989}
+  video {display:block;width:100%;aspect-ratio:16/9;background:black;object-fit:contain;margin:8px 0;border:1px solid #314158}
+  .alert {color:#ffc887;overflow-wrap:anywhere} .trace {overflow:auto;max-height:20vh;margin:6px 0 10px}
+  .levels {height:32px;position:relative;background:#151d2b;cursor:pointer;margin-bottom:6px}
+  .levels canvas {width:100%;height:100%} .levels i {position:absolute;top:0;bottom:0;width:2px;background:white}
+  .trace button {display:flex;width:100%;text-align:left;gap:10px;border:none;border-radius:0;font-size:13px;background:#151d2b;border-bottom:1px solid #232e40;overflow-wrap:anywhere}
+  .trace button:hover,.trace .active {background:#30425d} .action {color:var(--accent)}
+  details {background:#151d2b;padding:8px 12px;border-radius:8px} summary {cursor:pointer} pre {overflow:auto;max-height:36vh}
+  footer {margin:12px 0}
+  @media(max-width:750px) {main {grid-template-columns:1fr}}
+</style>
+<header><h1>实机对照</h1><p id="scene"></p></header>
+<nav>
+  <button id="play" disabled>播放</button>
+  <button id="prev" disabled>上一帧</button><button id="next" disabled>下一帧</button>
+  <select id="speed" aria-label="速度"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select>
+  <select id="listen" aria-label="声音"><option value="0">听 A</option><option value="1">听 B</option><option value="-1">静音</option></select>
+  <input type="range" id="seek" min="0" value="0" step="1" aria-label="时间线" disabled><output></output>
+</nav>
+<p class="alert" role="alert"></p>
+<main></main>
+<footer>逐帧按两条视频的实际帧时间并集前进。规则时间取首次读到回放动作的时刻。同批动作可能同时出现。录音有信号不代表玩家已听到。此页不含玩家评价。</footer>
+<template>
+  <section><h2><span></span><small></small></h2><p class="audio"></p><p class="alert"></p>
+    <video playsinline preload="auto"></video>
+    <div class="levels" title="解码音频每 20 毫秒的峰值，点击跳转"><canvas height="32"></canvas><i></i></div>
+    <p class="position"></p><div class="trace"></div>
+    <details><summary>规则回放重建的终态</summary><pre></pre></details>
+  </section>
+</template>
+<script>
+const panels = /*PANELS*/;
+const $ = selector => document.querySelector(selector);
+const controls = ['#play', '#prev', '#next', '#seek'].map($);
+const frames = [...new Set(panels.flatMap(p => p.frames))].sort((a,b) => a-b);
+const summary = panels[0];
+$('#scene').textContent = `${summary.game} · ${summary.scene} · 种子 ${summary.seed} · ${summary.version} · 起点已有 ${summary.prefix} 步`;
+const sound = {signal:'录音有信号', 'near-silent':'录音接近静音', missing:'缺声轨或音频包', unverified:'音频解码未验证'};
+let clock = 0, end = 0, playing = false, raf;
+const videos = panels.map((p,i) => {
+  const section = $('template').content.firstElementChild.cloneNode(true);
+  $('main').append(section);
+  const tag = i ? 'B' : 'A';
+  section.querySelector('span').textContent = `${tag} · ${p.source === 'manual' ? '手动模式' : '自动操作'}`;
+  section.querySelector('small').textContent = `${p.recordedAt} · ${p.origin}`;
+  if (p.device) {
+    const { viewport, devicePixelRatio, touchEmulated } = p.device;
+    section.querySelector('small').append(` · ${viewport.width}×${viewport.height} DPR ${devicePixelRatio}${touchEmulated ? ' · 模拟触控' : ''}`);
+  }
+  section.querySelector('.audio').textContent = `${sound[p.audio]}${p.peak == null ? '' : ` · 峰值 ${p.peak.toFixed(5)}`}`;
+  section.querySelector('.alert').textContent = p.warnings.join(' · ');
+  section.querySelector('pre').textContent = JSON.stringify(p.reconstructed,null,2);
+  p.position = section.querySelector('.position');
+  p.levels = section.querySelector('.levels');
+  p.cursor = p.levels.querySelector('i');
+  p.levels.hidden = !p.audioPeaks?.length;
+  p.levels.onclick = event => seek((event.clientX-p.levels.getBoundingClientRect().left)/p.levels.clientWidth*end);
+  p.trace = section.querySelector('.trace');
+  for (const event of p.events) {
+    const button = document.createElement('button');
+    const time = document.createElement('time');
+    time.textContent = `${event.ms}ms`;
+    if (event.step) button.className = 'action';
+    button.append(time, `${event.step ? `规则 #${event.step}` : '输入'}  ${event.text}`);
+    button.onclick = () => seek(event.ms);
+    p.trace.append(button);
+  }
+  const v = section.querySelector('video');
+  v.onerror = () => {
+    $('[role=alert]').textContent = `${tag} 视频缺失或无法解码，请检查文件后重新对照。`;
+    controls.forEach(c => c.disabled = true);
+  };
+  v.src = p.src;
+  return v;
+});
+function update() {
+  $('#seek').value = clock;
+  $('output').textContent = `${Math.round(clock)} / ${Math.round(end)} ms`;
+  for (const p of panels) {
+    const frame = p.frames.findLastIndex(t => t <= clock);
+    p.cursor.style.left = `${100*clock/end}%`;
+    p.position.textContent = `第 ${Math.max(1, frame+1)} / ${p.frames.length} 帧 · ${p.frames[Math.max(0,frame)]} ms`;
+    const active = p.events.findLastIndex(e => e.ms <= clock);
+    if (active === p.active) continue;
+    p.trace.children[p.active]?.classList.remove('active');
+    p.active = active;
+    const row = p.trace.children[active];
+    if (row) {
+      row.classList.add('active');
+      p.trace.scrollTop += row.getBoundingClientRect().top - p.trace.getBoundingClientRect().top - p.trace.clientHeight/2;
+    } else p.trace.scrollTop = 0;
+  }
+}
+function pause() {
+  playing = false;
+  cancelAnimationFrame(raf);
+  videos.forEach(v => v.pause());
+  $('#play').textContent = '播放';
+}
+function seek(ms) {
+  if (!end) return;
+  pause();
+  clock = Math.min(ms, end);
+  videos.forEach(v => v.currentTime = Math.min(v.duration, clock / 1000));
+  update();
+}
+function tick() {
+  clock = Math.max(...videos.map(v => v.currentTime)) * 1000;
+  for (const v of videos) {
+    if (!v.ended && clock - v.currentTime*1000 > 80) v.currentTime = Math.min(v.duration, clock/1000);
+  }
+  update();
+  if (videos.every(v => v.ended || v.currentTime >= v.duration)) pause();
+  if (playing) raf = requestAnimationFrame(tick);
+}
+$('#play').onclick = async () => {
+  if (playing) return pause();
+  if (clock >= end - 1) seek(0);
+  playing = true;
+  $('#play').textContent = '暂停';
+  try {
+    await Promise.all(videos.filter(v => clock < v.duration*1000).map(v => v.play()));
+    if (playing) tick();
+  } catch (error) {
+    if (error.name !== 'AbortError') { pause(); $('[role=alert]').textContent = error.message; }
+  }
+};
+$('#speed').onchange = () => videos.forEach(v => v.playbackRate = Number($('#speed').value));
+$('#listen').onchange = () => videos.forEach((v,i) => v.muted = i !== Number($('#listen').value));
+$('#listen').onchange();
+$('#prev').onclick = () => seek(frames.findLast(t => t < clock) ?? 0);
+$('#next').onclick = () => seek(frames.find(t => t > clock) ?? end);
+$('#seek').oninput = event => seek(Number(event.target.value));
+Promise.all(videos.map(v => new Promise(resolve => v.onloadeddata = resolve))).then(() => {
+  end = Math.max(...videos.map(v => v.duration*1000));
+  if (!Number.isFinite(end)) { $('[role=alert]').textContent = '视频缺失可寻址的时长。'; return; }
+  $('#seek').max = Math.ceil(end);
+  for (const p of panels) {
+    if (p.levels.hidden) continue;
+    const canvas = p.levels.querySelector('canvas');
+    canvas.width = Math.ceil(end/20);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('--accent');
+    p.audioPeaks.forEach((peak,i) => {
+      const height = Math.min(32, Math.sqrt(peak)*32);
+      ctx.fillRect(i, 16-height/2, 1, height);
+    });
+  }
+  controls.forEach(c => c.disabled = false);
+  update();
+});
+</script>
+</html>

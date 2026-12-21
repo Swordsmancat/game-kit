@@ -8,7 +8,7 @@ type Property =
   | { readonly type: 'number'; readonly minimum?: number; readonly maximum?: number }
   | { readonly type: 'boolean' }
   | { readonly type: readonly ['number', 'string', 'boolean'] }
-  | { readonly type: 'array'; readonly items: Property; readonly minItems?: number }
+  | { readonly type: 'array'; readonly items: Property; readonly minItems?: number; readonly uniqueItems?: boolean }
   | { readonly type: 'object'; readonly minProperties?: number; readonly additionalProperties?: Property };
 
 export type CommandSchema = {
@@ -26,8 +26,22 @@ const nonnegative = { type: 'integer', minimum: 0 } as const;
 const positive = { type: 'integer', minimum: 1 } as const;
 const parameter = { type: ['number', 'string', 'boolean'] } as const;
 const payload = { type: 'object', minProperties: 1 } as const;
+const profiles = ['single-button', 'action', 'physics', 'rhythm', 'management', 'puzzle', 'deckbuilding', 'auto-battler', 'narrative', 'sandbox'] as const;
+export const AUDIT_GATES = ['actionEntropy', 'dominantOption', 'skillGap', 'tension', 'agency', 'challenge', 'synergy', 'expertPlay'] as const;
+export const AUDIT_ADVISORIES = ['pacingCurve', 'synergyLift', 'archetypeEnvelopes', 'firstSynergyTiming', 'burstConcentration', 'droughtTail'] as const;
+const goals = [
+  ...AUDIT_GATES, ...AUDIT_ADVISORIES, 'inputTiming', 'collisionControl', 'beatSync', 'cashFlow', 'solvability',
+  'buildImpact', 'battleReadability', 'choiceConsequences', 'expression', 'closure',
+] as const;
+export type AuditProfile = typeof profiles[number];
+export type AuditGoal = typeof goals[number];
+
+function selection(choices: readonly string[]) {
+  return { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', enum: choices } } as const;
+}
+
 const fields = {
-  game: text, session: text, scenario: text, seed: { ...nonnegative, maximum: 0xffffffff }, expectedRevision: nonnegative,
+  game: text, session: text, scenario: text, level: text, seed: { ...nonnegative, maximum: 0xffffffff }, expectedRevision: nonnegative,
   requestId: text, cdp: text, mode: text, plan: payload, includeRepro: flag,
   fields: strings, full: flag, fromSnapshot: text, name: text, newSession: text,
   cursor: nonnegative, limit: positive, op: text, id: text, group: text, tag: text,
@@ -39,7 +53,7 @@ const fields = {
   baselinePolicy: text, targetPolicy: text, lowThreshold: { type: 'number', minimum: 0, maximum: 1 },
   strategy: { type: 'string', enum: ['grid', 'adaptive'] },
   visual: flag, frame: text, frameMeta: text, bible: text, contactFrames: { ...strings, minItems: 2 }, strict: flag,
-  searchBudget: nonnegative,
+  searchBudget: nonnegative, searchTimeoutMs: positive, profiles: selection(profiles), goals: selection(goals),
 } as const satisfies Record<string, Property>;
 
 type Field = keyof typeof fields;
@@ -102,7 +116,9 @@ function accepts(field: Property, value: unknown): boolean {
     case 'boolean':
       return typeof value === 'boolean';
     case 'array':
-      return Array.isArray(value) && value.length >= (field.minItems ?? 0) && value.every((item) => accepts(field.items, item));
+      if (!Array.isArray(value) || value.length < (field.minItems ?? 0)) return false;
+      for (const item of value) if (!accepts(field.items, item)) return false;
+      return !field.uniqueItems || new Set(value).size === value.length;
     case 'object': {
       if (!isObject(value)) return false;
       if (field.minProperties && Object.keys(value).length < field.minProperties) return false;
@@ -122,6 +138,9 @@ export function validateInput(schema: CommandSchema, req: Readonly<Record<string
     if (!Object.hasOwn(schema.properties, key)) return `Unexpected argument "${key}"`;
     const field = schema.properties[key]!;
     if (!accepts(field, req[key])) {
+      if (field.type === 'array' && field.items.type === 'string' && field.items.enum) {
+        return `Invalid ${key}, choose one or more distinct values from ${field.items.enum.join(' | ')}`;
+      }
       const choices = field.type === 'string' && field.enum ? field.enum.join(' | ') : field.type;
       return `Invalid ${key}, expected ${choices}`;
     }

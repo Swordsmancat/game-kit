@@ -1,6 +1,9 @@
 import { createMemoryStorage } from '@game-kit/core';
-import { createTuningSession, type ParameterValue, type TuningSession } from '@game-kit/plugin-tuning/pure';
-import { replayRepro, type ReproRecord } from '@game-kit/sim-tools';
+import { buildDefaultValues, createTuningSession, type ParameterValue, type TuningSession } from '@game-kit/plugin-tuning/pure';
+import {
+  replayPlayable, replayRepro, type PlayableEvidence, type PlayableGoal, type ReproRecord, type ReproReplayResult,
+} from '@game-kit/sim-tools';
+import { deepEqual } from './query';
 import { validateExecutionPlan } from './planValidator';
 import type { ConsoleMode, ConsoleResponse, GameAdapter } from './protocol';
 import type { ManagedSession } from './sessionTypes';
@@ -27,20 +30,32 @@ export function buildSessionReproRecord(s: ManagedSession): RecordData {
   };
 }
 
+export interface ReplayGameData extends ReproReplayResult<unknown> {
+  readonly mode: ConsoleMode;
+  readonly configHash: string;
+  readonly verifiedCheckpoints: boolean;
+  readonly note?: string;
+  readonly playable?: PlayableEvidence;
+}
+
 interface ReplayOptions {
   readonly adapter: GameAdapter;
   readonly record: RecordData;
   readonly mode?: ConsoleMode;
   readonly allowVersionMismatch?: boolean;
   readonly overrides?: Overrides;
+  readonly playableGoals?: readonly PlayableGoal<unknown>[];
   readonly requestId: string;
 }
 
 /** Verify in isolation. Never modify the live session until all checks have succeeded. */
-function verify(options: ReplayOptions, target?: ManagedSession): ConsoleResponse {
+function verify(options: ReplayOptions, target?: ManagedSession): ConsoleResponse<ReplayGameData> {
   const { adapter, record, requestId } = options;
   const mode: ConsoleMode = options.mode ?? 'replay';
   const invalid = (message: string) => errorResponse(requestId, { code: 'INVALID_PLAN', message });
+  if (options.playableGoals && (options.allowVersionMismatch || options.overrides)) {
+    return invalid('Playable evidence requires strict replay with the recorded parameters');
+  }
   if (mode !== 'replay' || !adapter.modes.includes(mode)) {
     return errorResponse(requestId, { code: 'UNSUPPORTED_CAPABILITY', message: `Unsupported replay mode "${mode}"` });
   }
@@ -100,13 +115,36 @@ function verify(options: ReplayOptions, target?: ManagedSession): ConsoleRespons
   }
   const events: unknown[] = [];
   let synthetic = record.origin === 'synthetic';
-  const replay = replayRepro(record, (state, action, _external, stepNumber) => {
-    tuning = changes.get(stepNumber) ?? tuning;
-    synthetic ||= adapter.isSyntheticAction?.(action) === true;
-    const next = adapter.applyAction(state, action, tuning.getValues());
+  const paramsAt = (step: number) => {
+    tuning = changes.get(step) ?? tuning;
+    return tuning.getValues();
+  };
+  const apply = (state: unknown, action: { readonly kind: string }, params: Overrides) => {
+    const next = adapter.applyAction(state, action, params);
     if (target) events.push(...next.events);
     return next.state;
-  }, state => adapter.extractCheckpoint(state));
+  };
+  const checkpoint = (state: unknown) => adapter.extractCheckpoint(state);
+  const run = () => {
+    if (!options.playableGoals) {
+      return replayRepro(record, (state, action, _external, step) => {
+        synthetic ||= adapter.isSyntheticAction?.(action) === true;
+        return apply(state, action, paramsAt(step));
+      }, checkpoint);
+    }
+    const scenario = adapter.scenarios.find(candidate => candidate.id === record.sceneId)!;
+    const defaults = buildDefaultValues(adapter.parameters);
+    const list = adapter.listAvailableActions;
+    return replayPlayable(record, {
+      goals: options.playableGoals, equal: deepEqual, defaults, paramsAt, apply, checkpoint,
+      initialState: () => scenario.createInitialState(record.seed, defaults, createMemoryStorage()),
+      isLegal: adapter.isLegalAction ?? (list && ((state, action, params) =>
+        list(state, params).availableActions.some(entry => deepEqual(entry.action, action)))),
+      isRestart: action => adapter.actionBoundary?.(action) === 'nextRun',
+      isSynthetic: adapter.isSyntheticAction, isTerminal: adapter.isTerminal, isWin: adapter.isWin,
+    });
+  };
+  const replay = run();
   if (target && replay.ok) {
     target.previousState = target.state;
     target.state = replay.finalState;
@@ -134,7 +172,7 @@ function verify(options: ReplayOptions, target?: ManagedSession): ConsoleRespons
   });
 }
 
-export function replayGameRecord(options: ReplayOptions): ConsoleResponse {
+export function replayGameRecord(options: ReplayOptions): ConsoleResponse<ReplayGameData> {
   return verify(options);
 }
 

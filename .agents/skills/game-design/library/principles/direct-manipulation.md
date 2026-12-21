@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "direct-manipulation",
+  "aliases": ["直接操纵", "直接操作", "拖放", "试摆", "笔势", "笔触", "手势", "轨迹预览"],
+  "symptoms": ["画出来", "怎么画", "画什么", "画来画去", "随便画", "涂鸦", "画一笔", "怎么摆", "怎么捏", "拖不动", "不跟手", "留不下", "只能照抄"],
   "title": "直接操纵与推演外化",
   "originalTitle": "Direct Manipulation and Epistemic Action",
   "layer": "craft",

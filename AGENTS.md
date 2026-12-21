@@ -1,84 +1,32 @@
 # Agent Instructions (`game-kit`)
 
-## Global Engineering Principle: Modular & Compositional First (AI-Native)
+## Rule entrypoints
 
-Always build and evolve this codebase—and every game created from it—through **small, cleanly separated, composable modules**, never by piling features into one monolithic file, god controller, or tangled mega-system:
+This root file is the project-wide rule source for repository work. `templates/starter-game/AGENTS.md` adds starter-package commands and directory conventions only. A game generated below `games/` inherits this root file and does not get a second project-wide rule layer from the scaffold. A project that explicitly adopts a stricter design, delivery, or playtest protocol records that decision in its own project materials.
 
-- **One module, one responsibility**: Keep each package, plugin, and source file focused on a single clear concern (typically ~100–350 lines) so any AI agent or human can understand and modify it safely within a tiny local context.
-- **Composition over monoliths & inheritance**: Assemble complex behavior by composing small pure functions, explicit `GamePlugin`s (`host.use(plugin)`), typed `ServiceToken`s, and structural Port interfaces—never via deep class hierarchies, hidden global state, or cross-feature coupling.
-- **Split pure logic from side effects**: Whenever a feature involves both rules/math/state and I/O (DOM, PixiJS, Web Audio, Electron IPC, Steam, filesystem), separate it into a pure, zero-side-effect module (`./pure` or `*Model.ts`) plus a thin outer adapter/view. Pure modules must be unit-testable in milliseconds without GUI.
-- **Prefer opt-in plugins over bloating core**: Never hardcode optional or game-specific capabilities into `@game-kit/core` or `@game-kit/desktop-host`. If another game or build channel could omit a capability, isolate it as an independent opt-in plugin (`npm run new:plugin -- <name>`) that leaves zero footprint when removed.
-- **Split before complexity piles up**: Before adding a new branch or subsystem to an existing file, check whether it crosses module boundaries. If a file starts mixing multiple responsibilities, decompose it into composable units first rather than bolting on more code.
+## Maintaining plans across sessions
 
-## Verification
+- This repository requests Markdown for substantive optimization proposals, game and framework designs, research, technical choices and multi-stage plans, including those raised as questions. Save useful conclusions as they emerge, before replying. Skip quick answers, status queries and routine fixes. Respect explicit chat-only or read-only instructions. Documenting a proposal does not authorize implementation.
+- When starting or resuming related work, read the root [active plan index](docs/INDEX.md) and matching material. Check for an existing plan even if unlisted. Reconcile it with the user's latest direction and workspace. Keep one current document per topic. For new topics use `docs/plans/<topic>.md` for the framework or `games/<game>/docs/plans/<topic>.md` for a single game. Preserve frozen study protocols and evidence.
+- Revise the same document on each decision, correction, rejection or milestone. Keep the goal, constraints, current proposal, tradeoffs, rejected options and reasons, progress, evidence, open issues and next step clear. Update the index link, status and next step when they change. Retire completed or superseded entries from the active list. Summarize changes and link the document in chat. Report failed saves.
 
-Run these after modifying any package, plugin, or template:
+## Project scope and evidence
 
-- `npm run sync:paths` (whenever adding/renaming a package or subpath export in `packages/*/package.json`)
-- `npm run typecheck`
-- `npm test`
-- `npm run build:starter` and `npm run build:starter:standalone`
-- `npm run test:e2e` (Playwright on system Edge; writes visual inspection screenshot to `templates/starter-game/test-results/smoke.png`)
-- `npm run calibrate:fun` whenever changing an `audit` gate or `sim-tools` analyzer threshold: every broken variant of the hit-game mini cores in `packages/fun-calibration` must stay flagged by its criterion's gate and no original may be flagged (`tests/funCalibration.test.ts` enforces this in `npm test`).
+- Start with the user's goal, target devices, accepted decisions and rejected directions for this project. Keep proposals, simulations, observed play and human approval distinct. Re-open only decisions affected by new evidence. Never claim a playtest, permission or asset licence without a source.
+- Use `.agents/skills/game-design/SKILL.md` before creating, critiquing or changing gameplay, balance, player experience, art direction or sourcing assets. Skip it for implementing finalized specs, routine bugs, refactors and established export pipelines. Follow [design and verification guidance](docs/DESIGN_WORKFLOW.md) for method selection and historical experiments. A study's protocol applies to that study only.
+- In the [production handoff](.agents/skills/game-design/references/production.md#写给制作者的交接), preserve why the chosen mechanic won, the key player action, effective decisions, evidence, known limits and the next unresolved issue. Keep scope and player consent explicit for playtest data.
+- [Verify playable builds](.agents/skills/game-design/references/playtesting-critique.md#可玩版本验收) from the normal entry. Retain legal winning inputs per challenge level. For open-ended play, compare different intentions and how play ends. After a fix, repeat the reported case and a counterexample.
 
-## Architecture Invariants (Do Not Break)
+## Architecture invariants
 
-1. **Strict boundary isolation**:
-   - `@game-kit/core` and every plugin's `./pure` entry must stay 100% free of DOM (`window`, `document`, `HTMLElement`), Electron, and PixiJS runtime imports.
-   - `@game-kit/desktop-host` (root `.`) must never statically import `'electron'` at runtime so unit tests run in plain Node/CI without launching Electron. Only `@game-kit/desktop-host/main` and `@game-kit/desktop-host/preload` touch `'electron'`.
-   - Every game built on `game-kit` must isolate deterministic gameplay rules in `src/core/` under its own DOM-free `tsconfig.core.json`, with UI reading state one-way and dispatching pure actions (`applyAction`). Never let rendering/VFX/playback visuals feed back into simulation state.
-2. **Explicit opt-in plugins only**:
-   - Register capabilities via `createGameHost().use(plugin)` + typed `createServiceToken<T>()`.
-   - Declare dependencies explicitly via `plugin.requires` and clean up all listeners/timers/WebGL resources via `ctx.onDispose(...)`.
-   - Keep Steam strictly opt-in (`@game-kit/plugin-steam`): `standalone` and web builds must never load `steamworks-ffi-node`, `koffi`, or native DLLs.
-3. **Crash-safe & corrupt-safe persistence**:
-   - Desktop writes go through `createUserDataStore` (atomic `tmp + rename`, strict key allowlist, corrupt extra-KV quarantine).
-   - Cross-run profiles go through `createProfileStore`, which refuses to overwrite an existing corrupt slot (`save()` returns `false`) and verifies legacy migrations via read-back.
-4. **Zero manual path duplication**:
-   - Vite and Vitest resolve workspace packages dynamically via `scripts/workspaceAliases.mjs`.
-   - TypeScript resolves packages via `tsconfig.paths.json`, regenerated by `npm run sync:paths`.
-   - To scaffold a new opt-in plugin cleanly, run `npm run new:plugin -- <kebab-name>`.
+- Compose small, single-responsibility modules with pure rules and thin I/O adapters. Keep deterministic gameplay in `src/core/` under a DOM-free `tsconfig.core.json`. UI dispatches actions or fixed-step input. Rendering, VFX and playback consume state and events, never change simulation outcomes.
+- `@game-kit/core` and plugins' `./pure` entries stay free of DOM, Electron and PixiJS runtime dependencies. The `@game-kit/desktop-host` root never statically imports Electron. Only `/main` and `/preload` touch it.
+- Keep game-specific features local. Reusable optional capabilities use `npm run new:plugin -- <kebab-name>`, `host.use(plugin)`, typed `createServiceToken<T>()`, explicit `requires` and `ctx.onDispose(...)` for listeners, timers and GPU resources. Keep core and desktop host minimal. Standalone and web builds must never load Steam, `steamworks-ffi-node`, `koffi` or native Steam DLLs.
+- Desktop writes use `createUserDataStore` with atomic replacement, strict keys and corrupt-KV quarantine. Cross-run profiles use `createProfileStore`, refuse corrupt slot overwrites and verify legacy migrations by read-back.
+- Vite and Vitest use `scripts/workspaceAliases.mjs`. Generate TypeScript paths via `npm run sync:paths` after adding or renaming a package or subpath export. Never hand-duplicate paths.
 
-## Game Design Skill (`.agents/skills/game-design/`)
+## Verification and assets
 
-This repository bundles the complete commercial-grade **`game-design`** skill at `.agents/skills/game-design/SKILL.md` (along with its `references/`, `evals/`, and `scripts/`).
-
-- **Use `game-design` BEFORE coding** whenever starting a new game concept, designing core loops/systems/combat/economy/progression/narrative/multiplayer/FTUE/monetization, establishing art direction or sourcing CC0 assets, critiquing fun, or diagnosing balance/structural issues.
-- **Skip `game-design`** for pure engineering work: coding finalized specs, refactoring plugins, routine bug fixes, or running established asset export pipelines.
-- Respect the skill's reading budget: load only the 1–2 directly relevant reference manuals for the task at hand (at most 3 per phase for large design + art direction alignment).
-
-## Production Workflow: 3 Taste Gates + 1 Blind-Test Loop (V2)
-
-Keep creative direction, engineering execution, and playfeel polish in **short, cleanly separated sessions** rather than one compacted mega-thread (full specs in `docs/CEILING_UPGRADE_BLUEPRINT.md` and `docs/CEILING_UPGRADE_V2_BLUEPRINT.md`):
-
-1. **Phase 1 — Orthogonal Expressive Whiteboxes & Taste Gate 1 (3 min human)**:
-   - For new games, incubate 2–3 **orthogonally distinct** expressive whiteboxes under `experiments/<id>-v1..v3` (auto-discovered by `scripts/workspaceAdapters.mjs`, no shop/meta/dialogue/multi-chapter; include crisp silhouettes, contact shadow, `plugin-feel` cascade + synth pitch rise, pure `previewAction` for strategy/card games, and a 15s signature-moment `?repro=` anchor). Each must deliver its core climax within 60 seconds and pass the calibrated `audit` floor gates (`agency`, `challenge`, `dominantOption`, `synergy`, `expertPlay`). `tension` warns on runs with too few close calls. Include a `humanizedPolicy` and implement `isWin`, `isTerminal`, `listAvailableActions`, `resampleHidden` and `extractPacing`. For a fixed sampling seed, states that differ only in hidden information must give identical player views and preserve the legal moves. Return the state unchanged only in fully observable, deterministic games.
-   - **Taste Gate 1**: Human playtests passing whiteboxes, picks **1 soul** to promote into `games/<id>`, and physically deletes losing prototypes.
-   - For features on existing games, run a no-code Design session (`≤40`-line brief via `docs/FEATURE_BRIEF_TEMPLATE.md`) with a Rule Interaction Matrix and an explicit deletion list.
-2. **Phase 2 — Visual SSoT Container & Taste Gate 2 (2 min human)**:
-   - Only after locking mechanics, start from the 3 presets in `tools/asset-pipelines/presets/` (`dark-amber-pixel` / `tabletop-print-card` / `tactical-high-contrast`), produce 2 `visual-bible.json` (v2) candidates, compile them via `compile_visual_bible.py` into `theme.tokens.css` + `themeTokens.ts` (Visual SSoT — no stray hardcoded colors), wire `@game-kit/plugin-ui-kit` game-artifact chrome, and pass `game-kit audit --visual` (`audit_visual_readability.py` + anti-AI-slop UI checks in `@game-kit/cli-guards`).
-   - **Taste Gate 2**: Human locks 1 visual palette/lighting/UI container; no style drift thereafter.
-3. **Phase 3 — Balance Skeleton, Full Systems, 2D Life & Taste Gate 3 (10 min human)**:
-   - Fresh Build session: physically delete superseded mechanics/UI first, verify HTK integer breakpoints & cashflow via `docs/BALANCE_SKELETON_TEMPLATE.md`, unify external 2D assets via `unify_2d_assets.py` (OKLab + 60-30-10 restraint), wire `GameAdapter.extractPacing` / `extractBuildTags` / `classifyArchetype` / `isWin` / `previewAction`, opt into `@game-kit/plugin-fairness` where drought tails warrant it, and equip `plugin-pixel-stage` 2D Life helpers + `plugin-feel` / `plugin-audio`.
-   - Run `game-kit audit --visual` (floor gates + CV readability Pass; stratified/ablation synergy, first-synergy timing, burst concentration, P95 drought tail, integer breakpoints & Red-Team lookahead counterexamples are **advisory-only, never hard gates**).
-   - **Taste Gate 3**: Human playtests full build, reviews Red-Team counterexamples & diagnostics, and issues high-level director notes without expanding scope.
-4. **Phase 4 — Blind-Test Polish**:
-   - Build a playtest bundle with opt-in `@game-kit/plugin-telemetry` enabled, collect 5–10 stranger-player 60-second timelines (`idleGaps >= 10s`, first core action, exit snapshot), and fix onboarding/clarity friction before release.
-- **Compaction & telemetry rule**: After ≥2 compactions or a direction rejection, write a 10-line handoff and start a fresh session. For build/progression sims, track playfeel telemetry (*first-synergy timing*, *burst concentration*, *P95 drought tail*, *stratified/ablation synergy lift*, *integer breakpoints*, *Red-Team vs Heuristic vs Humanized Softmax*) alongside win rate.
-
-## Visual Ground Truth & Art Hygiene (For All Games Built on `game-kit`)
-
-- **Live build beats doc mockups**: Never treat images under `docs/art/` or `docs/proposals/` as current in-game visuals—even if labeled "in-game", "实机", or "locked", or cited by another AI report. Before critiquing, comparing, or compositing over an "in-game" frame, verify against fresh E2E screenshots (`test-results/`, often gitignored) or capture from the running build (`npm run dev` / `npm run test:e2e`).
-- **Isolate or delete superseded mockups**: When a concept mockup or art direction is rejected or superseded, delete it (git history keeps it) or move it into `docs/art/_archive/` with a deprecation `README.md` (containing `已废弃` / `superseded` / `historical only` so `discover_anchors.py` ignores it). Never mix active asset-pipeline outputs with rejected mockups in the same folder.
-- **Keep one active art spec**: Mark superseded art direction docs with a deprecation header at line 1 and redirect to the active spec; keep committed reference shots synced after sprite/lighting/UI passes or replace them with a reproducible capture command.
-
-## Offline Asset Pipelines
-
-Generic, CLI-driven Python pipelines live under `tools/asset-pipelines/` (see `tools/asset-pipelines/README.md`):
-
-- `compile_visual_bible.py` + `presets/`: Compiles `visual-bible.json` (v1/v2) into `theme.tokens.css`, `themeTokens.ts`, and `compiled.palette.json` (Visual SSoT across DOM UI, Pixi stage, and offline art tools).
-- `unify_2d_assets.py`: Four-step 2D de-stitching pipeline (alpha-fringe cleanup, integer PPU framing, OKLab palette remap + 60-30-10 background restraint, optional 1px outline, hit-flash silhouette & contact shadow).
-- `build_indexed_atlas.py`: OKLab palette-snapped sprite atlas packing + optional Bayer2 dither / 1px outline + horizontal walk stabilization + TS manifest for `@game-kit/plugin-pixel-stage`.
-- `import_cc0_audio.py`: Kenney/OGA download, mono resample, silence trim / raised-cosine loop crossfade, per-bus RMS normalization, `.aud` output, `LICENSES.txt` + audition `manifest.json`.
-- `audit_visual_readability.py` & `build_vlm_rubric_pack.py`: Pixel-level sprite/frame/contact-sheet CV gates and V1/V2 VLM rubric inspection packager.
-- `build_icon.py`: Multi-resolution Windows `.ico` builder for Electron Builder.
+- After package, plugin or template changes run `npm run typecheck`, `npm test`, `npm run build:starter`, `npm run build:starter:standalone` and `npm run test:e2e` (system Edge, `templates/starter-game/test-results/smoke.png`). After audit gate or `sim-tools` threshold changes also run `npm run calibrate:fun`. Every broken calibration variant must stay flagged by its criterion and no original may be flagged.
+- Before comparing, critiquing or compositing over an in-game frame, use the current live build or a verified fresh E2E capture. Mockups under `docs/art/` and `docs/proposals/` cannot establish runtime appearance. Verify dynamic feedback in motion and track external assets' sources and licences. See [asset pipelines](tools/asset-pipelines/README.md).
+- Keep one active art spec. Mark superseded specs on line 1 with a redirect. Isolate rejected mockups under `docs/art/_archive/` with a README marked `已废弃`, `superseded` or `historical only`. Sync reference shots after sprite, lighting or UI changes or replace them with a reproducible capture command.

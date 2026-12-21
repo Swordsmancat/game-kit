@@ -109,9 +109,29 @@ export function createRailBreachDevAdapter(): GameAdapter<
       {
         id: 'climax',
         description: '15 秒签名瞬间：一撞触发护盾震荡波 + 二次弹射 + 激光友伤清场。',
-        origin: 'gameplay',
+        origin: 'synthetic',
         defaultSeed: 901,
         createInitialState: () => createClimaxReproState(),
+      },
+    ],
+    playableLevels: [
+      {
+        id: 'standard-wave-1', scenario: 'standard', origin: 'gameplay',
+        description: '从普通开局清空第一波，进入第二波。',
+        isCleared: (before, after) => before.wave === 1 && after.wave === 2,
+      },
+      {
+        id: 'standard-wave-2', scenario: 'standard', origin: 'gameplay',
+        description: '延续第一波结算，清空第二波，进入第三波。',
+        isCleared: (before, after) => before.wave === 2 && after.wave === 3,
+      },
+      {
+        id: 'standard', scenario: 'standard', origin: 'gameplay',
+        description: '从普通开局连续完成三波并取得胜利。',
+      },
+      {
+        id: 'climax', scenario: 'climax', origin: 'synthetic',
+        description: '从构造的第二波演示局面完成后续战斗。',
       },
     ],
     actions: [

@@ -13,6 +13,7 @@ export * from './balance/sweep';
 export * from './balance/search';
 export * from './balance/analyzers';
 export * from './balance/humanizedPolicy';
+export * from './balance/operationMargin';
 export * from './balance/telemetryAnalyzers';
 export * from './balance/outcomeAnalyzers';
 export * from './balance/choiceAnalyzers';

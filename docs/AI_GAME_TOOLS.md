@@ -2,6 +2,15 @@
 
 AI 用同一套命令发现游戏、运行正式规则、保存失败证据、做配对实验。人可以从同一条记录进入开发客户端，接手操作，再把后续动作交回 AI 验证。游戏规则始终留在 `src/core/`，工作台、CLI 和 MCP 都使用游戏适配器。
 
+| 想回答的问题 | 操作与证据 |
+| --- | --- |
+| 同一局面换操作会怎样？ | 下文第 2 节 `snapshot fork` 后分别 `execute`，保留两份 `replay record` |
+| 关卡能从正式入口打通吗？ | [逐关回放](#逐关回放)，核对起点、动作、检查点与结算 |
+| 加上输入限制还能赶到吗？ | [操作余量](#操作余量)，用同种子对照四条轨迹 |
+| 动作、声音和画面在同一时刻发生了吗？ | [录制与对照](PLAY_EVIDENCE.md)，保留原始输入与视听证据 |
+| 当前玩法适合哪些检查？ | [品类诊断](AUDIT_PROFILES.md)，运行前定范围，分开看硬错误、警告和未覆盖项 |
+| 哪些结论已确认，怎样查上次的依据？ | [设计记忆与对照实验](DESIGN_WORKFLOW.md#设计记忆的读写) |
+
 ## 1. 从购买异常到可重放记录
 
 从仓库根目录运行 `node scripts/game-kit.mjs inspect` 获取游戏列表。加 `--game p1-2d-outpost` 可查看场景、动作、参数及其生效边界、策略、指标方向、命令输入结构和样例。下文用 `node scripts/game-kit.mjs` 保证标准输出只有 JSON，也可用 `npm run --silent game-kit --`。
@@ -59,6 +68,22 @@ node scripts/game-kit.mjs state --port 9123 --session alternate --fields gold,ba
 - `actionIndex` 只计算游戏动作。单独调参、保存快照、重置和暂停状态变化也可推进 `revision`。`snapshot load` 恢复历史、事件与参数，分叉从所选状态和动作编号 0 开始。
 - 当前参数和待生效项共同参与约束校验。`nextAction` 等到下个动作，`nextRun` 等到 `session reset`、重新开局或远征 `restart`。`--boundary` 只能核对声明，无法提前触发生命周期。`tune reset` 按同样的边界恢复默认值。开发工作台 `?console=outpost` 显示参数差异。
 - 回放检查游戏版本、内容版本、动作、检查点索引与最终生效参数哈希，保留动作之间的配置变化和末尾待生效项。老记录缺少哈希时无法校验该项。没有检查点时 `verifiedCheckpoints=false`。仅无界面对照可显式指定 `--allow-version-mismatch` 放宽版本和哈希校验。合成传送保留 `synthetic` 来源，不能用来证明玩家可达性。
+
+### 逐关回放
+
+```bash
+node scripts/game-kit.mjs verify playable --game rail-breach
+node scripts/game-kit.mjs verify playable --game rail-breach --record repro.json
+node scripts/game-kit.mjs verify playable --game rail-breach --level standard --seed 101 --search-timeout-ms 500
+```
+
+第一条列出所有声明和缺项。第二条读 `execute --include-repro` 或 `replay record` 产出的原始文件。MCP 工具 `game_verify` 使用 `game`、可选的 `level` 与内联 `record`。调度命令是 `verify.playable`。第三条仅登记外部搜索在指定关卡和种子下用完的预算，不执行搜索，也不能据此证明无解。
+
+先看 `data.applicability`。适配器不提供 `playableLevels` 时为 `undeclared`，明确声明空数组时为 `not-applicable`。每项指定场景与来源。连续关卡在 `isCleared` 里判定确切的过关动作。终局由 `isTerminal` 和 `isWin` 判定。合法性取 `isLegalAction` 或 `listAvailableActions`。同一场景只能有一个省略独立判定的终局目标。
+
+`data.levels` 按关列出 `status`、`invalidReason`、`seed`、`goalStep`、`failedStep`、`firstDivergence` 和 `final`。只有 `verified-win` 证明该路线在所测版本、参数和种子下可通关。`demo-only` 单列构造入口、合成操作或改参胜利。`missing-route`、`unverified` 表示缺路线或依据，`version-mismatch`、`invalid-route` 需修正记录，`no-solution-found` 只描述已测范围。命令成功表示已给出报告。`verified` 要求覆盖并通过全部声明，包括未选的关卡。混有演示关时应逐项看正式关的结论。
+
+保存 `artifacts.playableReport`，其中 `record` 保留输入、参数、前序动作和检查点。跨关要从正常开局连续录制，重试必须回到同种子初态。只拿中途存档无法独立证明可达。需有参数哈希、过关和末步检查点以及胜利终局。动作依赖时序时，游戏须把必要时长编码进规则输入。参见[折轨破阵路线与反例](../tests/playableVerification.test.ts)及[验收报告](AUDIT_PROFILES.md#关联交接与证据)。
 
 ## 3. 连接 2D 和 3D 开发客户端
 
@@ -123,9 +148,25 @@ node scripts/game-kit.mjs sim compare --experiment compass.json --split holdout
 
 多参数搜索在实验中增加 `space`（如 `[{"param":"shop.relic-compass.cost","values":[10,12,15]}]`）及 `objectives`（如 `[{"metric":"firstFlaskTurn","direction":"min"}]`），执行 `sim search --experiment compass.json --budget 3`。预算覆盖组合总数时枚举全部组合，否则按种子无放回抽样。组合完整后再检查跨参数约束。未覆盖的目标无法支持优劣判断。保留原参数，采用候选前还需实机复核商店、购买前置和交互反馈。
 
+### 操作余量
+
+从 `@game-kit/sim-tools` 导入 `runOperationMargin`。参见[可直接运行的过闸案例](../tests/operationMargin.test.ts)，执行 `npm test -- tests/operationMargin.test.ts`。固定 `seed`、独立的 `policySeed` 和 `stepMs`。等待、移动和减速都要在 `applyAction` 推进同样长的规则时间。`deadlineMs` 只用于计算余量，实际结算取游戏的 `isTerminal` 与 `won`。`observe` 仅交付玩家可见信息或按给定种子重采样隐藏信息。用 `cues` 写明策略依赖的线索。
+
+- `ideal` 与 `constrained` 比较理想、延迟、节流、误差和移动速度限制。查看 `trajectory` 中的意图、实际输入、落点与时间。
+- `recovery` 在一次有效失误后尝试挽回。`firstAdjustment` 排除失误前已经排队的动作。`bypass` 默认停手，也可传另一条路线。
+- `changes` 给出首个不同步骤、余量和胜负变化。未结算时保留 `null`。`assumptions` 写明参数假设，`calibrationSource: null` 表示未经真人校准。模拟不能估算普通玩家胜率。
+
 ## 5. 新游戏和 MCP 接入
 
-在 `games/<id>/src/dev/adapter.ts` 或 `experiments/<id>/src/dev/adapter.ts` 导出唯一的 `create*DevAdapter()` 或默认工厂，返回的 `id` 与目录名一致。自定义路径和 ID 写在游戏 `package.json` 的 `gameKit.devAdapter` 和 `gameKit.id`。参见 [2D 适配器](../games/p1-2d-outpost/src/dev/adapter.ts) 和 [3D 适配器](../experiments/p1-3d-explorer/src/dev/adapter.ts)。重启常驻进程后用 `inspect` 检查注册结果。新游戏需自行在开发客户端接入 `createLiveBridge` 才能使用 `visual`。
+```bash
+npm run new:game -- paper-boat --dev-tools
+node scripts/game-kit.mjs inspect --game paper-boat
+npm --prefix games/paper-boat run dev
+```
+
+`--dev-tools` 为新项目装入模板规则适配器和开发桥。按第 3 节连接 `/?gameKitDev=1`，先 `resume`，点击掷骰，再 `pause`、`replay record`、`replay run`。开发页从内存存档开始。模板提供状态、掷骰、重置和检查点。胜负、关卡、策略与指标留给游戏定义。省略开关仍走轻量路径。运行 `node scripts/verify-new-game.mjs` 在隔离项目复验真实点击、错误检查点与两种生产预览。
+
+手工接入时，在 `games/<id>/src/dev/adapter.ts` 或 `experiments/<id>/src/dev/adapter.ts` 导出唯一的 `create*DevAdapter()` 或默认工厂，返回的 `id` 与目录名一致。自定义路径和 ID 写在游戏 `package.json` 的 `gameKit.devAdapter` 和 `gameKit.id`。参见 [2D 适配器](../games/p1-2d-outpost/src/dev/adapter.ts) 和 [3D 适配器](../experiments/p1-3d-explorer/src/dev/adapter.ts)。重启常驻进程后用 `inspect` 检查注册结果。手工接入实机还需在开发客户端使用 `createLiveBridge`。
 
 MCP 的 stdio 启动命令是 `node scripts/game-kit.mjs --mcp`，工作目录为仓库根目录。`tools/list` 由[命令定义](../packages/plugin-dev-console/src/commandDefinitions.ts)生成。分组工具以 `op` 或 `kind` 区分操作，命令与实机连接参数以返回的 `inputSchema` 为准。`tools/call` 的 `structuredContent` 返回与 CLI 一致的结果信封。操作频繁时保持连接，减少反复启动进程的开销。
 

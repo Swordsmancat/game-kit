@@ -22,9 +22,12 @@ export {
   type PacingSample,
   type PlanAssertion,
   type PlanStep,
+  type PlayableLevel,
   type PolicyDefinition,
   type ScenarioDefinition,
 } from './protocol';
+
+export { replayGameRecord, type ReplayGameData } from './replay';
 
 export {
   VALID_ASSERTION_OPS,
@@ -55,6 +58,13 @@ export {
   type SessionSummary,
   type StartSessionOptions,
 } from './sessionManager';
+
+export {
+  AUDIT_GATES,
+  AUDIT_ADVISORIES,
+  type AuditGoal,
+  type AuditProfile,
+} from './commandSchema';
 
 export {
   BUILTIN_COMMANDS,

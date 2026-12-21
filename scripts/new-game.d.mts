@@ -5,6 +5,7 @@ export interface ScaffoldNewGameOptions {
   readonly appId?: string;
   readonly packageName?: string;
   readonly targetDir?: string;
+  readonly devTools?: boolean;
 }
 
 export interface ScaffoldNewGameResult {

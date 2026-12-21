@@ -99,6 +99,34 @@ export const OUTPOST_PARAMETER_SCHEMA: ParameterSchema = {
       tags: ['economy', 'doctrine'],
       boundary: 'nextAction',
     },
+    {
+      id: 'turn.scout.hullCost',
+      description: 'Hull wear taken when choosing the high-score scout turn decision',
+      type: 'int',
+      unit: 'hull',
+      min: 0,
+      max: 6,
+      step: 1,
+      defaultValue: 2,
+      defaultSource: 'games/p1-2d-outpost/src/core/outpostState.ts#decide',
+      group: 'survival',
+      tags: ['tension', 'hull'],
+      boundary: 'nextAction',
+    },
+    {
+      id: 'event.convoy.hullDamage',
+      description: 'Hull damage taken when accepting the turn-2 convoy escort event',
+      type: 'int',
+      unit: 'hull',
+      min: 0,
+      max: 8,
+      step: 1,
+      defaultValue: 4,
+      defaultSource: 'games/p1-2d-outpost/src/core/contentCatalog.ts#convoy-t2',
+      group: 'survival',
+      tags: ['tension', 'hull', 'event'],
+      boundary: 'nextAction',
+    },
   ],
   constraints: [
     {
@@ -125,6 +153,8 @@ function toRuleOverrides(params: Readonly<Record<string, ParameterValue>>): Outp
     },
     baseGold: Number(params['opening.baseGold'] ?? 20),
     merchantBonusGold: Number(params['opening.merchant.bonusGold'] ?? 20),
+    scoutHullCost: Number(params['turn.scout.hullCost'] ?? 2),
+    convoyHullDamage: Number(params['event.convoy.hullDamage'] ?? 4),
   };
   ruleOverridesCache.set(params, resolved);
   return resolved;
@@ -339,20 +369,6 @@ export function createOutpostDevAdapter(): GameAdapter<
         purchased: item && affordable.includes(item) ? item : undefined };
     },
     policies: [
-      createDoctrinePolicy('merchant'),
-      createDoctrinePolicy('engineer'),
-      createDoctrinePolicy('alchemist'),
-      {
-        id: 'random-bot',
-        description: 'Uniform random selection from currently legal non-settle actions (lower-bound baseline).',
-        decideAction: (state, _step, rng) => {
-          if (state.phase === 'settled') return null;
-          const { availableActions } = listOutpostAvailableActions(state);
-          const nonSettle = availableActions.filter((entry) => entry.kind !== 'settle');
-          const pool = nonSettle.length > 0 ? nonSettle : availableActions;
-          return pool.length > 0 ? (rng.pick(pool).action as OutpostAction) : null;
-        },
-      },
       {
         id: 'naive-bot',
         description: 'Greedy single-doctrine bot that always harvests and never plans shop prerequisites.',
@@ -364,16 +380,15 @@ export function createOutpostDevAdapter(): GameAdapter<
         },
       },
       {
-        ...createHumanizedPolicy(createDoctrinePolicy('merchant'), {
-          id: 'humanized-merchant',
-          mistakeRate: 0.25,
-          listAlternatives: (state) =>
-            listOutpostAvailableActions(state)
-              .availableActions
-              .filter((entry) => entry.kind !== 'settle')
-              .map((entry) => entry.action as OutpostAction),
-        }),
-        description: 'Humanized merchant policy with 25% controlled decision noise to measure fairness tolerance.',
+        id: 'random-bot',
+        description: 'Uniform random selection from currently legal non-settle actions (lower-bound baseline).',
+        decideAction: (state, _step, rng) => {
+          if (state.phase === 'settled') return null;
+          const { availableActions } = listOutpostAvailableActions(state);
+          const nonSettle = availableActions.filter((entry) => entry.kind !== 'settle');
+          const pool = nonSettle.length > 0 ? nonSettle : availableActions;
+          return pool.length > 0 ? (rng.pick(pool).action as OutpostAction) : null;
+        },
       },
       {
         ...createHumanizedPolicy(createDoctrinePolicy('merchant'), {
@@ -397,6 +412,21 @@ export function createOutpostDevAdapter(): GameAdapter<
         }),
         description: 'Turn-based Softmax noisy merchant policy simulating intuitive human sub-optimal evaluation.',
       },
+      {
+        ...createHumanizedPolicy(createDoctrinePolicy('merchant'), {
+          id: 'humanized-merchant',
+          mistakeRate: 0.25,
+          listAlternatives: (state) =>
+            listOutpostAvailableActions(state)
+              .availableActions
+              .filter((entry) => entry.kind !== 'settle')
+              .map((entry) => entry.action as OutpostAction),
+        }),
+        description: 'Humanized merchant policy with 25% controlled decision noise to measure fairness tolerance.',
+      },
+      createDoctrinePolicy('engineer'),
+      createDoctrinePolicy('alchemist'),
+      createDoctrinePolicy('merchant'),
     ],
     metrics: [
       {

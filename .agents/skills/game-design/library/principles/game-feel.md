@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "game-feel",
+  "aliases": ["打击感", "操作手感", "输入延迟", "镜头预判", "动量", "惯性", "碰撞反馈"],
+  "symptoms": ["没分量", "轻飘飘", "刹不住", "不跟手", "按了没反应", "手感差", "停不下来车"],
   "title": "反馈与手感",
   "originalTitle": "Game Feel / Juiciness",
   "layer": "experience",

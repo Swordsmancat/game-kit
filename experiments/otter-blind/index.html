@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>短片段试玩</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">匿名短片段研究</p>
+        <h1>三段试玩</h1>
+      </div>
+      <div id="session" class="session" aria-live="polite"></div>
+    </header>
+    <section class="intro" id="intro">
+      <h2>请按自然反应试玩</h2>
+      <p>三个片段使用相同的入口和说明。第一段不要猜测研究目的，也不要寻找隐藏提示。完成一段后会进入下一段。随时可以重置或停止。</p>
+      <ul>
+        <li>用方向键、WASD，或点击相邻格移动</li>
+        <li>点击当前所在格可以触发一次普通环境动作</li>
+        <li>第一段请不要查看答案或规则说明</li>
+      </ul>
+      <button id="start" class="primary">开始片段 A</button>
+    </section>
+    <section class="study" id="study" hidden>
+      <div class="progress-row">
+        <span id="slot-label">片段 A</span>
+        <span id="stage-label">第一段</span>
+        <span id="move-label">行动 0</span>
+      </div>
+      <div class="board-wrap">
+        <canvas id="board" width="640" height="400" aria-label="短片段棋盘"></canvas>
+      </div>
+      <div class="controls">
+        <button data-dir="up">↑</button>
+        <button data-dir="left">←</button>
+        <button data-dir="down">↓</button>
+        <button data-dir="right">→</button>
+        <button id="act">环境动作</button>
+        <button id="reset">重置本段</button>
+      </div>
+      <p id="instruction" class="instruction"></p>
+      <p id="event" class="event" aria-live="polite"></p>
+      <section id="transition" class="transition" hidden>
+        <h2 id="transition-title"></h2>
+        <p id="transition-text"></p>
+        <button id="advance" class="primary">进入下一段</button>
+      </section>
+      <section id="finish" class="transition" hidden>
+        <h2>三个片段已完成</h2>
+        <p>请保存下面的印象。答案只保存在本机，提交后可以导出为文本。</p>
+        <button id="export" class="primary">导出答卷</button>
+      </section>
+      <form id="response" class="response" hidden>
+        <h2>片段记录</h2>
+        <label>第一段你发现了什么？<textarea name="discovery" rows="3" required></textarea></label>
+        <label>第二段知道规则后，你改变了什么计划？<textarea name="transfer" rows="3" required></textarea></label>
+        <label>第三段你下一步最想尝试什么？<textarea name="nextGoal" rows="3" required></textarea></label>
+        <label>你是否主动重置或重试过？<textarea name="retry" rows="2"></textarea></label>
+        <label>你在什么时候停止，原因是什么？<textarea name="stopReason" rows="2"></textarea></label>
+        <button class="primary" type="submit">保存这个片段</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/landing.mjs"></script>
+</body>
+</html>

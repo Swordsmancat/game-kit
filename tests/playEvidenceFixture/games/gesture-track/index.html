@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Gesture track</title>
+<style>
+  body {margin:0; background:#102231; color:white; font:22px system-ui}
+  canvas {display:block; touch-action:none}
+  output {position:absolute; left:24px; top:16px}
+</style>
+<canvas data-testid="track" width="800" height="450"></canvas>
+<output data-testid="status"></output>
+<script type="module">
+import { createLiveBridge } from '@game-kit/plugin-dev-workbench';
+import { adapter, wall } from './adapter.mjs';
+
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const status = document.querySelector('output');
+let pointer, since;
+const bridge = createLiveBridge({
+  adapter,
+  setPaused(paused) { if (paused) pointer = undefined; },
+  present({ path, active, landing, collision, cancelled }) {
+    status.textContent = active ? 'dragging' : landing ? (collision ? 'blocked' : 'landed') : cancelled ? 'cancelled' : 'ready';
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ed8165';
+    ctx.fillRect(wall.x, wall.top, 6, wall.bottom - wall.top);
+    if (!path.length) return;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#71dcd3';
+    ctx.beginPath();
+    for (const point of path) ctx.lineTo(point.x, point.y);
+    ctx.stroke();
+    ctx.fillStyle = landing ? '#ffc157' : '#71dcd3';
+    const end = path.at(-1);
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 10, 0, 2 * Math.PI);
+    ctx.fill();
+  },
+});
+canvas.onpointerdown = event => {
+  if (pointer !== undefined || bridge.paused) return;
+  pointer = event.pointerId;
+  since = event.timeStamp;
+  canvas.setPointerCapture(pointer);
+  bridge.dispatch({ kind: 'start', x: event.clientX, y: event.clientY });
+};
+canvas.onpointermove = event => {
+  if (event.pointerId === pointer) bridge.dispatch({ kind: 'move', x: event.clientX, y: event.clientY });
+};
+canvas.onpointerup = event => {
+  if (event.pointerId !== pointer) return;
+  pointer = undefined;
+  bridge.dispatch({ kind: 'release', x: event.clientX, y: event.clientY, heldMs: Math.round(event.timeStamp - since) });
+};
+function cancel() {
+  if (pointer === undefined) return;
+  pointer = undefined;
+  bridge.dispatch({ kind: 'cancel' });
+}
+canvas.onpointercancel = event => { if (event.pointerId === pointer) cancel(); };
+window.addEventListener('blur', cancel);
+</script>
+</html>

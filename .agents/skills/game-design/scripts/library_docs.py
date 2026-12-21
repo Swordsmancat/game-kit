@@ -318,7 +318,7 @@ def validate_profile(doc: Doc, report: Report) -> None:
         report.error(doc.where, "teardowns 必须是非空且不重复的拆解标识数组")
         teardowns = []
     elif len(teardowns) < 2:
-        report.warn(doc.where, "只有 1 份拆解支撑，参考区间可信度低；做该品类前先补拆解")
+        report.warn(doc.where, "只有 1 份拆解支撑，参考区间可信度低。若取舍依赖该区间，请另找样本核对。")
     shape = meta.get("shapeReference")
     if not isinstance(shape, dict) or not shape:
         report.error(doc.where, "shapeReference 必须是非空对象")

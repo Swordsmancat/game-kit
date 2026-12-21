@@ -5,12 +5,20 @@
  */
 import type { HostStorageBridge, Rng } from '@game-kit/core';
 import type { ParameterBoundary, ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
-import type { EconomyObservation } from '@game-kit/sim-tools';
+import type { EconomyObservation, PlayableGoal } from '@game-kit/sim-tools';
 
 export const CONSOLE_PROTOCOL_VERSION = 1 as const;
 
 export type ConsoleMode = 'headless' | 'replay' | 'visual' | 'full';
 export type OriginTag = 'gameplay' | 'synthetic' | 'replay';
+
+/** A level starts from its scenario. Without an intermediate goal, it uses the scenario's terminal win. */
+export interface PlayableLevel<TState = unknown> extends PlayableGoal<TState> {
+  readonly scenario: string;
+  readonly description: string;
+  /** `gameplay` marks a normal entry. `synthetic` marks a constructed/demo entry. */
+  readonly origin: Extract<OriginTag, 'gameplay' | 'synthetic'>;
+}
 
 export type ConsoleErrorCode =
   | 'ASSERTION_FAILED'
@@ -221,6 +229,10 @@ export interface GameAdapter<
   readonly modes: readonly ConsoleMode[];
   readonly defaultScenario: string;
   readonly scenarios: readonly ScenarioDefinition<TState>[];
+  /** Omitted means unknown. An explicit empty list declares a game without win goals. */
+  readonly playableLevels?: readonly PlayableLevel<TState>[];
+  /** Use for continuous or parameterized inputs that cannot be enumerated by listAvailableActions. */
+  readonly isLegalAction?: (state: TState, action: TAction, params: Readonly<Record<string, ParameterValue>>) => boolean;
   readonly actions: readonly ActionSpec[];
   readonly parameters: ParameterSchema;
   readonly policies: readonly PolicyDefinition<TState, TAction>[];

@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "mastery-transfer",
+  "aliases": ["迁移", "学以致用", "关卡变式", "换图", "换地图", "新地图", "地图换", "换场景", "重复操作", "重复动作", "换皮", "同一条线", "同一路线"],
+  "symptoms": ["一套动作", "同一套", "照搬", "背板", "老套路", "原样照做", "换个地图", "换张图", "换张地图", "换关", "换个关", "换一关"],
   "title": "掌握后的横向扩展与打法迁移",
   "originalTitle": "Analogical Encoding and Spontaneous Transfer",
   "layer": "craft",

@@ -128,7 +128,7 @@ const BATCH1_EVENTS: readonly OutpostEventDef[] = [
     id: 'convoy-t2',
     titleKey: 'event.convoy',
     rewardGold: 18,
-    hullDelta: -1,
+    hullDelta: -4,
     rewardItemId: 'relic-compass',
   },
 ];

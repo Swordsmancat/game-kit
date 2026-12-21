@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮与风 · 试玩室</title>
+<link rel="icon" type="image/svg+xml" href="/mark.svg">
+<link rel="stylesheet" href="/play.css">
+<script type="module" src="/play.js"></script>
+</head>
+<body>
+<header>
+ <div class="brand"><img src="/mark.svg" width="45" alt="">潮与风 <span>盲测试玩室</span></div>
+ <span id="count"></span><button id="summary">查看答卷</button>
+</header>
+<main>
+ <section class="board">
+  <nav><div id="topics"></div><div id="items"></div></nav>
+  <div class="stage"><div class="viewport"><iframe width="800" height="560" title="匿名试玩作品" sandbox="allow-scripts" allow="autoplay"></iframe></div></div>
+  <div class="transport"><button id="reload">重新载入</button><span id="progress"></span><button id="next">下一款 <span aria-hidden="true">→</span></button></div>
+ </section>
+ <aside>
+  <p id="eyebrow"></p><h1 id="title"></h1><p id="brief"></p>
+  <form>
+   <label for="reason">最记得哪一下？</label>
+   <textarea id="reason" rows="3" maxlength="800" placeholder="先随意写下印象，喜欢或不喜欢都可以。"></textarea>
+   <div id="questions"></div>
+   <button id="save" class="primary" type="submit">玩过了，保存记录</button>
+   <p class="hint">可以只标记玩过。选了评价请留一句原因。记录仅保存在本机。</p>
+  </form>
+  <section id="prefer"><h2></h2><div id="choices"></div></section>
+  <p id="status" role="status" aria-live="polite"></p>
+ </aside>
+</main>
+<dialog><h2>我的答卷</h2><div id="recap"></div><p id="warning"></p><div class="actions"><button id="back">返回试玩</button><button id="lock" class="primary">确认锁票</button></div></dialog>
+</body></html>

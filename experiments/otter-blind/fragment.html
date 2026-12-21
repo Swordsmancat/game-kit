@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>匿名短片段</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">匿名短片段研究</p>
+        <h1 id="slot-label">片段</h1>
+      </div>
+      <div id="stage-label" class="session"></div>
+    </header>
+    <section class="study">
+      <div class="progress-row">
+        <span id="move-label">行动 0</span>
+        <span>两个圆点需要一起抵达绿色出口</span>
+      </div>
+      <div class="board-wrap">
+        <canvas id="board" width="640" height="400" aria-label="短片段棋盘"></canvas>
+      </div>
+      <div class="controls">
+        <button data-dir="up">↑</button>
+        <button data-dir="left">←</button>
+        <button data-dir="down">↓</button>
+        <button data-dir="right">→</button>
+        <button id="act">环境动作</button>
+        <button id="reset">重置本段</button>
+        <button id="stop">停止并记录</button>
+      </div>
+      <p id="instruction" class="instruction"></p>
+      <p id="event" class="event" aria-live="polite"></p>
+      <section id="transition" class="transition" hidden>
+        <h2 id="transition-title"></h2>
+        <p id="transition-text"></p>
+        <button id="advance" class="primary">进入下一段</button>
+      </section>
+      <section id="finish" class="transition" hidden>
+        <h2>这个片段已完成</h2>
+        <p>请保存你的印象。提交后会进入下一个匿名片段。</p>
+      </section>
+      <form id="response" class="response" hidden>
+        <h2>片段记录</h2>
+        <label>第一段你发现了什么？<textarea name="discovery" rows="3" required></textarea></label>
+        <label>第二段知道规则后，你改变了什么计划？<textarea name="transfer" rows="3" required></textarea></label>
+        <label>第三段你下一步最想尝试什么？<textarea name="nextGoal" rows="3" required></textarea></label>
+        <label>你是否主动重置或重试过？<textarea name="retry" rows="2"></textarea></label>
+        <label>你在什么时候停止，原因是什么？<textarea name="stopReason" rows="2"></textarea></label>
+        <button class="primary" type="submit">保存这个片段</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>

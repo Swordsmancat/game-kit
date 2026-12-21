@@ -17,13 +17,25 @@ python <skill目录>/scripts/library.py validate [--file <路径>] [--check-link
 python <skill目录>/scripts/library.py index
 python <skill目录>/scripts/library.py search --profile <档案> --tags 构筑,回合 --laws 3,5 --text "<题目原文>"
 python <skill目录>/scripts/library.py search --text "challenge-clarity"
+python <skill目录>/scripts/library.py principles
+python <skill目录>/scripts/library.py principles challenge-clarity productive-failure
+python <skill目录>/scripts/library.py principles challenge-clarity --include 证据,在游戏里,常见误读,来源 --related
+python <skill目录>/scripts/library.py check-draft <草稿.md> [更多草稿.md ...]
 python <skill目录>/scripts/library.py check-card <设计卡.md>
 python <skill目录>/scripts/library.py check-deck <1.md> <2.md> <3.md> [--lessons lessons.json]
 ```
 
-`search --text` 可按原理 ID、标题或定义关键词检索，最多返回 4 条原理。按[六个审稿问题](../references/player-psychology.md#8-怎么用)选读。
+日常创作先按玩家要做的事挑原理。`principles` 列出 ID 和标题，带 ID 时按给定顺序去重，返回原文中的定义、机制、设计杠杆、过量与误用、观测信号，以及证据等级和原文路径。任一 ID 缺失或选中文档格式有误，命令报错并指出问题。需要核实研究边界、来源或案例时，沿路径读原文。
 
-[设计卡模板](../references/design-generation.md)最多 32 行、700 字，标记不计字数。`check-deck` 逐张执行单卡检查，再比较「主乐趣」「核心操作」「核心张力」。同一字段去掉标记、空白、标点，统一全半角和大小写后相同即退回，`problems` 指明卡号、字段和位置。换词重复、题材和手感交独立审稿人判断。普通创作由人选案。
+选定 ID 后，`--include` 可用逗号分隔追加章节。`来源` 返回带有 `[S#]` 对应编号的 `sources`，`在游戏里` 附带 `teardownRefs`，沿 `teardowns/<id>.md` 找到对应章节。`--related` 单独展开关联 ID。原理元数据可选 `symptoms`（玩家说法）和 `aliases`（常用术语），均为非空短语数组。它们只用于召回。按品类、标签或法则检索时，同一拆解的双向引用只计一次，分别展示方向。
+
+索引中的 `teardownRefs` 来自原理的「在游戏里」。每项保留拆解 ID、`target`（`<拆解>#<章节>`）、章节、`example` 或 `counterexample` 关系、原理文档的来源位置、行号和引用上下文。相同目标和关系只记一次，后续引用行保存在 `additionalLines`。引用「反例」章节或行首明确标记为反例时，`counterexample` 为真。拆解与模式对原理的引用仍分别保留在 `teardowns` 和 `patterns`。
+
+需要关联作品、模式或品类时用 `search`。`search --text` 会检索原理的全部章节正文，也识别常见的玩家症状和同义表达，最多返回 4 条原理摘要。每条原理结果带 `matchBasis`，标明精确 ID、正文命中或玩家表达命中的依据。精确 ID 始终优先。没有可靠命中时 `principles` 为空，不会仅因热门拆解或模式的引用次数返回原理。按[六个审稿问题](../references/player-psychology.md#8-怎么用)选读。
+
+日常创作可直接交付最合适的媒介。`check-draft` 只检查一个或多个 UTF-8 草稿能否读取、非空及库引用有效性。它不能判定可玩性或充当实验预筛。
+
+需要严格协议时使用 `check-card` 或 `check-deck`。[设计卡模板](../references/design-generation.md)最多 32 行、700 字，标记不计字数。`check-deck` 逐张执行单卡检查，再比较「主乐趣」「核心操作」「核心张力」。同一字段去掉标记、空白、标点，统一全半角和大小写后相同即退回，`problems` 指明卡号、字段和位置。换词重复、题材和手感交独立审稿人判断。
 
 挑战型玩法可加 `--lessons lessons.json` 一并检查[卡旁的学习记录](../references/design-generation.md#挑战型玩法才写学习记录)。数组中 `card` 按传入卡序编号，整数 1、2、3 各一次。每项另含 `misread`、`signal`、`adjust`、`transfer`、`remove` 五句，缺项、额外字段、重复键、空句或跨卡五句全部重复会退回。允许共用部分线索。学习记录不进蒸馏库索引。
 
@@ -127,6 +139,7 @@ python <skill目录>/scripts/library.py check-deck <1.md> <2.md> <3.md> [--lesso
 - `layer`：`need` 需求（人为什么愿意开始玩）、`experience` 体验（玩的那一刻在发生什么）、`craft` 判据（怎样让体验被看懂、记住、越玩越深）、`reinforce` 强化（为什么回来、为什么停不下）、`boundary` 边界（投入与成瘾的分界和监管红线）。
 - `evidence`：`strong` 多项独立重复研究或元分析支持；`moderate` 有实证，但效应大小、边界条件或向游戏的迁移有限；`contested` 有重要的失败重复或公开争论；`practitioner` 设计实践者的框架，缺系统实证。按最弱的核心主张定级，不按最强的。
 - `related`：相关原理，必须存在。
+- 原理的 JSON 头可选填 `symptoms`（玩家描述）和 `aliases`（同义表达）。两项均为非空字符串组成的数组，填入后会保留在索引中。
 - 来源优先原始论文、元分析、专著和作者本人的演讲；可以用开放全文（PMC、作者主页）、PubMed 摘要页或出版社摘要页。百科只用来补背景，不用来支撑核心主张。
 
 | 章节 | 写什么 |
@@ -163,5 +176,5 @@ python <skill目录>/scripts/library.py check-deck <1.md> <2.md> <3.md> [--lesso
 
 ## 增补
 
-- 做一个新品类之前，先补该品类 2–3 份拆解和 1 份档案。档案在第一次做该品类时建立，不预先铺满。
+- 缺少对应品类时明确参考缺口，直接按题目推演或实试。重复遇到有价值的问题且有可信资料时再补拆解和档案。新增前检查能否合并已有记录，注明适用前提、反例和失效范围。
 - 新模式要至少两份拆解支撑，并在这些拆解的 `patterns` 里登记。

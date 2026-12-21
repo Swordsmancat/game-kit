@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -315,6 +315,22 @@ describe('game-design distillation library (library.py)', () => {
     return { dir, card, text, save };
   }
 
+  it('accepts freeform drafts but locates missing references and empty or missing files', () => {
+    const { dir, save } = cardFixture();
+    const draft = save('jump', '按住跳跃，松开提前落下。[原理:flow]');
+    const clay = save('clay', '捏陶，满意就停。');
+    const args = ['--library', dir, 'check-draft'];
+    expect(run([...args, draft, clay]).out).toMatchObject({ ok: true, scope: 'draft-references', problems: [] });
+    expect(run(['--library', dir, 'check-card', draft]).status).not.toBe(0);
+    const invalid = run([...args, save('citation', '第一段\n[原理:unknown]'), save('blank', '  '), join(dir, 'missing.md')]);
+    expect(invalid.status).not.toBe(0);
+    expect(invalid.out.problems).toEqual([
+      expect.objectContaining({ line: 2, message: expect.stringContaining('unknown') }),
+      expect.objectContaining({ message: '草稿为空' }),
+      expect.objectContaining({ message: expect.stringContaining('无法读取草稿') }),
+    ]);
+  });
+
   it('prescreens visual design cards: diagram, text budgets, step order, library contrast and full shape', () => {
     const { dir, card, text, save } = cardFixture();
     const ok = run(['--library', dir, 'check-card', save('good', text)]);
@@ -496,6 +512,29 @@ describe('game-design distillation library (library.py)', () => {
     expect(messages(res)).toEqual([expect.stringContaining('第 3 张卡的学习记录与第 2 张卡五项全部重复')]);
   });
 
+  it('reads selected principle text in request order without substituting cited or duplicate entries', () => {
+    const dir = consistentLibrary();
+    const args = ['--library', dir, 'principles'];
+    expect(run(args).out.catalog).toEqual({ flow: '原理flow', loop: '原理loop' });
+    const signal = '先观察无提示下的转向。\n- 换布局后再比。';
+    writeFileSync(join(dir, 'principles', 'probe.md'), principle('probe', 'craft', { 观测信号: signal }, 'practitioner'));
+    const result = run([...args, 'probe', 'flow', 'probe']);
+    expect(result.status).toBe(0);
+    expect(result.out.principles).toMatchObject([
+      { id: 'probe', evidence: 'practitioner', sections: { 观测信号: signal, 过量与误用: PRINCIPLE_SECTIONS.过量与误用 } },
+      { id: 'flow', sections: { 机制: PRINCIPLE_SECTIONS.机制, 设计杠杆: PRINCIPLE_SECTIONS.设计杠杆 } },
+    ]);
+  });
+
+  it('reports missing and invalid selections instead of silently delivering a partial reading', () => {
+    const dir = consistentLibrary();
+    writeFileSync(join(dir, 'principles', 'bad.md'), principle('bad', 'craft', { 设计杠杆: '' }));
+    const result = run(['--library', dir, 'principles', 'flow', 'missing', 'bad']);
+    expect(result.status).toBe(1);
+    expect(result.out.principles).toBeUndefined();
+    expect(messages(result)).toEqual([expect.stringContaining('missing'), expect.stringContaining('设计杠杆')]);
+  });
+
   it('finds a design card review principle by ID even when the profile cites other principles', () => {
     const dir = consistentLibrary();
     const id = 'challenge-clarity';
@@ -503,6 +542,61 @@ describe('game-design distillation library (library.py)', () => {
     writeFileSync(join(dir, 'principles', `${id}.md`), entry, 'utf8');
     const res = run(['--library', dir, 'search', '--text', id, '--profile', 'deck']);
     expect((res.out.principles as Array<{ id: string }>)[0]?.id).toBe(id);
+  });
+
+  it('indexes deduplicated principle teardown references with context and counterexample relation', () => {
+    const dir = consistentLibrary();
+    writeFileSync(join(dir, 'principles/flow.md'), principle('flow', 'experience', {
+      在游戏里: '- [拆解:alpha#反例] 原型让玩家靠猜。\n- [拆解:alpha#反例] 同一反例再次提及。\n- [拆解:beta#决策结构] 公开信息让取舍可核对。',
+    }));
+    expect(run(['--library', dir, 'index']).out.ok).toBe(true);
+    const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')) as {
+      principles: Array<{ id: string; teardownRefs: unknown[] }>;
+    };
+    expect(index.principles.find((entry) => entry.id === 'flow')?.teardownRefs).toEqual([
+      expect.objectContaining({
+        id: 'alpha', section: '反例', relation: 'counterexample', counterexample: true,
+        source: 'principles/flow.md#在游戏里', context: expect.stringContaining('原型让玩家靠猜'),
+        additionalLines: [expect.any(Number)],
+      }),
+      expect.objectContaining({
+        id: 'beta', section: '决策结构', relation: 'example', counterexample: false,
+        source: 'principles/flow.md#在游戏里', context: expect.stringContaining('公开信息'),
+      }),
+    ]);
+  });
+
+  it('searches full principle content and player symptom aliases with visible match basis', () => {
+    const id = 'challenge-clarity';
+    const dir = consistentLibrary();
+    writeFileSync(join(dir, 'principles', `${id}.md`), principle(id, 'craft', { 机制: '观察转向时机。' })
+      .replace('"related":[]', '"related":["flow"],"symptoms":["撞墙"],"aliases":["入弯时机"]'), 'utf8');
+
+    const symptom = run(['--library', dir, 'search', '--text', '玩家明明看懂弯道，还是每次都撞墙']);
+    expect((symptom.out.principles as Array<{ id: string; matchBasis: string[] }>)[0]).toMatchObject({ id });
+    expect((symptom.out.principles as Array<{ matchBasis: string[] }>)[0]?.matchBasis).toEqual(
+      expect.arrayContaining([expect.stringContaining('玩家表达')]),
+    );
+
+    const fullText = run(['--library', dir, 'search', '--text', '清晰目标']);
+    expect((fullText.out.principles as Array<{ id: string; matchBasis: string[] }>)[0]).toMatchObject({ id: 'flow' });
+    expect((fullText.out.principles as Array<{ matchBasis: string[] }>)[0]?.matchBasis).toEqual(
+      expect.arrayContaining([expect.stringContaining('原理全文')]),
+    );
+
+    expect(run(['--library', dir, 'search', '--text', '无法把握入弯时机']).out.principles).toMatchObject([{ id }]);
+    for (const text of ['量子猫完全不相关', '玩家', 'missing-id']) {
+      expect(run(['--library', dir, 'search', '--text', text, '--profile', 'deck']).out.principles).toEqual([]);
+    }
+    const args = ['--library', dir, 'principles', id];
+    const brief = run(args).out.principles as Record<string, unknown>[];
+    expect(brief[0]).not.toHaveProperty('sources');
+    expect(brief[0]).not.toHaveProperty('sections.证据');
+    expect(run([...args, '--include', '证据,在游戏里,来源,常见误读', '--related']).out.principles).toMatchObject([{
+      id, related: ['flow'], sources: [{ id: 'S1' }], sections: { ...PRINCIPLE_SECTIONS, 机制: '观察转向时机。' },
+      teardownRefs: [{ target: 'alpha#决策结构' }, { target: 'beta#决策结构' }],
+    }]);
+    expect(run([...args, '--include', '未知']).status).toBe(1);
   });
 
   it('search returns at most 3 teardowns with the profile match ranked first, plus the principles they cite', () => {
@@ -522,6 +616,17 @@ describe('game-design distillation library (library.py)', () => {
       { id: 'flow', layer: 'experience', evidence: 'moderate' },
       { id: 'loop', layer: 'reinforce', evidence: 'moderate' },
     ]);
+  });
+
+  it.each([
+    ['新手一过弯就刹不住', 'challenge-clarity'],
+    ['创作者能不能满意离开', 'self-set-goals'],
+    ['换了图也局局那几招', 'mastery-transfer'],
+    ['预测骨牌倒下的先后次序', 'emergent-depth'],
+    ['开场就只能等它播完', 'evolving-affordances'],
+  ])('finds a relevant reading for %s without a profile', (question, id) => {
+    const result = run(['search', '--text', question]);
+    expect(result.out.principles).toContainEqual(expect.objectContaining({ id, matchBasis: expect.any(Array) }));
   });
 
   it('keeps the bundled library valid', () => {

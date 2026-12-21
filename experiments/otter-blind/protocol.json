@@ -1,0 +1,25 @@
+{
+  "version": "otter-blind-1",
+  "study": "three-short-fragments",
+  "purpose": "Compare discovery, rule transfer, and self-generated next goals across three anonymous fragments.",
+  "candidates": [
+    {"id": "bridge", "name": "留桥", "first_claim": "向远离目标的方向移动会在身后留下永久连通", "known_rule": "从带木卷的格子跳走时，桥会向身后铺出一格。", "stop_condition": "桥铺好后同伴位置不再改变下一步结果"},
+    {"id": "wave", "name": "尾浪", "first_claim": "回头刷新短暂路径，让同伴在时机窗口内追上", "known_rule": "移动后留下的尾浪只存在两回合，同伴站在尾浪上才会跟进。", "stop_condition": "只需找固定最佳曲线，追赶和时机不改变计划"},
+    {"id": "shell", "name": "藏贝", "first_claim": "先留下可选择的物件，再根据后续道路决定放下哪一种", "known_rule": "把拾到的贝壳放下会打开对应的门，门会一直保持打开。", "stop_condition": "物件选择不影响后续路线，过去的准备没有形成新判断"}
+  ],
+  "shared": {
+    "viewport": "640x400",
+    "input": "arrow keys, WASD, or clicking adjacent cells. Click current cell for the generic environment action.",
+    "stages": ["discover", "known", "changed"],
+    "labels": ["片段 A", "片段 B", "片段 C"],
+    "blindness": "candidate names are omitted from the visible interface and the server randomizes order per session. The browser receives an internal fixture id needed to run the local rules, so this is UI-level blinding rather than source-secure anonymization",
+    "response": ["first discovery", "known-rule plan change", "changed-situation next goal", "voluntary retry", "stop reason"]
+  },
+  "limits": [
+    "One player's session cannot estimate population preference or retention.",
+    "Completion after a hint is separate from unprompted discovery.",
+    "The three fragments are deliberately short and omit final art, audio, and content breadth.",
+    "The server randomizes order per session, but a participant can infer mechanics from play.",
+    "This is a research build and does not authorize changing the game-design skill."
+  ]
+}

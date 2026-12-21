@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "meaningful-choice",
+  "aliases": ["伪选择", "有效决策", "主导策略", "选择后果", "路线取舍"],
+  "symptoms": ["一套动作", "一招鲜", "一招通吃", "照搬", "怎么选都", "选哪个都", "没有取舍", "无脑选", "都走同一", "永远选"],
   "title": "有意义的选择",
   "originalTitle": "Meaningful Play / Interesting Decisions",
   "layer": "experience",

@@ -7,7 +7,11 @@
  */
 import { createMemoryStorage, mixSeed } from '@game-kit/core';
 import {
+  AUDIT_GATES,
   CONSOLE_PROTOCOL_VERSION,
+  validateCommandRequest,
+  type AuditGoal,
+  type AuditProfile,
   type ConsoleResponse,
   type SessionManager,
 } from '@game-kit/plugin-dev-console/pure';
@@ -34,6 +38,7 @@ import {
 } from '@game-kit/sim-tools';
 
 import { auditExpert, reservedPolicy, uniformPlayer } from './auditExpert';
+import { diagnoseAudit, selectAuditScope } from './auditProfiles';
 import { runVisualAudit, type VisualAuditSummary } from './visualAudit';
 
 export interface AuditCommandRequest {
@@ -51,6 +56,9 @@ export interface AuditCommandRequest {
   readonly bible?: string;
   readonly contactFrames?: readonly string[];
   readonly artifactDir?: string;
+  /** Optional, additive diagnosis. The raw gates and strict verdict always use the full audit. */
+  readonly profiles?: readonly AuditProfile[];
+  readonly goals?: readonly AuditGoal[];
   /** Fail the audit when any fun gate is `warn` or `uncovered`, not only on hard failures. */
   readonly strict?: boolean;
   /** Rollout steps the search player may spend per run (default 20000); 0 turns it off. */
@@ -59,17 +67,13 @@ export interface AuditCommandRequest {
 
 const DEFAULT_SEARCH_BUDGET = 20_000;
 
-/** Gates `--strict` requires to pass; hard gates (validation, invalid states, constraints, visual) always fail the audit. */
-const STRICT_GATES = [
-  'actionEntropy',
-  'dominantOption',
-  'skillGap',
-  'tension',
-  'agency',
-  'challenge',
-  'synergy',
-  'expertPlay',
-] as const;
+function auditVisual(req: AuditCommandRequest, game: string, requestId: string): VisualAuditSummary | null {
+  if (!req.visual && !req.frame && !(req.contactFrames && req.contactFrames.length >= 2)) return null;
+  return runVisualAudit({
+    game, frame: req.frame, frameMeta: req.frameMeta, bible: req.bible,
+    contactFrames: req.contactFrames, artifactDir: req.artifactDir, requestId,
+  });
+}
 
 export interface WhiteboxVariantAudit {
   readonly id: string;
@@ -117,6 +121,13 @@ export function runAuditCommand(
 
   const gameId = req.game ?? req.experiment?.game;
   if (!gameId) return invalid('audit requires game or experiment');
+  const scoped = req.profiles !== undefined || req.goals !== undefined;
+  if (scoped) {
+    // The public /audit entry point can also be called without the dispatcher.
+    const issue = validateCommandRequest({ command: 'audit', game: gameId, profiles: req.profiles, goals: req.goals });
+    if (issue) return invalid(issue);
+  }
+  const scope = scoped ? selectAuditScope(req) : null;
   const adapter = manager.getAdapter(gameId);
   if (!adapter) {
     return { ...envelope, ok: false, error: { code: 'GAME_NOT_FOUND', message: `Unknown game "${gameId}"` } };
@@ -142,17 +153,28 @@ export function runAuditCommand(
     const policies = automatic ? [automatic.id] : adapter.policies.map((p) => p.id);
     const metrics = adapter.metrics.map((m) => m.id);
     if (policies.length === 0 || metrics.length === 0) {
+      const visual = scope ? auditVisual(req, gameId, requestId) : null;
+      const gateStatuses = {
+        validation: validation.ok ? 'pass' : 'fail',
+        ...Object.fromEntries(AUDIT_GATES.map(key => [key, 'uncovered'])) as Record<typeof AUDIT_GATES[number], 'uncovered'>,
+        ...(visual ? { visual: visual.status } : {}),
+      } as const;
+      const ok = validation.ok && !req.strict && visual?.status !== 'fail';
       return {
         ...envelope,
-        ok: validation.ok && !req.strict,
-        ...(req.strict ? { error: { code: 'VALIDATION_FAILED' as const, message: 'Strict audit requires simulation coverage.' } } : {}),
+        ok,
+        ...(!ok && (req.strict || scope) ? { error: { code: 'VALIDATION_FAILED' as const, message: req.strict
+          ? 'Strict audit requires simulation coverage.' : 'One or more hard quality gates failed during audit' } } : {}),
+        ...(visual && Object.keys(visual.artifacts).length ? { artifacts: visual.artifacts } : {}),
         data: {
           game: gameId,
           gameVersion: adapter.gameVersion,
           contentVersion: adapter.contentVersion,
           validation: validation.data ?? null,
-          gateStatuses: { validation: validation.ok ? 'pass' : 'fail', ...Object.fromEntries(STRICT_GATES.map((key) => [key, 'uncovered'])) },
-          ...(req.strict ? { strict: { failingGates: STRICT_GATES } } : {}),
+          gateStatuses,
+          ...(scope ? { diagnosis: diagnoseAudit(scope, adapter, gateStatuses, validation.data) } : {}),
+          ...(visual ? { visual } : {}),
+          ...(req.strict ? { strict: { failingGates: AUDIT_GATES } } : {}),
           gates: null,
           variants: null,
           summary: 'No simulation policies/metrics registered; ran static validation only.',
@@ -251,11 +273,17 @@ export function runAuditCommand(
     exp.policies.length >= 2 && exp.policies.includes(baselinePolicy) && exp.policies.includes(targetPolicy)
       ? analyzeSkillGap(paired, { metric: primaryMetric, baselinePolicy, targetPolicy })
       : null;
+  let synergySampled = false;
+  let droughtSampled = false;
   const synergy = extractPacing
     ? analyzeSynergyPresence({
         ...expert,
         policy: expertPolicy,
-        isSynergyTriggered: (state, stepIndex, history) => Boolean(extractPacing(state, stepIndex, history).synergyTriggered),
+        isSynergyTriggered: (state, stepIndex, history) => {
+          const value = extractPacing(state, stepIndex, history).synergyTriggered;
+          if (typeof value === 'boolean') synergySampled = true;
+          return Boolean(value);
+        },
       })
     : null;
   const tensionField = req.field ?? (extractPacing ? 'pacing.safety' : 'hull');
@@ -300,7 +328,11 @@ export function runAuditCommand(
   const droughtTail = extractPacing
     ? analyzeDroughtTail({
         ...common,
-        isDroughtMiss: (state, stepIndex, history) => Boolean(extractPacing(state, stepIndex, history).droughtMiss),
+        isDroughtMiss: (state, stepIndex, history) => {
+          const value = extractPacing(state, stepIndex, history).droughtMiss;
+          if (typeof value === 'boolean') droughtSampled = true;
+          return Boolean(value);
+        },
       })
     : null;
   const synergyLift = analyzeSynergyLift({
@@ -391,18 +423,8 @@ export function runAuditCommand(
     };
   }
 
-  const visualReport: VisualAuditSummary | null =
-    req.visual || req.frame || (req.contactFrames && req.contactFrames.length >= 2)
-      ? runVisualAudit({
-          game: gameId,
-          frame: req.frame,
-          frameMeta: req.frameMeta,
-          bible: req.bible,
-          contactFrames: req.contactFrames,
-          artifactDir: req.artifactDir,
-          requestId,
-        })
-      : null;
+  const visualReport = auditVisual(req, gameId, requestId);
+  const advisoryDiagnostics = { pacingCurve, synergyLift, archetypeEnvelopes, firstSynergyTiming, burstConcentration, droughtTail };
 
   const invalidStateCount = paired.base.invalidStateCount + invalidRuns;
   const gateStatuses = {
@@ -448,14 +470,10 @@ export function runAuditCommand(
         expertPlay,
       },
       ...(visualReport ? { visual: visualReport } : {}),
-      advisoryDiagnostics: {
-        pacingCurve,
-        synergyLift,
-        archetypeEnvelopes,
-        firstSynergyTiming,
-        burstConcentration,
-        droughtTail,
-      },
+      advisoryDiagnostics,
+      ...(scope ? { diagnosis: diagnoseAudit(scope, adapter, gateStatuses, validation.data, {
+        base: paired.base, samePolicy: baselinePolicy === targetPolicy, synergySampled, droughtSampled, advisory: advisoryDiagnostics,
+      }) } : {}),
       variants: variantsReport,
     },
     ...(hardFail

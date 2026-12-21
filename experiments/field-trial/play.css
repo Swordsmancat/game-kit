@@ -1,0 +1,100 @@
+:root {
+  color-scheme: dark;
+  --ink: #f1f3f7;
+  --muted: #abb6c6;
+  --edge: #324052;
+  --panel: #16202e;
+  --mint: #8ee1c9;
+  --gold: #ffcc87;
+  color: var(--ink);
+  background: #0d1420;
+  font: 15px/1.5 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p { margin: 0 }
+body { min-height: 100vh; background: radial-gradient(ellipse at 8% 0%, #14344288, transparent 48%) }
+button, textarea { font: inherit; color: inherit; background: #1d2a3a; border: 1px solid var(--edge); border-radius: 9px; padding: 8px 14px }
+button { cursor: pointer; line-height: 1.45; transition: background-color .15s, border-color .15s }
+button:hover:enabled { background: #29394c; border-color: #8c9db0 }
+button:disabled { cursor: default; opacity: .7 }
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: #173738 }
+button.primary { color: #142031; font-weight: bold; border: 0; background: var(--gold); padding: 11px 18px }
+button.primary:enabled:hover { background: #ffdfaa }
+header, main { width: min(1188px, 96%); margin: auto }
+header, h1, .heading, .track, nav, #topics, #items, .transport, .actions, [role=group], fieldset { display: flex; align-items: center; gap: 8px }
+header { padding: 13px 0; border-bottom: 1px solid var(--edge); margin-bottom: 16px; gap: 20px }
+h1 { font-size: 21px; letter-spacing: 2px; margin-right: auto; gap: 13px }
+h2 { font-size: 21px; letter-spacing: 1px }
+h3 { font-size: 16px; color: var(--mint); margin-bottom: 8px }
+.track, .hint, #progress, #warning { color: var(--muted); font-size: 13px }
+progress { accent-color: var(--mint); width: 84px; height: 9px }
+main { display: grid; grid-template-columns: minmax(0, 800px) minmax(319px, 1fr); gap: 18px 24px; padding-bottom: 32px }
+nav, .heading { justify-content: space-between; flex-wrap: wrap }
+nav { margin-bottom: 12px }
+nav button, .transport button, header button { font-size: 14px }
+#topics button { background: transparent; border-color: transparent; padding: 8px 12px; color: var(--muted) }
+#topics button[aria-pressed=true] { background: #233b48; color: var(--ink) }
+#items button { font-weight: bold; font-variant-numeric: tabular-nums; position: relative }
+#items .played::after { content: ''; position: absolute; top: 4px; right: 4px; width: 5px; height: 5px; background: var(--gold); border-radius: 50% }
+.stage { width: 100%; aspect-ratio: 10/7; border-radius: 12px; overflow: hidden; background: #101c29; box-shadow: 0 12px 32px #0003 }
+.viewport { transform-origin: 0 0; width: 800px; height: 560px }
+iframe { display: block; border: none }
+.transport { margin-top: 12px; flex-wrap: wrap }
+#progress { margin-left: auto }
+#next { color: var(--mint) }
+#board:fullscreen { background: #0d1420; display: flex; flex-direction: column; align-items: center; justify-content: center }
+#board:fullscreen nav { display: none }
+#board:fullscreen .stage, #board:fullscreen .transport { width: min(100vw, calc((100dvh - 68px) * 10 / 7)) }
+aside, #prefer, dialog { background: var(--panel); border: 1px solid var(--edge); border-radius: 15px; padding: 18px }
+aside { align-self: start }
+#version { font-size: 13px; color: var(--gold); font-weight: bold }
+#brief { color: #c0c9d6; font-size: 14px; margin: 6px 0 14px }
+form { border-top: 1px solid var(--edge); padding-top: 12px }
+textarea { width: 100%; display: block; resize: vertical; margin: 7px 0 12px; background: #0e1926; padding: 8px 10px; font-size: 14px }
+textarea::placeholder { color: #98a9be }
+fieldset { margin: 0 0 9px; min-width: 0; border: 0; padding: 0; font-size: 14px; gap: 5px }
+legend { float: left; padding: 0; margin-right: auto }
+fieldset button { padding: 7px 0; flex: 0 0 40px }
+fieldset button[value=unsure] { flex-basis: 59px }
+#save { width: 100%; margin: 5px 0 8px }
+form .hint { text-align: center }
+#prefer { grid-column: 1/-1 }
+#prompt { font-size: 17px }
+#choices { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 32px }
+#choices:not(:empty) { margin-top: 12px }
+#choices [role=group] { font-size: 14px; gap: 5px }
+#choices span { flex: 1; white-space: nowrap }
+#choices button { padding: 8px 6px; flex: 1 }
+#choices [data-metric=overall] { grid-column: 1/-1; padding-bottom: 12px; border-bottom: 1px solid var(--edge); font-weight: bold }
+#choices [data-metric=overall] span { color: var(--gold) }
+#choices button[value=unset] { color: var(--muted) }
+#choices button[value=unset][aria-pressed=true] { background: #253245; color: white; border-color: #8395ac }
+#status:not(:empty) { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); background: #f3eddb; color: #152634; border-radius: 12px; padding: 9px 18px; box-shadow: 0 4px 24px #0005; pointer-events: none }
+dialog { color: inherit; width: min(940px, 96%); max-height: 92dvh; max-width: none }
+dialog::backdrop { background: #060b13c9 }
+#recap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin: 14px 0 }
+#recap section { background: #0e1926; padding: 14px; border-radius: 10px; font-size: 14px; overflow-wrap: anywhere }
+#recap p { margin-bottom: 4px }
+#recap details { margin-top: 10px; color: var(--muted) }
+#recap summary { cursor: pointer; color: var(--gold) }
+.actions { justify-content: flex-end; margin-top: 14px }
+@media (max-width: 970px) {
+  main { grid-template-columns: minmax(0, 800px); justify-content: center }
+  #choices { grid-template-columns: 1fr }
+  header { max-width: 800px }
+}
+@media (max-width: 580px) {
+  header { gap: 8px; margin-bottom: 10px }
+  h1 { font-size: 17px; letter-spacing: 0; gap: 6px }
+  h1 img { width: 28px }
+  progress { display: none }
+  #topics, #items, .transport { gap: 3px }
+  #topics button, #items button, .transport button, header button { font-size: 13px; padding: 8px 6px }
+  #progress, .track { font-size: 12px }
+  #prefer, aside { padding: 12px }
+  #choices [role=group] { flex-wrap: wrap }
+  #choices span { flex: 0 0 100% }
+  #choices button { padding: 9px 2px }
+  #status:not(:empty) { width: max-content; max-width: 92% }
+}

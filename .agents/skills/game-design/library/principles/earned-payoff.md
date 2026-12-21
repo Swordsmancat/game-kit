@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "earned-payoff",
+  "aliases": ["结果归因", "能动感", "亲手触发", "控制感", "自动演出", "连锁反应"],
+  "symptoms": ["做了什么", "干了什么", "干了啥", "做了啥", "怎么赢的", "不知道怎么赢", "和我无关", "没参与感", "自动打完", "挂机也能", "只看演出", "没区别", "没起作用"],
   "title": "亲手布置、触发高潮与结果归因",
   "originalTitle": "Sense of Agency and Action–Outcome Contingency",
   "layer": "experience",

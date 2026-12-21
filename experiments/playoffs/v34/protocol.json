@@ -1,0 +1,18 @@
+{
+  "edition": "v34", "hz": 60,
+  "primary": "同组四款有操作后，可分开选择此刻想再玩的版本和最值得继续做的点子。并列、都不留、未投票单列。单款自述和结算后实际再开分列。",
+  "groups": [
+    { "id": "survival", "name": "风暴幸存者", "baseline": "swarm", "games": [
+      { "id": "swarm", "name": "风暴幸存者", "genre": "原版", "reward": "击破敌人", "signature": "获得升级" },
+      { "id": "lure", "name": "引雷幸存者", "genre": "引雷", "reward": "击破敌人", "signature": "有击杀的雷击" },
+      { "id": "herd", "name": "尸潮牧场", "genre": "带队", "reward": "击破敌人", "signature": "队伍击杀" },
+      { "id": "surge", "name": "过载幸存者", "genre": "蓄能", "reward": "击破敌人", "signature": "有击杀的引爆" }
+    ] },
+    { "id": "rhythm", "name": "迎刃擂台", "baseline": "duel", "games": [
+      { "id": "duel", "name": "迎刃擂台", "genre": "原版", "reward": "有效打击或招架", "signature": "招架反击" },
+      { "id": "beat", "name": "节拍格斗", "genre": "对拍", "reward": "有效攻防", "signature": "招架后还击" },
+      { "id": "reply", "name": "乐句对决", "genre": "应答", "reward": "有效攻防", "signature": "成功回答乐句" },
+      { "id": "mirror", "name": "镜像剑客", "genre": "编拍", "reward": "有效攻防", "signature": "接住自编乐句" }
+    ] }
+  ]
+}

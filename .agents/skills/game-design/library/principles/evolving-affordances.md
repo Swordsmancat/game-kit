@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "evolving-affordances",
+  "aliases": ["连续变化", "预判落点", "无效等待", "下一步操作", "前摇"],
+  "symptoms": ["等动画", "等演出", "等结算", "看动画", "等播完", "等它播", "干等", "只能等", "光等", "下一步做什么", "接不上"],
   "title": "连续变化与期待",
   "originalTitle": "Predictive Control, Look-Ahead Fixations and Event Segmentation",
   "layer": "experience",

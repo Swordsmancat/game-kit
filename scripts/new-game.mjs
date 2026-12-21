@@ -4,7 +4,7 @@
  * to `tsconfig.paths.json` or root `package.json`.
  *
  * Usage:
- *     npm run new:game -- <kebab-case-slug> [--title "My Game"] [--app-id "com.studio.mygame"]
+ *     npm run new:game -- <kebab-case-slug> [--title "My Game"] [--app-id "com.studio.mygame"] [--dev-tools]
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -42,6 +42,46 @@ function toPosixRelative(fromDir, toPath) {
   return rel.startsWith('.') ? rel : `./${rel}`;
 }
 
+// Keep one copy of the starter UI. Fail before creating a project if its integration points move.
+function withDevTools(source) {
+  let main = source.replaceAll('\r\n', '\n');
+  const replace = (anchor, replacement) => {
+    if (main.indexOf(anchor) < 0 || main.indexOf(anchor) !== main.lastIndexOf(anchor)) {
+      throw new Error(`Expected one starter main.ts integration point: ${anchor}`);
+    }
+    main = main.replace(anchor, replacement);
+  };
+  replace('  createGameHost,', '  createGameHost,\n  createMemoryStorage,');
+  replace('const settingsStore =', `const liveMode = import.meta.env.DEV && new URLSearchParams(location.search).get('gameKitDev') === '1';
+const sandbox = liveMode ? createMemoryStorage() : undefined;
+const settingsStore =`);
+  replace('  key: SETTINGS_STORAGE_KEY,', `  key: SETTINGS_STORAGE_KEY,
+  getStorage: sandbox && (() => sandbox),`);
+  replace('createGameHost({ appId: GAME_APP_ID })', 'createGameHost({ appId: GAME_APP_ID, storage: sandbox })');
+  replace('  const dispatch =', '  let dispatch =');
+  replace('\n  render();\n}', `
+  if (liveMode) {
+    const [{ createLiveBridge }, { createStarterDevAdapter }] = await Promise.all([
+      import('@game-kit/plugin-dev-workbench'),
+      import('./dev/adapter'),
+    ]);
+    const bridge = createLiveBridge({
+      adapter: createStarterDevAdapter(),
+      setPaused(paused) { root.inert = paused; },
+      present(state, events, restored) {
+        gameState = state;
+        actionEventCount = restored ? 0 : actionEventCount + events.length;
+        render();
+      },
+    });
+    dispatch = bridge.dispatch;
+  } else {
+    render();
+  }
+}`);
+  return main;
+}
+
 /**
  * Generates an isolated game project from `templates/starter-game`.
  * Returns the resolved output directory and generated identifiers.
@@ -70,13 +110,15 @@ export function scaffoldNewGame(options) {
   const settingsKey = `${slug}.settings.v1`;
   const saveKey = `${slug}.save.v1`;
   const devPort = computeDevPort(slug);
+  const devMain = options.devTools && withDevTools(readFileSync(join(templateDir, 'src/main.ts'), 'utf8'));
 
   mkdirSync(targetDir, { recursive: true });
   for (const relFile of COPY_FILES) {
     const src = join(templateDir, relFile);
     const dst = join(targetDir, relFile);
     mkdirSync(dirname(dst), { recursive: true });
-    cpSync(src, dst);
+    if (devMain && relFile === 'src/main.ts') writeFileSync(dst, devMain, 'utf8');
+    else cpSync(src, dst);
   }
   mkdirSync(join(targetDir, 'scripts'), { recursive: true });
 
@@ -91,13 +133,23 @@ export function scaffoldNewGame(options) {
     ...tplPkg,
     name: packageName,
   };
+  if (options.devTools) {
+    gamePkg.gameKit = { id: slug };
+    gamePkg.devDependencies = { ...tplPkg.devDependencies };
+    for (const plugin of ['plugin-dev-console', 'plugin-dev-workbench']) {
+      const pkg = JSON.parse(readFileSync(join(repoRoot, 'packages', plugin, 'package.json'), 'utf8'));
+      gamePkg.devDependencies[pkg.name] = pkg.version;
+    }
+    mkdirSync(join(targetDir, 'src/dev'));
+    cpSync(join(import.meta.dirname, 'new-game/adapter.ts.template'), join(targetDir, 'src/dev/adapter.ts'));
+  }
   writeFileSync(join(targetDir, 'package.json'), `${JSON.stringify(gamePkg, null, 2)}
 `, 'utf8');
 
   // Isolated gameConfig.ts (appId, title, storage keys, desktop slots)
   const gameConfigContent = `/** Shared constants imported by both the renderer and the Electron desktop host. */
-export const GAME_APP_ID = '${appId}';
-export const GAME_TITLE = '${title}';
+${options.devTools ? `export const GAME_ID = '${slug}';\n` : ''}export const GAME_APP_ID = ${JSON.stringify(appId)};
+export const GAME_TITLE = ${JSON.stringify(title)};
 export const SETTINGS_STORAGE_KEY = '${settingsKey}';
 export const SAVE_STORAGE_KEY = '${saveKey}';
 
@@ -214,6 +266,7 @@ function parseCliArgs(argv) {
   let title;
   let appId;
   let targetDir;
+  let devTools = false;
   for (let i = 0; i < args.length; i += 1) {
     const tok = args[i];
     if (tok === '--title') {
@@ -222,24 +275,29 @@ function parseCliArgs(argv) {
       appId = args[++i];
     } else if (tok === '--out') {
       targetDir = args[++i];
+    } else if (tok === '--dev-tools') {
+      devTools = true;
     } else if (!tok.startsWith('-') && !slug) {
       slug = tok;
     }
   }
-  return { slug, title, appId, targetDir };
+  return { slug, title, appId, targetDir, devTools };
 }
 
 function runCli() {
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const parsed = parseCliArgs(process.argv);
   if (!parsed.slug) {
-    console.error('Usage: npm run new:game -- <kebab-case-slug> [--title "My Game"] [--app-id "com.studio.mygame"] [--out <dir>]');
+    console.error('Usage: npm run new:game -- <kebab-case-slug> [--title "My Game"] [--app-id "com.studio.mygame"] [--out <dir>] [--dev-tools]');
     process.exit(1);
   }
   const res = scaffoldNewGame({ repoRoot, ...parsed });
   console.log(`[new:game] Created ${res.packageName} at ${res.targetDir}`);
   console.log(`[new:game] appId=${res.appId}, settingsKey=${res.settingsKey}, saveKey=${res.saveKey}, port=${res.devPort}`);
   console.log('[new:game] Automatically covered by npm run check. Run npm install if linking workspace scripts.');
+  if (parsed.devTools) {
+    console.log(`[new:game] Start Vite in the game directory and open /?gameKitDev=1 (paused). Adapter id: ${res.slug}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

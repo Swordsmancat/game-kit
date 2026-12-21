@@ -1,0 +1,14 @@
+.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile .meta{padding:11px 12px 5px;gap:6px}.tile .progress{color:var(--ink)}
+.tile .caption{display:block;color:var(--muted);padding:0 12px 13px;line-height:1.45;font-size:14px}
+.tile .baseline{color:var(--gold)}.tile .tag{font-size:12px;white-space:nowrap}
+.row h2{font-size:20px}.intro{margin-bottom:26px}.intro p{max-width:46em}
+section+section{margin-top:26px;border-top:1px solid var(--edge);padding-top:19px}
+.pick label{min-width:11em;color:var(--ink);font-weight:650}
+.pick button{padding:.42em .85em}.pick+.pick{margin-top:7px}
+#note label{color:var(--ink);font-size:17px;font-weight:700}#note textarea{margin:10px 0 16px}
+#answers{margin:10px 0 12px}#saveNote{font-size:14px}
+#overlay #actions{justify-content:center;flex-wrap:wrap}#actions button{min-height:41px}
+@media(max-width:1050px){.tile .progress{font-size:12px}.tile .meta{padding:8px 9px 4px}.tile .caption{padding:0 9px 9px;font-size:13px}.tile strong{font-size:16px}}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pick label{width:100%}.tile .progress{margin-left:auto}}
+@media(max-width:700px){.tile .progress{margin-left:0}.row h2{font-size:16px}.row p{max-width:48%;text-align:right}.intro h1{font-size:22px}.grid{gap:8px}.tile .caption{min-height:3.6em}.intro p{font-size:13px}.pick button{padding:.45em .65em}#overlay strong{font-size:17px}#overlay p{font-size:13px;line-height:1.4}#actions{gap:6px;font-size:14px}#note{padding-top:14px;margin-top:16px}}

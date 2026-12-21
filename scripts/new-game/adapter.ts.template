@@ -1,0 +1,46 @@
+import type { GameAdapter } from '@game-kit/plugin-dev-console/pure';
+import { applyAction, type GameAction, type GameEvent } from '../core/actions';
+import {
+  createInitialState,
+  STARTER_CONTENT_VERSION,
+  STARTER_GAME_VERSION,
+  validateStarterGameState,
+  type StarterGameState,
+} from '../core/state';
+import { GAME_ID, GAME_TITLE } from '../gameConfig';
+
+export function createStarterDevAdapter(): GameAdapter<StarterGameState, GameAction, GameEvent, StarterGameState> {
+  return {
+    id: GAME_ID,
+    title: GAME_TITLE,
+    gameVersion: STARTER_GAME_VERSION,
+    contentVersion: STARTER_CONTENT_VERSION,
+    modes: ['headless', 'replay'],
+    defaultScenario: 'standard',
+    scenarios: [{
+      id: 'standard',
+      description: 'Start a fresh game at turn one.',
+      origin: 'gameplay',
+      defaultSeed: createInitialState().seed,
+      createInitialState,
+    }],
+    actions: [
+      { kind: 'roll', description: 'Roll one turn.', example: { kind: 'roll' } },
+      {
+        kind: 'reset',
+        description: 'Start over with the current seed or a new seed.',
+        example: { kind: 'reset' },
+        validate: ({ seed }) => seed === undefined ||
+          (typeof seed === 'number' && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff)
+          ? null : 'reset.seed must be an unsigned 32-bit integer',
+      },
+    ],
+    parameters: { version: STARTER_GAME_VERSION, parameters: [] },
+    policies: [],
+    metrics: [],
+    applyAction,
+    validateState: validateStarterGameState,
+    summarizeState: (state) => ({ ...state }),
+    extractCheckpoint: (state) => state,
+  };
+}

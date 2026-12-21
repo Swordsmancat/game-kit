@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "rule-discovery",
+  "aliases": ["规律发现", "试探规则", "验证猜想", "反例教学"],
+  "symptoms": ["看不出规律", "靠蒙", "靠猜", "背答案", "照攻略", "只会照着", "瞎试"],
   "title": "发现规律、预测与验证",
   "originalTitle": "Hypothesis Discrimination and Diagnostic Intervention",
   "layer": "craft",

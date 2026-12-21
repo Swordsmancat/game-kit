@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "productive-failure",
+  "aliases": ["失败归因", "重试成本", "失误恢复", "试错成本"],
+  "symptoms": ["撞墙", "反复失手", "总是失败", "怎么死的", "输在哪", "错在哪", "为什么输", "怪运气", "不想重试", "没法补救"],
   "title": "失败的乐趣与归因",
   "originalTitle": "Paradox of Failure / Attribution Theory of Achievement",
   "layer": "experience",

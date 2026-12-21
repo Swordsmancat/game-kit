@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "cognitive-load",
+  "aliases": ["可读性", "视觉拥挤", "信息过载", "认知负荷"],
+  "symptoms": ["看不清", "看不过来", "眼花", "被挡住", "太乱", "信息太多", "找不到自己", "分不出", "混在一起", "背景太亮", "遮住", "谁先出手"],
   "title": "认知负荷与可读性",
   "originalTitle": "Cognitive Load Theory / Working Memory Capacity / Hick–Hyman Law / Signifiers",
   "layer": "craft",

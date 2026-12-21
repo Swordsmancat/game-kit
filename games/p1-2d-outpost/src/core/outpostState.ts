@@ -75,6 +75,8 @@ export interface OutpostRuleOverrides {
   readonly shopCostOverrides?: Readonly<Record<string, number>>;
   readonly baseGold?: number;
   readonly merchantBonusGold?: number;
+  readonly scoutHullCost?: number;
+  readonly convoyHullDamage?: number;
 }
 
 export interface CreateOutpostOptions {
@@ -242,15 +244,18 @@ export function applyOutpostAction(
       let goldDelta = 0;
       let hullDelta = 0;
       let scoreDelta = 0;
+      const scoutHullCost = overrides?.scoutHullCost ?? 2;
       if (action.decision === 'harvest') {
         goldDelta = rng.range(10, 18);
+        hullDelta = -1;
         scoreDelta = 20;
       } else if (action.decision === 'scout') {
         goldDelta = rng.range(6, 14);
+        hullDelta = -scoutHullCost;
         scoreDelta = 35;
       } else {
         goldDelta = 4;
-        hullDelta = 2;
+        hullDelta = 3;
         scoreDelta = 15;
       }
 
@@ -262,11 +267,13 @@ export function applyOutpostAction(
       let activeEvent: OutpostEventCard | null = null;
       if (!finished && state.turn === 2) {
         const catalogEvent = OUTPOST_EVENTS[0]!;
+        const convoyHullDelta =
+          overrides?.convoyHullDamage !== undefined ? -Math.abs(overrides.convoyHullDamage) : catalogEvent.hullDelta;
         activeEvent = {
           id: catalogEvent.id,
           titleKey: catalogEvent.titleKey,
           rewardGold: catalogEvent.rewardGold,
-          hullDelta: catalogEvent.hullDelta,
+          hullDelta: convoyHullDelta,
           rewardItemId: catalogEvent.rewardItemId,
         };
         events.push({ kind: 'event_triggered', eventId: activeEvent.id });
@@ -281,12 +288,13 @@ export function applyOutpostAction(
           }
         : state.pendingSettlement;
 
+      const maxHull = state.doctrine === 'engineer' ? 14 : 10;
       const next: OutpostState = {
         ...state,
         turn: finished ? state.maxTurns : nextTurn,
         phase: finished ? 'settled' : 'playing',
         gold: state.gold + goldDelta,
-        hull: state.hull + hullDelta,
+        hull: Math.min(maxHull, Math.max(1, state.hull + hullDelta)),
         score: nextScore,
         activeEvent,
         settledRewardGranted: finished ? true : state.settledRewardGranted,

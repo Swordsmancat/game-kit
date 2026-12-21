@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Design distillation library CLI: validate, index, search, check-card, check-deck.
+"""Design distillation library CLI: validate, index, search, principles, check-draft, check-card, check-deck.
 
 Standard library only. The library lives in `../library/` (override with --library).
 Format and workflow: `../library/README.md`; design card protocol: `../references/design-generation.md`.
@@ -20,7 +20,8 @@ from pathlib import Path
 from typing import Any
 
 from design_card import check_card, check_distinct, check_lessons
-from library_docs import Doc, Report, by_kind, check_pattern_numbers
+from library_docs import Doc, Report, by_kind, check_pattern_numbers, check_refs
+from library_principles import principle_teardown_refs
 from library_store import build_index, check_doc_refs, load_doc, load_library, validate_library, write_index
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -30,6 +31,9 @@ DEFAULT_LIBRARY = Path(__file__).resolve().parent.parent / "library"
 MAX_TEARDOWN_HITS = 3
 MAX_PATTERN_HITS = 5
 MAX_PRINCIPLE_HITS = 4
+PRINCIPLE_STOPWORDS = frozenset({
+    "玩家", "游戏", "原理", "设计", "体验", "机制", "过程", "时候", "如何", "为什么", "一个", "一种", "没有",
+})
 LINK_TIMEOUT_S = 20
 DEAD_HTTP_CODES = {404, 410}
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
@@ -108,6 +112,7 @@ def _load_valid(args: argparse.Namespace) -> tuple[list[Doc], Report]:
     return load_library(args.library, report), report
 
 
+
 def cmd_search(args: argparse.Namespace) -> int:
     docs, report = _load_valid(args)
     if not report.ok:
@@ -116,6 +121,10 @@ def cmd_search(args: argparse.Namespace) -> int:
     text = (args.text or "").lower()
     terms = [t for t in re.split(r"[\s,，、;；]+", text) if t]
     tags, laws = set(args.tags or []), set(args.laws or [])
+    tokens = dict.fromkeys(t for t in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*|[\u4e00-\u9fff]{2,}", text)
+                           if len(t) >= 2 and t not in PRINCIPLE_STOPWORDS)
+    # Spoken Mandarin often inserts 了 after a verb. Keep the original string for exact and full-text matches.
+    spoken = re.sub(r"(?<=[换没去画改做拿加用按松等])了", "", text)
 
     def text_score(names: list[str], fields: list[str]) -> int:
         blob = " ".join(fields).lower()
@@ -123,14 +132,16 @@ def cmd_search(args: argparse.Namespace) -> int:
 
     def top(entries: list[dict[str, Any]], score, limit: int, summary: str, keys: tuple[str, ...] = ()) -> list[dict[str, Any]]:
         scored = sorted(((score(e), e) for e in entries), key=lambda pair: (-pair[0], pair[1]["id"]))
-        return [
-            {
+        results: list[dict[str, Any]] = []
+        for s, e in scored:
+            if s <= 0 or len(results) >= limit:
+                continue
+            result = {
                 "id": e["id"], "title": e["title"], "score": s, **{k: e[k] for k in keys},
                 summary: e[summary], "path": (args.library / e["path"]).as_posix(),
             }
-            for s, e in scored[:limit]
-            if s > 0
-        ]
+            results.append(result)
+        return results
 
     teardowns = top(
         index["teardowns"],
@@ -147,17 +158,45 @@ def cmd_search(args: argparse.Namespace) -> int:
         "problem",
     )
     picked_patterns = {p["id"] for p in patterns}
-    # An explicit principle ID should outrank even a principle cited by every selected work and pattern.
-    id_bonus = 2 * (len(picked) + len(picked_patterns)) + 1
-    principles = top(
-        index["principles"],
-        lambda r: id_bonus * (r["id"] in terms)
-        + 2 * (len(picked & set(r["teardowns"])) + len(picked_patterns & set(r["patterns"])))
-        + text_score([r["title"], r["originalTitle"]], [r["id"], r["title"], r["originalTitle"], r["definition"]]),
-        MAX_PRINCIPLE_HITS,
-        "definition",
-        ("layer", "evidence"),
-    )
+    principle_docs = by_kind(docs)["principle"]
+
+    def principle_score(entry: dict[str, Any]) -> int:
+        pid = entry["id"]
+        basis: list[str] = []
+        entry["matchBasis"] = basis
+        if not args.text:
+            # Score a work only once, even if the author and analyst cite one another.
+            cited = picked.intersection(entry["teardowns"])
+            examples = picked.intersection(ref["id"] for ref in entry["teardownRefs"])
+            patterns = picked_patterns.intersection(entry["patterns"])
+            basis.extend(f"拆解引用：{i}" for i in sorted(cited))
+            basis.extend(f"原理举例：{i}" for i in sorted(examples))
+            basis.extend(f"模式引用：{i}" for i in sorted(patterns))
+            return 2 * (len(cited | examples) + len(patterns))
+        if pid in tokens or pid in terms:
+            basis.append(f"精确 ID：{pid}")
+            return 100
+        score = 0
+        for key, label in (("symptoms", "玩家表达"), ("aliases", "同义词")):
+            matches = [p for p in entry.get(key, []) if p.lower() in text or p.lower() in spoken]
+            if matches:
+                basis.append(f"{label}：{'、'.join(matches)}")
+                score += 20
+        doc = principle_docs[pid]
+        title = f'{entry["title"]} {entry["originalTitle"]}'.lower()
+        if any(t in title for t in tokens):
+            basis.append(f'标题：{entry["title"]}')
+            score += 10
+        for section, rows in doc.sections.items():
+            body = "\n".join(line for _, line in rows).lower()
+            hit = next((t for t in tokens if t in body and "-" not in t), None)
+            if hit:
+                basis.append(f"原理全文：{section} / {hit}")
+                score += 2
+                break
+        return score
+
+    principles = top(index["principles"], principle_score, MAX_PRINCIPLE_HITS, "definition", ("layer", "evidence", "matchBasis"))
     payload: dict[str, Any] = {"ok": True, "teardowns": teardowns, "patterns": patterns, "principles": principles}
     if args.profile:
         profile = by_kind(docs)["profile"].get(args.profile)
@@ -165,6 +204,63 @@ def cmd_search(args: argparse.Namespace) -> int:
             return emit({"ok": False, "message": f"档案 {args.profile} 不存在"}, False)
         payload["profile"] = {"id": profile.id, "shapeReference": profile.meta["shapeReference"], "coverage": profile.meta["coverage"]}
     return emit(payload, True)
+
+
+def _principles(args: argparse.Namespace) -> int:
+    report = Report()
+    paths = {p.stem: p for p in (args.library / "principles").glob("*.md") if p.is_file()}
+    if not paths:
+        report.error("principles", "未找到原理文件")
+    docs: list[Doc] = []
+    if not args.ids and (args.include or args.related):
+        report.error("principles", "追加资料须先指定原理 ID")
+    for name in args.include:
+        if name not in ("证据", "在游戏里", "常见误读", "来源"):
+            report.error("principles", f"不支持的追加资料 {name}")
+    requested = dict.fromkeys(args.ids) if args.ids else sorted(paths)
+    for pid in requested:
+        if pid not in paths:
+            report.error("principles", f"不存在的原理 {pid}")
+            continue
+        doc = load_doc(paths[pid], args.library, report)
+        if doc:
+            docs.append(doc)
+    if not report.ok:
+        return emit({"ok": False, "problems": report.problems}, False)
+    if not args.ids:
+        return emit({"ok": True, "catalog": {d.id: d.meta["title"] for d in docs}}, True)
+    sections = ["定义", "机制", "设计杠杆", "过量与误用", "观测信号"]
+    sections.extend(name for name in dict.fromkeys(args.include) if name != "来源")
+    readings = [
+        {
+            "id": d.id, "title": d.meta["title"], "evidence": d.meta["evidence"], "path": d.path.as_posix(),
+            "sections": {name: "\n".join(line for _, line in d.sections[name]) for name in sections},
+            **({"sources": d.meta["sources"]} if "来源" in args.include else {}),
+            **({"related": d.meta["related"]} if args.related else {}),
+            **({"teardownRefs": principle_teardown_refs(d)} if "在游戏里" in args.include else {}),
+        }
+        for d in docs
+    ]
+    return emit({"ok": True, "principles": readings}, True)
+
+
+def _check_draft(args: argparse.Namespace) -> int:
+    docs, report = _load_valid(args)
+    if not report.ok:
+        return emit({"ok": False, "message": "库本身有错误，先运行 validate", "problems": report.problems}, False)
+    grouped = by_kind(docs)
+    for draft in args.drafts:
+        where = draft.as_posix()
+        try:
+            text = draft.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeError) as exc:
+            report.error(where, f"无法读取草稿：{exc}")
+            continue
+        if not text.strip():
+            report.error(where, "草稿为空")
+        for no, line in enumerate(text.splitlines(), 1):
+            check_refs(line, no, where, grouped, report)
+    return emit({"ok": report.ok, "scope": "draft-references", "problems": report.problems}, report.ok)
 
 
 def cmd_check_card(args: argparse.Namespace) -> int:
@@ -209,7 +305,13 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("--tags", type=_csv, help="逗号分隔的标签")
     search.add_argument("--laws", type=_law_list, help="逗号分隔的法则编号（design-core.md 七条法则）")
     search.add_argument("--text", help="题目原文或原理 ID")
-    card = sub.add_parser("check-card", help="设计卡结构预筛（含玩法示意图）")
+    principles = sub.add_parser("principles", help="列出原理目录，或按 ID 读取机制、设计杠杆、误用和观测信号")
+    principles.add_argument("ids", nargs="*", metavar="id", help="原理 ID，多个用空格分隔")
+    principles.add_argument("--include", type=_csv, default=[], help="追加资料：证据,在游戏里,常见误读,来源")
+    principles.add_argument("--related", action="store_true", help="显示关联原理 ID")
+    draft = sub.add_parser("check-draft", help="检查非空草稿与库引用，不限定格式或数量")
+    draft.add_argument("drafts", nargs="+", type=Path, metavar="draft")
+    card = sub.add_parser("check-card", help="严格设计卡结构预筛（含玩法示意图）")
     deck = sub.add_parser("check-deck", help="逐卡预筛，查三张卡的主乐趣、核心操作和核心张力是否显性重复")
     deck.add_argument("--lessons", type=Path, help="一并检查挑战型三卡的学习记录 JSON 数组")
     for command, count in ((card, 1), (deck, 3)):
@@ -219,8 +321,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "search" and not (args.profile or args.tags or args.laws or args.text):
         search.error("至少给出 --profile、--tags、--laws、--text 之一")
     commands = {
-        "validate": cmd_validate, "index": cmd_index, "search": cmd_search,
-        "check-card": cmd_check_card, "check-deck": cmd_check_card,
+        "validate": cmd_validate, "index": cmd_index, "search": cmd_search, "principles": _principles,
+        "check-draft": _check_draft, "check-card": cmd_check_card, "check-deck": cmd_check_card,
     }
     return commands[args.command](args)
 
