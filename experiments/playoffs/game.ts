@@ -6,8 +6,10 @@ export type Ending = {
   chain?: { label: string; value: number; unit: string };
 };
 
-/** Clicks are the only inputs. Display state never changes the outcome of a move. */
+/** Every gesture is recorded as a discrete choice. Only these choices advance the rules. */
 export interface Rules<S> {
+  /** After the fixed first visit (seed 0), cycle through layouts 1 to openingPeriod. */
+  readonly openingPeriod?: number;
   start(seed: number): S;
   moves(state: S): readonly string[];
   apply(state: S, move: string): S;

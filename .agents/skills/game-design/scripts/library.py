@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Design distillation library CLI: validate, index, search, check-card.
+"""Design distillation library CLI: validate, index, search, check-card, check-deck.
 
 Standard library only. The library lives in `../library/` (override with --library).
 Format and workflow: `../library/README.md`; design card protocol: `../references/design-generation.md`.
@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from design_card import check_card
+from design_card import check_card, check_distinct
 from library_docs import Doc, Report, by_kind, check_pattern_numbers
 from library_store import build_index, check_doc_refs, load_doc, load_library, validate_library, write_index
 
@@ -147,10 +147,13 @@ def cmd_search(args: argparse.Namespace) -> int:
         "problem",
     )
     picked_patterns = {p["id"] for p in patterns}
+    # An explicit principle ID should outrank even a principle cited by every selected work and pattern.
+    id_bonus = 2 * (len(picked) + len(picked_patterns)) + 1
     principles = top(
         index["principles"],
-        lambda r: 2 * (len(picked & set(r["teardowns"])) + len(picked_patterns & set(r["patterns"])))
-        + text_score([r["title"], r["originalTitle"]], [r["title"], r["originalTitle"], r["definition"]]),
+        lambda r: id_bonus * (r["id"] in terms)
+        + 2 * (len(picked & set(r["teardowns"])) + len(picked_patterns & set(r["patterns"])))
+        + text_score([r["title"], r["originalTitle"]], [r["id"], r["title"], r["originalTitle"], r["definition"]]),
         MAX_PRINCIPLE_HITS,
         "definition",
         ("layer", "evidence"),
@@ -169,8 +172,13 @@ def cmd_check_card(args: argparse.Namespace) -> int:
     if not library_report.ok:
         return emit({"ok": False, "message": "库本身有错误，先运行 validate", "problems": library_report.problems}, False)
     report = Report()
-    shape = check_card(Path(args.card), by_kind(docs), report)
-    return emit({"ok": report.ok, "problems": report.problems, "shape": shape}, report.ok)
+    grouped = by_kind(docs)
+    results = [check_card(card, grouped, report) for card in args.cards]
+    if args.command == "check-card":
+        return emit({"ok": report.ok, "problems": report.problems, "shape": results[0][0]}, report.ok)
+    check_distinct(args.cards, [phrases for _, phrases in results], report)
+    cards = [{"file": card.as_posix(), "shape": shape} for card, (shape, _) in zip(args.cards, results)]
+    return emit({"ok": report.ok, "problems": report.problems, "cards": cards}, report.ok)
 
 
 def _csv(value: str) -> list[str]:
@@ -198,14 +206,19 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("--profile", help="品类档案标识")
     search.add_argument("--tags", type=_csv, help="逗号分隔的标签")
     search.add_argument("--laws", type=_law_list, help="逗号分隔的法则编号（design-core.md 七条法则）")
-    search.add_argument("--text", help="题目原文")
+    search.add_argument("--text", help="题目原文或原理 ID")
     card = sub.add_parser("check-card", help="设计卡结构预筛（含玩法示意图）")
-    card.add_argument("card", help="设计卡 Markdown 路径，示意图 SVG 放在旁边")
+    deck = sub.add_parser("check-deck", help="逐卡预筛，查三张卡的主乐趣、核心操作和核心张力是否显性重复")
+    for command, count in ((card, 1), (deck, 3)):
+        command.add_argument("cards", nargs=count, type=Path, metavar="card", help="设计卡 Markdown 路径，示意图 SVG 放在旁边")
     args = parser.parse_args(argv)
     args.library = args.library.resolve()
     if args.command == "search" and not (args.profile or args.tags or args.laws or args.text):
         search.error("至少给出 --profile、--tags、--laws、--text 之一")
-    commands = {"validate": cmd_validate, "index": cmd_index, "search": cmd_search, "check-card": cmd_check_card}
+    commands = {
+        "validate": cmd_validate, "index": cmd_index, "search": cmd_search,
+        "check-card": cmd_check_card, "check-deck": cmd_check_card,
+    }
     return commands[args.command](args)
 
 

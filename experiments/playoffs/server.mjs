@@ -2,16 +2,16 @@ import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import { assets, briefs, buildId, catalog, root, slots } from './catalog.mjs';
+import { assets, briefs, buildId, catalog, protocol, root, slots } from './catalog.mjs';
 import { accept, begin, present } from './session.mjs';
 
 const qa = process.argv.includes('--qa');
-const port = qa ? 4178 : 4177;
+const port = (protocol.version === 2 ? 4187 : 4177) + Number(qa);
 const host = '127.0.0.1';
 const origin = `http://${host}:${port}`;
 const dir = resolve(root, '../../test-results/playoffs', qa ? 'qa' : 'players', buildId);
 mkdirSync(dir, { recursive: true });
-const cookie = qa ? 'testPair' : 'playPair';
+const cookie = (qa ? 'testPair' : 'playPair') + (protocol.version === 2 ? 'V31' : '');
 function save(path, session) {
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, JSON.stringify(session, null, 2) + '\n');
@@ -22,7 +22,7 @@ function answer(req, res, command) {
   const key = saved ?? randomBytes(16).toString('hex');
   const path = join(dir, key + '.json');
   const isNew = !existsSync(path);
-  const session = isNew ? begin(briefs, slots, buildId, qa ? 'e2e' : 'local-play') : JSON.parse(readFileSync(path, 'utf8'));
+  const session = isNew ? begin(briefs, slots, buildId, qa ? 'e2e' : 'local-play', protocol.version) : JSON.parse(readFileSync(path, 'utf8'));
   const changed = command && !isNew && accept(session, command, catalog);
   const payload = present(session, catalog, briefs);
   if (changed || isNew) save(path, session);

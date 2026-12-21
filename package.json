@@ -30,6 +30,9 @@
     "bench:generation": "node scripts/game-kit.mjs --generation",
     "play:blind": "node experiments/playoffs/server.mjs",
     "audit:blind": "node experiments/playoffs/audit.mjs",
+    "play:blind:v31": "node experiments/playoffs/server.mjs --v31",
+    "audit:blind:v31": "node experiments/playoffs/audit.mjs --v31",
+    "report:blind:v31": "node experiments/playoffs/report.mjs --v31",
     "verify:game-tools": "node scripts/verify-game-tools.mjs",
     "game-kit:mcp": "node scripts/game-kit.mjs --mcp"
   },

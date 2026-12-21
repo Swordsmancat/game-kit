@@ -1,6 +1,6 @@
 # `game-kit` V3 升级蓝图（Distill · Generate · Judge · Loop）
 
-> **状态**：方向已确认（2026-12-20），尚未实施。在 V3-Stage 4 落地前，[`AGENTS.md`](../AGENTS.md) 的「3 次品味闸门 + 1 次盲测」流程仍是现行规则，本文不得被当作现行流程执行。
+> **状态**：设计蒸馏与生成实验已开始实施。后续的原理、选案和体验评价见 [V3.1 蓝图](CEILING_UPGRADE_V3_1_BLUEPRINT.md)。在 V3-Stage 4 落地前，[`AGENTS.md`](../AGENTS.md) 的「3 次品味闸门 + 1 次盲测」仍是现行生产流程。
 >
 > **定位与承接**：承接 [`docs/CEILING_UPGRADE_BLUEPRINT.md`](CEILING_UPGRADE_BLUEPRINT.md)（V1，提交 `7996b01`）与 [`docs/CEILING_UPGRADE_V2_BLUEPRINT.md`](CEILING_UPGRADE_V2_BLUEPRINT.md)（V2，提交 `26fb37c`）。V3 要做成的是这样一个框架：
 >

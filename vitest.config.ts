@@ -18,6 +18,6 @@ export default defineConfig({
     alias: discoverWorkspaceAliases(import.meta.dirname),
   },
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.{ts,mjs}'],
   },
 });

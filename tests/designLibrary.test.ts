@@ -256,9 +256,8 @@ describe('game-design distillation library (library.py)', () => {
     ]);
   });
 
-  it('prescreens visual design cards: diagram, text budgets, step order, library contrast and full shape', () => {
+  function cardFixture() {
     const dir = consistentLibrary();
-    run(['--library', dir, 'index']);
     const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400">${body}</svg>`;
     const blocks = Array.from({ length: 16 }, (_, i) => `<rect x="${i * 20}" y="40" width="16" height="16"/>`).join('');
     writeFileSync(join(dir, 'tide.svg'), svg(`${blocks}<text>看潮表</text><text>晾牌</text><text>满潮翻面</text>`), 'utf8');
@@ -276,6 +275,13 @@ describe('game-design distillation library (library.py)', () => {
         '# 设计卡：潮汐',
         `![玩法示意](${o.diagram})`,
         `- **一句话**：${o.hook}`,
+        '- **主乐趣**：预判翻盘',
+        '- **核心操作**：拖牌上窗台',
+        '- **欲望**：让追兵在满潮时掉头',
+        '- **操作手感**：拖近窗沿时牌角翘起，松手扣住',
+        '- **兑现**：雾号翻面逼退追兵，下次试着让两张同响',
+        '- **难度拆分**：理解满潮翻面／决策等潮还是出牌／执行松手前对齐窗沿',
+        '- **掌握后**：双层窗台错峰进水，提前把雾号拖到低层',
         '- **三步**：',
         ...o.steps.map((s, i) => `  ${i + 1}. ${s}`),
         '- **核心张力**：现在出牌还是等潮翻面。',
@@ -292,21 +298,26 @@ describe('game-design distillation library (library.py)', () => {
         '- **砍掉**：商店。',
       ].join('\n');
 
-    const good = join(dir, 'good.md');
-    writeFileSync(
-      good,
-      card({
-        diagram: 'tide.svg',
-        hook: '潮水涨落把手里的牌翻成另一面。',
-        steps: ['看到：潮汐表写着第三回合满潮。', '操作：把雾号晾上窗台，硬吃一击。', '结果：满潮翻面，船影齐退。'],
-        why: '算准潮时的一回合翻盘让人觉得是自己赢的 [原理:flow]',
-        interactions: ['涨潮 × 重牌 → 伤害翻倍', '退潮 × 敌人 → 搁浅', '月相 × 牌库 → 换牌'],
-        contrast: '[模式:pick] 候选同质会让少选一失效，所以两面效果互斥。',
-        shape: ['sessionMinutes: 90', 'decisionsPerMinute: 4'],
-      }),
-      'utf8',
-    );
-    const ok = run(['--library', dir, 'check-card', good]);
+    const text = card({
+      diagram: 'tide.svg',
+      hook: '潮水涨落把手里的牌翻成另一面。',
+      steps: ['看到：潮汐表写着第三回合满潮。', '操作：把雾号晾上窗台，硬吃一击。', '结果：满潮翻面，船影齐退。'],
+      why: '算准潮时的一回合翻盘让人觉得是自己赢的 [原理:flow]',
+      interactions: ['涨潮 × 重牌 → 伤害翻倍', '退潮 × 敌人 → 搁浅', '月相 × 牌库 → 换牌'],
+      contrast: '[模式:pick] 候选同质会让少选一失效，所以两面效果互斥。',
+      shape: ['sessionMinutes: 90', 'decisionsPerMinute: 4'],
+    });
+    const save = (name: string, body: string) => {
+      const path = join(dir, `${name}.md`);
+      writeFileSync(path, body, 'utf8');
+      return path;
+    };
+    return { dir, card, text, save };
+  }
+
+  it('prescreens visual design cards: diagram, text budgets, step order, library contrast and full shape', () => {
+    const { dir, card, text, save } = cardFixture();
+    const ok = run(['--library', dir, 'check-card', save('good', text)]);
     expect(ok.out.problems).toEqual([]);
     expect(ok.out.shape).toEqual([
       { metric: 'sessionMinutes', declared: 90, reference: [30, 60], inRange: false },
@@ -339,6 +350,78 @@ describe('game-design distillation library (library.py)', () => {
       '「对照」要引用库里的反例或模式，如 [拆解:balatro#反例]、[模式:near-miss-retry]',
       '缺少指标 decisionsPerMinute（每分钟有真实取舍的决策数）',
     ]);
+  });
+
+  it('requires inline design card fields with real content and three ordered difficulty clauses', () => {
+    const { dir, text, save } = cardFixture();
+    const bad = text
+      .replace('- **主乐趣**：预判翻盘\n', '')
+      .replace('拖牌上窗台', '[原理:flow]')
+      .replace('让追兵在满潮时掉头', '追兵来了\n  - 逼退追兵')
+      .replace('决策等潮还是出牌', '决策：[推断]')
+      .replace('双层窗台错峰进水', '双层窗台\n- **掌握后**：错峰进水');
+    const res = run(['--library', dir, 'check-card', save('bad', bad)]);
+    expect(res.status).toBe(1);
+    expect(messages(res)).toEqual(expect.arrayContaining([
+      '缺少「主乐趣」', '「核心操作」为空', '「欲望」必须写在字段同一行',
+      expect.stringContaining('「难度拆分」'), expect.stringContaining('「掌握后」重复填写'),
+    ]));
+    const reversed = text.replace('理解满潮翻面／决策等潮还是出牌', '决策等潮还是出牌／理解满潮翻面');
+    expect(messages(run(['--library', dir, 'check-card', save('order', reversed)]))).toEqual([expect.stringContaining('难度拆分')]);
+  });
+
+  it('counts each new design card field without markers and fits all four shape rows', () => {
+    const { dir, text, save } = cardFixture();
+    const limits = { 主乐趣: 20, 核心操作: 20, 欲望: 40, 操作手感: 40, 兑现: 40, 难度拆分: 80, 掌握后: 50 };
+    const filled = (extra: number) => Object.entries(limits).reduce((body, [label, limit]) =>
+      body.replace(new RegExp(`(- \\*\\*${label}\\*\\*：)(.*)`), (_, head, value) =>
+        head + value.padEnd(limit + extra, '潮') + ' [原理:flow]'),
+    text.replace('[档案:deck]', '无档案\n  - firstSpikeMinute: 1\n  - contentPool: 12'));
+    const check = (body: string) => run(['--library', dir, 'check-card', save('limits', body)]);
+    expect(check(filled(0)).out.problems).toEqual([]);
+    expect(messages(check(filled(1)))).toEqual(Object.entries(limits).map(([label, limit]) =>
+      `「${label}」这一条 ${limit + 1} 字，上限 ${limit} 字`));
+    const crowded = filled(0).replace('敌人意图换成公开的潮汐表。', '潮'.repeat(60))
+      .replace('故意拖一回合等潮水翻面。', '等'.repeat(60)).replace('商店。', '店'.repeat(40))
+      .replace('一直等退潮 → 涨潮时敌人回血。', '浪'.repeat(60));
+    expect(messages(check(crowded))).toEqual([expect.stringContaining('上限 700 字')]);
+    expect(messages(check(`${filled(0)}\n\n\n`))).toEqual([expect.stringContaining('上限 32 行')]);
+  });
+
+  it('checks all three design cards and identifies each repeated dimension and card pair', () => {
+    const { dir, text, save } = cardFixture();
+    const first = save('one', text);
+    const second = text.replace('预判翻盘', '即兴合奏').replace('拖牌上窗台', '敲击Ａ键')
+      .replace('现在出牌还是等潮翻面。', '跟拍还是抢拍');
+    const third = text.replace('预判翻盘', '欣赏倒影').replace('拖牌上窗台', '旋转镜面')
+      .replace('现在出牌还是等潮翻面。', '收全景还是看细节');
+    const deck = (b: string, c: string) => run(['--library', dir, 'check-deck', first, save('two', b), save('three', c)]);
+    const valid = deck(second, third);
+    expect(valid.status).toBe(0);
+    expect(valid.out.cards).toEqual(Array(3).fill(expect.objectContaining({ shape: expect.arrayContaining([
+      expect.objectContaining({ metric: 'sessionMinutes', inRange: false }),
+    ]) })));
+    const invalid = deck(
+      second.replace('即兴合奏', '预判 翻盘！[原理:flow]').replace('tide.svg', 'absent.svg'),
+      third.replace('旋转镜面', '敲击a键').replace('收全景还是看细节', '现在出牌，还是等潮翻面')
+        .replace('原理:flow', '原理:missing'),
+    );
+    expect(invalid.status).toBe(1);
+    expect(messages(invalid)).toEqual([
+      '玩法示意图 absent.svg 不存在', '引用了不存在的原理 missing',
+      '第 2 张卡的「主乐趣」与第 1 张卡重复，需重设计',
+      '第 3 张卡的「核心操作」与第 2 张卡重复，需重设计',
+      '第 3 张卡的「核心张力」与第 1 张卡重复，需重设计',
+    ]);
+  });
+
+  it('finds a design card review principle by ID even when the profile cites other principles', () => {
+    const dir = consistentLibrary();
+    const id = 'challenge-clarity';
+    const entry = principle(id, 'craft').replace(`原理${id}`, '理解与挑战').replace(`"originalTitle":"${id}"`, '"originalTitle":"Clarity"');
+    writeFileSync(join(dir, 'principles', `${id}.md`), entry, 'utf8');
+    const res = run(['--library', dir, 'search', '--text', id, '--profile', 'deck']);
+    expect((res.out.principles as Array<{ id: string }>)[0]?.id).toBe(id);
   });
 
   it('search returns at most 3 teardowns with the profile match ranked first, plus the principles they cite', () => {

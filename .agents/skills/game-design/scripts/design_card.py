@@ -7,6 +7,7 @@ it never judges whether a design is fun.
 from __future__ import annotations
 
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
@@ -23,11 +24,23 @@ from library_docs import (
     check_refs,
 )
 
-CARD_MAX_LINES = 30
+CARD_MAX_LINES = 32
 CARD_MAX_CHARS = 700
+INLINE_LIMITS = {
+    "主乐趣": 20,
+    "核心操作": 20,
+    "欲望": 40,
+    "操作手感": 40,
+    "兑现": 40,
+    "难度拆分": 80,
+    "掌握后": 50,
+}
+DISTINCT_FIELDS = ("主乐趣", "核心操作", "核心张力")
+DIFFICULTY_PREFIXES = ("理解", "决策", "执行")
 # Label -> character limit for its inline text and for each of its sub-items, in card order.
 FIELD_LIMITS = {
     "一句话": 30,
+    **INLINE_LIMITS,
     "三步": 25,
     "核心张力": 40,
     "为什么好玩": 60,
@@ -52,14 +65,18 @@ SVG_MIN_TEXTS = 3
 SVG_MAX_TEXT_CHARS = 80
 
 
-def _parse(lines: list[str]) -> dict[str, dict[str, Any]]:
+def _parse(lines: list[str], where: str, report: Report) -> dict[str, dict[str, Any]]:
     fields: dict[str, dict[str, Any]] = {}
     current: str | None = None
     for no, line in enumerate(lines, 1):
         item = ITEM_RE.match(line)
         if item:
             current = item.group(1).strip()
+            if current in fields:
+                report.error(where, f"「{current}」重复填写，首次在第 {fields[current]['line']} 行", no)
             fields[current] = {"line": no, "text": item.group(2).strip(), "items": []}
+        elif current in INLINE_LIMITS and line.strip():
+            report.error(where, f"「{current}」必须写在字段同一行", no)
         elif current and (sub := SUBITEM_RE.match(line)):
             fields[current]["items"].append((no, sub.group(1).strip()))
     return fields
@@ -67,6 +84,20 @@ def _parse(lines: list[str]) -> dict[str, dict[str, Any]]:
 
 def _texts(field: dict[str, Any]) -> list[tuple[int, str]]:
     return [(field["line"], field["text"]), *field["items"]]
+
+
+def _phrase(text: str) -> str:
+    # Preserve meaningful symbols such as + and →. Semantic similarity belongs to the reviewer.
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    return "".join(c for c in folded if not c.isspace() and unicodedata.category(c)[0] not in ("P", "C"))
+
+
+def _difficulty_ok(text: str) -> bool:
+    parts = text.split("／")
+    return len(parts) == len(DIFFICULTY_PREFIXES) and all(
+        part.startswith(prefix) and _phrase(part[len(prefix):])
+        for prefix, part in zip(DIFFICULTY_PREFIXES, map(str.strip, parts))
+    )
 
 
 def _check_diagram(card: Path, rel: str, no: int, where: str, report: Report) -> None:
@@ -128,10 +159,14 @@ def _check_shape(field: dict[str, Any], profiles: dict[str, Doc], where: str, re
     return rows
 
 
-def check_card(card: Path, docs: dict[str, dict[str, Doc]], report: Report) -> list[dict[str, Any]]:
-    """Validate one card; returns declared shape metrics next to the profile reference ranges."""
+def check_card(card: Path, docs: dict[str, dict[str, Doc]], report: Report) -> tuple[list[dict[str, Any]], dict[str, tuple[int, str]]]:
+    """Return shape comparisons and the line and normalized phrase for each deck comparison."""
     where = card.as_posix()
-    lines = card.read_text(encoding="utf-8").splitlines()
+    try:
+        lines = card.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        report.error(where, f"无法读取设计卡：{exc}")
+        return [], {}
     if len(lines) > CARD_MAX_LINES:
         report.error(where, f"共 {len(lines)} 行，上限 {CARD_MAX_LINES} 行")
     for no, line in enumerate(lines, 1):
@@ -142,18 +177,29 @@ def check_card(card: Path, docs: dict[str, dict[str, Doc]], report: Report) -> l
     for no, rel in diagrams:
         _check_diagram(card, rel, no, where, report)
 
-    fields = _parse(lines)
+    fields = _parse(lines, where, report)
+    phrases: dict[str, tuple[int, str]] = {}
     total = 0
     for label, limit in FIELD_LIMITS.items():
         field = fields.get(label)
         if field is None:
             report.error(where, f"缺少「{label}」")
             continue
-        if not any(text for _, text in _texts(field)):
+        texts = [(no, ANY_MARKER_RE.sub("", text).strip()) for no, text in _texts(field)]
+        if label in INLINE_LIMITS or label in DISTINCT_FIELDS:
+            phrase = _phrase("".join(text for _, text in texts))
+            if not phrase:
+                report.error(where, f"「{label}」为空", field["line"])
+                continue
+            if label in DISTINCT_FIELDS:
+                phrases[label] = (field["line"], phrase)
+            if label == "难度拆分" and not _difficulty_ok(texts[0][1]):
+                report.error(where, "「难度拆分」须按「理解…／决策…／执行…」依次写全三项", field["line"])
+        elif label != "游戏形状" and not any(text for _, text in texts):
             report.error(where, f"「{label}」为空", field["line"])
             continue
-        for no, text in _texts(field):
-            size = len(ANY_MARKER_RE.sub("", text).strip())
+        for no, text in texts:
+            size = len(text)
             total += size
             if size > limit:
                 report.error(where, f"「{label}」这一条 {size} 字，上限 {limit} 字", no)
@@ -177,4 +223,14 @@ def check_card(card: Path, docs: dict[str, dict[str, Doc]], report: Report) -> l
         TEARDOWN_REF_RE.search(text) or PATTERN_REF_RE.search(text) for _, text in _texts(contrast)
     ):
         report.error(where, "「对照」要引用库里的反例或模式，如 [拆解:balatro#反例]、[模式:near-miss-retry]", contrast["line"])
-    return _check_shape(shape, docs["profile"], where, report) if shape else []
+    rows = _check_shape(shape, docs["profile"], where, report) if shape else []
+    return rows, phrases
+
+
+def check_distinct(cards: list[Path], phrases: list[dict[str, tuple[int, str]]], report: Report) -> None:
+    seen: dict[tuple[str, str], int] = {}
+    for number, (card, fields) in enumerate(zip(cards, phrases), 1):
+        for label, (line, phrase) in fields.items():
+            first = seen.setdefault((label, phrase), number)
+            if first != number:
+                report.error(card.as_posix(), f"第 {number} 张卡的「{label}」与第 {first} 张卡重复，需重设计", line)

@@ -4,9 +4,12 @@ import { resolve } from 'node:path';
 import { build } from 'esbuild';
 
 export const root = import.meta.dirname;
-export const read = file => readFileSync(resolve(root, file), 'utf8');
+const edition = process.argv.includes('--v31') ? 'v31' : '.';
+export const read = file => readFileSync(resolve(root,
+  file === 'entries.json' || file === 'protocol.json' ? edition : '.', file), 'utf8');
 export const slots = JSON.parse(read('entries.json'));
-export const { briefs } = JSON.parse(read('protocol.json'));
+export const protocol = JSON.parse(read('protocol.json'));
+export const { briefs } = protocol;
 const entries = Object.entries(slots);
 if (entries.length !== briefs.length * 2) throw Error('Unexpected game count');
 for (const { id } of briefs) {
@@ -33,6 +36,8 @@ export const assets = new Map([
   ['/', ['text/html', read('index.html')]],
   ['/studio.css', ['text/css', read('studio.css')]],
   ['/play.js', ['text/javascript', read('play.js')]],
+  ['/controls.js', ['text/javascript', read('controls.js')]],
+  ['/ballot.js', ['text/javascript', read('ballot.js')]],
 ]);
 const hash = createHash('sha256').update(bytes).update(read('protocol.json')).update(read('entries.json')).update(read('session.mjs'));
 for (const [, text] of assets.values()) hash.update(text);

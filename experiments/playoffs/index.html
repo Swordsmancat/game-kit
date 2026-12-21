@@ -7,7 +7,7 @@
   <title>双生游艺场 · 五组盲玩</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/studio.css">
-  <script defer src="/play.js"></script>
+  <script type="module" src="/play.js"></script>
 </head>
 <body>
   <header class="mast">
@@ -19,8 +19,9 @@
     <section class="cabinet" aria-label="游戏区">
       <div class="bar"><h1 id="title"></h1><div id="sides"></div><button id="restart" class="restart" type="button">重新开始</button></div>
       <div id="glass">
-        <div class="playfield"></div>
+        <div class="playfield" tabindex="-1" aria-label="当前游戏"></div>
         <div id="ending" hidden></div>
+        <button type="button" id="reopen" data-intent="reopen" hidden>查看结算</button>
       </div>
     </section>
     <aside class="rail">

@@ -793,6 +793,22 @@
   ],
   "principles": [
     {
+      "id": "challenge-clarity",
+      "title": "理解、决策与执行的难度拆分",
+      "originalTitle": "Challenge Clarity: Understanding, Deciding and Executing",
+      "layer": "craft",
+      "evidence": "practitioner",
+      "related": [
+        "cognitive-load",
+        "meaningful-choice",
+        "productive-failure"
+      ],
+      "definition": "把同一手的挑战拆成理解成本（能否预测动作后果）、决策成本（如何权衡后果）和执行成本（能否按计划做成），找出玩家想练的那一项。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/challenge-clarity.md"
+    },
+    {
       "id": "cognitive-load",
       "title": "认知负荷与可读性",
       "originalTitle": "Cognitive Load Theory / Working Memory Capacity / Hick–Hyman Law / Signifiers",
@@ -871,6 +887,39 @@
       "path": "principles/dark-patterns.md"
     },
     {
+      "id": "direct-manipulation",
+      "title": "直接操纵与推演外化",
+      "originalTitle": "Direct Manipulation and Epistemic Action",
+      "layer": "craft",
+      "evidence": "moderate",
+      "related": [
+        "cognitive-load",
+        "game-feel",
+        "meaningful-choice"
+      ],
+      "definition": "直接操纵让人对着所见对象表达意图，缩短从想法到操作的距离。当玩家动手是为了弄清一件事，动作本身就承担了部分推演。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/direct-manipulation.md"
+    },
+    {
+      "id": "earned-payoff",
+      "title": "亲手布置、触发高潮与结果归因",
+      "originalTitle": "Sense of Agency and Action–Outcome Contingency",
+      "layer": "experience",
+      "evidence": "moderate",
+      "related": [
+        "peak-end",
+        "game-feel",
+        "meaningful-choice",
+        "self-determination"
+      ],
+      "definition": "能动感指感到自己在控制行动并引起外界变化，既受结果是否随行动而变的影响，也会被事后的成败反馈改写。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/earned-payoff.md"
+    },
+    {
       "id": "emergent-depth",
       "title": "简单规则生深度",
       "originalTitle": "Emergence and Strategic Depth",
@@ -896,6 +945,22 @@
         "spatial-packing"
       ],
       "path": "principles/emergent-depth.md"
+    },
+    {
+      "id": "evolving-affordances",
+      "title": "连续变化与期待",
+      "originalTitle": "Predictive Control, Look-Ahead Fixations and Event Segmentation",
+      "layer": "experience",
+      "evidence": "moderate",
+      "related": [
+        "game-feel",
+        "cognitive-load",
+        "emergent-depth"
+      ],
+      "definition": "连续动作中的预测控制指人能预判当前动作何时完成，提前准备下一步，在游戏里可用它检查上一步留下的变化能否让玩家提前看出接下来能做什么。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/evolving-affordances.md"
     },
     {
       "id": "flow",
@@ -1103,6 +1168,22 @@
         "meta-unlock-breadth"
       ],
       "path": "principles/mastery-learning.md"
+    },
+    {
+      "id": "mastery-transfer",
+      "title": "掌握后的横向扩展与打法迁移",
+      "originalTitle": "Analogical Encoding and Spontaneous Transfer",
+      "layer": "craft",
+      "evidence": "moderate",
+      "related": [
+        "mastery-learning",
+        "emergent-depth",
+        "meaningful-choice"
+      ],
+      "definition": "类比迁移指认出新旧问题共享的关系，把已学的解法用到新情境中，比较不同实例有助于提取这种关系。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/mastery-transfer.md"
     },
     {
       "id": "meaningful-choice",
@@ -1314,6 +1395,22 @@
       "path": "principles/reward-prediction-error.md"
     },
     {
+      "id": "rule-discovery",
+      "title": "发现规律、预测与验证",
+      "originalTitle": "Hypothesis Discrimination and Diagnostic Intervention",
+      "layer": "craft",
+      "evidence": "moderate",
+      "related": [
+        "mastery-learning",
+        "curiosity-gap",
+        "productive-failure"
+      ],
+      "definition": "当几种解释都符合眼前现象时，能让它们预言不同结果的试探，才有助于区分这些解释。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/rule-discovery.md"
+    },
+    {
       "id": "self-determination",
       "title": "自我决定论",
       "originalTitle": "Self-Determination Theory (Competence, Autonomy, Relatedness)",
@@ -1339,6 +1436,22 @@
         "voluntary-greed"
       ],
       "path": "principles/self-determination.md"
+    },
+    {
+      "id": "self-set-goals",
+      "title": "自发目标与多重欲望",
+      "originalTitle": "Goal Generation, Self-Concordance and Intergoal Facilitation",
+      "layer": "need",
+      "evidence": "moderate",
+      "related": [
+        "self-determination",
+        "motivation-diversity",
+        "intrinsic-motivation"
+      ],
+      "definition": "自发目标是玩家自己提出的「这回我想做到什么」，同一个人的几个目标既能争用时间，也能互相帮助。",
+      "teardowns": [],
+      "patterns": [],
+      "path": "principles/self-set-goals.md"
     },
     {
       "id": "social-pressure",

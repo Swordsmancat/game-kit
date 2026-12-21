@@ -1,0 +1,42 @@
+{
+  "0af5faee8c": {
+    "brief": "kite",
+    "condition": "kit"
+  },
+  "22c357db17": {
+    "brief": "bloom",
+    "condition": "direct"
+  },
+  "2cf5b2d890": {
+    "brief": "reef",
+    "condition": "kit"
+  },
+  "2ff5b56995": {
+    "brief": "inn",
+    "condition": "direct"
+  },
+  "47b7353962": {
+    "brief": "forge",
+    "condition": "direct"
+  },
+  "61d96e9cf3": {
+    "brief": "inn",
+    "condition": "kit"
+  },
+  "6cf47d8291": {
+    "brief": "forge",
+    "condition": "kit"
+  },
+  "d1ef9f5e91": {
+    "brief": "kite",
+    "condition": "direct"
+  },
+  "db41c36144": {
+    "brief": "reef",
+    "condition": "direct"
+  },
+  "e4b7df94c1": {
+    "brief": "bloom",
+    "condition": "kit"
+  }
+}

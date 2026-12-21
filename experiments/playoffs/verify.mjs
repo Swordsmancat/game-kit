@@ -54,8 +54,8 @@ export function verifyEntry(key, { rules, render }, tools) {
 }
 
 /** Try to skip, replay a stale move, disclose early, change a ballot and write after finalization. */
-export function verifyBallot(briefs, slots, catalog) {
-  const s = begin(briefs, slots, 'isolated', 'e2e');
+export function verifyBallot(briefs, slots, catalog, version) {
+  const s = begin(briefs, slots, 'isolated', 'e2e', version);
   const send = (type, params, expected = true) => {
     const previous = structuredClone(s);
     assert.equal(accept(s, { type, revision: s.revision, ...params }, catalog), expected, type);
@@ -91,16 +91,38 @@ export function verifyBallot(briefs, slots, catalog) {
     send('play', { move: [...controls(initial)][0] });
     send('new', {});
     assert.ok(pair.runs.a.seed > 0 && pair.runs.a.seed <= 0xffff_ffff);
+    const period = catalog[pair.entries.a].rules.openingPeriod;
+    if (period) {
+      assert.notEqual(view().html, initial, 'New game repeated the same cyclic opening');
+      send('play', { move: [...controls(view().html)][0] });
+      const prior = pair.runs.a.seed;
+      send('new', {});
+      assert.notEqual(pair.runs.a.seed % period, prior % period);
+    }
     send('side', { side: 'b' });
     assert.equal(view().html === b, true, 'Switching boards reset progress');
+    send('return', { choice: 'a' }, false);
     send('vote', { vote: 'tie' });
+    if (version === 2) {
+      send('reveal', {}, false);
+      send('visit', { index: i + 1 }, false);
+      send('return', { choice: 'tie' }, false);
+      send('return', { choice: 'both', reason: '想'.repeat(161) }, false);
+      send('return', { choice: ['a', 'b', 'both', 'neither', 'unsure'][i] });
+    }
   }
   blind();
   send('visit', { index: 0 });
   send('vote', { vote: 'b' });
+  if (version === 2) send('return', { choice: 'neither', reason: '更喜欢乙，但不想重玩' });
   blind();
   send('reveal', {});
   send('vote', { vote: 'a' }, false);
+  send('return', { choice: 'both' }, false);
+  if (version === 2) {
+    assert.deepEqual(view().results.map(p => p.returnChoice), ['neither', 'b', 'both', 'neither', 'unsure']);
+    assert.equal(view().results[0].reason, '更喜欢乙，但不想重玩');
+  }
   assert.deepEqual(view().results.map(p => p.vote), ['b', 'tie', 'tie', 'tie', 'tie']);
   for (const [i, { kit }] of view().results.entries()) assert.equal(slots[s.pairs[i].entries[kit]].condition, 'kit');
 }

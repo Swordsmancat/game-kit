@@ -16,8 +16,14 @@
 python <skill目录>/scripts/library.py validate [--file <路径>] [--check-links]
 python <skill目录>/scripts/library.py index
 python <skill目录>/scripts/library.py search --profile <档案> --tags 构筑,回合 --laws 3,5 --text "<题目原文>"
+python <skill目录>/scripts/library.py search --text "challenge-clarity"
 python <skill目录>/scripts/library.py check-card <设计卡.md>
+python <skill目录>/scripts/library.py check-deck <1.md> <2.md> <3.md>
 ```
+
+`search --text` 可按原理 ID、标题或定义关键词检索，最多返回 4 条原理。按[六个审稿问题](../references/player-psychology.md#8-怎么用)选读。
+
+[设计卡模板](../references/design-generation.md)最多 32 行、700 字，标记不计字数。`check-deck` 逐张执行单卡检查，再比较「主乐趣」「核心操作」「核心张力」。同一字段去掉标记、空白、标点，统一全半角和大小写后相同即退回，`problems` 指明卡号、字段和位置。换词重复、题材和手感交独立审稿人判断。普通创作由人选案。
 
 改动任何文件后依次运行 `index` 与 `validate`。增补拆解时再加 `--check-links`：404、410 或域名不存在算错误；拒绝程序访问（401、403、429）、超时和连接失败只记警告，需用阅读器打开确认。
 

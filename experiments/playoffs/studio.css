@@ -32,6 +32,8 @@ h1,h2,h3,p { margin:0 }
 #glass { position:relative; isolation:isolate; aspect-ratio:10/7; overflow:hidden; background:var(--bg); container-type:inline-size }
 .playfield { width:800px; height:560px; position:relative; color:var(--ink); background:var(--bg); font:18px/1.35 system-ui,'Microsoft YaHei',sans-serif; transform-origin:0 0; transform:scale(var(--scale,1)); overflow:hidden; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent }
 .playfield [data-play] { cursor:pointer; touch-action:manipulation }
+.playfield.gestures, .playfield.gestures [data-play], .playfield [data-drag] { touch-action:none }
+.playfield:focus { outline:none }
 .playfield [data-play]:focus-visible { outline:3px solid var(--ink); outline-offset:-3px }
 @media(hover:hover) { .playfield [data-play]:hover { filter:brightness(1.13) } }
 .playfield [data-play]:active { filter:brightness(1.3) }
@@ -43,6 +45,19 @@ h1,h2,h3,p { margin:0 }
 #prompt p,#sheet p,.result-note { font-size:15px; line-height:1.7; color:#bfc1c5 }
 #prompt p { min-height:52px }
 #ballot { display:grid; gap:8px; margin-top:20px }
+#ballot fieldset { padding:0; border:0; min-width:0; margin:6px 0 0 }
+#ballot legend { font-weight:600; line-height:1.45; padding:0 0 9px }
+.votes,.returns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
+.returns { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.returns label { display:flex; align-items:center; gap:5px; border-radius:8px; background:#2e3036; padding:7px; cursor:pointer; font-size:14px }
+.returns input { accent-color:var(--gold); margin:0 }
+.returns label:has(:checked) { color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold) }
+#reason { display:block; margin-top:8px; width:100%; color:var(--paper); border:1px solid #52555c; border-radius:7px; background:#17181b; font:inherit; font-size:14px; padding:7px 9px }
+#ballot button:disabled { opacity:.46 }
+#ballot .votes .pick { padding:6px; min-height:41px }
+.rail:has(fieldset) #prompt p { min-height:0 }
+.rail:has(fieldset) #ballot { margin-top:9px }
+.rail:has(fieldset) .line { margin:16px 0 8px }
 .action,.pick,.quiet { display:flex; align-items:center; justify-content:center; gap:10px; min-height:46px; border-radius:11px; font-size:16px; font-weight:700; padding:10px 16px }
 .action { background:var(--gold); color:#242119 }
 .action:hover { background:#ffe39c; transform:translateY(-1px) }
@@ -68,6 +83,8 @@ h1,h2,h3,p { margin:0 }
 .end-controls { display:flex; gap:8px; flex-wrap:wrap }
 .end-controls>* { flex:1; white-space:nowrap }
 .end-card .action { width:100%; margin-top:10px }
+.end-card .quiet { margin:6px auto -10px; min-height:34px; padding:4px 8px }
+#reopen { position:absolute; z-index:3; bottom:10px; right:12px; background:#17181be8; color:var(--paper); border-radius:20px; padding:7px 14px; font-size:14px; box-shadow:0 4px 14px #0004 }
 dialog::backdrop { background:#08090db8 }
 .close { font:26px system-ui; position:absolute; top:12px; right:15px; width:36px; height:36px; color:#bbb }
 #sheet h2 { padding-right:25px; margin-bottom:12px }
@@ -114,17 +131,19 @@ dialog::backdrop { background:#08090db8 }
   .restart { font-size:12px; gap:2px }
   .rail { display:block; padding:8px }
   #prompt h2 { margin:6px 0 }
-  #ballot { display:flex; flex-wrap:wrap; margin-top:12px }
+  #ballot { margin-top:12px }
   #ballot button { flex:1; font-size:14px; padding:8px; white-space:nowrap }
   #ballot .action { flex-basis:100% }
   #pairs button { font-size:12px }
   #pairs [aria-current=true] { color:var(--gold) }
+  #results { padding:20px 12px }
+  #results td,#results th { font-size:12px; padding:10px 2px }
+}
+@container (max-width:520px) {
   .end-card { padding:12px 17px; border-radius:16px }
   .end-card h2 { font-size:19px }
   .end-card p { font-size:14px; margin-bottom:8px }
   .end-controls button,.end-card .action { padding:7px; min-height:35px; font-size:14px }
-  #results { padding:20px 12px }
-  #results th,#results td { font-size:13px }
 }
 @media (max-height:530px) and (orientation:landscape) {
   .mast { height:auto; border:none; padding:0 10px; margin:0 auto }
@@ -141,6 +160,8 @@ dialog::backdrop { background:#08090db8 }
   #sides { padding:2px }
   #sides button { white-space:nowrap; font-size:12px; min-width:38px; padding:3px 5px }
   .rail { padding:8px 14px }
+}
+@container (max-width:385px) {
   .end-card { padding:9px 12px }
   .end-card h2 { font-size:16px; margin-bottom:3px }
   .end-card p,.end-card small { font-size:12px; margin-bottom:4px }
@@ -162,5 +183,10 @@ dialog::backdrop { background:#08090db8 }
   #pairs [aria-current=true] b { color:var(--gold) }
   #ballot { display:grid; gap:6px; margin-top:10px }
   #ballot button { padding:6px; font-size:14px; min-height:38px }
+  .returns label { font-size:12px; padding:4px; gap:3px }
+  #ballot legend { font-size:14px }
+  .rail:has(fieldset) #pairs { display:grid; grid-template-columns:1fr }
+  .rail:has(fieldset) #pairs button { font-size:13px }
+  .rail:has(fieldset) #pairs b { display:inline }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important } }
