@@ -1,0 +1,220 @@
+/**
+ * Pure experiential diagnostic types for @game-kit/sim-tools.
+ * Kept DOM-free and Node-free so games, CLI commands, and calibration suites share one contract.
+ */
+
+export type ExperienceGateStatus = 'pass' | 'warn' | 'fail' | 'uncovered';
+
+export type ExperienceDefectCode =
+  | 'DECORATIVE_RULE'
+  | 'INVERSE_INCENTIVE'
+  | 'LOW_MECHANIC_CONTRIBUTION'
+  | 'UNPRESSURED_CAP_HOARDING'
+  | 'BYPASSABLE_CORE'
+  | 'SIGNATURE_NEVER_REALIZED'
+  | 'SIGNATURE_NO_IMPACT'
+  | 'SIGNATURE_TOO_LATE'
+  | 'EMPTY_ACTION_LOOP'
+  | 'FEEDBACK_DROUGHT'
+  | 'DOOMED_TAIL'
+  | 'INSUFFICIENT_REACTION_WINDOW';
+
+export interface ExperienceFinding {
+  readonly code: ExperienceDefectCode;
+  readonly severity: 'warn' | 'fail';
+  readonly message: string;
+  readonly evidence: Readonly<Record<string, number | string | boolean | null>>;
+}
+
+export interface MechanicRunObservation {
+  readonly seed: number;
+  readonly won: boolean;
+  /** Primary gameplay performance metric (e.g., score, kills, remaining hull, survival time). */
+  readonly metric: number;
+  /** Output directly attributable to the claimed new/core mechanic (e.g., lightning kills, blast kills). */
+  readonly mechanicOutput?: number;
+  /** Total output of the same unit across the run (e.g., total kills). */
+  readonly totalOutput?: number;
+  /** How many times the mechanic was triggered/activated. */
+  readonly mechanicTriggers?: number;
+  /** How many triggers visibly altered combat/world state (e.g., >=1 kill or state change). */
+  readonly mechanicImpactTriggers?: number;
+  /** Fraction [0, 1] of active combat/play time spent sitting at max charge/cap without cost. */
+  readonly idleAtCapRatio?: number;
+  /** Optional fingerprint of terminal/meaningful state for rule-ablation comparison. */
+  readonly stateFingerprint?: string;
+}
+
+export interface MechanicBypassOptions {
+  readonly mechanicId: string;
+  readonly normal: readonly MechanicRunObservation[];
+  /** Same seeds/inputs with the claimed core rule disabled/removed (checks decorative rules). */
+  readonly ablation?: readonly MechanicRunObservation[];
+  /** Same seeds played by ignoring the new/core mechanic (e.g., baseline movement/play only). */
+  readonly ignore?: readonly MechanicRunObservation[];
+  /** Same seeds played by a greedy single-step / myopic strategy (no lookahead/build planning). */
+  readonly myopic?: readonly MechanicRunObservation[];
+  /** Same seeds played by blind fixed-rhythm / spam inputs. */
+  readonly spam?: readonly MechanicRunObservation[];
+  /** Same seeds actively avoiding/minimizing the core mechanic (checks inverse incentives). */
+  readonly inverted?: readonly MechanicRunObservation[];
+  /** If true, bypass strategies only emit `warn` instead of `fail` (e.g., intentional beginner fallback). */
+  readonly allowAlternateVictory?: boolean;
+  readonly minContributionShare?: number;
+  readonly maxIdleAtCapRatio?: number;
+  readonly maxBypassWinGap?: number;
+  readonly bypassMetricFloor?: number;
+  readonly inverseWinMargin?: number;
+  readonly inverseMetricMargin?: number;
+}
+
+export interface StrategyComparisonSummary {
+  readonly strategy: 'ignore' | 'myopic' | 'spam' | 'inverted';
+  readonly pairedSeeds: number;
+  readonly normalWinRate: number;
+  readonly strategyWinRate: number;
+  readonly normalMeanMetric: number;
+  readonly strategyMeanMetric: number;
+  readonly metricRatio: number | null;
+  readonly bypassed: boolean;
+  readonly inverseIncentive: boolean;
+}
+
+export interface MechanicBypassReport {
+  readonly mechanicId: string;
+  readonly status: ExperienceGateStatus;
+  readonly findings: readonly ExperienceFinding[];
+  readonly normalRuns: number;
+  readonly normalWinRate: number | null;
+  readonly meanContributionShare: number | null;
+  readonly impactTriggerRate: number | null;
+  readonly meanIdleAtCapRatio: number | null;
+  readonly ablationDivergenceRate: number | null;
+  readonly comparisons: readonly StrategyComparisonSummary[];
+}
+
+export type SignatureMomentKind = 'threat' | 'payoff' | 'combo';
+
+export interface SignatureMomentObservation {
+  readonly id: string;
+  readonly label?: string;
+  readonly kind: SignatureMomentKind;
+  readonly seed: number;
+  readonly runDurationMs: number;
+  readonly attempted: boolean;
+  readonly completed: boolean;
+  /** Elapsed ms until first completed realization; null if never completed in this run. */
+  readonly firstCompletedAtMs: number | null;
+  /** True when the completed moment measurably altered HP, position, entities, or board state. */
+  readonly alteredState: boolean;
+  readonly abortReason?: string | null;
+}
+
+export interface SignatureMomentsOptions {
+  readonly observations: readonly SignatureMomentObservation[];
+  readonly minCompletionRate?: number;
+  readonly minStateImpactRate?: number;
+  readonly maxFirstCompletionRatio?: number;
+  readonly maxFirstCompletionMs?: number;
+}
+
+export interface SignatureMomentSummary {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: SignatureMomentKind;
+  readonly runs: number;
+  readonly attemptRate: number;
+  readonly completionRate: number;
+  readonly stateImpactRate: number | null;
+  readonly medianFirstCompletionMs: number | null;
+  readonly medianFirstCompletionRatio: number | null;
+  readonly abortReasons: Readonly<Record<string, number>>;
+  readonly status: ExperienceGateStatus;
+}
+
+export interface SignatureMomentsReport {
+  readonly status: ExperienceGateStatus;
+  readonly findings: readonly ExperienceFinding[];
+  readonly moments: readonly SignatureMomentSummary[];
+}
+
+export type FeedbackTier =
+  | 'input_ack'
+  | 'micro_success'
+  | 'state_impact'
+  | 'power_shift'
+  | 'climax';
+
+export interface FeedbackEvent {
+  readonly tier: FeedbackTier;
+  readonly atMs: number;
+  readonly stepIndex?: number;
+  readonly magnitude?: number;
+}
+
+export interface ReactionWindow {
+  readonly id: string;
+  readonly cueAtMs: number;
+  readonly judgeAtMs: number;
+  /** True when the player's eyes must jump/wrap to a new region (e.g., bar wrap to slot 0). */
+  readonly gazeJump?: boolean;
+}
+
+export interface FeedbackPacingRun {
+  readonly seed: number;
+  readonly won: boolean | null;
+  readonly durationMs: number;
+  readonly totalSteps?: number;
+  readonly events: readonly FeedbackEvent[];
+  /** Proven step index where winning became impossible (only for losing runs with exact proof). */
+  readonly firstProvenUnsolvableStep?: number | null;
+  /** Proven timestamp in ms where winning became impossible (alternative to step). */
+  readonly firstProvenUnsolvableMs?: number | null;
+  readonly reactionWindows?: readonly ReactionWindow[];
+}
+
+export interface FeedbackPacingOptions {
+  readonly runs: readonly FeedbackPacingRun[];
+  readonly minActionsForLoopCheck?: number;
+  readonly minMicroSuccessesForLoopCheck?: number;
+  readonly minImpactPerMicroSuccess?: number;
+  readonly maxImpactGapSteps?: number;
+  readonly maxImpactGapMs?: number;
+  readonly maxImpactGapRatio?: number;
+  readonly maxDoomedTailRatio?: number;
+  readonly minGazeJumpLeadMs?: number;
+  readonly minContinuousLeadMs?: number;
+}
+
+export interface FeedbackPacingReport {
+  readonly status: ExperienceGateStatus;
+  readonly findings: readonly ExperienceFinding[];
+  readonly runs: number;
+  readonly tierCounts: Readonly<Record<FeedbackTier, number>>;
+  readonly impactPerMicroSuccess: number | null;
+  readonly maxImpactGapSteps: number | null;
+  readonly maxImpactGapMs: number | null;
+  readonly maxImpactGapRatio: number | null;
+  readonly maxDoomedTailRatio: number | null;
+  readonly worstReactionWindow: {
+    readonly id: string;
+    readonly leadMs: number;
+    readonly requiredMs: number;
+    readonly gazeJump: boolean;
+  } | null;
+}
+
+export interface PivotOrPolishInput {
+  readonly executionDefects: readonly ExperienceDefectCode[];
+  readonly playerUnderstood: boolean;
+  readonly playerSucceeded: boolean;
+  readonly playerFoundFun: boolean | null;
+  readonly playerWantsNextIdea: boolean | null;
+  readonly motionReadable: boolean | null;
+}
+
+export interface PivotOrPolishDecision {
+  readonly action: 'polish' | 'pivot' | 'advance' | 'needs_playtest';
+  readonly forbidMicroTuning: boolean;
+  readonly reasons: readonly string[];
+}

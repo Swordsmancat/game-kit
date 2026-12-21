@@ -5,7 +5,13 @@
  */
 import type { HostStorageBridge, Rng } from '@game-kit/core';
 import type { ParameterBoundary, ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
-import type { EconomyObservation, PlayableGoal } from '@game-kit/sim-tools';
+import type {
+  EconomyObservation,
+  FeedbackPacingOptions,
+  MechanicBypassOptions,
+  PlayableGoal,
+  SignatureMomentsOptions,
+} from '@game-kit/sim-tools';
 
 export const CONSOLE_PROTOCOL_VERSION = 1 as const;
 
@@ -208,6 +214,12 @@ export interface ActionPreviewDelta {
   readonly tag?: 'positive' | 'negative' | 'risk' | 'synergy';
 }
 
+export interface ExperienceProbeBundle {
+  readonly mechanicBypass?: readonly MechanicBypassOptions[];
+  readonly signatureMoments?: SignatureMomentsOptions;
+  readonly feedbackPacing?: FeedbackPacingOptions;
+}
+
 export interface ActionPreview {
   readonly legal: boolean;
   readonly reason?: string;
@@ -279,4 +291,9 @@ export interface GameAdapter<
     action: TAction,
     params: Readonly<Record<string, ParameterValue>>,
   ) => ActionPreview | null;
+  /** Optional experiential probe: mechanic bypass, signature realization, 5-tier feedback & ergonomics. */
+  readonly runExperienceProbe?: (
+    seeds: readonly number[],
+    params: Readonly<Record<string, ParameterValue>>,
+  ) => ExperienceProbeBundle;
 }

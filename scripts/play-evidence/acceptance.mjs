@@ -102,7 +102,12 @@ export function linkEvidence(dispatcher, args, dirs) {
   const handoff = { intent, action, expect, counterexample };
   if (args.decision) {
     const memory = readMemory(audit.game);
-    const decision = [...memory.decisions, ...memory.open].find(d => d.id === args.decision);
+    const activeContracts = [
+      ...(memory.contracts?.lockedInvariants ?? []),
+      ...(memory.contracts?.hardBans ?? []),
+      ...(memory.contracts?.uxContracts ?? []),
+    ];
+    const decision = [...memory.decisions, ...activeContracts, ...memory.open].find(d => d.id === args.decision);
     if (!decision) throw new Error('设计记忆中没有这条有效决定或开放问题');
     handoff.decision = decision;
   }

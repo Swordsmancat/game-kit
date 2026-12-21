@@ -4,12 +4,15 @@ import { createInterface } from 'node:readline/promises';
 import { join, resolve } from 'node:path';
 import { capture } from './capture.mjs';
 import { checkPair, readRun, saveJson } from './evidence.mjs';
+import { buildBlindMotionPacket, loadAndVerifyBlindMotion } from './motionCritic.mjs';
 import { verifyReplay } from './replay.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const usage = `node scripts/play-evidence/index.mjs record [--game ID] [--scenario ID --seed N | --start FILE]
   [--auto merchant|engineer|FILE | --seconds 30 --feedback] [--viewport 1280x720] [--dpr 1] [--touch] [--out DIR]
-node scripts/play-evidence/index.mjs compare DIR_A DIR_B [--out DIR]`;
+node scripts/play-evidence/index.mjs compare DIR_A DIR_B [--out DIR]
+node scripts/play-evidence/index.mjs blind-motion RUN_DIR [--frames 6..8] [--start-ms N] [--end-ms N] [--label NAME] [--out DIR]
+node scripts/play-evidence/index.mjs verify-motion PACKET_JSON [REVIEW_JSON]`;
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
@@ -19,6 +22,8 @@ async function main() {
     for (const key of ['game', 'auto', 'scenario', 'seed', 'start', 'seconds', 'viewport', 'dpr']) options[key] = { type: 'string' };
     options.touch = { type: 'boolean' };
     options.feedback = { type: 'boolean' };
+  } else if (command === 'blind-motion') {
+    for (const key of ['frames', 'start-ms', 'end-ms', 'label']) options[key] = { type: 'string' };
   }
   const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
   if (Object.values(values).includes('') || (values.auto && (values.seconds || values.feedback))) throw new Error(usage);
@@ -52,6 +57,32 @@ async function main() {
     const { render } = await import('./review.mjs');
     const file = render(createDir('compare-'), dirs, runs);
     console.log(JSON.stringify({ file, warnings: runs.map(run => run.warnings) }));
+  } else if (command === 'blind-motion' && positionals.length === 1) {
+    const runDir = realpathSync(positionals[0]);
+    const outDir = createDir('blind-motion-');
+    const frameCount = values.frames === undefined ? 6 : Number(values.frames);
+    const { packet, packetPath, htmlPath } = buildBlindMotionPacket({
+      runDir,
+      outDir,
+      clipLabel: values.label ?? 'clip',
+      frameCount,
+      startMs: values['start-ms'] === undefined ? undefined : Number(values['start-ms']),
+      endMs: values['end-ms'] === undefined ? undefined : Number(values['end-ms']),
+    });
+    console.log(JSON.stringify({
+      dir: outDir,
+      packetPath,
+      htmlPath,
+      packetSha256: packet.packetSha256,
+      frameCount: packet.frameCount,
+      sampleTimestampsMs: packet.sampleTimestampsMs,
+      warnings: packet.warnings,
+      status: 'uncovered',
+    }));
+  } else if (command === 'verify-motion' && (positionals.length === 1 || positionals.length === 2)) {
+    const verdict = loadAndVerifyBlindMotion(resolve(positionals[0]), positionals[1] ? resolve(positionals[1]) : null);
+    console.log(JSON.stringify(verdict, null, 2));
+    if (!verdict.ok) process.exitCode = 1;
   } else throw new Error(usage);
 }
 

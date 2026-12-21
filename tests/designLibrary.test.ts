@@ -633,4 +633,28 @@ describe('game-design distillation library (library.py)', () => {
     const res = run(['validate']);
     expect(res.out.problems).toEqual([]);
   });
+
+  it('lists and reads high-ceiling fun chassis entries and rejects missing or malformed ones', () => {
+    const catalog = run(['chassis']);
+    expect(catalog.status).toBe(0);
+    expect(Object.keys(catalog.out.catalog as Record<string, unknown>)).toEqual(expect.arrayContaining([
+      'recursive-combinator',
+      'realtime-overdrive',
+      'physics-momentum-chain',
+      'telegraphed-tactics',
+      'living-ecology-puzzle',
+      'push-your-luck-extraction',
+      'responsive-emergent-toy',
+    ]));
+
+    const picked = run(['chassis', 'recursive-combinator', 'realtime-overdrive']);
+    expect(picked.status).toBe(0);
+    const items = picked.out.chassis as Array<{ id: string; sections: Record<string, string> }>;
+    expect(items.map((x) => x.id)).toEqual(['recursive-combinator', 'realtime-overdrive']);
+    expect(items[0]?.sections['5 分钟后玩家会自发提出的 3 个实验']).toContain('1.');
+
+    const missing = run(['chassis', 'unknown-chassis']);
+    expect(missing.status).toBe(1);
+    expect(messages(missing)).toEqual([expect.stringContaining('unknown-chassis')]);
+  });
 });

@@ -2,6 +2,7 @@
 
 爆款游戏的结构化设计记录和它们背后的心理学，供出方案和审稿时检索。四层材料，七条法则在 [`design-core.md`](../references/design-core.md)，原理的总论在 [`player-psychology.md`](../references/player-psychology.md)：
 
+- `chassis/<id>.md`：**玩法底盘**，7 套经市场验证的高上限核心动力学结构（最小动力学、高上限扭转、5 分钟后 3 个自发实验、退化一票否决反例），日常立项首选入口。
 - `principles/<id>.md`：**原理**，好玩、投入与成瘾背后的心理学和设计理论，带证据等级，≤90 行。
 - `teardowns/<id>.md`：**拆解**，一部作品一份，≤150 行；「心理机制」一节用原理解释它为什么好玩、玩家为什么回来。
 - `patterns/<id>.md`：**设计模式**，至少两份拆解里复现的决策结构，≤60 行；「机制」一节引用原理说明它为什么成立。
@@ -10,6 +11,10 @@
 
 怎么用这些材料出方案见 [设计生成协议](../references/design-generation.md)。
 
+## 玩法底盘
+
+`chassis/<id>.md` 收录 7 套经市场验证的高上限玩法动力学底盘，供日常开放立项直接选型（`library.py chassis` 列目录，`library.py chassis <id>` 读全文）。每个底盘均声明最小动力学结构、高上限扭转方向、5 分钟后玩家会自发提出的 3 个实验，以及退化预警与一票否决反例。`validate` 自动校验其 JSON 头与 4 个必需章节。
+
 ## 命令
 
 ```
@@ -17,6 +22,8 @@ python <skill目录>/scripts/library.py validate [--file <路径>] [--check-link
 python <skill目录>/scripts/library.py index
 python <skill目录>/scripts/library.py search --profile <档案> --tags 构筑,回合 --laws 3,5 --text "<题目原文>"
 python <skill目录>/scripts/library.py search --text "challenge-clarity"
+python <skill目录>/scripts/library.py chassis
+python <skill目录>/scripts/library.py chassis recursive-combinator realtime-overdrive
 python <skill目录>/scripts/library.py principles
 python <skill目录>/scripts/library.py principles challenge-clarity productive-failure
 python <skill目录>/scripts/library.py principles challenge-clarity --include 证据,在游戏里,常见误读,来源 --related

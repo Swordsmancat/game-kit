@@ -4,7 +4,13 @@ import { resolve } from 'node:path';
 import { prepareGameKitBundle } from './gameKitBuild.mjs';
 
 const args = process.argv.slice(2);
-const FLAG_TRANSPORTS = { '--mcp': 'mcp', '--bench': 'bench', '--calibrate': 'calibrate', '--generation': 'generation' };
+const FLAG_TRANSPORTS = {
+  '--mcp': 'mcp',
+  '--bench': 'bench',
+  '--calibrate': 'calibrate',
+  '--calibrate-experience': 'calibrate-experience',
+  '--generation': 'generation',
+};
 const transport = Object.hasOwn(FLAG_TRANSPORTS, args[0] ?? '') ? FLAG_TRANSPORTS[args[0]] : 'cli';
 const outFile = await prepareGameKitBundle(resolve(import.meta.dirname, '..'), transport);
 const forwardedArgs = transport === 'cli' ? args : args.slice(1);

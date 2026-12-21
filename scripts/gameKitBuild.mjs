@@ -46,6 +46,7 @@ export async function prepareGameKitBundle(repoRoot, transport) {
   const entry = transport === 'bench' ? join(repoRoot, 'scripts', 'bench-game-tools.mjs')
     : transport === 'generation' ? join(repoRoot, 'experiments', 'generation', 'run.mjs')
     : transport === 'calibrate' ? join(repoRoot, 'packages', 'fun-calibration', 'src', 'bin.ts')
+    : transport === 'calibrate-experience' ? join(repoRoot, 'scripts', 'calibrate-experience.ts')
     : transport === 'api' ? join(repoRoot, 'packages', 'game-cli', 'src', 'index.ts')
     : join(repoRoot, 'packages', `game-${transport}`, 'src', 'bin.ts');
   const cacheDir = join(repoRoot, 'node_modules', '.cache', 'game-kit-cli');

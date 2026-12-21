@@ -87,3 +87,13 @@ node scripts/play-evidence/acceptance.mjs --audit $r.artifacts.auditReport --see
 - 未注册策略时，随机操作和搜索可能仍有原始读数。范围内的模拟目标保留为待取证。缺少指标或无法仿真时查看 `simulation` 缺口。未完成的策略对局也会单列。
 - 无 `isWin` 时，`challenge`、`agency`、`expertPlay`、`synergyLift` 和 `archetypeEnvelopes` 选中后仍待取证。得分和自然收尾不能直接解释成获胜。无胜负作品可按表达、选择后果或满意收尾评审。
 - 未采集联动或落空标记时，查看 `synergy` 和 `droughtTail` 的取证提示。联动次数和组件共现只能提出线索，实际收益要看同起点对照。未注册校验、未接入非法状态检测、约束读数缺失等情况也要核对缺口。
+
+## 体验动力学硬检（`experienceDiagnostics` 与校准靶场）
+
+在原有结构下限审计之外，游戏适配器可实现 `runExperienceProbe()`（返回 `ExperienceProbeBundle`），由 `audit` 自动计算三组面向玩家体验的纯逻辑诊断，并在 `gateStatuses.experience` 与 `experienceDiagnostics` 中输出（任一硬阻断缺陷即令 `gateStatuses.experience = 'fail'` 并阻止审计通过）：
+
+1. **核心机制贡献度与绕过审计（`analyzeMechanicBypass`）**：同起点对照正常策略与忽略/近视/反向策略及规则删减反事实，捕获 `DECORATIVE_RULE`（删机制解法不变）、`INVERSE_INCENTIVE`（反向激励）、`LOW_MECHANIC_CONTRIBUTION`（机制贡献过低）、`UNPRESSURED_CAP_HOARDING`（满能无压迫且不触发）、`BYPASSABLE_CORE`（绕过核心仍轻松通关）。
+2. **招牌时刻完整演出率（`analyzeSignatureMoments`）**：验证声明的 Boss/核心机制招牌演出是否真正发生并改写战局，捕获 `SIGNATURE_NEVER_REALIZED`、`SIGNATURE_NO_IMPACT`、`SIGNATURE_TOO_LATE`。
+3. **五层反馈时间线、生理窗口与无胜算尾段（`analyzeFeedbackPacing`）**：按 `input_ack` / `micro_success` / `state_impact` / `power_shift` / `climax` 统计，捕获 `EMPTY_ACTION_LOOP`（高频操作但极低战局影响）、`FEEDBACK_DROUGHT`、`DOOMED_TAIL`（必败尾段占比过高）、`INSUFFICIENT_REACTION_WINDOW`（视觉预警切换窗口不足 350ms），并输出 `decidePivotOrPolish`（重构 vs 微调分流建议）。
+
+执行 `npm run calibrate:experience` 可直接针对真实历史失败样本（`otter-blind`、`night-line`、V3.4 幸存者/擂台变体、V3.1 `forge` 等）和健康基线验证全部体验缺陷阈值。

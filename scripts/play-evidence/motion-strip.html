@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>盲视动态动作条带</title>
+<style>
+  * {box-sizing:border-box}
+  body {background:#0e131b;color:#e5edf9;font:14px/1.55 system-ui,sans-serif;margin:0 auto;max-width:1680px;padding:18px 2.5%}
+  header {display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;margin-bottom:12px}
+  h1,h2,p {margin:0} h1 {font-size:20px} small,p {color:#a9b8cf}
+  .strip {display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:14px 0}
+  figure {margin:0;background:#161f2e;border:1px solid #2a3951;border-radius:8px;overflow:hidden}
+  figure canvas, figure img {display:block;width:100%;aspect-ratio:16/9;background:#05070a;object-fit:contain}
+  figcaption {padding:6px 10px;font-size:12px;color:#b8c8e0;display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+  .timeline {background:#161f2e;border:1px solid #2a3951;border-radius:8px;padding:10px 12px;margin:12px 0}
+  .wave {width:100%;height:44px;display:block;background:#0b1018;border-radius:4px;margin:8px 0}
+  .questions {background:#161f2e;border:1px solid #2a3951;border-radius:8px;padding:12px 16px;margin:12px 0}
+  .questions li {margin:6px 0}
+  code {background:#0b1018;padding:2px 6px;border-radius:4px;font-size:12px;color:#7de0d6}
+  .alert {color:#ffc887;margin:8px 0}
+  video {display:none}
+</style>
+<header>
+  <h1>盲视动态动作条带（隔离审核视图）</h1>
+  <small id="meta"></small>
+</header>
+<p class="alert" id="alert"></p>
+<section class="strip" id="strip"></section>
+<section class="timeline">
+  <h2>中性音频包络与输入时间点（不含规则或设计名称）</h2>
+  <canvas class="wave" id="wave" height="44"></canvas>
+  <p id="inputs"></p>
+</section>
+<section class="questions">
+  <h2>盲审必答题（请勿阅读任何源码或策划案）</h2>
+  <ol id="questions"></ol>
+  <p>校验指纹：<code id="sha"></code></p>
+</section>
+<video id="video" muted playsinline preload="auto"></video>
+<script>
+const data = /*MOTION_PACKET*/;
+const $ = s => document.querySelector(s);
+$('#meta').textContent = `片段 ${data.clipLabel} · 时间窗 ${data.windowMs.start}–${data.windowMs.end} ms · ${data.sampleTimestampsMs.length} 帧 · 音频 ${data.audio.status}`;
+$('#sha').textContent = data.packetSha256;
+
+const qList = $('#questions');
+for (const q of data.questions) {
+  const li = document.createElement('li');
+  const opts = q.options ? ` [${q.options.join(' / ')}]` : '';
+  li.textContent = `${q.id}: ${q.prompt}${opts}`;
+  qList.append(li);
+}
+
+$('#inputs').textContent = data.neutralInputs.length
+  ? '输入时刻：' + data.neutralInputs.map(e => `${e.ms}ms ${e.kind}`).join(' · ')
+  : '本时间窗内无记录到的中性输入事件。';
+
+// Draw audio waveform + neutral input markers
+const wave = $('#wave');
+const peaks = data.audio.peaks20ms || [];
+const span = Math.max(1, data.windowMs.end - data.windowMs.start);
+wave.width = Math.max(320, peaks.length * 2 || 320);
+const wctx = wave.getContext('2d');
+wctx.fillStyle = '#67ddca';
+peaks.forEach((p, idx) => {
+  const x = (idx / Math.max(1, peaks.length)) * wave.width;
+  const h = Math.min(40, Math.sqrt(Math.max(0, p)) * 40);
+  wctx.fillRect(x, 22 - h / 2, Math.max(1, wave.width / Math.max(1, peaks.length)), h);
+});
+wctx.fillStyle = '#ffc989';
+for (const inp of data.neutralInputs) {
+  const x = ((inp.ms - data.windowMs.start) / span) * wave.width;
+  wctx.fillRect(x, 0, 2, 44);
+}
+
+const strip = $('#strip');
+if (data.frameImageSrcs && data.frameImageSrcs.length === data.sampleTimestampsMs.length) {
+  data.sampleTimestampsMs.forEach((ms, i) => {
+    const fig = document.createElement('figure');
+    const img = document.createElement('img');
+    img.src = data.frameImageSrcs[i];
+    img.alt = `Frame ${i + 1}`;
+    const cap = document.createElement('figcaption');
+    cap.innerHTML = `<span>#${i + 1}</span><span>${ms} ms</span>`;
+    fig.append(img, cap);
+    strip.append(fig);
+  });
+} else {
+  const canvases = data.sampleTimestampsMs.map((ms, i) => {
+    const fig = document.createElement('figure');
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const cap = document.createElement('figcaption');
+    cap.innerHTML = `<span>#${i + 1}</span><span>${ms} ms</span>`;
+    fig.append(canvas, cap);
+    strip.append(fig);
+    return { canvas, ms };
+  });
+  const video = $('#video');
+  video.onerror = () => { $('#alert').textContent = '无法解码视频，请核对相对路径或重新录制。'; };
+  video.src = data.videoSrc;
+  video.onloadeddata = async () => {
+    for (const item of canvases) {
+      const target = Math.min(video.duration || 0, item.ms / 1000);
+      await new Promise(resolve => {
+        video.onseeked = resolve;
+        video.currentTime = target;
+      });
+      const ctx = item.canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, item.canvas.width, item.canvas.height);
+    }
+  };
+}
+</script>
+</html>

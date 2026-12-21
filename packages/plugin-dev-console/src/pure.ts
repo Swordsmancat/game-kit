@@ -16,6 +16,7 @@ export {
   type DiagnosticCheckResult,
   type DiagnosticDefinition,
   type ExecutionPlan,
+  type ExperienceProbeBundle,
   type GameAdapter,
   type MetricDefinition,
   type OriginTag,

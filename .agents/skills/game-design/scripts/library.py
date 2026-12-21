@@ -94,6 +94,10 @@ def cmd_validate(args: argparse.Namespace) -> int:
                 check_pattern_numbers(doc, grouped["teardown"], report)
     else:
         docs = validate_library(args.library, report)
+        chassis_dir = args.library / "chassis"
+        if chassis_dir.is_dir():
+            for path in sorted(chassis_dir.glob("*.md")):
+                _parse_chassis(path, report)
     if args.check_links:
         check_links(docs, report)
     return emit({"ok": report.ok, "files": len(docs), "problems": report.problems, "warnings": report.warnings}, report.ok)
@@ -206,6 +210,81 @@ def cmd_search(args: argparse.Namespace) -> int:
     return emit(payload, True)
 
 
+CHASSIS_SECTIONS = ("最小动力学结构", "高上限扭转方向（Twist 例子）", "5 分钟后玩家会自发提出的 3 个实验", "退化预警与一票否决反例")
+
+
+def _parse_chassis(path: Path, report: Report) -> dict[str, Any] | None:
+    where = f"chassis/{path.name}"
+    text = path.read_text(encoding="utf-8-sig")
+    lines = text.splitlines()
+    if len(lines) < 3 or lines[0].strip() != "---":
+        report.error(where, "底盘文件缺少 JSON 头")
+        return None
+    try:
+        end = lines.index("---", 1)
+        meta = json.loads("\n".join(lines[1:end]))
+    except (ValueError, json.JSONDecodeError) as exc:
+        report.error(where, f"底盘 JSON 头无效：{exc}")
+        return None
+    for key in ("id", "title", "coreFantasy"):
+        if not isinstance(meta.get(key), str) or not meta[key].strip():
+            report.error(where, f"底盘缺少字段 {key}")
+    if meta.get("id") != path.stem:
+        report.error(where, f"底盘 id {meta.get('id')} 与文件名 {path.stem} 不一致")
+    sections: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in lines[end + 1 :]:
+        if line.startswith("## "):
+            current = line[3:].strip()
+            sections[current] = []
+        elif current is not None:
+            sections[current].append(line)
+    for sec in CHASSIS_SECTIONS:
+        if not sections.get(sec) or not "\n".join(sections[sec]).strip():
+            report.error(where, f"底盘缺少非空章节「{sec}」")
+    return {
+        "id": meta.get("id", path.stem),
+        "title": meta.get("title", ""),
+        "coreFantasy": meta.get("coreFantasy", ""),
+        "referenceAnchors": meta.get("referenceAnchors", []),
+        "tags": meta.get("tags", []),
+        "path": path.as_posix(),
+        "sections": {k: "\n".join(v).strip() for k, v in sections.items()},
+    }
+
+
+def _chassis(args: argparse.Namespace) -> int:
+    report = Report()
+    chassis_dir = args.library / "chassis"
+    paths = {p.stem: p for p in sorted(chassis_dir.glob("*.md")) if p.is_file()} if chassis_dir.is_dir() else {}
+    if not paths:
+        report.error("chassis", "未找到玩法底盘文件")
+        return emit({"ok": False, "problems": report.problems}, False)
+    requested = dict.fromkeys(args.ids) if args.ids else sorted(paths)
+    items: list[dict[str, Any]] = []
+    for cid in requested:
+        if cid not in paths:
+            report.error("chassis", f"不存在的玩法底盘 {cid}")
+            continue
+        parsed = _parse_chassis(paths[cid], report)
+        if parsed:
+            items.append(parsed)
+    if not report.ok:
+        return emit({"ok": False, "problems": report.problems}, False)
+    if not args.ids:
+        catalog = {
+            item["id"]: {
+                "title": item["title"],
+                "coreFantasy": item["coreFantasy"],
+                "tags": item["tags"],
+                "referenceAnchors": item["referenceAnchors"],
+            }
+            for item in items
+        }
+        return emit({"ok": True, "catalog": catalog}, True)
+    return emit({"ok": True, "chassis": items}, True)
+
+
 def _principles(args: argparse.Namespace) -> int:
     report = Report()
     paths = {p.stem: p for p in (args.library / "principles").glob("*.md") if p.is_file()}
@@ -305,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("--tags", type=_csv, help="逗号分隔的标签")
     search.add_argument("--laws", type=_law_list, help="逗号分隔的法则编号（design-core.md 七条法则）")
     search.add_argument("--text", help="题目原文或原理 ID")
+    chassis = sub.add_parser("chassis", help="列出高上限玩法底盘目录，或按 ID 读取底盘动力学与一票否决反例")
+    chassis.add_argument("ids", nargs="*", metavar="id", help="底盘 ID，多个用空格分隔")
     principles = sub.add_parser("principles", help="列出原理目录，或按 ID 读取机制、设计杠杆、误用和观测信号")
     principles.add_argument("ids", nargs="*", metavar="id", help="原理 ID，多个用空格分隔")
     principles.add_argument("--include", type=_csv, default=[], help="追加资料：证据,在游戏里,常见误读,来源")
@@ -321,7 +402,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "search" and not (args.profile or args.tags or args.laws or args.text):
         search.error("至少给出 --profile、--tags、--laws、--text 之一")
     commands = {
-        "validate": cmd_validate, "index": cmd_index, "search": cmd_search, "principles": _principles,
+        "validate": cmd_validate, "index": cmd_index, "search": cmd_search, "chassis": _chassis, "principles": _principles,
         "check-draft": _check_draft, "check-card": cmd_check_card, "check-deck": cmd_check_card,
     }
     return commands[args.command](args)

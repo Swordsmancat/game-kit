@@ -7,7 +7,7 @@
 ## P0　先解除日常创作与实验格式的绑定
 
 1. **项目规则**只常驻工程不变量、实机取证、资产授权、验收入口和项目决策来源。把原型数量、制作顺序、插件组合与人工评审时点交给具体项目。需要复现时查 [V2 制作流程](CEILING_UPGRADE_V2_BLUEPRINT.md)。
-2. **技能**以[日常创作](../.agents/skills/game-design/references/design-generation.md#日常创作)为默认。核心玩法开放时，保留题目已定条件，先围绕玩家想做成的事读少量原理。内部比较三个都能回答题目关键问题的方向。先找最强备选会赢的具体局面，再问绕开首选所强调的判断，能否照样得到准备拿来证明它的结果。保护有价值的替代玩法，证据不够就换对照，核心体验落空才重比。主笔自主选案，交接最值得保留的一手、取舍和改判条件。用户已定方向直接深化，指定数量或人工选案时依约执行。
+2. **技能**以[日常创作](../.agents/skills/game-design/references/design-generation.md#日常创作)为默认。核心玩法开放时，从 `library.py chassis` 选高上限底盘，定单一结构扭转与纵深算子，过五条硬否决检验，用 ≤15% 预算写短案后直接做 1–2 个极速可玩玩具切片（不靠纸面辩论淘汰高上限点子，不阉割决定玩法的空间或规则）。按 **Fun-First → Balance-Second** 走四阶段高杠杆人机共创（3 个极轻人工试玩闸门：3 分钟玩具、5 分钟组合/Boss、10 分钟整章），并用 **Pivot-or-Polish 分流阀**防止在平庸内核上无效微调。历史三卡协议已归档至[历史实验协议](../.agents/skills/game-design/references/legacy-protocols.md)。用户已定方向直接深化，指定数量或人工纸面选案时依约执行。
 3. **交付**按授权和合适的媒介完成。完整策划卡、三格图、独立审稿和实验排名按约定启用。制作后[实机验收](../.agents/skills/game-design/references/playtesting-critique.md#可玩版本验收)，固定挑战关逐关保留合法通关输入，另查失误恢复与胜败推进。无胜负作品检查表达差异和收尾。设计稿中的预期保留为待测。
 4. **协议隔离**。保留 [V3](CEILING_UPGRADE_V3_BLUEPRINT.md)、[V3.1](CEILING_UPGRADE_V3_1_BLUEPRINT.md)、[V3.2](CEILING_UPGRADE_V3_2_BLUEPRINT.md)、[V3.3](CEILING_UPGRADE_V3_3_BLUEPRINT.md)、[V3.4](CEILING_UPGRADE_V3_4_BLUEPRINT.md) 的题目、版本、预筛、操作记录、评审和历史结论。自动选案不代表人工认可。新研究独立登记。
 
@@ -36,6 +36,8 @@
 
 ```bash
 node scripts/design-memory.mjs show playoffs
+node scripts/design-memory.mjs contracts playoffs
+node scripts/design-memory.mjs check-contracts playoffs audit-report.json
 node scripts/design-memory.mjs add clay feedback.json
 node scripts/design-memory.mjs recurring clay jump
 ```
@@ -54,6 +56,7 @@ node scripts/design-memory.mjs recurring clay jump
 ```
 
 - `decisions` 仅收录 `origin=user` 的 `confirmed` 或 `rejected`。`recurring` 只列不同项目中主题、表述和取舍完全相同的有效决定，供人核对。
+- `contracts` 按项目隔离收录三类仅允许 `origin=user` 的可执行体验契约锁：`locked_invariant`（已锁定手感/演出不变量）、`hard_ban`（已否决反模式，禁换名塞回）、`ux_contract`（显式交互与信息偏好）。可附带声明式 `guard`（`metric` 阈值、`forbid_defect` 禁现体验缺陷、`forbid_tag` 禁现机制标签），通过 `check-contracts` 针对审计报告或候选方案自动回归拦截（自动化模拟无法覆盖或削弱用户契约锁）。
 - `open` 收录 `question` 和设计者 `designer` 的 `proposal`。问题可指定 `requires`，只有符合来源的 `verified` 才能结案。
 - `evidence` 收录 `observation` 和 `verified`，来源用 `simulation`、`inspection` 或 `playtest`。用户原话也可按 `user` 记观察。来源是填报声明，仍需核对原件。
 - 在新条目加 `"supersedes": "heat"` 指向本项目同主题的有效前项。旧条目保留在 `history`。决定只能由新决定取代。实测逐版本保留。说不准、未玩和缺少证据都不能自动结案。

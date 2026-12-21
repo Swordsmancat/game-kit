@@ -20,6 +20,20 @@ Start-Process $pair.file
 - 上一帧、下一帧按两条 WebM 实际视频帧的时间并集移动。静态画面可能数百毫秒没有新帧。一侧停留在原画面很常见。
 - 画面下的音量图每 20 毫秒取解码后的各声道绝对峰值，纵向按平方根显示。先定位声音，再对照画面和规则。展开底部面板可看当前适配器按回放重建的终态。
 
+## 盲视动态多模态体检（Blind Motion-Strip Critic）
+
+为了防止“代码和日志里发生了、但玩家肉眼看不见或出现神秘符号”的感知盲区，可从已封样的录制目录生成**严格隔离的 6–8 帧连续动作条带与中性音轨/输入时间线**：
+
+```powershell
+$m = node scripts/play-evidence/index.mjs blind-motion $a.dir --frames 6 | ConvertFrom-Json
+Start-Process $m.htmlPath
+# 隔离评审员（不读源码、不读策划案）作答并保存 review.json（须含 packetSha256 与 isolated: true）
+node scripts/play-evidence/index.mjs verify-motion $m.packetPath review.json
+```
+
+- `blind-motion` 自动剥离游戏名、场景名、规则动作名和 DOM `data-testid`，只保留 6–8 帧连续画面、中性物理输入时间点（`pointer-down`/`key-down` 等）和 20ms 音频包络，并计算 `packetSha256`。
+- `verify-motion` 校验指纹与隔离标记；**未提交盲审结果时返回 `status: "uncovered"` 且退出码为 1，绝不静默放行**。回答 `playerCauseVisible: "no"`、`mysterySymbols: "blocking"` 或 `motionClarity: "fail"` 时直接判定 `fail`。
+
 ## 手动试玩
 
 先取得玩家同意。仅在独立的临时浏览器里操作。工具会保存游戏标签页的画面、声音、按键代码、指针坐标及部分目标控件标识。不要在该页输入私人信息。无需麦克风或桌面权限。若浏览器无法自动选中游戏标签页，请只选择当前标签页并分享标签页音频。

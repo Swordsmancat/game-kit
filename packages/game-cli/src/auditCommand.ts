@@ -22,8 +22,11 @@ import {
   analyzeBurstConcentration,
   analyzeChoiceConcentration,
   analyzeDroughtTail,
+  analyzeFeedbackPacing,
   analyzeFirstSynergyTiming,
+  analyzeMechanicBypass,
   analyzePacingCurve,
+  analyzeSignatureMoments,
   analyzeSkillGap,
   analyzeSynergyLift,
   analyzeSynergyPresence,
@@ -33,8 +36,12 @@ import {
   runPairedComparison,
   type BalanceParamValue,
   type BalancePolicy,
+  type ExperienceGateStatus,
   type ExperimentCandidate,
   type ExperimentSpec,
+  type FeedbackPacingReport,
+  type MechanicBypassReport,
+  type SignatureMomentsReport,
 } from '@game-kit/sim-tools';
 
 import { auditExpert, reservedPolicy, uniformPlayer } from './auditExpert';
@@ -154,16 +161,43 @@ export function runAuditCommand(
     const metrics = adapter.metrics.map((m) => m.id);
     if (policies.length === 0 || metrics.length === 0) {
       const visual = scope ? auditVisual(req, gameId, requestId) : null;
+      let probeDiag: {
+        readonly status: ExperienceGateStatus;
+        readonly mechanicBypass: readonly MechanicBypassReport[];
+        readonly signatureMoments: SignatureMomentsReport | null;
+        readonly feedbackPacing: FeedbackPacingReport | null;
+      } | null = null;
+      if (adapter.runExperienceProbe) {
+        const bundle = adapter.runExperienceProbe([101, 202, 303, 404, 505], Object.freeze({ ...defaults }));
+        const mechanicBypass = (bundle.mechanicBypass ?? []).map((opts) => analyzeMechanicBypass(opts));
+        const signatureMoments = bundle.signatureMoments ? analyzeSignatureMoments(bundle.signatureMoments) : null;
+        const feedbackPacing = bundle.feedbackPacing ? analyzeFeedbackPacing(bundle.feedbackPacing) : null;
+        const statuses: ExperienceGateStatus[] = [
+          ...mechanicBypass.map((r) => r.status),
+          ...(signatureMoments ? [signatureMoments.status] : []),
+          ...(feedbackPacing ? [feedbackPacing.status] : []),
+        ];
+        const status: ExperienceGateStatus = statuses.length === 0 || statuses.every((s) => s === 'uncovered')
+          ? 'uncovered'
+          : statuses.includes('fail')
+            ? 'fail'
+            : statuses.includes('warn')
+              ? 'warn'
+              : 'pass';
+        probeDiag = { status, mechanicBypass, signatureMoments, feedbackPacing };
+      }
       const gateStatuses = {
         validation: validation.ok ? 'pass' : 'fail',
         ...Object.fromEntries(AUDIT_GATES.map(key => [key, 'uncovered'])) as Record<typeof AUDIT_GATES[number], 'uncovered'>,
+        ...(probeDiag ? { experience: probeDiag.status } : {}),
         ...(visual ? { visual: visual.status } : {}),
       } as const;
-      const ok = validation.ok && !req.strict && visual?.status !== 'fail';
+      const ok = validation.ok && !req.strict && visual?.status !== 'fail' && probeDiag?.status !== 'fail';
       return {
         ...envelope,
         ok,
-        ...(!ok && (req.strict || scope) ? { error: { code: 'VALIDATION_FAILED' as const, message: req.strict
+        ...(!ok && (req.strict || scope || probeDiag?.status === 'fail') ? { error: { code: 'VALIDATION_FAILED' as const, message: probeDiag?.status === 'fail'
+          ? 'Experiential diagnostics failed' : req.strict
           ? 'Strict audit requires simulation coverage.' : 'One or more hard quality gates failed during audit' } } : {}),
         ...(visual && Object.keys(visual.artifacts).length ? { artifacts: visual.artifacts } : {}),
         data: {
@@ -172,12 +206,13 @@ export function runAuditCommand(
           contentVersion: adapter.contentVersion,
           validation: validation.data ?? null,
           gateStatuses,
+          ...(probeDiag ? { experienceDiagnostics: probeDiag } : {}),
           ...(scope ? { diagnosis: diagnoseAudit(scope, adapter, gateStatuses, validation.data) } : {}),
           ...(visual ? { visual } : {}),
           ...(req.strict ? { strict: { failingGates: AUDIT_GATES } } : {}),
           gates: null,
           variants: null,
-          summary: 'No simulation policies/metrics registered; ran static validation only.',
+          summary: probeDiag ? 'Ran static validation and experiential diagnostics.' : 'No simulation policies/metrics registered; ran static validation only.',
         },
       };
     }
@@ -426,6 +461,32 @@ export function runAuditCommand(
   const visualReport = auditVisual(req, gameId, requestId);
   const advisoryDiagnostics = { pacingCurve, synergyLift, archetypeEnvelopes, firstSynergyTiming, burstConcentration, droughtTail };
 
+  let experienceDiagnostics: {
+    readonly status: ExperienceGateStatus;
+    readonly mechanicBypass: readonly MechanicBypassReport[];
+    readonly signatureMoments: SignatureMomentsReport | null;
+    readonly feedbackPacing: FeedbackPacingReport | null;
+  } | null = null;
+  if (adapter.runExperienceProbe) {
+    const bundle = adapter.runExperienceProbe(seeds, base);
+    const mechanicBypass = (bundle.mechanicBypass ?? []).map((opts) => analyzeMechanicBypass(opts));
+    const signatureMoments = bundle.signatureMoments ? analyzeSignatureMoments(bundle.signatureMoments) : null;
+    const feedbackPacing = bundle.feedbackPacing ? analyzeFeedbackPacing(bundle.feedbackPacing) : null;
+    const statuses: ExperienceGateStatus[] = [
+      ...mechanicBypass.map((r) => r.status),
+      ...(signatureMoments ? [signatureMoments.status] : []),
+      ...(feedbackPacing ? [feedbackPacing.status] : []),
+    ];
+    const expStatus: ExperienceGateStatus = statuses.length === 0 || statuses.every((s) => s === 'uncovered')
+      ? 'uncovered'
+      : statuses.includes('fail')
+        ? 'fail'
+        : statuses.includes('warn')
+          ? 'warn'
+          : 'pass';
+    experienceDiagnostics = { status: expStatus, mechanicBypass, signatureMoments, feedbackPacing };
+  }
+
   const invalidStateCount = paired.base.invalidStateCount + invalidRuns;
   const gateStatuses = {
     validation: validation.ok ? 'pass' : 'fail',
@@ -439,6 +500,7 @@ export function runAuditCommand(
     challenge: challenge?.status ?? 'uncovered',
     synergy: synergy?.status ?? 'uncovered',
     expertPlay: expertPlay.status,
+    ...(experienceDiagnostics ? { experience: experienceDiagnostics.status } : {}),
     ...(visualReport ? { visual: visualReport.status } : {}),
   } as const;
 
@@ -470,6 +532,7 @@ export function runAuditCommand(
         expertPlay,
       },
       ...(visualReport ? { visual: visualReport } : {}),
+      ...(experienceDiagnostics ? { experienceDiagnostics } : {}),
       advisoryDiagnostics,
       ...(scope ? { diagnosis: diagnoseAudit(scope, adapter, gateStatuses, validation.data, {
         base: paired.base, samePolicy: baselinePolicy === targetPolicy, synergySampled, droughtSampled, advisory: advisoryDiagnostics,

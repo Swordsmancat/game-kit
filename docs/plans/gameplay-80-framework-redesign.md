@@ -1,12 +1,16 @@
 # AI 玩法规划为何达不到 80 分：近期提交与三场会话深度复盘及框架重构方案
 
-- **状态**：提案待定（已基于近期提交、未提交工作区与三场完整会话日志完成取证与方案设计；尚未进入实现，待用户确认架构取舍后分阶段落地）
+- **状态**：阶段 1（减负与底盘库）、阶段 2（体验动力学诊断引擎 + 历史坏样本校准靶场 + 盲视动态多模态体检）、阶段 3a（体验契约锁与回归拦截）已实施完成；待进入阶段 3b（15–30 分钟商业切片新作端到端 80 分实战验收）
 - **范围**：`game-kit` 框架验证体系、`game-design` 技能与日常创作工作流
-- **目标**：定位 AI 在玩法规划上长期停留在 55–68 分、难以稳定达到商业独立精品 80 分线的结构性根因，并提出可执行、可验证的框架与流程重构方案。
+- **目标**：定位 AI 在玩法规划上长期停留在 55–68 分、难以稳定达到商业独立精品 80 分线的结构性根因，并落地可执行、可验证的框架与流程重构方案。
+- **用户已拍板决定（2026-12-22）**：
+  1. 确认采用 **4 阶段 3 闸门高杠杆人机共创模型**（AI 负责 95% 原型试错、体验动力学硬检、内容扩展与平衡压测；人类仅在 3 个极轻试玩节点校准乐趣，总计 ~15–20 分钟）。
+  2. 确认先用真实历史失败样本建成 **体验缺陷校准靶场（`calibrate:experience`）**，再进入真实体量新作端到端 80 分实战验收。
+  3. 确认先将历史工作区归档提交（已完成归档提交 `4d459c1`），再实施重构。
 - **硬约束**：
-  - 保持 `@game-kit/core` 与插件纯逻辑/表现隔离等既有工程不变量不变；
+  - 保持 `@game-kit/core`、`@game-kit/sim-tools` 与插件 `./pure` 零 DOM/Node/Electron/Pixi 运行时依赖等既有工程不变量不变；
   - 保留历史实验协议（V3–V3.4、A–F 消融、三题配对、小獭复盘）与封样原件不被改写；
-  - 严格区分设计假设、自动模拟、动态观测与真人试玩评价；本文仅落地分析与方案，不自动触发代码或技能改动。
+  - 严格区分设计假设、自动模拟、动态观测与真人试玩评价；永不合成单一“好玩度总分”。
 
 ---
 
@@ -174,25 +178,31 @@ flowchart TD
 
 ---
 
-## 五、分阶段落地路线与验收标准（待用户确认后启动）
+## 五、分阶段落地进度与验证证据
 
-1. **阶段 1（减负与底盘库，1 轮）**：
-   - 将历史实验协议移出日常默认入口，压缩 `design-generation.md` 为「底盘 × Twist 立项 + 5 条硬否决检验 + 极速可玩玩具流」；
-   - 建设首批 7 套高上限玩法底盘（含核心动力学、典型递归算子、常见退化为数学题/Gimmick 的反例）。
-   - **验收**：用 2 道此前失败的旧题型（策略构筑、动作/节奏）在隔离上下文跑新立项流，确认不再产生算术配平或一次性噱头，且设计阶段 token 占比 ≤ 20%。
-2. **阶段 2（框架体验动力学诊断引擎，1–2 轮）**：
-   - 在 `sim-tools` / `game-cli` 落地：**机制贡献度与绕过审计（含规则删减反事实与反向激励）**、**招牌时刻完整演出率检测**、**五层反馈与生理窗口/无胜算尾段分析**；
-   - 在 `play-evidence` 落地 **盲视动态多模态体验官（6–8 帧连续动作条带 + 音频时间线盲审）**。
-   - **验收（历史坏样本回归校准）**：直接用仓库里已有的真实失败样本做回归靶场——必须自动抓出：`otter-blind` 假桥规则、`night-line` 只看当站贪心通关、V3.4 `thunder/horde/overload` 机制低贡献/无引爆、V3.4 `rhythm-duel` 首拍 < 350ms 窗口、V3.4 `mirror` 高操作低战局伤害、V3.1 `iron-flower` 无胜算尾段，且不误报健康基线样本。
-3. **阶段 3（体验契约锁 + 实战靶场验证，1 轮）**：
-   - 升级 `design-memory` 支持 `locked_invariant` / `hard_ban` 回归校验，写入「Pivot-or-Polish 分流阀」；
-   - **真刀真枪做 1 款非微型商业切片游戏**（例如以《风暴幸存者·过载》或全新底盘×Twist 立项，目标 15–30 分钟单局纵深，不再做 30 秒单屏一次性玩具），严格走 4 阶段高杠杆共创产线（人类只在 3 个闸门试玩并给出自然语言反馈），检验最终是否能被用户明确评为 **80+ 分、好玩且值得继续开发**。
+1. **前置归档（已完成）**：
+   - 全量基线通过（37 TS 工程、53 边界入口、73 测试文件 / 416 用例）后，已归档提交至 `4d459c1`（保留全部历史实验封样未改动）。
+2. **阶段 1：减负与高上限玩法底盘库（已完成）**：
+   - 在 `.agents/skills/game-design/library/chassis/` 建成 7 套高上限玩法底盘（`recursive-combinator`、`realtime-overdrive`、`physics-momentum-chain`、`telegraphed-tactics`、`living-ecology-puzzle`、`push-your-luck-extraction`、`responsive-emergent-toy`），并在 `library.py` 新增 `chassis` 查询与结构校验。
+   - 历史严格三卡与 V3–V3.4 协议剥离归档至 `.agents/skills/game-design/references/legacy-protocols.md`；日常流（`design-generation.md`、`SKILL.md`、`production.md`、`docs/DESIGN_WORKFLOW.md`）精简为「底盘 × Twist × 递归算子 + 5 条硬否决检验 + Playable Toy-First（纸面 ≤15% 预算）+ 4 阶段 3 闸门 + Pivot-or-Polish 分流阀」。
+   - **验证**：`python .agents/skills/game-design/scripts/library.py validate` 0 错误；`tests/designLibrary.test.ts` 29/29 通过。
+3. **阶段 2：体验动力学诊断引擎 + 历史坏样本校准靶场 + 盲视动态体验官（已完成）**：
+   - 在 `@game-kit/sim-tools`（纯 DOM/Node-free）新增 `src/experience/`：`analyzeMechanicBypass`、`analyzeSignatureMoments`、`analyzeFeedbackPacing`、`decidePivotOrPolish`；接入 `@game-kit/plugin-dev-console`（`runExperienceProbe`）与 `@game-kit/game-cli`（`audit` 硬门禁 `gateStatuses.experience` 与 `experienceDiagnostics`，同时支持 Phase 1 无策略玩具切片）。
+   - 建成真实代码体验缺陷校准靶场 `npm run calibrate:experience`（`scripts/experienceCalibration.ts`），直接运行未改动的历史实验源码并校验：
+     - **10/10 历史失败样本按精确缺陷码命中**：`otter-blind:bridge`（`DECORATIVE_RULE`）、`night-line:myopic-bypass`（`BYPASSABLE_CORE`）、`v34-lure:low-contribution`（4.0%）、`v34-herd:low-contribution`（13.2%）、`v34-surge:unpressured-hoarding`（79.0% 满能空转 / 0.3% 引爆占比）、`v34-beat:first-beat-window`（116.7ms < 350ms）、`v34-mirror:empty-action-loop`（51 次微反馈仅 1 次有效战局改变）、`v31-forge:doomed-tail`（第 15/30 锤必败，50% 无胜算尾段）、`s3-alert-scaling:inverse-incentive`（`INVERSE_INCENTIVE`）、`s3-brood-egg:signature-cancelled`（`SIGNATURE_NEVER_REALIZED`）；
+     - **0/3 健康基线误报**。
+   - 在 `scripts/play-evidence/motionCritic.mjs` + `motion-strip.html` + `index.mjs` 落地 **盲视动态多模态体验官**（`blind-motion` / `verify-motion`）：严格剥离源码、策划案、游戏名、规则名和 `data-testid`，输出 6–8 帧连续动作条带 + 中性音频/输入时间线 + SHA-256 指纹；未盲审必报 `uncovered`（退出码 1），不可静默放行。
+4. **阶段 3a：可执行体验契约锁（已完成）**：
+   - 升级 `scripts/designMemory.mjs` 与 `scripts/design-memory.mjs`，支持 `locked_invariant`、`hard_ban`、`ux_contract` 与声明式 `guard`（`metric` / `forbid_defect` / `forbid_tag`），自动化模拟不可覆盖用户契约锁；新增 `contracts` 与 `check-contracts` 回归校验命令，并在 `play-evidence/acceptance.mjs` 支持关联契约 ID。
+5. **阶段 3b：端到端 80 分商业切片实战验收（下一步）**：
+   - 选定 1 款目标 **15–30 分钟单局纵深**的新作（基于新底盘 × Twist，不再做 30 秒微型切片），严格走 **4 阶段 3 闸门人机共创产线**，以人类试玩真实评价检验是否达到 80+ 分与持续开发价值。
 
 ---
 
 ## 六、未决问题与下一步
 
-- **待用户拍板的核心选择**：
-  1. 是否接受“**3 个极轻量人工试玩闸门（累计 ~15–20 分钟）+ AI 自主完成 95% 研发与体验硬检**”作为 `game-kit` 稳定达到 80 分的正式定位，不再执着于零人工介入的 30 秒微型盲盒？
-  2. 阶段 1–3 落地时，是否同意先用现有历史失败样本（`otter-blind`、`night-line`、V3.4 变体等）建立**「体验缺陷校准靶场」**（类似 `fun-calibration`，但专门校准“有规则却不好玩/无感知/可绕过/演不出”），再选 1 款正式体量的新作做端到端 80 分实战验收？
-  3. 当前未提交工作区包含大量前期实验改动（V3.4、A–F、`field-trial`、`otter-bend`、`otter-blind`、P0–P2 工具），启动重构前需明确哪些保留提交、哪些清理归档。
+- **当前阻塞/待用户拍板**：
+  - 进入阶段 3b 实战验收前，请确认新作选题方向（可由用户直接指定题材/品类，或从以下 2 个通过 5 条硬否决检验的「底盘 × Twist」立项方向中挑 1 个或混合启动 **Phase 1：产出 2 个可玩玩具切片 → 人工闸门 1（3 分钟试玩）**）。
+- **持续注意边界**：
+  - 历史实验目录（`experiments/`）保持冻结只读，仅由 `calibrate:experience` 引用验证；
+  - 每次修改包、插件、模板或校准阈值后，均须重跑完整验证链（`typecheck`、`check:boundaries`、`test`、`calibrate:fun`、`calibrate:experience`、`build:starter`、`build:starter:standalone`、`test:e2e`）。
