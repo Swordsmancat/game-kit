@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from design_card import check_card, check_distinct
+from design_card import check_card, check_distinct, check_lessons
 from library_docs import Doc, Report, by_kind, check_pattern_numbers
 from library_store import build_index, check_doc_refs, load_doc, load_library, validate_library, write_index
 
@@ -177,6 +177,8 @@ def cmd_check_card(args: argparse.Namespace) -> int:
     if args.command == "check-card":
         return emit({"ok": report.ok, "problems": report.problems, "shape": results[0][0]}, report.ok)
     check_distinct(args.cards, [phrases for _, phrases in results], report)
+    if args.lessons is not None:
+        check_lessons(args.lessons, report)
     cards = [{"file": card.as_posix(), "shape": shape} for card, (shape, _) in zip(args.cards, results)]
     return emit({"ok": report.ok, "problems": report.problems, "cards": cards}, report.ok)
 
@@ -209,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("--text", help="题目原文或原理 ID")
     card = sub.add_parser("check-card", help="设计卡结构预筛（含玩法示意图）")
     deck = sub.add_parser("check-deck", help="逐卡预筛，查三张卡的主乐趣、核心操作和核心张力是否显性重复")
+    deck.add_argument("--lessons", type=Path, help="一并检查挑战型三卡的学习记录 JSON 数组")
     for command, count in ((card, 1), (deck, 3)):
         command.add_argument("cards", nargs=count, type=Path, metavar="card", help="设计卡 Markdown 路径，示意图 SVG 放在旁边")
     args = parser.parse_args(argv)

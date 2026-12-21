@@ -33,6 +33,12 @@
     "play:blind:v31": "node experiments/playoffs/server.mjs --v31",
     "audit:blind:v31": "node experiments/playoffs/audit.mjs --v31",
     "report:blind:v31": "node experiments/playoffs/report.mjs --v31",
+    "play:blind:v32": "node experiments/playoffs/server.mjs --v32",
+    "audit:blind:v32": "node experiments/playoffs/audit.mjs --v32",
+    "report:blind:v32": "node experiments/playoffs/report.mjs --v32",
+    "play:course:v32": "node experiments/playoffs/v32/courses/server.mjs",
+    "audit:course:v32": "node experiments/playoffs/v32/courses/audit.mjs",
+    "report:course:v32": "node experiments/playoffs/v32/courses/report.mjs",
     "verify:game-tools": "node scripts/verify-game-tools.mjs",
     "game-kit:mcp": "node scripts/game-kit.mjs --mcp"
   },

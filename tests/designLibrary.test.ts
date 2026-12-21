@@ -388,24 +388,29 @@ describe('game-design distillation library (library.py)', () => {
     expect(messages(check(`${filled(0)}\n\n\n`))).toEqual([expect.stringContaining('上限 32 行')]);
   });
 
-  it('checks all three design cards and identifies each repeated dimension and card pair', () => {
+  function deckFixture() {
     const { dir, text, save } = cardFixture();
     const first = save('one', text);
     const second = text.replace('预判翻盘', '即兴合奏').replace('拖牌上窗台', '敲击Ａ键')
       .replace('现在出牌还是等潮翻面。', '跟拍还是抢拍');
     const third = text.replace('预判翻盘', '欣赏倒影').replace('拖牌上窗台', '旋转镜面')
       .replace('现在出牌还是等潮翻面。', '收全景还是看细节');
-    const deck = (b: string, c: string) => run(['--library', dir, 'check-deck', first, save('two', b), save('three', c)]);
-    const valid = deck(second, third);
+    const args = (b = second, c = third) => ['--library', dir, 'check-deck', first, save('two', b), save('three', c)];
+    return { dir, second, third, args };
+  }
+
+  it('checks all three design cards and identifies each repeated dimension and card pair', () => {
+    const { second, third, args } = deckFixture();
+    const valid = run(args());
     expect(valid.status).toBe(0);
     expect(valid.out.cards).toEqual(Array(3).fill(expect.objectContaining({ shape: expect.arrayContaining([
       expect.objectContaining({ metric: 'sessionMinutes', inRange: false }),
     ]) })));
-    const invalid = deck(
+    const invalid = run(args(
       second.replace('即兴合奏', '预判 翻盘！[原理:flow]').replace('tide.svg', 'absent.svg'),
       third.replace('旋转镜面', '敲击a键').replace('收全景还是看细节', '现在出牌，还是等潮翻面')
         .replace('原理:flow', '原理:missing'),
-    );
+    ));
     expect(invalid.status).toBe(1);
     expect(messages(invalid)).toEqual([
       '玩法示意图 absent.svg 不存在', '引用了不存在的原理 missing',
@@ -413,6 +418,82 @@ describe('game-design distillation library (library.py)', () => {
       '第 3 张卡的「核心操作」与第 2 张卡重复，需重设计',
       '第 3 张卡的「核心张力」与第 1 张卡重复，需重设计',
     ]);
+  });
+
+  const tide = {
+    card: 1, misread: '以为满潮才该出牌。', signal: '迟出的牌没翻面。', adjust: '提前一回合晾牌。',
+    transfer: '低窗先入水，先晾低窗。', remove: '删掉商店仍能算潮翻盘。',
+  };
+  const beat = {
+    card: 2, misread: '以为强拍才该按键。', signal: '按下Ａ键时鼓点已过。', adjust: '在弱拍起手。',
+    transfer: '换成三拍，听重音提前起手。', remove: '去掉连击仍能听见合奏。',
+  };
+  const mirror = {
+    card: 3, misread: '以为转镜会让景物同向移动。', signal: '向左转镜，船向右移。', adjust: '往右转镜收船入画。',
+    transfer: '换到对岸，按船的位置反转镜子。', remove: '删去倒计时仍可拼全景。',
+  };
+
+  it('matches lessons by card number and allows shared clues without changing the deck output', () => {
+    const { dir, args } = deckFixture();
+    const path = join(dir, 'lessons.json');
+    const cards = args();
+    const original = run(cards);
+    writeFileSync(path, JSON.stringify([mirror, { ...beat, signal: tide.signal }, tide]));
+    expect(run([...cards, '--lessons', path])).toEqual(original);
+  });
+
+  it('reports missing, malformed, non-array and duplicate-key lesson files as structured problems', () => {
+    const { dir, args } = deckFixture();
+    const path = join(dir, 'lessons.json');
+    const command = [...args(), '--lessons', path];
+    for (const [body, reason] of [
+      [undefined, '无法读取'], ['[', 'JSON'], ['{}', '数组'], ['[{"card":1,"card":2}]', '「card」键重复'],
+    ] as const) {
+      if (body !== undefined) writeFileSync(path, body);
+      const res = run(command);
+      expect(res.status).toBe(1);
+      expect(res.out.problems).toEqual([{ file: path.replaceAll('\\', '/'), message: expect.stringContaining(reason) }]);
+    }
+  });
+
+  it('requires exactly one object per card, rejects booleans and strings, and names missing numbers', () => {
+    const { dir, args } = deckFixture();
+    const path = join(dir, 'lessons.json');
+    writeFileSync(path, JSON.stringify([null, { card: true }, { card: '2' }, { card: 4 }, {}, mirror, mirror]));
+    const res = run([...args(), '--lessons', path]);
+    expect(res.status).toBe(1);
+    expect(messages(res)).toEqual([
+      expect.stringContaining('第 1 条学习记录须为对象'),
+      ...[2, 3, 4, 5].map((i) => expect.stringContaining(`第 ${i} 条学习记录须有「card」`)),
+      expect.stringContaining('第 3 张卡的学习记录重复'), '缺少第 1 张卡的学习记录', '缺少第 2 张卡的学习记录',
+    ]);
+  });
+
+  it('reports missing and extra keys, non-text and empty lesson phrases alongside card errors', () => {
+    const { dir, args, second } = deckFixture();
+    const path = join(dir, 'lessons.json');
+    writeFileSync(path, JSON.stringify([
+      { card: 1, misread: null, signal: ' ！[推断]\u200b', adjust: 1, transfer: [], other: '多余' },
+      { ...beat, remove: '   ' }, mirror,
+    ]));
+    const res = run([...args(second.replace('tide.svg', 'absent.svg')), '--lessons', path]);
+    expect(res.status).toBe(1);
+    expect(messages(res)).toEqual([
+      '玩法示意图 absent.svg 不存在', '第 1 张卡的学习记录有多余字段「other」',
+      ...['misread', 'signal', 'adjust', 'transfer'].map((key) => expect.stringContaining(`「${key}」须为非空`)),
+      '第 1 张卡的学习记录缺少「remove」', expect.stringContaining('第 2 张卡的学习记录的「remove」须为非空'),
+    ]);
+  });
+
+  it('detects all five copied lesson phrases even after reordering keys and changing typography', () => {
+    const { dir, args } = deckFixture();
+    const path = join(dir, 'lessons.json');
+    const copy = { signal: '按下 a 键时鼓点已过！[推断]', misread: beat.misread, card: 3,
+      remove: beat.remove, adjust: beat.adjust, transfer: beat.transfer };
+    writeFileSync(path, JSON.stringify([tide, beat, copy]));
+    const res = run([...args(), '--lessons', path]);
+    expect(res.status).toBe(1);
+    expect(messages(res)).toEqual([expect.stringContaining('第 3 张卡的学习记录与第 2 张卡五项全部重复')]);
   });
 
   it('finds a design card review principle by ID even when the profile cites other principles', () => {

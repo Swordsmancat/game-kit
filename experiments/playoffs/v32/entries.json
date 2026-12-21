@@ -1,0 +1,12 @@
+{
+  "718bed51ce": {"brief":"sled","condition":"direct"},
+  "368ca4d521": {"brief":"bakery","condition":"kit"},
+  "e6d8724eab": {"brief":"canal","condition":"direct"},
+  "a239f99d54": {"brief":"drake","condition":"kit"},
+  "483fcc701a": {"brief":"weave","condition":"direct"},
+  "fb19c64bf2": {"brief":"sled","condition":"kit"},
+  "b92482e443": {"brief":"bakery","condition":"direct"},
+  "41db5990ab": {"brief":"canal","condition":"kit"},
+  "b890e83d26": {"brief":"drake","condition":"direct"},
+  "d7a8d6520a": {"brief":"weave","condition":"kit"}
+}

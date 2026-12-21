@@ -4,6 +4,9 @@ import { accept, begin, present } from '../experiments/playoffs/session.mjs';
 import { rules } from '../experiments/playoffs/entries/334d838d41/src/core/game';
 import { render } from '../experiments/playoffs/entries/334d838d41/src/view';
 import { rules as flight } from '../experiments/playoffs/entries/0af5faee8c/src/core/game';
+import { lesson } from '../experiments/playoffs/v32/courses/kite/core/lesson';
+import { describeAttempt, measure } from '../experiments/playoffs/v32/core/learning';
+import { compareOpenings } from '../experiments/playoffs/v32/learning.mjs';
 
 // Reuse a real deterministic game on both sides to exercise storage independently of presentation order.
 const briefs = ['one', 'two', 'three', 'four', 'five'].map(id => ({ id, name: id }));
@@ -23,6 +26,16 @@ it('keeps the same wind on retry and alternates the two actual layouts on new fl
   }
   expect(wind).toEqual([1, 1, -1, 1]);
 });
+
+it('separates the reflected course from later seeds that cycle back to the fixed opening', () => {
+  const result = compareOpenings(flight, lesson, [2, 3, 7, 8], measure);
+  expect(result.repeatsOpening).toEqual([2, 8]);
+  expect(result.newLayouts.map(board => board.seeds)).toEqual([[3, 7]]);
+  expect(result.variants.basicToLocal.paired).toBe(4);
+  expect(result.variants.localToPlan.changes.map(r => r.seed)).toEqual([2, 3, 7, 8]);
+  expect(result.opening.plan.runs[0].seed).toBe(0);
+});
+
 function complete() {
   const session = begin(briefs, slots, context.buildId, 'local-play', 2);
   const send = (type, params = {}) => expect(accept(session, { type, revision: session.revision, ...params }, catalog)).toBe(true);
@@ -62,6 +75,23 @@ it('keeps a final unreset ending and separates retries, changed seeds and condit
     expect(a.attempts[1]).toMatchObject({ firstChanged: 1, end: { won: expect.any(Boolean) } });
     expect(b).toMatchObject({ completed: 0, new: 1, abandoned: 1, unfinished: 1 });
     expect(b.attempts[1].firstChanged).toBeNull();
+  }
+});
+
+it('compares retry progress only within one layout and keeps the independent runs uncovered', () => {
+  const session = complete();
+  const lessons = Object.fromEntries(Object.keys(slots).filter(key => slots[key].condition === 'kit').map(key => [key, {
+    metric: '已采珠分', progress: s => s.score, impossible: () => null,
+  }]));
+  const result = analyzeAnswer(session, { ...context, learning: { describeAttempt, lessons } });
+  for (const { kit, direct } of result.pairs) {
+    expect(direct.attempts.map(a => a.coverage)).toEqual(['uncovered', 'uncovered']);
+    const [first, next] = kit.attempts;
+    expect(first).toMatchObject({ finalProgress: 0, retryProgressDelta: null, repeatsOpening: true });
+    if (kit.side === 'a') {
+      expect(next.retryProgressDelta).toBe(next.end.score);
+      expect(next.retryProgressDelta).toBeGreaterThan(0);
+    } else expect(next).toMatchObject({ start: 'new', retryProgressDelta: null });
   }
 });
 

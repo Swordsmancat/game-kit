@@ -1,0 +1,77 @@
+:root { --cloud:#a6bec9; --sky:#111c26; --gold:#ffda80; --line:#354652 }
+body { background:radial-gradient(ellipse at 60% -10%,#254050,transparent 68%),var(--sky); padding-bottom:32px }
+.top,#lobby,#arena { width:min(1200px,94%); margin:auto }
+.top { display:flex; align-items:center; justify-content:space-between; height:76px; border-bottom:1px solid var(--line) }
+.top .tools button { color:#d2e3e7 }
+.welcome { display:flex; align-items:end; justify-content:space-between; margin:7vh 0 32px; gap:20px }
+.welcome h1 { font-size:clamp(28px,4vw,46px); letter-spacing:.04em }
+.kicker { font-weight:750; color:var(--gold); letter-spacing:.26em; font-size:14px }
+.intro { color:#c2d6dc; line-height:1.8; font-size:15px }
+#games { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px }
+.entry { border-radius:24px; background:#202f3b; box-shadow:0 20px 42px #060c123b; overflow:hidden }
+.cover { display:block; width:100%; aspect-ratio:5/3; overflow:hidden; position:relative; isolation:isolate; background:var(--bg) }
+.cover svg { display:block; width:100%; height:100%; transition:transform .42s ease-out }
+.cover:hover svg { transform:scale(1.045) }
+.cover:focus-visible { outline-offset:-6px }
+.detail { padding:20px 24px 14px }
+.heading,.level { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.heading { margin-bottom:13px }
+.heading h2 { font-size:24px; letter-spacing:.04em }
+.heading span { font-size:14px; color:var(--main) }
+.level { width:100%; font-weight:650; padding:10px 0; text-align:left; min-height:49px; border-top:1px solid var(--line); color:#fffaf0 }
+.level b { font-size:13px; font-variant-numeric:tabular-nums; color:var(--main); margin-right:6px }
+.level small { margin-left:auto; font-size:13px; font-weight:500 }
+.level:enabled:hover,.level:enabled:hover small { color:var(--gold) }
+.level:disabled,.level:disabled b { color:#8fa6b3 }
+.level .open { color:var(--gold) }
+.feedback { font-size:14px; color:#bad2de; text-align:center; border-top:1px solid var(--line); padding:13px 0 0; margin-top:3px; width:100% }
+.feedback:hover { color:var(--gold) }
+#arena { display:grid; grid-template-columns:minmax(0,1fr) 230px; gap:32px; align-items:center; margin:24px auto; max-width:calc((100dvh - 190px)*1.42857 + 262px) }
+#arena .cabinet { background:#202f3b }
+#arena .bar { height:56px }
+#arena .bar h1 { min-width:0; overflow:hidden; text-overflow:ellipsis }
+#arena .restart { flex-shrink:0 }
+#arena .end-card .action { white-space:nowrap }
+#arena .end-card .pick { background:#364959 }
+#arena .end-card .pick:hover { background:#486174 }
+#arena .end-card .quiet { color:var(--cloud) }
+#notice .quiet { display:inline; color:inherit; text-decoration:underline }
+#path { display:grid; gap:10px; margin-bottom:28px }
+#path span { font-size:15px; display:flex; align-items:center; gap:15px; color:var(--cloud) }
+#path span b { color:inherit; display:grid; place-items:center; border-radius:50%; background:#304250; width:30px; height:30px }
+#path span.passed { color:var(--main) }
+#path span[aria-current=true] { color:var(--gold); font-weight:bold; font-size:18px }
+#path span[aria-current=true] b { background:var(--gold); color:var(--sky) }
+#goal { color:var(--paper); font-size:20px; font-weight:700; margin-bottom:12px; text-wrap:balance }
+#controls,#count { color:var(--cloud); font-size:15px; line-height:1.7 }
+#count { margin-top:22px; border-top:1px solid var(--line); padding-top:18px; font-variant-numeric:tabular-nums }
+.end-card { background:#202f3b }
+.end-card .end-controls { flex-wrap:nowrap }
+#sheet textarea { margin:14px 0 0; width:100%; resize:vertical; background:var(--sky); color:var(--paper); border:1px solid #667e90; padding:10px; border-radius:10px; font:inherit }
+@media (max-width:900px) {
+  .top { height:58px }
+  .welcome { margin:24px 0 18px; align-items:start; flex-direction:column; gap:8px }
+  .intro br { display:none }
+  #games { grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:16px }
+  #arena { display:block; max-width:780px; margin:14px auto }
+  #arena .bar { height:46px; padding:0 12px }
+  #arena .bar h1 { font-size:clamp(13px,4vw,16px); letter-spacing:0 }
+  #arena .bar { gap:6px }
+  .brand { font-size:16px; gap:5px; letter-spacing:.02em }
+  .top .tools { gap:10px }
+  .top .tools button { font-size:13px }
+  .guide { padding:12px 8px }
+  #path { display:flex; gap:6px; margin:0 0 10px; flex-wrap:wrap }
+  #path span:not([aria-current=true]) { font-size:0; gap:0 }
+  #path span b { font-size:14px }
+  #goal { font-size:16px; margin-bottom:6px }
+  #count { margin:8px 0; padding-top:8px }
+}
+@media (orientation:landscape) and (max-height:580px) {
+  body:has(#arena:not([hidden])) { padding-bottom:0 }
+  .top { height:40px; width:96% }
+  #arena { width:98%; display:grid; margin:2px auto; max-width:calc((100dvh - 84px)*1.42857 + 194px); grid-template-columns:minmax(0,1fr) 180px; gap:14px }
+  #arena .bar { height:38px }
+  #path { display:none }
+  #controls,#count { font-size:13px }
+}

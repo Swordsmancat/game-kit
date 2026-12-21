@@ -6,6 +6,7 @@ it never judges whether a design is fun.
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -36,6 +37,7 @@ INLINE_LIMITS = {
     "掌握后": 50,
 }
 DISTINCT_FIELDS = ("主乐趣", "核心操作", "核心张力")
+LESSON_FIELDS = ("misread", "signal", "adjust", "transfer", "remove")
 DIFFICULTY_PREFIXES = ("理解", "决策", "执行")
 # Label -> character limit for its inline text and for each of its sub-items, in card order.
 FIELD_LIMITS = {
@@ -234,3 +236,62 @@ def check_distinct(cards: list[Path], phrases: list[dict[str, tuple[int, str]]],
             first = seen.setdefault((label, phrase), number)
             if first != number:
                 report.error(card.as_posix(), f"第 {number} 张卡的「{label}」与第 {first} 张卡重复，需重设计", line)
+
+
+def _lesson_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    # The default JSON decoder silently overwrites duplicate keys.
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"学习记录的「{key}」键重复")
+        obj[key] = value
+    return obj
+
+
+def check_lessons(path: Path, report: Report) -> None:
+    where = path.as_posix()
+    try:
+        lessons = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_lesson_object)
+    except (OSError, ValueError) as exc:
+        report.error(where, f"无法读取学习记录 JSON：{exc}")
+        return
+    if not isinstance(lessons, list):
+        report.error(where, "学习记录须为 JSON 数组，每张卡一个对象")
+        return
+
+    numbers: set[int] = set()
+    seen: dict[tuple[str, ...], int] = {}
+    for index, lesson in enumerate(lessons, 1):
+        if not isinstance(lesson, dict):
+            report.error(where, f"第 {index} 条学习记录须为对象")
+            continue
+        number = lesson.get("card")
+        if type(number) is not int or number not in (1, 2, 3):
+            report.error(where, f"第 {index} 条学习记录须有「card」，值为整数 1、2 或 3")
+            continue
+        label = f"第 {number} 张卡的学习记录"
+        if number in numbers:
+            report.error(where, f"{label}重复，检查第 {index} 条的「card」")
+            continue
+        numbers.add(number)
+        for key in lesson:
+            if key != "card" and key not in LESSON_FIELDS:
+                report.error(where, f"{label}有多余字段「{key}」")
+        phrases = []
+        for key in LESSON_FIELDS:
+            if key not in lesson:
+                report.error(where, f"{label}缺少「{key}」")
+                continue
+            text = lesson[key]
+            phrase = _phrase(ANY_MARKER_RE.sub("", text)) if isinstance(text, str) else ""
+            if not any(c.isalnum() for c in phrase):
+                report.error(where, f"{label}的「{key}」须为非空的具体短句")
+                continue
+            phrases.append(phrase)
+        if len(phrases) == len(LESSON_FIELDS):
+            first = seen.setdefault(tuple(phrases), number)
+            if first != number:
+                report.error(where, f"{label}与第 {first} 张卡五项全部重复，请按本卡的实际规则重写")
+    for number in (1, 2, 3):
+        if number not in numbers:
+            report.error(where, f"缺少第 {number} 张卡的学习记录")

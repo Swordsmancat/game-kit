@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111c26">
+  <title>四季小游园 · 关卡挑战</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/course.css">
+  <script type="module" src="/course.js"></script>
+</head>
+<body>
+  <header class="top"><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 0Q26 9 16 15Q6 9 16 0M32 16Q23 26 17 16Q23 6 32 16M16 32Q26 23 16 17Q6 23 16 32M0 16Q9 26 15 16Q9 6 0 16"/></svg>四季小游园</div>
+    <div class="tools"><button id="sound" type="button" aria-pressed="true">声音开</button><button data-do="home" id="leave" hidden>返回游园</button></div>
+  </header>
+  <main id="lobby" hidden>
+    <div class="welcome"><div><p class="kicker">自由选关</p><h1>今天想玩哪一款？</h1></div><p class="intro">每款四关，过关后可自由继续或停下。<br>进度会保存在本机，回来能接着玩。</p></div>
+    <div id="games"></div>
+  </main>
+  <main id="arena" hidden>
+    <div class="cabinet">
+      <div class="bar"><h1 id="title"></h1><button class="restart" id="restart" data-do="retry">重新开始</button></div>
+      <div id="glass"><div class="playfield" tabindex="-1" aria-label="当前关卡"></div><div id="ending" hidden></div><button id="reopen" data-do="reopen" hidden>查看结算</button></div>
+    </div>
+    <section class="guide"><div id="path"></div><p id="goal"></p><p id="controls"></p><div id="count"></div></section>
+  </main>
+  <dialog id="info"><form method="dialog"><button class="close" aria-label="关闭">×</button></form><div id="sheet"></div></dialog>
+  <div id="notice" role="alert" hidden></div>
+</body>
+</html>

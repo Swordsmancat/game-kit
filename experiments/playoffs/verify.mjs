@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { accept, begin, present } from './session.mjs';
 
 function controls(html) {
-  return new Set([...html.matchAll(/\bdata-play\s*=\s*["']([\w-]+)["']/gu)].map(match => match[1]));
+  // A CSS selector such as [data-play="left"] may outlive the button it styles.
+  const markup = html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/giu, '');
+  return new Set([...markup.matchAll(/\bdata-play\s*=\s*["']([\w-]+)["']/gu)].map(match => match[1]));
 }
 
 /** Check public inputs through entire runs including the fixed opening and both uint32 extremes. */
