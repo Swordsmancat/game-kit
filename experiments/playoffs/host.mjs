@@ -31,7 +31,7 @@ function save(path, session) {
   renameSync(tmp, path);
 }
 
-export function serve({ assets, buildId, port: base, cookie: suffix, begin, accept, present }) {
+export function serve({ assets, buildId, port: base, cookie: suffix, begin, accept, present, maxPayload = 1024 }) {
   const qa = process.argv.includes('--qa');
   const port = base + Number(qa);
   const host = '127.0.0.1';
@@ -71,7 +71,7 @@ export function serve({ assets, buildId, port: base, cookie: suffix, begin, acce
         req.setEncoding('utf8');
         for await (const chunk of req) {
           data += chunk;
-          if (data.length > 1024) return res.writeHead(413).end();
+          if (data.length > maxPayload) return res.writeHead(413).end();
         }
         let command;
         try { command = JSON.parse(data); } catch { return res.writeHead(400).end(); }

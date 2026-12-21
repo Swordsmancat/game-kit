@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c121b">
+  <title>试手街机厅 · V3.3</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/arcade.css">
+  <script type="module" src="/play.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><svg viewBox="0 0 36 34" width="32" height="32" fill="currentColor" aria-hidden="true"><circle cx="13" cy="6" r="6"/><path d="M11 10h4v9h10v-4h6v4h3v12H1V19h10z"/><path d="M6 23h11v3H6z" fill="#0c121b"/></svg>试手街机厅 <small>V3.3</small></div>
+    <span id="status" role="status">正在连接</span>
+    <button id="audio" aria-pressed="true">声音开</button>
+    <button id="home" hidden>回大厅</button>
+  </header>
+  <div id="error" role="alert" hidden></div>
+  <main id="lobby" hidden>
+    <div class="intro"><div><h1>想先玩哪一款？</h1><p>随时退出或换一款。只评玩法，试过就能写感想。</p></div><b id="count"></b></div>
+    <div id="groups"></div>
+  </main>
+  <main id="arena" hidden>
+    <div class="stage">
+      <div class="bar"><h1 id="title"></h1><span id="attempt"></span><button id="pause">暂停</button></div>
+      <div class="screen">
+        <canvas width="800" height="450" id="game" aria-label="游戏画面"></canvas>
+        <div id="overlay" hidden><strong id="outcome"></strong><p id="detail"></p><div id="actions"></div></div>
+      </div>
+      <div id="pads"></div>
+      <p id="controls"></p>
+    </div>
+    <aside>
+      <p id="genre" class="eyebrow"></p><h2 id="goal"></h2>
+      <div class="buttons"><button id="retry">原局重试</button><button id="next">换一局</button></div>
+      <div id="note"><h3>还想再来一局吗？</h3><div id="answers" class="buttons"></div>
+        <label for="reason">哪一下最有意思，或者让你想停？</label>
+        <textarea id="reason" rows="3" maxlength="160" placeholder="选填，最多 160 字"></textarea>
+        <button id="saveNote">保存感想</button>
+      </div>
+      <p id="tip">操作后即可评价。按 Esc 暂停，返回大厅会保留进度。</p>
+    </aside>
+  </main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "edition":"v33", "hz":60,
+  "primary":"独立记录每款是否愿意再玩以及实际再开。每组三款都动手后可选保留一款、并列或都不留。空票未知，分组单列。",
+  "groups":[
+    {"id":"dock","name":"潮汐港","brief":"让港口热闹起来。码头、货船和夜市分别有什么值得再来一次的动作？","games":[
+      {"id":"glide","name":"飞跃码头","genre":"跑酷","reward":"安全着陆","signature":"精准着陆"},
+      {"id":"crane","name":"吊臂装船","genre":"物理堆叠","reward":"成功落箱","signature":"精准叠放"},
+      {"id":"diner","name":"夜市出餐","genre":"忙时经营","reward":"交付订单","signature":"连续出餐"}]},
+    {"id":"storm","name":"雷鸣祭","brief":"在雷鸣祭上演一场绝活。打鼓、决斗、清场分别靠什么让人想再试？","games":[
+      {"id":"drums","name":"双轨鼓手","genre":"音乐节奏","reward":"命中音符","signature":"精准击打"},
+      {"id":"duel","name":"迎刃擂台","genre":"格挡对决","reward":"有效打击或招架","signature":"招架反击"},
+      {"id":"swarm","name":"风暴幸存者","genre":"生存构筑","reward":"击破敌人","signature":"升级能力"}]},
+    {"id":"snow","name":"极光雪橇","brief":"上轮同题三个候选，四向划动把企鹅送回营地。选完再看当初的取舍。","optional":true,"paper":"stops","games":[
+      {"id":"stops","name":"冰上快车","genre":"滑行","reward":"接送企鹅","signature":"一次送回多只"},
+      {"id":"tail","name":"长尾车队","genre":"牵队","reward":"接送企鹅","signature":"踏进让开的队尾"},
+      {"id":"floes","name":"逐浪接客","genre":"截流","reward":"接送企鹅","signature":"截住漂来的冰盘"}]}
+  ]
+}
