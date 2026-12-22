@@ -18,6 +18,7 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 - **轨道 A · 声明式代码像素 DSL（`pxl`）** → [pxl-dsl.md](./references/pxl-dsl.md)
 - **轨道 A 进阶 · 法线图（`_n.png`）与烘焙光照边界** → [pxl-lighting-normals.md](./references/pxl-lighting-normals.md)（仅在需要浮雕法线或静态烘焙场景时阅读）
 - **轨道 B · 参考图转像素、2D 骨骼/脊柱动画与写实自然材质（`codixel`）** → [codixel-ref-and-rig.md](./references/codixel-ref-and-rig.md)
+- **审稿与反 AI 像素套路（通用）** → [pixel-critique.md](./references/pixel-critique.md)（多输入权威、24px 角色/脚底对比线、闪火焰不闪灯光与失误直修表）
 
 ## 先选轨道（按资产类型路由，不混用）
 
@@ -68,10 +69,18 @@ npm run pxl:serve -- games/<game>/art/props.px.js
 
 ### 3. 统一交付门禁（所有轨道出图必跑）
 ```bash
-# 像素工艺定量审计：0 毛刺/细条/空洞 + 色带利用合理 + 无半透明毛边 + 动画无重复帧/防沸腾
-npm run pixel:audit -- games/<game>/src/assets/sprites/sprites/chest.png
-npm run pixel:audit -- games/<game>/src/assets/sprites/anims/walk.png --frames 6 --max-frame-delta 0.35
+# 单精灵工艺审计（0 毛刺/细条/空洞 + 色带利用合理 + 无半透明毛边 + 可选 --check-specks 查脏点）
+npm run pixel:audit -- games/<game>/src/assets/sprites/sprites/chest.png --check-specks
+
+# 整帧场景构图体检（specks <= 0.15% / ditherField <= 0.25% / largestFlat <= 2.5% / contrast / dead8 / hot）
+npm run pixel:audit -- games/<game>/art/scene.png --mode scene
+
+# 动画条带体检（防重复帧 / 防沸腾 / PULSE 闪屏 / LARGE_STEP 突跳 / FAINT_MOVER 伪运动）
+npm run pixel:audit -- games/<game>/src/assets/sprites/anims/walk.png --frames 6 --max-frame-delta 0.35 --check-mover
 npm run pixel:audit -- games/<game>/src/assets/sprites/anims/water.png --frames 8 --calm-loop
+
+# 变体去重体检（防 AI 复制粘贴/镜像凑数，相似度 >= 0.88 即拦截）
+npm run pixel:audit -- --mode twins games/<game>/src/assets/sprites/rock_a.png games/<game>/src/assets/sprites/rock_b.png
 
 # 溯源与像素可读性总门禁
 python tools/asset-pipelines/validate_asset_manifest.py --manifest games/<game>/assets/asset-provenance.json

@@ -11,7 +11,8 @@
 
 ## 相关入口
 
-- [`codixel` 与 `claude-pxl` 离线像素美术管线与统一技能](plans/pixel-art-pipeline-codixel-pxl.md)已落地 M1+M2 并全量验收通过（MIT 净版 `pxl` DSL + `codixel` 核心 + Visual Bible 色板编译 + `npm run pixel:audit` 定量工艺门禁 + `.agents/skills/pixel-art/`）。
+- [架构技术选型评估：当前是否引入 Rust 底层](plans/rust-runtime-architecture-decision.md)已定案（锁定 Steam 2D / 轻量 3D 主攻方向：维持纯 TS/Web/Electron 主干，不重构为 Rust 双层引擎；万人同屏战场按「GPU 实例化渲染 + SoA 布局 + 按需零拷贝 Rust→Wasm 热循环插件」分层应对）。
+- [`codixel`、`claude-pxl` 与 `pixelcore` 蒸馏能力集成方案](plans/pixel-art-pipeline-codixel-pxl.md)已全量落地验收（`pxl` DSL + `codixel` 核心 + `pixel:audit` 精灵/场景/去重门禁 + `@game-kit/plugin-pixel-stage` Oklab LUT 色板吸附/有序切光/2D 法线受光滤镜 + `.agents/skills/pixel-art/`）。
 - [`patch-gg/pixelfx` 像素特效资产库与创作技能](plans/pixelfx-asset-library.md)已落地 M1+M2 并全量验收通过（MIT 净版 244 特效库 + 双通道导出 CLI + `@game-kit/plugin-pixelfx` + `.agents/skills/pixelfx/`）。
 - [六款游戏的对照结果](plans/game-design-judgment.md#六款游戏的正式结果)已揭盲结案。两版评价逐款相同，五款都不选、一款并列。本批不再征集试玩。
 

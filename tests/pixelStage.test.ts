@@ -1,19 +1,36 @@
 import { describe, expect, it } from 'vitest';
+import { Texture } from 'pixi.js';
 import {
   DEFAULT_HD_PIXEL_LAYERS,
   DEFAULT_HD_PIXEL_VIEWPORT,
   FloatingTextLayout,
+  SPREAD_LEVELS,
   artToSim,
+  buildPalette,
+  buildPaletteLUT,
   computeStageLayout,
   createBannerStagger,
   createHighlightTracker,
+  extractVisualBibleColors,
+  hexToLinear,
+  hexToOklab,
   isPixelLayerSpec,
+  litRamp,
+  mixRamps,
+  nearestPaletteColor,
+  oklabToHex,
+  rampFrom,
   resolveViewportConfig,
   screenToSim,
   simToArt,
   simToNativeLayer,
   simToScreen,
+  spreadThreshold,
 } from '@game-kit/plugin-pixel-stage/pure';
+import {
+  createNormalLightFilter,
+  createPaletteSnapFilter,
+} from '@game-kit/plugin-pixel-stage';
 
 describe('@game-kit/plugin-pixel-stage/pure', () => {
   it('computes exact integer and fractional fill layouts and round-trips coordinates', () => {
@@ -145,5 +162,119 @@ describe('@game-kit/plugin-pixel-stage/pure', () => {
     expect(hl.progress(7, 1100)).toBeCloseTo(0.5);
     expect(hl.progress(7, 1200)).toBeNull();
     expect(hl.any(1200)).toBe(false);
+  });
+
+  it('builds Oklab hue-shifted ramps, light-mix ramps, pinned 2D-strip palette LUTs, and 64-level ordered spread thresholds (D5 pure)', () => {
+    // Oklab round-trip accuracy
+    const sample = 0xd98a2b;
+    const [L, A, B] = hexToOklab(sample);
+    const back = oklabToHex(L, A, B);
+    expect(Math.abs(((back >> 16) & 255) - ((sample >> 16) & 255))).toBeLessThanOrEqual(1);
+    expect(Math.abs(((back >> 8) & 255) - ((sample >> 8) & 255))).toBeLessThanOrEqual(1);
+    expect(Math.abs((back & 255) - (sample & 255))).toBeLessThanOrEqual(1);
+
+    // Ramp & light-mix generation (warm amber lamp on cool slate stone)
+    const stone = rampFrom([0x10141f, 0x3b4863, 0x9aa8bf], 6);
+    expect(stone.length).toBe(6);
+    const warmLight = hexToLinear(0xffb85c);
+    const litStone = litRamp(stone, [warmLight[0] * 1.4, warmLight[1] * 1.4, warmLight[2] * 1.4], {
+      fill: [0.1, 0.1, 0.12],
+      steps: 5,
+    });
+    expect(litStone.length).toBeGreaterThanOrEqual(3);
+    expect(mixRamps([stone], [warmLight]).length).toBe(1);
+
+    const bibleCols = extractVisualBibleColors({
+      palette_tokens: {
+        bg: { hex: ['#0e1118', '#171c26'] },
+        accent: { hex: ['#d98a2b', '#ffe394'] },
+      },
+    });
+    const palette = buildPalette({ ramps: [stone, litStone], colors: bibleCols });
+    expect(palette.length).toBeGreaterThanOrEqual(10);
+    expect(palette.length).toBeLessThanOrEqual(256);
+
+    // Nearest palette color lookup & LUT pinning
+    expect(nearestPaletteColor(palette, 0x0e1118)).toBe(0x0e1118);
+    const lut = buildPaletteLUT(palette, { size: 16 });
+    expect(lut.size).toBe(16);
+    expect(lut.stripWidth).toBe(256);
+    expect(lut.stripHeight).toBe(16);
+    expect(lut.data.length).toBe(16 * 16 * 16 * 4);
+    expect(lut.paletteRgba.length).toBe(256 * 4);
+
+    // Every exact palette entry's cell is pinned to itself with t=0
+    for (let i = 0; i < palette.length; i += 1) {
+      const c = palette[i]!;
+      const rx = Math.min(15, Math.floor((((c >> 16) & 255) / 256) * 16));
+      const gx = Math.min(15, Math.floor((((c >> 8) & 255) / 256) * 16));
+      const bx = Math.min(15, Math.floor(((c & 255) / 256) * 16));
+      const off = (gx * lut.stripWidth + bx * 16 + rx) * 4;
+      expect(lut.data[off]).toBe(lut.data[off + 1]);
+      expect(lut.data[off + 2]).toBe(0);
+    }
+
+    // Ordered spread threshold covers all 64 levels uniformly across an 8x8 cell block
+    const seen = new Set<number>();
+    for (let y = 0; y < 8; y += 1) {
+      for (let x = 0; x < 8; x += 1) {
+        const thr = spreadThreshold(x * 2, y * 2, 2, 0);
+        expect(thr).toBeGreaterThan(0);
+        expect(thr).toBeLessThan(1);
+        seen.add(Math.round(thr * SPREAD_LEVELS - 0.5));
+      }
+    }
+    expect(seen.size).toBe(SPREAD_LEVELS);
+  });
+
+  it('constructs, updates, and disposes PixiJS v8 PaletteSnapFilter and NormalLightFilter cleanly (D5+D6 runtime)', () => {
+    const prevDoc = (globalThis as Record<string, unknown>).document;
+    (globalThis as Record<string, unknown>).document = {
+      createElement: () => ({ getContext: () => null }),
+    };
+    try {
+      const palA = rampFrom([0x0e1118, 0x3b4863, 0xd98a2b, 0xffe394], 8);
+      const palB = rampFrom([0x12091c, 0x4c285e, 0xd44b6a, 0xffd2d9], 8);
+
+      const snap = createPaletteSnapFilter({
+        palette: palA,
+        paletteB: palB,
+        size: 16,
+        dither: 0.06,
+        pixelScale: 2,
+        spreadLevel: 0.25,
+      });
+      expect(snap.filter).toBeDefined();
+      snap.setSpread(0.75, { cell: 2, turn: 7 });
+      snap.setDither(0.04);
+      snap.setPixelScale(3);
+      snap.setScrollOffset(12, -8);
+      snap.setPalette(palB, { size: 16 });
+      snap.setPaletteB(null);
+      snap.destroy();
+
+      const normal = createNormalLightFilter({
+        normalTexture: Texture.WHITE,
+        ambientColor: 0x202838,
+        ambientIntensity: 0.3,
+        keyLight: { dir: [-0.5, -0.7, 0.5], color: 0xffe4c4, intensity: 1.2 },
+        pointLights: [{ x: 16, y: 16, radius: 48, color: 0xff9b3d, intensity: 1.5 }],
+        texSize: [32, 32],
+      });
+      expect(normal.filter).toBeDefined();
+      normal.setAmbient(0x1a2030, 0.4);
+      normal.setKeyLight({ dir: [0.4, -0.6, 0.6], color: 0x99ccff, intensity: 0.9, wrap: 0.3 });
+      normal.setPointLights([
+        { x: 8, y: 12, z: 8, radius: 36, color: 0x72e3d4, intensity: 1.2 },
+        { x: 24, y: 20, radius: 32, color: 0xe65353, intensity: 1.0 },
+      ]);
+      normal.setRelief(1.3);
+      normal.setLitClamp(0.85);
+      normal.setNormalTexture(Texture.EMPTY);
+      normal.destroy();
+    } finally {
+      if (prevDoc === undefined) delete (globalThis as Record<string, unknown>).document;
+      else (globalThis as Record<string, unknown>).document = prevDoc;
+    }
   });
 });

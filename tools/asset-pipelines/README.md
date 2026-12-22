@@ -118,9 +118,11 @@ npm run pxl:build -- games/my-game/art/props.px.js \
 npm run pxl:ascii -- games/my-game/art/props.px.js slime
 npm run pxl:serve -- games/my-game/art/props.px.js
 
-# 3. 像素工艺定量门禁（基于 codixel：检测 1px 轮廓毛刺/细条/空洞、色带利用率、透明毛边与动画防沸腾）
-npm run pixel:audit -- games/my-game/src/assets/sprites/sprites/slime.png
-npm run pixel:audit -- games/my-game/src/assets/sprites/anims/walk.png --frames 6 --max-frame-delta 0.35
+# 3. 像素工艺定量门禁（codixel + pixelcore 蒸馏指标：剪影毛刺/细条/空洞、specks/ditherField 脏点、整帧场景构图、动画防沸腾/PULSE/突跳、孪生复制去重）
+npm run pixel:audit -- games/my-game/src/assets/sprites/sprites/slime.png --check-specks
+npm run pixel:audit -- games/my-game/art/scene.png --mode scene
+npm run pixel:audit -- games/my-game/src/assets/sprites/anims/walk.png --frames 6 --max-frame-delta 0.35 --check-mover
+npm run pixel:audit -- --mode twins games/my-game/src/assets/sprites/rock_a.png games/my-game/src/assets/sprites/rock_b.png
 ```
 
 > 复杂有机生物/Boss 参考图转像素、`P.Rig` 蒙皮骨骼/`ownerMap`/`P.bend` 脊柱弯曲与写实自然材质可直接导入 `tools/asset-pipelines/vendor/codixel/core/pixel.js`。完整决策路由与工作流见 `.agents/skills/pixel-art/SKILL.md`。

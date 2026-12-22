@@ -235,6 +235,8 @@ describe('@game-kit/plugin-pixelfx: compliance, pure dual-plane core, exporter, 
           stage: mockStage as never,
           createLightPass: (() => ({ destroy() {} })) as never,
           createEmissiveOverlay: (() => ({ destroy() {} })) as never,
+          createPaletteSnapFilter: (() => ({ destroy() {} })) as never,
+          createNormalLightFilter: (() => ({ destroy() {} })) as never,
         });
       },
     });

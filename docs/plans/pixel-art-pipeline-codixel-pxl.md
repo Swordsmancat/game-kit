@@ -217,3 +217,61 @@
 
 ### 后续可选演进（M3）
 - 当某款 HD-Pixel 项目需要动态点光源与 `pxl` 导出的 `_n.png` 切线空间法线图实时联动时，再为 `@game-kit/plugin-pixel-stage` 增加轻量法线受光 shader。
+
+---
+
+## 8. 补充评估与定向蒸馏落地：`xikhar/pixelcore`（v0.3.0，MIT）— **不引全仓，第一层 + 第二层（D1–D6）已全量蒸馏落地**
+
+> 调研基准：`https://github.com/xikhar/pixelcore`（commit `main` / v0.3.0，MIT，3,431 stars，2026-12-22 核查 `README.md`、`SKILL.md`、`CHANGELOG.md`、`assets/engine/`、`scripts/`、`references/`）。
+
+### 8.1 真实形态核查
+- `pixelcore` **不是**轻量像素资产工具，而是一套**完整独立的 WebGL2 像素引擎 + 45~90 分钟计时审图生产体系**：
+  - `assets/engine/` 包含 **146 个 ES 模块**（仅 `gfx/renderer.js` 即 185 KB），自带 `app`、`ui`、`audio`、`phys`、`world`、`anim`、`fxkit`、`live`、`paint` 全套框架；
+  - `references/` 达 **925 KB**（16 份文档），`scripts/` 达 **750 KB**（仅 `round.mjs` 即 273 KB），且强依赖本地 Chrome/Chromium Headless WebGL2 渲染与强制 `round.mjs --handover` 计时预算流程；
+  - 核心范式明确为 **“No sprite sheets, no pre-drawn bitmaps”**（全程序化延迟 2D 光照 + LUT 色板吸附）；
+  - **画廊事实核验**：其 README 展示的 11 张作品中，仅 2 张动态循环（`glasshouse-afternoon`、`clocktower-interior-dusk`）是引擎实际渲染产物，下方 9 张高精细场景/UI/角色图 README 原文已明确标注为**图像生成模型（Image Model）以引擎渲染为风格参考生成的静态图再做像素对齐**，并非引擎实时算光产出。
+
+### 8.2 否决整仓集成的 3 个硬理由
+1. **与 `game-kit` 架构全面冲突**：其自带的 `app`/`phys`/`ui`/`audio`/`world`/`gfx` 与 `@game-kit/core`（DOM-free 确定性规则层）+ `@game-kit/plugin-pixel-stage`（PixiJS v8）+ `plugin-audio`/`ui-kit`/`feel` 全面重叠且理念相反（反 sprite-sheet、渲染与逻辑耦合在页面主循环内）。
+2. **上下文与工程维护负担过重**：925 KB 参考文档 + 750 KB 编排脚本 + 强锁 45~90 分钟流程，且其 Skill 触发词覆盖几乎所有 2D/像素/平台跳跃/UI/动画请求，放进 `.agents/skills/` 会与现有 `game-design`、`pixel-art`、`pixelfx` 产生严重路由冲突。
+3. **已有更契合的轻量替代栈**：框架已落地总计仅 ~293 KB 的 `pxl` + `codixel` + `pixel_forge.py` + `pixelfx`，零 Chrome 依赖、毫秒级离线出图，且天然契合 `visual-bible.json` 与 `PixelStage`。
+
+### 8.3 全量可蒸馏优点矩阵（按投入产出比与架构适配度分 3 层）
+
+深入核查 `checks.md`、`style.md`、`translate.md`、`gfx/palette.js`、`gfx/passes/lut.js`、`gfx/shaders/lut.glsl.js`、`paint/form-likeness.js`、`anim/readable.js` 后，将 `pixelcore` 所有可蒸馏能力分为三层：
+
+#### 第一层：立刻可集成（零架构冲突、纯代码总量 < 400 行、ROI 极高）
+
+| 编号 | 可蒸馏能力 | `pixelcore` 源码出处 | 解决 `game-kit` 的什么真实痛点 | 集成落点 |
+| --- | --- | --- | --- | --- |
+| **D1** | **像素噪点双指标（`specks` vs `ditherField`）+ 整帧构图健康度** | `references/checks.md §2`、`scripts/look.mjs` | 现有 `audit_pixel_craft.mjs` 只查剪影边缘毛刺，未检平区孤立杂点（`specks ≤ 0.15%`）、3×3 棋盘格脏抖动（`ditherField ≤ 0.25%`）、最大纯色块（`largestFlat ≤ 2.5%`）、死黑无细节块（`dead8 ≤ 15%`）与高光过曝（`hot ≤ 0.5%`） | 扩展 `tools/asset-pipelines/audit_pixel_craft.mjs`（新增 `--mode scene` 及 `specks`/`ditherField` 默认检测） |
+| **D2** | **循环动画防闪烁/突跳/伪运动统计（`PULSE` / `LARGE STEP` / `FAINT MOVER`）** | `references/checks.md §7`、`scripts/record.mjs` | 现有帧间变动率仅看最大值，易漏掉「周期性整屏闪色 `PULSE`（≥8% 像素同步跳变）」「单帧异常突跳 `LARGE STEP`（≥6× 中位数）」及「原地 1px 抖动不构成有效位移的 `FAINT MOVER`」 | 扩展 `tools/asset-pipelines/audit_pixel_craft.mjs` 的多帧 `transitions` 统计与判定 |
+| **D3** | **归一化形状相似度去重检查（`regionSign` + `signLikeness`）** | `assets/engine/paint/form-likeness.js`（~120 行零依赖纯 JS） | 捕获 AI 做地块/怪物/props 变体时常见的「换噪点或镜像复制同一轮廓（相似度 ≥ 0.88）」廉价模板感 | 蒸馏为 `audit_pixel_craft.mjs --mode twins`（支持检查图集/多精灵目录的重复孪生体） |
+| **D4** | **角色 1× 可读性尺度规则 + 地面脚底自适应对比线 + 反 AI 像素失误直修手册** | `anim/readable.js`、`references/style.md §3, §10, §12, §13, §16`、`translate.md §2` | 补齐实测工程铁律：角色最低身高与 24px 面部阈值（`FACE_MIN_H`）、深浅地面自适应 1px 脚底对比线（防暗地吞腿）、**“闪火焰不闪投射光”**（指导 `PixelStage` `PointLight.flicker` 调参防整墙沸腾）、反默认像素套路（禁世界黑框/枕头阴影/假光环圆盘/默认赛博朋克）、多输入权威表与 20 条常见失误直修表 | 提纯为 ~4 KB `.agents/skills/pixel-art/references/pixel-critique.md` 挂入 `pixel-art` 技能；并在 `audit_visual_readability.py` 中按需补充局部 `colorDistance`（< 0.12 隐身警戒） |
+
+#### 第二层：中长期可选升级（面向旗舰 HD-Pixel 商业项目，纳入 M3）
+
+| 编号 | 可蒸馏能力 | `pixelcore` 源码出处 | 带来的视觉跃升 | 集成落点 |
+| --- | --- | --- | --- | --- |
+| **D5** | **光照后 Oklab 3D LUT 色板吸附 + 混合色带生成（`litRamp`/`mixRamps`）+ 有序渐进切光（`spreadThreshold`）** | `gfx/palette.js`、`gfx/passes/lut.js`、`gfx/shaders/lut.glsl.js` | 让 `@game-kit/plugin-pixel-stage` 的动态点光在最终输出时可选吸附回严格复古调色盘（消除真彩渐变割裂感与灯光灰环），并在昼夜切光时按固定像素阈值渐进过渡不闪屏 | 作为 `@game-kit/plugin-pixel-stage` 可选后处理 Pass（`createPaletteSnapPass`）与 `./pure` 色带混合工具 |
+| **D6** | **轻量 2D 切线空间法线受光 Pass** | `gfx/passes/composite.js` 思路 + 本仓已落地的 `pxl` `_n.png` | 消费 `pxl` 产出的 `_n.png` 法线图让砖墙/角色对 `PointLight` 呈现真实体积明暗，仅需轻量 PixiJS Filter，无需 GI 与 G-Buffer 重引擎 | `@game-kit/plugin-pixel-stage` 可选法线光照扩展（M3） |
+
+#### 第三层：明确否决不集成（防止框架腐化与技能打架）
+- **否决**：146 模块独立引擎（`app`/`phys`/`ui`/`audio`/`world`/`anim`/`live`）、273 KB `round.mjs` 与 45–90 分钟强制计时 `HAND OVER` 编排、925 KB 原始参考手册及抢占全局触发的原版 `SKILL.md`。
+- **外部独立用法**：若未来确需制作不依赖游戏引擎的纯程序化像素风**宣传海报或 6 秒无缝氛围循环背景**，可在独立临时目录按需使用 `pixelcore` 导出 PNG/GIF，再经 `visual-bible` 统一与溯源登记进入游戏，不合入 `game-kit` 主框架。
+
+### 8.4 第一层 + 第二层（D1–D6）落地清单与实测验证（2026-12-22）
+- **第一层（D1–D4）**：
+  - `tools/asset-pipelines/audit_pixel_craft.mjs`（+ `.d.mts`）：新增 `measureSpecksAndDither`、`measureSceneMetrics`、`computeRegionSign` / `compareRegionSigns` / `auditTwinSprites`，支持 `--mode sprite | scene | twins`、`--check-specks`、`--dark`、`--calm`、`--check-pulse`、`--check-mover`，可检测 `SURFACE_SPECKS`、`WIDE_DITHER_FIELD`、`SCENE_FLAT_REGION`、`SCENE_OVER_FLAT`、`SCENE_LOW_CONTRAST`、`SCENE_DEAD_DARK_BLOCKS`、`SCENE_HOT_OVEREXPOSED`、`MOTION_PULSE`、`LARGE_FRAME_STEP`、`FAINT_MOVER` 与 `TWIN_SPRITES`。
+  - `.agents/skills/pixel-art/references/pixel-critique.md` + `SKILL.md` 路由更新：沉淀多输入源权威表、角色 24px 面部门槛与自适应脚底对比线、“闪火焰不闪投射光”铁律、反 AI 像素套路与高频失误直修表。
+- **第二层（D5–D6，集成于 `@game-kit/plugin-pixel-stage`）**：
+  - `packages/plugin-pixel-stage/src/paletteLut.ts`（经 `./pure` 导出，零 DOM / 零 PixiJS）：`hexToLinear`、`hexToOklab`、`oklabToHex`、`rampFrom`、`gradeColor`、`litRamp`、`mixRamps`、`buildPalette`、`extractVisualBibleColors`、`nearestPaletteColor`、`buildPaletteLUT`（打包为 2D Strip LUT 兼容所有 WebGL1/WebGL2/ANGLE 后端）、`spreadThreshold`（64 级有序切光阈值）。
+  - `packages/plugin-pixel-stage/src/paletteSnapFilter.ts`：`createPaletteSnapFilter`（PixiJS v8 `Filter`，支持世界坐标锚定 Bayer 4×4 抖动与双调色盘有序渐进切光 `setPaletteB` / `setSpread`）。
+  - `packages/plugin-pixel-stage/src/normalLightFilter.ts`：`createNormalLightFilter`（PixiJS v8 `Filter`，直接消费 `pxl` 产出的 `_n.png` 切线空间法线图，支持环境光、方向主光 + 至多 4 盏动态点光与 `litClamp` 峰值限幅，可叠加在 `PaletteSnapFilter` 之前）。
+  - `packages/plugin-pixel-stage/src/plugin.ts` & `src/index.ts`：已挂入 `PixelStageService`（`createPaletteSnapFilter` / `createNormalLightFilter`）并在 `ctx.onDispose` 自动回收全部 GPU 资源。
+- **全仓验收结果**：
+  - `npm run typecheck`：46/46 TS 工程通过
+  - `npm run check:boundaries`：65/65 纯模块/边界入口通过（含 `@game-kit/plugin-pixel-stage/pure` 新导出的 `paletteLut.ts`）
+  - `npm test`：82 个测试文件、452 项测试全部通过（含 `tests/pixelArtTools.test.ts` 5/5 与 `tests/pixelStage.test.ts` 6/6）
+  - `npm run build:starter` & `npm run build:starter:standalone`：通过
+  - `npm run test:e2e`：2/2 通过

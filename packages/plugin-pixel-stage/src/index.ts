@@ -39,6 +39,18 @@ export {
   type SpriteClipSpec,
 } from './spriteAtlas';
 export {
+  createPaletteSnapFilter,
+  type PaletteSnapFilterHandle,
+  type PaletteSnapFilterOptions,
+} from './paletteSnapFilter';
+export {
+  createNormalLightFilter,
+  type NormalKeyLight,
+  type NormalLightFilterHandle,
+  type NormalLightFilterOptions,
+  type NormalPointLight,
+} from './normalLightFilter';
+export {
   PIXEL_STAGE_PLUGIN_ID,
   PIXEL_STAGE_SERVICE,
   createPixelStagePlugin,

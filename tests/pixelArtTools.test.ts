@@ -9,7 +9,13 @@ import {
   buildPxlProject,
   compileVisualBibleToPxlPalette,
 } from '../tools/asset-pipelines/pxl_cli.mjs';
-import { auditPixelCraft } from '../tools/asset-pipelines/audit_pixel_craft.mjs';
+import {
+  LIKENESS_TWIN,
+  auditPixelCraft,
+  auditTwinSprites,
+  measureSceneMetrics,
+  measureSpecksAndDither,
+} from '../tools/asset-pipelines/audit_pixel_craft.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR_ROOT = join(REPO_ROOT, 'tools', 'asset-pipelines', 'vendor');
@@ -208,5 +214,93 @@ sheet("relics", ["relic", "relic_pulse"], { pad: 1 })
     const boilReport = auditPixelCraft(boilStrip, { frames: 2, calmLoop: true });
     expect(boilReport.passed).toBe(false);
     expect(boilReport.issues.some((i) => i.code === 'EXCESSIVE_FRAME_DELTA')).toBe(true);
+  });
+
+  it('distilled D1-D3 gates: detects surface specks, 3x3 dither fields, scene flatness/hot pixels, PULSE/LARGE_STEP/FAINT_MOVER, and twin silhouettes', async () => {
+    const mod = await import('../tools/asset-pipelines/vendor/codixel/core/pixel.js');
+    const P = mod.default as Record<string, any>;
+    const cBg = P.rgb(70, 82, 110);
+    const cAlt = P.rgb(180, 195, 220);
+    const cHot = P.rgb(255, 240, 40);
+
+    // D1a: Surface specks vs 3x3 checkerboard dither field
+    const speckBuf = new P.Buf(32, 32);
+    speckBuf.rect(0, 0, 32, 32, cBg);
+    speckBuf.pset(8, 8, cAlt);
+    speckBuf.pset(20, 14, cAlt);
+    speckBuf.pset(12, 24, cAlt);
+    const sp = measureSpecksAndDither(speckBuf);
+    expect(sp.specksCount).toBe(3);
+    expect(sp.ditherFieldCount).toBe(0);
+
+    const ditherBuf = new P.Buf(32, 32);
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 32; x += 1) {
+        ditherBuf.pset(x, y, (x + y) % 2 === 0 ? cBg : cAlt);
+      }
+    }
+    const df = measureSpecksAndDither(ditherBuf);
+    expect(df.ditherFieldCount).toBeGreaterThan(100);
+    const ditherAudit = auditPixelCraft(ditherBuf, { checkSpecks: true });
+    expect(ditherAudit.issues.some((i) => i.code === 'WIDE_DITHER_FIELD')).toBe(true);
+
+    // D1b: Scene mode flags huge flat non-dark wall + hot overexposed patch
+    const flatScene = new P.Buf(48, 48);
+    flatScene.rect(0, 0, 48, 48, cBg);
+    flatScene.rect(2, 2, 14, 14, cHot);
+    const sceneMetrics = measureSceneMetrics(flatScene);
+    expect(sceneMetrics.largestFlatRatio).toBeGreaterThan(0.5);
+    expect(sceneMetrics.hotRatio).toBeGreaterThan(0.01);
+    const sceneAudit = auditPixelCraft(flatScene, { mode: 'scene' });
+    expect(sceneAudit.passed).toBe(false);
+    expect(sceneAudit.issues.some((i) => i.code === 'SCENE_FLAT_REGION')).toBe(true);
+    expect(sceneAudit.issues.some((i) => i.code === 'SCENE_HOT_OVEREXPOSED')).toBe(true);
+
+    // D2: LARGE_FRAME_STEP & FAINT_MOVER
+    const base = new P.Buf(20, 20);
+    base.rect(4, 4, 16, 16, cBg);
+    const tinyShift = new P.Buf(20, 20);
+    tinyShift.rect(4, 4, 16, 16, cBg);
+    tinyShift.pset(4, 4, cAlt); // only 1px span change
+    const faintStrip = P.pack([base, tinyShift], { cols: 2, pad: 0 });
+    const faintAudit = auditPixelCraft(faintStrip, { frames: 2, checkMover: true });
+    expect(faintAudit.issues.some((i) => i.code === 'FAINT_MOVER')).toBe(true);
+
+    const bigFlash = new P.Buf(20, 20);
+    bigFlash.rect(4, 4, 16, 16, cAlt);
+    const spikeStrip = P.pack([base, tinyShift, base, bigFlash, base], { cols: 5, pad: 0 });
+    const spikeAudit = auditPixelCraft(spikeStrip, { frames: 5, maxFrameDelta: 0.9 });
+    expect(spikeAudit.transitionStats).not.toBeNull();
+    expect(spikeAudit.issues.some((i) => i.code === 'LARGE_FRAME_STEP')).toBe(true);
+
+    // D3: Twin silhouette detector catches mirrored copy-paste while passing distinct shapes
+    const rockA = new P.Buf(24, 24);
+    rockA.rect(4, 10, 18, 22, cBg);
+    rockA.rect(6, 5, 13, 12, cAlt);
+    // Horizontally mirrored rockA (same silhouette)
+    const rockMirror = new P.Buf(24, 24);
+    for (let y = 0; y < 24; y += 1) {
+      for (let x = 0; x < 24; x += 1) {
+        rockMirror.px[y * 24 + (23 - x)] = rockA.px[y * 24 + x];
+      }
+    }
+    // Distinct tall pillar
+    const pillar = new P.Buf(24, 24);
+    pillar.rect(9, 2, 15, 22, cBg);
+    pillar.rect(10, 4, 14, 8, cAlt);
+
+    const twinFail = auditTwinSprites([
+      { label: 'rockA', buf: rockA },
+      { label: 'rockMirror', buf: rockMirror },
+    ]);
+    expect(twinFail.passed).toBe(false);
+    expect(twinFail.twins[0]?.flipped).toBe(true);
+    expect(twinFail.twins[0]?.all).toBeGreaterThanOrEqual(LIKENESS_TWIN);
+
+    const twinPass = auditTwinSprites([
+      { label: 'rockA', buf: rockA },
+      { label: 'pillar', buf: pillar },
+    ]);
+    expect(twinPass.passed).toBe(true);
   });
 });
