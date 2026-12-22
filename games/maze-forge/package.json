@@ -1,0 +1,21 @@
+{
+  "name": "@game-kit/maze-forge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "折路熔阵 (Maze Forge)：零指导自主设计考题「塔防」——真·筑墙折路迷宫 × 油火连锁/折射穿甲/闪电增幅三流派分支塔防。",
+  "gameKit": {
+    "id": "maze-forge",
+    "devAdapter": "src/dev/adapter.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-dev-console": "0.1.0",
+    "@game-kit/sim-tools": "0.1.0"
+  }
+}

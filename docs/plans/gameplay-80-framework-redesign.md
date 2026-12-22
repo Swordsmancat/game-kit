@@ -1,6 +1,6 @@
 # AI 玩法规划为何达不到 80 分：近期提交与三场会话深度复盘及框架重构方案
 
-- **状态**：阶段 1（减负与底盘库）、阶段 2（体验动力学诊断引擎 + 历史坏样本校准靶场 + 盲视动态多模态体检）、阶段 3a（体验契约锁与回归拦截）已实施完成；待进入阶段 3b（15–30 分钟商业切片新作端到端 80 分实战验收）
+- **状态**：阶段 1–3a 及 `inc-td` 复盘催生的 **6 维体验硬检（13/13 校准）+ 7 条硬否决 + 交付前红队自升维** 已落地提交（`b593662`）；纯净零指导「塔防」自主考题《折路熔阵》（`games/maze-forge`）已完成全 6 维硬检与两轮隔离盲测升维，进入**真人盲测终审阶段**
 - **范围**：`game-kit` 框架验证体系、`game-design` 技能与日常创作工作流
 - **目标**：定位 AI 在玩法规划上长期停留在 55–68 分、难以稳定达到商业独立精品 80 分线的结构性根因，并落地可执行、可验证的框架与流程重构方案。
 - **用户已拍板决定（2026-12-22）**：
@@ -203,15 +203,14 @@ flowchart TD
      - `@game-kit/sim-tools/src/experience/` 新增 `progressionCurve.ts`（`analyzeProgressionCurve`）、`climaxBurst.ts`（`analyzeClimaxBurst`）、`buildDivergence.ts`（`analyzeBuildDivergence`）并接入 `auditCommand.ts`；
      - `npm run calibrate:experience` 扩充至 **13 组真实坏样本 + 4 组健康基线**（正式固化 `inc-td-v1.0:run1-buyout`、`inc-td-v1.1:timid-overclock`、`single-loop-void:layout-indifference`）；
      - `.agents/skills/game-design/references/design-generation.md` 升级为 **7 条立项硬否决检验**（新增「最爽 3 秒镜头」「反空旷单循环检验」）+ **交付前强制 1 轮隔离红队真玩挑刺与自主结构升维**。
-   - **当前阶段（纯净零指导自主考题）**：用户已出题 **「塔防」**，将全程零人工设计提示跑完升级后的自主设计→构建→六维硬检→隔离红队挑刺与自 Pivot，交付最终成品供人类盲评。
+   - **当前阶段（纯净零指导自主考题已完成自主闭环，待真人盲测）**：用户出题 **「塔防」** 后，框架在零人工设计提示下自主产出《折路熔阵》（`games/maze-forge`），历经自动 6 维硬检拦截并自修（燃烧 DoT 刷屏、迫击炮提前量与 3 流派分化）→ 隔离盲评红队实机挑刺（v1.0 暴露战斗表现克制、右键黏滞笔刷、缺数值/目标优先级/波次进度/`Q` 瞄准圈）→ 自主升维至 v1.1 并通过红队复测与全量工程门禁。现待人类直接试玩 `http://localhost:5180/` 做纯净盲测裁判。
 
 ---
 
 ## 六、未决问题与下一步
 
-- **当前待用户拍板**：
-  1. 确认是否立刻暂停把 `inc-td` 继续扩写成商业大包，改为先把本次 `inc-td` 实测暴露出的 **3 个自主玩法盲区**（跨局成长曲线硬检、高潮峰值爆发与连锁硬检、交付前隔离红队试玩自 Pivot）补进框架与 `calibrate:experience`，然后用**一道全新题材做一次零人工设计提示的纯净自主好玩度验收**？
-  2. （可选）在停手 `inc-td` 之前，是否顺手花 1 分钟试玩刚才刚改完的 `熔核重炮 v1.2`（`http://localhost:5179/`），确认“蓄势挂熔火 → 红区拉线 → 多米诺连爆”这类 **Setup→Cascade 结构**本身是否真的让你产生了“好玩瞬间”？
+- **当前待真人盲测验收**：
+  - 请直接冷启动试玩 `http://localhost:5180/` 的《折路熔阵》（`games/maze-forge`），按“是否真正达到 80+ 分核心玩法标准”给出原始体感评判，以验证新框架（6 维硬检 + 7 条立项硬否决 + 交付前隔离红队自主升维）在**零人工中途救火**条件下是否跨过及格线。
 - **持续注意边界**：
   - 历史实验目录（`experiments/`）保持冻结只读，仅由 `calibrate:experience` 引用验证；
   - 每次修改包、插件、模板或校准阈值后，均须重跑完整验证链（`typecheck`、`check:boundaries`、`test`、`calibrate:fun`、`calibrate:experience`、`build:starter`、`build:starter:standalone`、`test:e2e`）。

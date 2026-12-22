@@ -2,9 +2,10 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
-| 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | 阶段 1–3a 已落地；`inc-td` 首测暴露 3 个“自主好玩度”新盲区 | 补齐跨局曲线/高潮爆发比硬检与交付前隔离红队自 Pivot，随后用全新题材做零设计提示自主验收。 |
-| 增量塔防（`inc-td`） | [增量塔防 Phase 1 双原型对决与四阶段计划](../games/inc-td/docs/plans/incremental-td.md) | Phase 1 进行中（构建切片 A《电弧熔炉》与切片 B《陨铁重炮》） | 完成双切片体验动力学硬检与实机预览，交付人工闸门 1（3 分钟试玩）选向。 |
-| 框架与创作工具 | [模型为什么放行平庸玩法](plans/game-design-judgment.md#把选案和继续开发拆开检验) | 已完成文字复判和留敌反例核算。能复述胜负仍可能给出非法操作，开发预测随历史比例翻转 | [新题研究建议](plans/game-design-judgment.md#制作时怎样用这些结果)待定。保留同等可玩备选，分开检验选案、兑现和个人认可。 |
+| 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | 6 维体验硬检（13/13 校准）+ 7 条硬否决 + 红队自升维已提交（`b593662`）；「塔防」零指导考题已完成自主闭环 | 等待真人对 `games/maze-forge`（`http://localhost:5180/`）的盲测终审结论。 |
+| 塔防自主考题（`maze-forge`） | [折路熔阵 · 零人工指导塔防自主验收记录](../games/maze-forge/docs/plans/maze-forge.md) | 6 维体验硬检全绿 + 完成隔离红队盲玩挑刺与 v1.1 自主升维（0 报错） | 交付 `http://localhost:5180/` 由真人冷启动盲测是否跨过 80 分核心玩法线。 |
+| 增量塔防（`inc-td`） | [增量塔防 Phase 1 双原型对决与四阶段计划](../games/inc-td/docs/plans/incremental-td.md) | 暂停扩写（已提取 3 项盲区回灌框架校准靶场） | 保留作为 Phase 1 历史实测样本。 |
+| 框架与创作工具 | [玩家的自定目标与落选创意](plans/game-design-judgment.md#玩家怎样有了自己的打算落选案有多大机会) | 已找到雪橇三案的可玩对照，登记十八案描述对照 | 分开核对真人改手、旧作保留票和不同写法下的模型选择。 |
 
 ## 相关入口
 
