@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  analyzeBuildDivergence,
+  analyzeClimaxBurst,
   analyzeFeedbackPacing,
   analyzeMechanicBypass,
+  analyzeProgressionCurve,
   analyzeSignatureMoments,
   decidePivotOrPolish,
 } from '@game-kit/sim-tools';
@@ -129,5 +132,38 @@ describe('experiential diagnostics & audit integration', () => {
     const healthyRes = runAuditCommand(mgr, { game: 'toy-healthy' }, 'req-healthy');
     expect(healthyRes.ok).toBe(true);
     expect((healthyRes.data as { gateStatuses: { experience: string } }).gateStatuses.experience).toBe('pass');
+  });
+
+  it('catches progression buyouts, timid climaxes, and single-loop layout indifference', () => {
+    const progFail = analyzeProgressionCurve({
+      totalTreeNodes: 8,
+      runs: [
+        { run: 1, won: true, progress: 40, earned: 500, upgradesBought: 10, unlockedNodes: 8 },
+      ],
+    });
+    expect(progFail.status).toBe('fail');
+    expect(progFail.findings.map((f) => f.code)).toEqual(
+      expect.arrayContaining(['TRIVIAL_RUN1_CLEAR', 'SHOP_BUYOUT_COLLAPSE']),
+    );
+
+    const burstFail = analyzeClimaxBurst({
+      samples: [{ id: 'vent', seed: 1, baselineOutput: 12, climaxOutput: 19, cascadeDepth: 1, setupCount: 0 }],
+    });
+    expect(burstFail.status).toBe('fail');
+    expect(burstFail.findings.map((f) => f.code)).toEqual(
+      expect.arrayContaining(['TIMID_CLIMAX_PAYOFF', 'NO_SETUP_PAYOFF_CASCADE']),
+    );
+
+    const divFail = analyzeBuildDivergence({
+      observations: [
+        { archetypeId: 'only-loop', seed: 1, won: true, metric: 100 },
+        { archetypeId: 'weak-alt', seed: 1, won: false, metric: 40 },
+        { archetypeId: 'sloppy', isSloppyControl: true, seed: 1, won: true, metric: 90 },
+      ],
+    });
+    expect(divFail.status).toBe('fail');
+    expect(divFail.findings.map((f) => f.code)).toEqual(
+      expect.arrayContaining(['SINGLE_DOMINANT_BUILD', 'LAYOUT_INDIFFERENCE']),
+    );
   });
 });

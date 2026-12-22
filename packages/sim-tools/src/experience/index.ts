@@ -1,7 +1,17 @@
 export { analyzeMechanicBypass } from './mechanicBypass';
 export { analyzeSignatureMoments } from './signatureMoments';
 export { analyzeFeedbackPacing, decidePivotOrPolish } from './feedbackPacing';
+export { analyzeProgressionCurve } from './progressionCurve';
+export { analyzeClimaxBurst } from './climaxBurst';
+export { analyzeBuildDivergence } from './buildDivergence';
 export type {
+  BuildArchetypeObservation,
+  BuildArchetypeSummary,
+  BuildDivergenceOptions,
+  BuildDivergenceReport,
+  ClimaxBurstOptions,
+  ClimaxBurstReport,
+  ClimaxBurstSample,
   ExperienceDefectCode,
   ExperienceFinding,
   ExperienceGateStatus,
@@ -15,6 +25,9 @@ export type {
   MechanicRunObservation,
   PivotOrPolishDecision,
   PivotOrPolishInput,
+  ProgressionCurveOptions,
+  ProgressionCurveReport,
+  ProgressionRunStep,
   ReactionWindow,
   SignatureMomentKind,
   SignatureMomentObservation,

@@ -95,5 +95,8 @@ node scripts/play-evidence/acceptance.mjs --audit $r.artifacts.auditReport --see
 1. **核心机制贡献度与绕过审计（`analyzeMechanicBypass`）**：同起点对照正常策略与忽略/近视/反向策略及规则删减反事实，捕获 `DECORATIVE_RULE`（删机制解法不变）、`INVERSE_INCENTIVE`（反向激励）、`LOW_MECHANIC_CONTRIBUTION`（机制贡献过低）、`UNPRESSURED_CAP_HOARDING`（满能无压迫且不触发）、`BYPASSABLE_CORE`（绕过核心仍轻松通关）。
 2. **招牌时刻完整演出率（`analyzeSignatureMoments`）**：验证声明的 Boss/核心机制招牌演出是否真正发生并改写战局，捕获 `SIGNATURE_NEVER_REALIZED`、`SIGNATURE_NO_IMPACT`、`SIGNATURE_TOO_LATE`。
 3. **五层反馈时间线、生理窗口与无胜算尾段（`analyzeFeedbackPacing`）**：按 `input_ack` / `micro_success` / `state_impact` / `power_shift` / `climax` 统计，捕获 `EMPTY_ACTION_LOOP`（高频操作但极低战局影响）、`FEEDBACK_DROUGHT`、`DOOMED_TAIL`（必败尾段占比过高）、`INSUFFICIENT_REACTION_WINDOW`（视觉预警切换窗口不足 350ms），并输出 `decidePivotOrPolish`（重构 vs 微调分流建议）。
+4. **跨局成长曲线与经济压力（`analyzeProgressionCurve`）**：针对增量/肉鸽/跨局成长类检查多局推进，捕获 `TRIVIAL_RUN1_CLEAR`（首局零升级无压通关）、`SHOP_BUYOUT_COLLAPSE`（单局收益买爆商店破坏逐步解锁）、`DEAD_RUN_STALL`、`FLAT_PROGRESSION`。
+5. **高潮峰值爆发与蓄势连锁（`analyzeClimaxBurst`）**：检查招牌爽点相对基线的爆发倍增比（默认 ≥2.5×）与多米诺连锁深度（默认 ≥2），捕获 `TIMID_CLIMAX_PAYOFF` 与 `NO_SETUP_PAYOFF_CASCADE`。
+6. **流派分化与空间决策权重（`analyzeBuildDivergence`）**：反“空旷圆盘单循环”门禁，验证至少 2 套不同构筑/阵型流派可行且胡乱摆放对照显著落后，捕获 `SINGLE_DOMINANT_BUILD` 与 `LAYOUT_INDIFFERENCE`。
 
-执行 `npm run calibrate:experience` 可直接针对真实历史失败样本（`otter-blind`、`night-line`、V3.4 幸存者/擂台变体、V3.1 `forge` 等）和健康基线验证全部体验缺陷阈值。
+执行 `npm run calibrate:experience` 可直接针对真实历史失败样本（`otter-blind`、`night-line`、V3.4 幸存者/擂台变体、V3.1 `forge`、`inc-td v1.0/v1.1` 等 13 组坏样本）和 4 组健康基线验证全部体验缺陷阈值。

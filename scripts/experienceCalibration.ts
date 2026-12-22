@@ -10,8 +10,11 @@
  * and ZERO healthy control baselines may be flagged.
  */
 import {
+  analyzeBuildDivergence,
+  analyzeClimaxBurst,
   analyzeFeedbackPacing,
   analyzeMechanicBypass,
+  analyzeProgressionCurve,
   analyzeSignatureMoments,
   type ExperienceDefectCode,
   type ExperienceFinding,
@@ -636,6 +639,111 @@ function calibrateHealthyRhythmDuel(): ExperienceCalibrationCase {
   );
 }
 
+/** Case 11: Real inc-td v1.0 Recoil Bastion failure — Run 1 trivially cleared all 4 waves and bought 14 upgrades at once. */
+function calibrateIncTdV1Run1Buyout(): ExperienceCalibrationCase {
+  const report = analyzeProgressionCurve({
+    totalTreeNodes: 8,
+    runs: [
+      { run: 1, won: true, progress: 42, earned: 579, upgradesBought: 14, unlockedNodes: 8 },
+      { run: 2, won: true, progress: 38, earned: 1089, upgradesBought: 8, unlockedNodes: 8 },
+    ],
+  });
+  return makeCase(
+    'inc-td-v1.0:run1-buyout',
+    'inc-td-v1.0-recoil-bastion',
+    'broken',
+    'SHOP_BUYOUT_COLLAPSE',
+    report.status,
+    report.findings,
+    `run1Won=${report.run1Won}, run1Buys=${report.run1Buys}`,
+  );
+}
+
+/** Case 12: Real inc-td v1.1 Recoil Bastion failure — polite 1.75x overclock / single-push Vent with no domino cascade. */
+function calibrateIncTdV11TimidOverclock(): ExperienceCalibrationCase {
+  const report = analyzeClimaxBurst({
+    samples: [101, 202, 303, 404].map((seed) => ({
+      id: 'polite-vent-ring',
+      seed,
+      baselineOutput: 12,
+      climaxOutput: 21, // 1.75x < 2.5x required
+      cascadeDepth: 1, // single push, no domino chain
+      setupCount: 0,
+    })),
+  });
+  return makeCase(
+    'inc-td-v1.1:timid-overclock',
+    'inc-td-v1.1-recoil-bastion',
+    'broken',
+    'TIMID_CLIMAX_PAYOFF',
+    report.status,
+    report.findings,
+    `burstRatio=${report.medianBurstRatio?.toFixed(2) ?? 'n/a'}x, cascade=${report.medianCascadeDepth ?? 'n/a'}`,
+  );
+}
+
+/** Case 13: Anti-1-Loop-Void failure — sloppy unplanned tower layout rivals engineered killbox. */
+function calibrateLayoutIndifference(): ExperienceCalibrationCase {
+  const seeds = [1, 2, 3, 4];
+  const report = analyzeBuildDivergence({
+    observations: [
+      ...seeds.map((seed) => ({ archetypeId: 'killbox-maze', seed, won: true, metric: 100 + seed })),
+      ...seeds.map((seed) => ({ archetypeId: 'chain-conduit', seed, won: true, metric: 96 + seed })),
+      ...seeds.map((seed) => ({ archetypeId: 'sloppy-random', isSloppyControl: true, seed, won: true, metric: 93 + seed })),
+    ],
+  });
+  return makeCase(
+    'single-loop-void:layout-indifference',
+    'spatial-depth-fixture',
+    'broken',
+    'LAYOUT_INDIFFERENCE',
+    report.status,
+    report.findings,
+    `sloppyRatio=${report.sloppyToBestMetricRatio?.toFixed(2) ?? 'n/a'}`,
+  );
+}
+
+/** Healthy Control #4: Deep multi-archetype TD with progressive wall, explosive cascade, and real spatial differentiation. */
+function calibrateHealthyDeepTd(): ExperienceCalibrationCase {
+  const prog = analyzeProgressionCurve({
+    totalTreeNodes: 8,
+    runs: [
+      { run: 1, won: false, progress: 17, earned: 28, upgradesBought: 1, unlockedNodes: 4 },
+      { run: 2, won: false, progress: 24, earned: 75, upgradesBought: 2, unlockedNodes: 6 },
+      { run: 3, won: false, progress: 31, earned: 165, upgradesBought: 2, unlockedNodes: 8 },
+      { run: 4, won: true, progress: 40, earned: 340, upgradesBought: 3, unlockedNodes: 8 },
+    ],
+  });
+  const burst = analyzeClimaxBurst({
+    samples: [101, 202, 303, 404].map((seed) => ({
+      id: 'domino-killbox-detonation',
+      seed,
+      baselineOutput: 15,
+      climaxOutput: 68, // 4.53x burst spike!
+      cascadeDepth: 5,
+      setupCount: 4,
+    })),
+  });
+  const div = analyzeBuildDivergence({
+    observations: [1, 2, 3, 4].flatMap((seed) => [
+      { archetypeId: 'maze-pierce', seed, won: true, metric: 420 + seed * 5 },
+      { archetypeId: 'oil-detonate-killbox', seed, won: true, metric: 405 + seed * 5 },
+      { archetypeId: 'sloppy-scattered', isSloppyControl: true, seed, won: false, metric: 135 + seed * 3 },
+    ]),
+  });
+  const findings = [...prog.findings, ...burst.findings, ...div.findings];
+  const status: ExperienceGateStatus = findings.length === 0 ? 'pass' : 'fail';
+  return makeCase(
+    'healthy:deep-td-multi-archetype',
+    'positive-control',
+    'healthy',
+    null,
+    status,
+    findings,
+    `burst=${burst.medianBurstRatio?.toFixed(1)}x, builds=${div.viableBuildCount}, sloppy=${div.sloppyToBestMetricRatio?.toFixed(2)}`,
+  );
+}
+
 export function runExperienceCalibration(): ExperienceCalibrationReport {
   const cases: ExperienceCalibrationCase[] = [
     calibrateOtterBlindBridge(),
@@ -648,9 +756,13 @@ export function runExperienceCalibration(): ExperienceCalibrationReport {
     calibrateV31ForgeDoomedTail(),
     calibrateS3InverseIncentive(),
     calibrateS3EggCancelled(),
+    calibrateIncTdV1Run1Buyout(),
+    calibrateIncTdV11TimidOverclock(),
+    calibrateLayoutIndifference(),
     calibrateHealthyComboBattler(),
     calibrateHealthyOverdrive(),
     calibrateHealthyRhythmDuel(),
+    calibrateHealthyDeepTd(),
   ];
   const broken = cases.filter((c) => c.kind === 'broken');
   const healthy = cases.filter((c) => c.kind === 'healthy');

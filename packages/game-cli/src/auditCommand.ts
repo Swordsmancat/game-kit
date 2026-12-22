@@ -13,19 +13,23 @@ import {
   type AuditGoal,
   type AuditProfile,
   type ConsoleResponse,
+  type ExperienceProbeBundle,
   type SessionManager,
 } from '@game-kit/plugin-dev-console/pure';
 import { validateParameterOverrides, type ParameterValue } from '@game-kit/plugin-tuning/pure';
 import {
   analyzeActionEntropy,
   analyzeArchetypeEnvelopes,
+  analyzeBuildDivergence,
   analyzeBurstConcentration,
   analyzeChoiceConcentration,
+  analyzeClimaxBurst,
   analyzeDroughtTail,
   analyzeFeedbackPacing,
   analyzeFirstSynergyTiming,
   analyzeMechanicBypass,
   analyzePacingCurve,
+  analyzeProgressionCurve,
   analyzeSignatureMoments,
   analyzeSkillGap,
   analyzeSynergyLift,
@@ -36,11 +40,14 @@ import {
   runPairedComparison,
   type BalanceParamValue,
   type BalancePolicy,
+  type BuildDivergenceReport,
+  type ClimaxBurstReport,
   type ExperienceGateStatus,
   type ExperimentCandidate,
   type ExperimentSpec,
   type FeedbackPacingReport,
   type MechanicBypassReport,
+  type ProgressionCurveReport,
   type SignatureMomentsReport,
 } from '@game-kit/sim-tools';
 
@@ -94,6 +101,42 @@ export interface WhiteboxVariantAudit {
 }
 
 type Overrides = Readonly<Record<string, ParameterValue>>;
+
+interface EvaluatedExperienceDiagnostics {
+  readonly status: ExperienceGateStatus;
+  readonly mechanicBypass: readonly MechanicBypassReport[];
+  readonly signatureMoments: SignatureMomentsReport | null;
+  readonly feedbackPacing: FeedbackPacingReport | null;
+  readonly progressionCurve: ProgressionCurveReport | null;
+  readonly climaxBurst: ClimaxBurstReport | null;
+  readonly buildDivergence: BuildDivergenceReport | null;
+}
+
+function evaluateExperienceBundle(bundle: ExperienceProbeBundle): EvaluatedExperienceDiagnostics {
+  const mechanicBypass = (bundle.mechanicBypass ?? []).map((opts) => analyzeMechanicBypass(opts));
+  const signatureMoments = bundle.signatureMoments ? analyzeSignatureMoments(bundle.signatureMoments) : null;
+  const feedbackPacing = bundle.feedbackPacing ? analyzeFeedbackPacing(bundle.feedbackPacing) : null;
+  const progressionCurve = bundle.progressionCurve ? analyzeProgressionCurve(bundle.progressionCurve) : null;
+  const climaxBurst = bundle.climaxBurst ? analyzeClimaxBurst(bundle.climaxBurst) : null;
+  const buildDivergence = bundle.buildDivergence ? analyzeBuildDivergence(bundle.buildDivergence) : null;
+  const statuses: ExperienceGateStatus[] = [
+    ...mechanicBypass.map((r) => r.status),
+    ...(signatureMoments ? [signatureMoments.status] : []),
+    ...(feedbackPacing ? [feedbackPacing.status] : []),
+    ...(progressionCurve ? [progressionCurve.status] : []),
+    ...(climaxBurst ? [climaxBurst.status] : []),
+    ...(buildDivergence ? [buildDivergence.status] : []),
+  ];
+  const status: ExperienceGateStatus =
+    statuses.length === 0 || statuses.every((s) => s === 'uncovered')
+      ? 'uncovered'
+      : statuses.includes('fail')
+        ? 'fail'
+        : statuses.includes('warn')
+          ? 'warn'
+          : 'pass';
+  return { status, mechanicBypass, signatureMoments, feedbackPacing, progressionCurve, climaxBurst, buildDivergence };
+}
 
 function readField(state: unknown, field: string): number | null {
   if (typeof state !== 'object' || state === null || !Object.hasOwn(state, field)) return null;
@@ -161,31 +204,9 @@ export function runAuditCommand(
     const metrics = adapter.metrics.map((m) => m.id);
     if (policies.length === 0 || metrics.length === 0) {
       const visual = scope ? auditVisual(req, gameId, requestId) : null;
-      let probeDiag: {
-        readonly status: ExperienceGateStatus;
-        readonly mechanicBypass: readonly MechanicBypassReport[];
-        readonly signatureMoments: SignatureMomentsReport | null;
-        readonly feedbackPacing: FeedbackPacingReport | null;
-      } | null = null;
-      if (adapter.runExperienceProbe) {
-        const bundle = adapter.runExperienceProbe([101, 202, 303, 404, 505], Object.freeze({ ...defaults }));
-        const mechanicBypass = (bundle.mechanicBypass ?? []).map((opts) => analyzeMechanicBypass(opts));
-        const signatureMoments = bundle.signatureMoments ? analyzeSignatureMoments(bundle.signatureMoments) : null;
-        const feedbackPacing = bundle.feedbackPacing ? analyzeFeedbackPacing(bundle.feedbackPacing) : null;
-        const statuses: ExperienceGateStatus[] = [
-          ...mechanicBypass.map((r) => r.status),
-          ...(signatureMoments ? [signatureMoments.status] : []),
-          ...(feedbackPacing ? [feedbackPacing.status] : []),
-        ];
-        const status: ExperienceGateStatus = statuses.length === 0 || statuses.every((s) => s === 'uncovered')
-          ? 'uncovered'
-          : statuses.includes('fail')
-            ? 'fail'
-            : statuses.includes('warn')
-              ? 'warn'
-              : 'pass';
-        probeDiag = { status, mechanicBypass, signatureMoments, feedbackPacing };
-      }
+      const probeDiag = adapter.runExperienceProbe
+        ? evaluateExperienceBundle(adapter.runExperienceProbe([101, 202, 303, 404, 505], Object.freeze({ ...defaults })))
+        : null;
       const gateStatuses = {
         validation: validation.ok ? 'pass' : 'fail',
         ...Object.fromEntries(AUDIT_GATES.map(key => [key, 'uncovered'])) as Record<typeof AUDIT_GATES[number], 'uncovered'>,
@@ -461,31 +482,9 @@ export function runAuditCommand(
   const visualReport = auditVisual(req, gameId, requestId);
   const advisoryDiagnostics = { pacingCurve, synergyLift, archetypeEnvelopes, firstSynergyTiming, burstConcentration, droughtTail };
 
-  let experienceDiagnostics: {
-    readonly status: ExperienceGateStatus;
-    readonly mechanicBypass: readonly MechanicBypassReport[];
-    readonly signatureMoments: SignatureMomentsReport | null;
-    readonly feedbackPacing: FeedbackPacingReport | null;
-  } | null = null;
-  if (adapter.runExperienceProbe) {
-    const bundle = adapter.runExperienceProbe(seeds, base);
-    const mechanicBypass = (bundle.mechanicBypass ?? []).map((opts) => analyzeMechanicBypass(opts));
-    const signatureMoments = bundle.signatureMoments ? analyzeSignatureMoments(bundle.signatureMoments) : null;
-    const feedbackPacing = bundle.feedbackPacing ? analyzeFeedbackPacing(bundle.feedbackPacing) : null;
-    const statuses: ExperienceGateStatus[] = [
-      ...mechanicBypass.map((r) => r.status),
-      ...(signatureMoments ? [signatureMoments.status] : []),
-      ...(feedbackPacing ? [feedbackPacing.status] : []),
-    ];
-    const expStatus: ExperienceGateStatus = statuses.length === 0 || statuses.every((s) => s === 'uncovered')
-      ? 'uncovered'
-      : statuses.includes('fail')
-        ? 'fail'
-        : statuses.includes('warn')
-          ? 'warn'
-          : 'pass';
-    experienceDiagnostics = { status: expStatus, mechanicBypass, signatureMoments, feedbackPacing };
-  }
+  const experienceDiagnostics = adapter.runExperienceProbe
+    ? evaluateExperienceBundle(adapter.runExperienceProbe(seeds, base))
+    : null;
 
   const invalidStateCount = paired.base.invalidStateCount + invalidRuns;
   const gateStatuses = {

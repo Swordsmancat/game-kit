@@ -194,15 +194,24 @@ flowchart TD
    - 在 `scripts/play-evidence/motionCritic.mjs` + `motion-strip.html` + `index.mjs` 落地 **盲视动态多模态体验官**（`blind-motion` / `verify-motion`）：严格剥离源码、策划案、游戏名、规则名和 `data-testid`，输出 6–8 帧连续动作条带 + 中性音频/输入时间线 + SHA-256 指纹；未盲审必报 `uncovered`（退出码 1），不可静默放行。
 4. **阶段 3a：可执行体验契约锁（已完成）**：
    - 升级 `scripts/designMemory.mjs` 与 `scripts/design-memory.mjs`，支持 `locked_invariant`、`hard_ban`、`ux_contract` 与声明式 `guard`（`metric` / `forbid_defect` / `forbid_tag`），自动化模拟不可覆盖用户契约锁；新增 `contracts` 与 `check-contracts` 回归校验命令，并在 `play-evidence/acceptance.mjs` 支持关联契约 ID。
-5. **阶段 3b：端到端 80 分商业切片实战验收（下一步）**：
-   - 选定 1 款目标 **15–30 分钟单局纵深**的新作（基于新底盘 × Twist，不再做 30 秒微型切片），严格走 **4 阶段 3 闸门人机共创产线**，以人类试玩真实评价检验是否达到 80+ 分与持续开发价值。
+5. **阶段 3b：实测暴露的新盲区与「零人工指导自主好玩度」闭环（2026-12-22 `inc-td` 实证发现）**：
+   - 在新框架下以「增量塔防」跑出首版双切片（`games/inc-td`）时，两款原型**首轮即 100% 通过了 `gateStatuses.experience = pass`**，但真人首次试玩立刻暴露出框架仍无法自主拦住的 **3 个核心玩法盲区**：
+     1. **缺少跨局成长与难度压力门槛（Progression Curve Blindspot）**：`v1.0` 首局无压力通关且赚取 400–600 货币直接买爆总价 80 的全商店，丧失增量品类“撞墙 → 逐局点亮 1–2 个节点 → 逐步解锁破墙”的灵魂，而单局 `experienceDiagnostics` 全绿未报。
+     2. **缺少“高潮峰值爆发比与蓄势-引爆连锁”门槛（Timid Peak-Moment Blindspot）**：`v1.1` 修复曲线后，玩家仍反馈“B 的过载收益偏低、没有非常喜欢的瞬间”。原因是 `signatureMoments` 只检了二值发生（是否触发、是否改变状态），没检高潮时刻相对平 A 的**爆发倍数（Burst Ratio）**与**蓄势→引爆的多米诺连锁度（Cascade Depth）**，导致“+50% 伤害 + 礼貌推开 2 步”的平庸高潮蒙混过关。
+     3. **缺少交付人前的「隔离自主试玩与自我推翻循环（Autonomous Play-Critique-Pivot）」**：AI 在技术/绕过审计变绿后就停止了，把未打磨出峰值爽点的 v1 直接交给人救火，直到人类两次纠偏后才在 `v1.2` 做出“超频挂熔火 → 70% 红区拉线 → 60ms 顿帧多米诺连爆 + 炸矿喷金”（过载收益从平庸跃升至 baseline 的 22 倍）。
+   - **已补齐并校准的 3 项框架升级（2026-12-22）**：
+     - `@game-kit/sim-tools/src/experience/` 新增 `progressionCurve.ts`（`analyzeProgressionCurve`）、`climaxBurst.ts`（`analyzeClimaxBurst`）、`buildDivergence.ts`（`analyzeBuildDivergence`）并接入 `auditCommand.ts`；
+     - `npm run calibrate:experience` 扩充至 **13 组真实坏样本 + 4 组健康基线**（正式固化 `inc-td-v1.0:run1-buyout`、`inc-td-v1.1:timid-overclock`、`single-loop-void:layout-indifference`）；
+     - `.agents/skills/game-design/references/design-generation.md` 升级为 **7 条立项硬否决检验**（新增「最爽 3 秒镜头」「反空旷单循环检验」）+ **交付前强制 1 轮隔离红队真玩挑刺与自主结构升维**。
+   - **当前阶段（纯净零指导自主考题）**：用户已出题 **「塔防」**，将全程零人工设计提示跑完升级后的自主设计→构建→六维硬检→隔离红队挑刺与自 Pivot，交付最终成品供人类盲评。
 
 ---
 
 ## 六、未决问题与下一步
 
-- **当前阻塞/待用户拍板**：
-  - 进入阶段 3b 实战验收前，请确认新作选题方向（可由用户直接指定题材/品类，或从以下 2 个通过 5 条硬否决检验的「底盘 × Twist」立项方向中挑 1 个或混合启动 **Phase 1：产出 2 个可玩玩具切片 → 人工闸门 1（3 分钟试玩）**）。
+- **当前待用户拍板**：
+  1. 确认是否立刻暂停把 `inc-td` 继续扩写成商业大包，改为先把本次 `inc-td` 实测暴露出的 **3 个自主玩法盲区**（跨局成长曲线硬检、高潮峰值爆发与连锁硬检、交付前隔离红队试玩自 Pivot）补进框架与 `calibrate:experience`，然后用**一道全新题材做一次零人工设计提示的纯净自主好玩度验收**？
+  2. （可选）在停手 `inc-td` 之前，是否顺手花 1 分钟试玩刚才刚改完的 `熔核重炮 v1.2`（`http://localhost:5179/`），确认“蓄势挂熔火 → 红区拉线 → 多米诺连爆”这类 **Setup→Cascade 结构**本身是否真的让你产生了“好玩瞬间”？
 - **持续注意边界**：
   - 历史实验目录（`experiments/`）保持冻结只读，仅由 `calibrate:experience` 引用验证；
   - 每次修改包、插件、模板或校准阈值后，均须重跑完整验证链（`typecheck`、`check:boundaries`、`test`、`calibrate:fun`、`calibrate:experience`、`build:starter`、`build:starter:standalone`、`test:e2e`）。

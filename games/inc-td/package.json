@@ -1,0 +1,21 @@
+{
+  "name": "@game-kit/inc-td",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "增量塔防 Phase 1 双原型玩具对决（切片 A 电弧熔炉 / 切片 B 陨铁重炮）与 80 分商业切片演进工程。",
+  "gameKit": {
+    "id": "inc-td",
+    "devAdapter": "src/dev/adapter.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-dev-console": "0.1.0",
+    "@game-kit/sim-tools": "0.1.0"
+  }
+}

@@ -17,7 +17,15 @@ export type ExperienceDefectCode =
   | 'EMPTY_ACTION_LOOP'
   | 'FEEDBACK_DROUGHT'
   | 'DOOMED_TAIL'
-  | 'INSUFFICIENT_REACTION_WINDOW';
+  | 'INSUFFICIENT_REACTION_WINDOW'
+  | 'TRIVIAL_RUN1_CLEAR'
+  | 'SHOP_BUYOUT_COLLAPSE'
+  | 'DEAD_RUN_STALL'
+  | 'FLAT_PROGRESSION'
+  | 'TIMID_CLIMAX_PAYOFF'
+  | 'NO_SETUP_PAYOFF_CASCADE'
+  | 'LAYOUT_INDIFFERENCE'
+  | 'SINGLE_DOMINANT_BUILD';
 
 export interface ExperienceFinding {
   readonly code: ExperienceDefectCode;
@@ -217,4 +225,127 @@ export interface PivotOrPolishDecision {
   readonly action: 'polish' | 'pivot' | 'advance' | 'needs_playtest';
   readonly forbidMicroTuning: boolean;
   readonly reasons: readonly string[];
+}
+
+// ---------------------------------------------------------------------------
+// 4. Multi-Run Progression & Incremental Economy Curve (`analyzeProgressionCurve`)
+// ---------------------------------------------------------------------------
+
+export interface ProgressionRunStep {
+  readonly run: number;
+  readonly won: boolean;
+  /** Progress metric along the chapter (e.g. survival seconds, wave reached, rooms cleared). */
+  readonly progress: number;
+  /** Currency earned in this run. */
+  readonly earned: number;
+  /** Number of upgrades bought/affordable immediately after this run. */
+  readonly upgradesBought: number;
+  /** Total distinct upgrade nodes/branches unlocked in the tree after this run. */
+  readonly unlockedNodes?: number;
+}
+
+export interface ProgressionCurveOptions {
+  readonly runs: readonly ProgressionRunStep[];
+  /** Total distinct upgrade nodes in the tech tree (used to catch 1-run full buyouts). */
+  readonly totalTreeNodes?: number;
+  /** Default true for incremental/roguelite meta-wall games: Run 1 (0 upgrades) must hit a real wall. */
+  readonly requireRun1Wall?: boolean;
+  /** Max upgrades a player should be able to buy after Run 1 (default 2). */
+  readonly maxRun1Buys?: number;
+  /** Max fraction of total tree nodes unlockable/buyable in Run 1 (default 0.65). */
+  readonly maxRun1PoolShare?: number;
+  /** Whether runs before first breakthrough must not stall with 0 affordable upgrades (default true). */
+  readonly forbidDeadStallRuns?: boolean;
+  /** Require eventual chapter victory by the end of the simulated campaign (default true). */
+  readonly requireEventualClear?: boolean;
+}
+
+export interface ProgressionCurveReport {
+  readonly status: ExperienceGateStatus;
+  readonly findings: readonly ExperienceFinding[];
+  readonly totalRuns: number;
+  readonly run1Won: boolean | null;
+  readonly run1Buys: number | null;
+  readonly firstWinRun: number | null;
+  readonly deadStallRuns: number;
+  readonly progressLiftRatio: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// 5. Climax Burst & Setup->Payoff Cascade (`analyzeClimaxBurst`)
+// ---------------------------------------------------------------------------
+
+export interface ClimaxBurstSample {
+  readonly id: string;
+  readonly seed: number;
+  /** Baseline per-action / per-second output outside the climax moment. */
+  readonly baselineOutput: number;
+  /** Peak output achieved during the signature climax payoff window (same unit as baseline). */
+  readonly climaxOutput: number;
+  /** Number of chained targets / domino pops / synergistic steps in this climax payoff. */
+  readonly cascadeDepth: number;
+  /** Optional: number of setup marks/charges/nodes prepared before triggering climax. */
+  readonly setupCount?: number;
+}
+
+export interface ClimaxBurstOptions {
+  readonly samples: readonly ClimaxBurstSample[];
+  /** Minimum climax/baseline burst ratio required so peak moments feel transformative (default 2.5). */
+  readonly minBurstRatio?: number;
+  /** Minimum median cascade chain depth required for domino/combo payoffs (default 2). */
+  readonly minCascadeDepth?: number;
+  /** Optional minimum setup preparation count (default 1 when setupCount is provided). */
+  readonly minSetupCount?: number;
+}
+
+export interface ClimaxBurstReport {
+  readonly status: ExperienceGateStatus;
+  readonly findings: readonly ExperienceFinding[];
+  readonly sampleCount: number;
+  readonly medianBurstRatio: number | null;
+  readonly medianCascadeDepth: number | null;
+  readonly medianSetupCount: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// 6. Build & Spatial Divergence (`analyzeBuildDivergence`)
+// ---------------------------------------------------------------------------
+
+export interface BuildArchetypeObservation {
+  readonly archetypeId: string;
+  /** True for an intentionally sloppy/unplanned/random placement control baseline. */
+  readonly isSloppyControl?: boolean;
+  readonly seed: number;
+  readonly won: boolean;
+  readonly metric: number;
+}
+
+export interface BuildDivergenceOptions {
+  readonly observations: readonly BuildArchetypeObservation[];
+  /** Minimum distinct viable intended build archetypes (default 2). */
+  readonly minViableBuilds?: number;
+  /** Minimum win rate for an intended archetype to count as viable (default 0.5). */
+  readonly viableWinRate?: number;
+  /** Max sloppyControlMetric / bestIntendedMetric before flagging LAYOUT_INDIFFERENCE (default 0.80). */
+  readonly maxSloppyMetricRatio?: number;
+  /** Max win-rate gap within which sloppy play is considered indistinguishable from skilled layout (default 0.20). */
+  readonly minSloppyWinGap?: number;
+}
+
+export interface BuildArchetypeSummary {
+  readonly archetypeId: string;
+  readonly isSloppyControl: boolean;
+  readonly runs: number;
+  readonly winRate: number;
+  readonly meanMetric: number;
+  readonly viable: boolean;
+}
+
+export interface BuildDivergenceReport {
+  readonly status: ExperienceGateStatus;
+  readonly findings: readonly ExperienceFinding[];
+  readonly intendedBuilds: readonly BuildArchetypeSummary[];
+  readonly sloppyControl: BuildArchetypeSummary | null;
+  readonly viableBuildCount: number;
+  readonly sloppyToBestMetricRatio: number | null;
 }

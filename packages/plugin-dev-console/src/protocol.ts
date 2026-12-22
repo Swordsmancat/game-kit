@@ -6,10 +6,13 @@
 import type { HostStorageBridge, Rng } from '@game-kit/core';
 import type { ParameterBoundary, ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
 import type {
+  BuildDivergenceOptions,
+  ClimaxBurstOptions,
   EconomyObservation,
   FeedbackPacingOptions,
   MechanicBypassOptions,
   PlayableGoal,
+  ProgressionCurveOptions,
   SignatureMomentsOptions,
 } from '@game-kit/sim-tools';
 
@@ -218,6 +221,9 @@ export interface ExperienceProbeBundle {
   readonly mechanicBypass?: readonly MechanicBypassOptions[];
   readonly signatureMoments?: SignatureMomentsOptions;
   readonly feedbackPacing?: FeedbackPacingOptions;
+  readonly progressionCurve?: ProgressionCurveOptions;
+  readonly climaxBurst?: ClimaxBurstOptions;
+  readonly buildDivergence?: BuildDivergenceOptions;
 }
 
 export interface ActionPreview {

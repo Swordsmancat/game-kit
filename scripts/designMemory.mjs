@@ -152,9 +152,12 @@ function collectDefectCodes(subject) {
   ingest(subject?.blockers);
   const exp = subject?.experienceDiagnostics ?? subject?.data?.experienceDiagnostics;
   ingest(exp?.defects);
-  ingest(exp?.mechanicBypass?.defects);
-  ingest(exp?.signatureMoments?.defects);
-  ingest(exp?.feedbackPacing?.defects);
+  ingest(exp?.mechanicBypass?.flatMap?.(m => m.findings ?? []) ?? exp?.mechanicBypass?.defects);
+  ingest(exp?.signatureMoments?.findings ?? exp?.signatureMoments?.defects);
+  ingest(exp?.feedbackPacing?.findings ?? exp?.feedbackPacing?.defects);
+  ingest(exp?.progressionCurve?.findings);
+  ingest(exp?.climaxBurst?.findings);
+  ingest(exp?.buildDivergence?.findings);
   return codes;
 }
 
