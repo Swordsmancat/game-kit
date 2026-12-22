@@ -239,4 +239,68 @@ for i in range(2):
     const manifest = readFileSync(outTs, 'utf8');
     expect(manifest).toContain('#0e1118');
   });
+
+  it('catches mixels, smooth gradients/fonts, and palette split via audit_visual_readability --mode pixel-frame while passing clean 2x pixel framebuffers', () => {
+    const dir = makeTempDir();
+    const biblePath = 'tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json';
+
+    execFileSync(
+      pythonBin,
+      [
+        '-c',
+        `
+from PIL import Image, ImageDraw
+from pathlib import Path
+d = Path(${JSON.stringify(dir)})
+
+# 1. Clean 2x integer-scaled pixel framebuffer locked strictly to dark-amber-pixel bible colors
+low = Image.new('RGB', (160, 100), (14, 17, 24))
+ld = ImageDraw.Draw(low)
+ld.rectangle((8, 8, 151, 91), fill=(23, 28, 38), outline=(75, 86, 108))
+ld.rectangle((30, 30, 52, 60), fill=(200, 211, 227), outline=(14, 17, 24))
+ld.rectangle((96, 36, 120, 62), fill=(217, 138, 43), outline=(14, 17, 24))
+ld.rectangle((10, 10, 48, 20), fill=(31, 37, 51), outline=(244, 185, 66))
+clean_2x = low.resize((320, 200), Image.Resampling.NEAREST)
+clean_2x.save(d / 'clean_2x.png')
+
+# 2. Broken Frankenstein frame: 2x base + 1x smooth RGB gradient overlay + off-palette neon blocks
+broken = clean_2x.copy()
+bpx = broken.load()
+for y in range(20, 180):
+    for x in range(18, 300):
+        if (x - 160) ** 2 + (y - 100) ** 2 <= 64 ** 2:
+            # Smooth 1px gradient + off-palette green/pink hues -> mixels + color explosion + palette drift!
+            bpx[x, y] = (min(255, (x * 3) % 256), min(255, 110 + (y % 140)), min(255, (x + y) % 256))
+broken.save(d / 'broken_mixel.png')
+`,
+      ],
+      { stdio: 'pipe' },
+    );
+
+    const cleanRes = runPythonJson([
+      'tools/asset-pipelines/audit_visual_readability.py',
+      '--mode', 'pixel-frame',
+      '--image', join(dir, 'clean_2x.png'),
+      '--bible', biblePath,
+      '--pixel-scale', '2',
+    ]);
+    expect(cleanRes.status).toBe(0);
+    expect(cleanRes.json.ok).toBe(true);
+    expect(cleanRes.json.mixelEdgeRatio).toBe(0);
+    expect(cleanRes.json.paletteDriftRatio).toBe(0);
+
+    const brokenRes = runPythonJson([
+      'tools/asset-pipelines/audit_visual_readability.py',
+      '--mode', 'pixel-frame',
+      '--image', join(dir, 'broken_mixel.png'),
+      '--bible', biblePath,
+      '--pixel-scale', '2',
+    ]);
+    expect(brokenRes.status).toBe(1);
+    expect(brokenRes.json.ok).toBe(false);
+    const codes = ((brokenRes.json.issues as Array<{ code: string }>) ?? []).map((i) => i.code);
+    expect(codes).toContain('MIXEL_GRID_VIOLATION');
+    expect(codes).toContain('SMOOTH_GRADIENT_OR_FONT_LEAK');
+    expect(codes).toContain('FRAME_PALETTE_DRIFT');
+  });
 });

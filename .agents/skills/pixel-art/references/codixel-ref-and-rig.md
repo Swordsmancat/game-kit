@@ -18,7 +18,8 @@ AI 写代码擅长结构化转换与物理/骨骼驱动，不擅长凭空手绘�
 2. **保细节像素化**：
    - 常规主体：`P.resize(buf, targetW)` → `P.quantize(buf, colorCount, { palette, dither: true })` → `P.cleanup(buf, { tol: 20 })` → `P.smoothEdge(buf)`；
    - **含精细小眼睛/高光点的小图**：**先在全尺寸 `P.quantize`** 锁住关键色块，再用 **`P.resize(buf, targetW, undefined, { mode: true })`** 做众数池化缩放，避免平均采样把眼睛糊成灰点！
-   - 配色优先传入本作 `visual-bible.json` 调色盘，或用 `P.hueRampFrom(sampledCols, n)` 生成冷暗暖亮的色相偏移色带（不要直接照搬照片的纯亮度衰减色带）。
+   - **配色强制统一（严禁单图独立 `MEDIANCUT` 导致画风割裂）**：必须传入本作 `visual-bible.json` 编译出的唯一共享调色盘（`P.quantize(buf, n, { palette })` 或走 `unify_2d_assets.py` OKLab 重映射）；绝不允许对主角、Boss、小怪、地板各自跑独立量化后再硬拼到同一屏。
+   - **严禁靠非等比拉伸或错切（`shear`）伪造骨骼动画**：对已缩小的像素精灵做非整数缩放或行错切会破坏像素网格并制造 mixels；应坚持用 `P.Rig`（先高清旋转再统一调色盘缩像素）或 `P.bend` 生成真关键帧。
 3. **光照感知轮廓与高光（顺序不可反）**：
    先 `P.rimLight(buf, ramp, { dir: [-1, -1] })` 提亮迎光内缘一阶，再 `P.selout(buf, litColor, shadeColor, { dir: [-1, -1] })` 加双色轮廓（轮廓取自精灵自身色带的中/暗色，不用纯黑）。**若主体要做骨骼动画，描边留到动画帧渲染完成后再统一加。**
 4. **多图拼接主体**：先在全尺寸拼装并绑骨骼，用第 1 帧量化出的调色盘统一量化其余帧，最后逐帧 `mode: true` 缩放到目标像素尺寸。
