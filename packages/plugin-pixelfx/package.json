@@ -1,0 +1,41 @@
+{
+  "name": "@game-kit/plugin-pixelfx",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "description": "Opt-in procedural pixel art VFX asset library & HD-Pixel PixiJS v8 runtime plugin powered by MIT-clean patch-gg/pixelfx.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts",
+    "./catalog": "./src/catalog.ts",
+    "./fx/arcane": "./src/generated/fx/arcane.ts",
+    "./fx/critters": "./src/generated/fx/critters.ts",
+    "./fx/explosions": "./src/generated/fx/explosions.ts",
+    "./fx/fire": "./src/generated/fx/fire.ts",
+    "./fx/holy": "./src/generated/fx/holy.ts",
+    "./fx/ice": "./src/generated/fx/ice.ts",
+    "./fx/impacts": "./src/generated/fx/impacts.ts",
+    "./fx/lightning": "./src/generated/fx/lightning.ts",
+    "./fx/melee": "./src/generated/fx/melee.ts",
+    "./fx/moves": "./src/generated/fx/moves.ts",
+    "./fx/nature": "./src/generated/fx/nature.ts",
+    "./fx/pickups": "./src/generated/fx/pickups.ts",
+    "./fx/projectiles": "./src/generated/fx/projectiles.ts",
+    "./fx/scifi": "./src/generated/fx/scifi.ts",
+    "./fx/shadow": "./src/generated/fx/shadow.ts",
+    "./fx/spawn": "./src/generated/fx/spawn.ts",
+    "./fx/status": "./src/generated/fx/status.ts",
+    "./fx/transitions": "./src/generated/fx/transitions.ts",
+    "./fx/ui": "./src/generated/fx/ui.ts",
+    "./fx/water": "./src/generated/fx/water.ts",
+    "./fx/weather": "./src/generated/fx/weather.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-pixel-stage": "0.1.0"
+  },
+  "peerDependencies": {
+    "pixi.js": "^8.0.0"
+  }
+}

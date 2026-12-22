@@ -47,7 +47,14 @@
     "audit:arcade:v34": "node experiments/playoffs/v34/audit.mjs",
     "report:arcade:v34": "node experiments/playoffs/v34/report.mjs",
     "verify:game-tools": "node scripts/verify-game-tools.mjs",
-    "game-kit:mcp": "node scripts/game-kit.mjs --mcp"
+    "game-kit:mcp": "node scripts/game-kit.mjs --mcp",
+    "pixelfx:sync": "node scripts/sync-pixelfx.mjs",
+    "pixelfx:list": "node tools/asset-pipelines/pixelfx_cli.mjs list",
+    "pixelfx:render": "node tools/asset-pipelines/pixelfx_cli.mjs render",
+    "pixelfx:act": "node tools/asset-pipelines/pixelfx_cli.mjs act",
+    "pixelfx:new": "node tools/asset-pipelines/pixelfx_cli.mjs new",
+    "pixelfx:check": "node tools/asset-pipelines/pixelfx_cli.mjs check",
+    "pixelfx:export": "node tools/asset-pipelines/pixelfx_cli.mjs export"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

@@ -1,8 +1,23 @@
 {
   "compilerOptions": {
     "paths": {
+      "@game-kit/plugin-pixelfx/fx/projectiles": [
+        "./packages/plugin-pixelfx/src/generated/fx/projectiles.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/transitions": [
+        "./packages/plugin-pixelfx/src/generated/fx/transitions.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/explosions": [
+        "./packages/plugin-pixelfx/src/generated/fx/explosions.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/lightning": [
+        "./packages/plugin-pixelfx/src/generated/fx/lightning.ts"
+      ],
       "@game-kit/plugin-steam-ghost/renderer": [
         "./packages/plugin-steam-ghost/src/renderer.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/critters": [
+        "./packages/plugin-pixelfx/src/generated/fx/critters.ts"
       ],
       "@game-kit/plugin-steam-ghost/preload": [
         "./packages/plugin-steam-ghost/src/preload.ts"
@@ -10,14 +25,62 @@
       "@game-kit/plugin-dev-workbench/pure": [
         "./packages/plugin-dev-workbench/src/pure.ts"
       ],
+      "@game-kit/plugin-pixelfx/fx/impacts": [
+        "./packages/plugin-pixelfx/src/generated/fx/impacts.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/pickups": [
+        "./packages/plugin-pixelfx/src/generated/fx/pickups.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/weather": [
+        "./packages/plugin-pixelfx/src/generated/fx/weather.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/arcane": [
+        "./packages/plugin-pixelfx/src/generated/fx/arcane.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/nature": [
+        "./packages/plugin-pixelfx/src/generated/fx/nature.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/shadow": [
+        "./packages/plugin-pixelfx/src/generated/fx/shadow.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/status": [
+        "./packages/plugin-pixelfx/src/generated/fx/status.ts"
+      ],
       "@game-kit/plugin-dev-console/pure": [
         "./packages/plugin-dev-console/src/pure.ts"
       ],
       "@game-kit/plugin-pixel-stage/pure": [
         "./packages/plugin-pixel-stage/src/pure.ts"
       ],
+      "@game-kit/plugin-pixelfx/fx/melee": [
+        "./packages/plugin-pixelfx/src/generated/fx/melee.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/moves": [
+        "./packages/plugin-pixelfx/src/generated/fx/moves.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/scifi": [
+        "./packages/plugin-pixelfx/src/generated/fx/scifi.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/spawn": [
+        "./packages/plugin-pixelfx/src/generated/fx/spawn.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/water": [
+        "./packages/plugin-pixelfx/src/generated/fx/water.ts"
+      ],
+      "@game-kit/plugin-pixelfx/catalog": [
+        "./packages/plugin-pixelfx/src/catalog.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/fire": [
+        "./packages/plugin-pixelfx/src/generated/fx/fire.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/holy": [
+        "./packages/plugin-pixelfx/src/generated/fx/holy.ts"
+      ],
       "@game-kit/plugin-douyin/runtime": [
         "./packages/plugin-douyin/src/runtime.ts"
+      ],
+      "@game-kit/plugin-pixelfx/fx/ice": [
+        "./packages/plugin-pixelfx/src/generated/fx/ice.ts"
       ],
       "@game-kit/plugin-steam/renderer": [
         "./packages/plugin-steam/src/renderer.ts"
@@ -37,6 +100,9 @@
       "@game-kit/plugin-fairness/pure": [
         "./packages/plugin-fairness/src/pure.ts"
       ],
+      "@game-kit/plugin-pixelfx/fx/ui": [
+        "./packages/plugin-pixelfx/src/generated/fx/ui.ts"
+      ],
       "@game-kit/plugin-steam/preload": [
         "./packages/plugin-steam/src/preload.ts"
       ],
@@ -48,6 +114,9 @@
       ],
       "@game-kit/plugin-meta-profile": [
         "./packages/plugin-meta-profile/src/index.ts"
+      ],
+      "@game-kit/plugin-pixelfx/pure": [
+        "./packages/plugin-pixelfx/src/pure.ts"
       ],
       "@game-kit/plugin-runtime/pure": [
         "./packages/plugin-runtime/src/pure.ts"
@@ -102,6 +171,9 @@
       ],
       "@game-kit/game-cli/audit": [
         "./packages/game-cli/src/auditCommand.ts"
+      ],
+      "@game-kit/plugin-pixelfx": [
+        "./packages/plugin-pixelfx/src/index.ts"
       ],
       "@game-kit/plugin-runtime": [
         "./packages/plugin-runtime/src/index.ts"

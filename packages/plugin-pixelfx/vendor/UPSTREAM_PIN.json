@@ -1,0 +1,16 @@
+{
+  "repo": "patch-gg/pixelfx",
+  "url": "https://github.com/patch-gg/pixelfx",
+  "version": "0.3.1",
+  "commitSha": "5294518ce7c72e48b6100a744596e0acf57f2826",
+  "syncedAt": "2026-12-22T09:51:11.255Z",
+  "license": "MIT",
+  "excluded": [
+    "gallery/",
+    "gallery/fonts/",
+    ".claude-plugin/",
+    "src/fx/index.js"
+  ],
+  "fileCount": 295,
+  "effectCount": 244
+}
