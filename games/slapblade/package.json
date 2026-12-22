@@ -1,0 +1,21 @@
+{
+  "name": "@game-kit/slapblade",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "抽刃弹穹 (Slapblade)：破默认关系实时动作肉鸽——全身唯一物理回弹飞刃，迎面抽刃加速升阶、右键强拉穿串，敌人更会反盾弹回与夺刃反杀！",
+  "gameKit": {
+    "id": "slapblade",
+    "devAdapter": "src/dev/adapter.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-dev-console": "0.1.0",
+    "@game-kit/sim-tools": "0.1.0"
+  }
+}
