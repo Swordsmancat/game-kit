@@ -25,6 +25,7 @@ import {
   analyzeChoiceConcentration,
   analyzeClimaxBurst,
   analyzeDroughtTail,
+  analyzeEconomyTension,
   analyzeFeedbackPacing,
   analyzeFirstSynergyTiming,
   analyzeMechanicBypass,
@@ -42,6 +43,7 @@ import {
   type BalancePolicy,
   type BuildDivergenceReport,
   type ClimaxBurstReport,
+  type EconomyTensionReport,
   type ExperienceGateStatus,
   type ExperimentCandidate,
   type ExperimentSpec,
@@ -110,6 +112,7 @@ interface EvaluatedExperienceDiagnostics {
   readonly progressionCurve: ProgressionCurveReport | null;
   readonly climaxBurst: ClimaxBurstReport | null;
   readonly buildDivergence: BuildDivergenceReport | null;
+  readonly economyTension: EconomyTensionReport | null;
 }
 
 function evaluateExperienceBundle(bundle: ExperienceProbeBundle): EvaluatedExperienceDiagnostics {
@@ -119,6 +122,7 @@ function evaluateExperienceBundle(bundle: ExperienceProbeBundle): EvaluatedExper
   const progressionCurve = bundle.progressionCurve ? analyzeProgressionCurve(bundle.progressionCurve) : null;
   const climaxBurst = bundle.climaxBurst ? analyzeClimaxBurst(bundle.climaxBurst) : null;
   const buildDivergence = bundle.buildDivergence ? analyzeBuildDivergence(bundle.buildDivergence) : null;
+  const economyTension = bundle.economyTension ? analyzeEconomyTension(bundle.economyTension) : null;
   const statuses: ExperienceGateStatus[] = [
     ...mechanicBypass.map((r) => r.status),
     ...(signatureMoments ? [signatureMoments.status] : []),
@@ -126,6 +130,7 @@ function evaluateExperienceBundle(bundle: ExperienceProbeBundle): EvaluatedExper
     ...(progressionCurve ? [progressionCurve.status] : []),
     ...(climaxBurst ? [climaxBurst.status] : []),
     ...(buildDivergence ? [buildDivergence.status] : []),
+    ...(economyTension ? [economyTension.status] : []),
   ];
   const status: ExperienceGateStatus =
     statuses.length === 0 || statuses.every((s) => s === 'uncovered')
@@ -135,7 +140,16 @@ function evaluateExperienceBundle(bundle: ExperienceProbeBundle): EvaluatedExper
         : statuses.includes('warn')
           ? 'warn'
           : 'pass';
-  return { status, mechanicBypass, signatureMoments, feedbackPacing, progressionCurve, climaxBurst, buildDivergence };
+  return {
+    status,
+    mechanicBypass,
+    signatureMoments,
+    feedbackPacing,
+    progressionCurve,
+    climaxBurst,
+    buildDivergence,
+    economyTension,
+  };
 }
 
 function readField(state: unknown, field: string): number | null {

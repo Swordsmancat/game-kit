@@ -126,10 +126,10 @@ export function createMazeForgeState(
     time: 0,
     stepIndex: 0,
     hitstopTimer: 0,
-    gold: 135, // Enough to shape an initial bend + place 2 synergistic starter towers!
-    totalGoldEarned: 135,
-    lives: 18,
-    maxLives: 18,
+    gold: 110, // Tight opening budget: exact 2-3 walls + 2 starter towers for all 3 archetypes!
+    totalGoldEarned: 110,
+    lives: 15,
+    maxLives: 15,
     waveIndex: 0,
     totalWaves: 8,
     waveTotalEnemies: 0,
@@ -237,19 +237,19 @@ function spawnEnemy(s: MazeForgeState, kind: EnemyKind, spawnIdx: number, waveNu
   const sp = s.spawns[spawnIdx % s.spawns.length]!;
   const x = at ? at.x : sp.col + 0.5;
   const y = at ? at.y : sp.row + 0.5;
-  const scale = 1 + (waveNum - 1) * 0.22;
+  const scale = 1 + (waveNum - 1) * 0.25 + Math.max(0, waveNum - 4) * 0.14;
 
   const specs: Record<
     EnemyKind,
     { hp: number; armor: number; speed: number; radius: number; reward: number; coreDmg: number }
   > = {
-    grunt: { hp: 56 * scale, armor: 0, speed: 1.48, radius: 0.27, reward: 6, coreDmg: 1 },
-    runner: { hp: 36 * scale, armor: 0, speed: 2.38, radius: 0.22, reward: 6, coreDmg: 1 },
-    armored: { hp: 138 * scale, armor: 0.55, speed: 1.06, radius: 0.33, reward: 11, coreDmg: 2 },
-    splitter: { hp: 96 * scale, armor: 0.1, speed: 1.28, radius: 0.32, reward: 9, coreDmg: 2 },
-    minisplit: { hp: 22 * scale, armor: 0, speed: 2.15, radius: 0.17, reward: 2, coreDmg: 1 },
-    wallbreaker: { hp: 560 * scale, armor: 0.35, speed: 0.88, radius: 0.42, reward: 42, coreDmg: 4 },
-    leviathan: { hp: 1580 * scale, armor: 0.4, speed: 0.72, radius: 0.48, reward: 120, coreDmg: 10 },
+    grunt: { hp: 70 * scale, armor: 0, speed: 1.56, radius: 0.27, reward: 2, coreDmg: 1 },
+    runner: { hp: 48 * scale, armor: 0, speed: 2.52, radius: 0.22, reward: 2, coreDmg: 1 },
+    armored: { hp: 186 * scale, armor: 0.58, speed: 1.12, radius: 0.33, reward: 4, coreDmg: 2 },
+    splitter: { hp: 128 * scale, armor: 0.15, speed: 1.36, radius: 0.32, reward: 4, coreDmg: 2 },
+    minisplit: { hp: 30 * scale, armor: 0, speed: 2.25, radius: 0.17, reward: 0, coreDmg: 1 },
+    wallbreaker: { hp: 860 * scale, armor: 0.4, speed: 0.94, radius: 0.42, reward: 16, coreDmg: 4 },
+    leviathan: { hp: 2450 * scale, armor: 0.45, speed: 0.78, radius: 0.48, reward: 30, coreDmg: 10 },
   };
   const cfg = specs[kind];
   const hp = Math.round(cfg.hp);
@@ -494,7 +494,7 @@ function triggerOilIgnition(
 
   let estimatedClimaxDamage = 0;
   chainTiles.forEach((tile, idx) => {
-    const mult = 1 + idx * 0.24;
+    const mult = 1 + idx * 0.22;
     const isBrazier = s.terrain[idxOf(tile.col, tile.row)] === 'brazier';
     const blastDmg = baseDamage * mult * (isBrazier ? 1.4 : 1.0);
     estimatedClimaxDamage += blastDmg;
@@ -641,18 +641,18 @@ function fireRailTower(s: MazeForgeState, tower: TowerEntity): void {
       if (dist(curX, curY, e.x, e.y) <= e.radius + 0.28) {
         hitIds.add(e.id);
         const pierceIndex = hitIds.size - 1;
-        const ramp = s.ablateSynergies ? 1.0 : 1 + pierceIndex * 0.35 + bounces * 0.4;
-        const dmg = (isThermal ? 36 : 30) * ramp * (brazierBoost ? 1.4 : 1.0);
+        const ramp = s.ablateSynergies ? 1.0 : 1 + pierceIndex * 0.4 + bounces * 0.45;
+        const dmg = (isThermal ? 44 : 36) * ramp * (brazierBoost ? 1.4 : 1.0);
         const isSynergy = !s.ablateSynergies && (pierceIndex >= 1 || bounces >= 1 || isThermal || brazierBoost);
         totalDealt += damageEnemy(s, e, dmg, {
-          armorPierce: isThermal || pierceIndex >= 2 || bounces >= 1,
+          armorPierce: isThermal || pierceIndex >= 1 || bounces >= 1,
           synergy: isSynergy,
           sourceTowerId: tower.id,
           tag: bounces > 0 ? 'prism_ricochet' : 'rail_pierce',
         });
         if (bounces > 0) ricochetHits += 1;
         if ((isThermal || brazierBoost) && e.oiledTimer > 0) {
-          triggerOilIgnition(s, e.x, e.y, 46, false, tower.id);
+          triggerOilIgnition(s, e.x, e.y, 34, false, tower.id);
         }
       }
     }
@@ -660,7 +660,7 @@ function fireRailTower(s: MazeForgeState, tower: TowerEntity): void {
     // Thermal rail ignites Oil Puddles directly!
     if (isThermal) {
       const puddle = s.puddles.find((p) => p.col === nc && p.row === nr);
-      if (puddle) triggerOilIgnition(s, curX, curY, 44, false, tower.id);
+      if (puddle) triggerOilIgnition(s, curX, curY, 32, false, tower.id);
     }
   }
   points.push({ x: curX, y: curY });
@@ -806,9 +806,9 @@ function fireMortarTower(s: MazeForgeState, tower: TowerEntity): void {
     tx: leadX,
     ty: leadY,
     progress: 0,
-    duration: 0.32,
-    damage: isInferno ? 42 : 34,
-    radius: isCluster ? 1.48 : 1.32,
+    duration: 0.34,
+    damage: isInferno ? 34 : 26,
+    radius: isCluster ? 1.48 : 1.3,
     cluster: isCluster,
     inferno: isInferno,
     sourceTowerId: tower.id,
@@ -858,7 +858,7 @@ function fireTeslaTower(s: MazeForgeState, tower: TowerEntity): void {
     hitIds.add(nextEnemy.id);
     points.push({ x: nextEnemy.x, y: nextEnemy.y });
     const slowed = !s.ablateSynergies && (nextEnemy.slowTimer > 0 || nextEnemy.oiledTimer > 0);
-    const dmg = (isStorm ? 28 : 24) * (slowed ? 2.0 : 1.0);
+    const dmg = (isStorm ? 36 : 30) * (slowed ? 2.0 : 1.0);
     if (isAmp) nextEnemy.vulnerableTimer = Math.max(nextEnemy.vulnerableTimer, 4.2);
     totalDealt += damageEnemy(s, nextEnemy, dmg, {
       armorPierce: slowed || isAmp,
@@ -878,7 +878,7 @@ function fireTeslaTower(s: MazeForgeState, tower: TowerEntity): void {
 
     if (!nextEnemy && isStorm) {
       const relay = s.towers.find(
-        (tw) => tw.kind === 'tesla' && tw.id !== tower.id && dist(curX, curY, tw.col + 0.5, tw.row + 0.5) <= 4.5,
+        (tw) => tw.kind === 'tesla' && tw.id !== tower.id && dist(curX, curY, tw.col + 0.5, tw.row + 0.5) <= 4.8,
       );
       if (relay) {
         const rx = relay.col + 0.5;
@@ -1002,7 +1002,7 @@ function stepMazeSimulation(s: MazeForgeState, dt: number): void {
       const puddle = s.puddles.find((p) => p.col === ign.col && p.row === ign.row);
       if (puddle) {
         puddle.ignitedFlash = 0.35;
-        puddle.ttl = Math.min(puddle.ttl, 0.45); // Consumes burned oil puddle cleanly!
+        puddle.ttl = Math.min(puddle.ttl, 0.22); // Consumes burned oil puddle cleanly!
       }
       s.rings.push({ x: ign.x, y: ign.y, radius: 0.2, maxRadius: ign.radius, kind: 'oil_boom', ttl: 0.32, maxTtl: 0.32 });
       s.sfxQueue.push({ kind: 'oil_chain', step: ign.chainStep });
@@ -1010,6 +1010,7 @@ function stepMazeSimulation(s: MazeForgeState, dt: number): void {
 
       for (const e of s.enemies) {
         if (e.hp > 0 && dist(ign.x, ign.y, e.x, e.y) <= ign.radius + e.radius) {
+          e.oiledTimer = 0; // Consumes oil coating on detonation so Tar must recoat for the next cascade!
           e.burnTimer = Math.max(e.burnTimer, 3.0);
           damageEnemy(s, e, ign.damage, {
             armorPierce: true,
@@ -1057,7 +1058,7 @@ function stepMazeSimulation(s: MazeForgeState, dt: number): void {
         }
       }
       if (hitOiled) {
-        triggerOilIgnition(s, sh.tx, sh.ty, (sh.inferno ? 52 : 44) * boost, sh.inferno, sh.sourceTowerId);
+        triggerOilIgnition(s, sh.tx, sh.ty, (sh.inferno ? 42 : 34) * boost, sh.inferno, sh.sourceTowerId);
       }
       if (sh.cluster) {
         for (let k = 0; k < 4; k++) {
@@ -1072,7 +1073,7 @@ function stepMazeSimulation(s: MazeForgeState, dt: number): void {
             ty: by,
             progress: 0,
             duration: 0.22,
-            damage: 20,
+            damage: 18,
             radius: 0.95,
             cluster: false,
             inferno: sh.inferno,
@@ -1242,7 +1243,7 @@ function stepMazeSimulation(s: MazeForgeState, dt: number): void {
     } else {
       s.phase = 'build';
       s.waveTotalEnemies = 0;
-      const waveClearBonus = 24 + s.waveIndex * 6;
+      const waveClearBonus = 12 + s.waveIndex * 2;
       s.gold += waveClearBonus;
       s.totalGoldEarned += waveClearBonus;
       addPop(s, 7.5, 4.5, `第 ${s.waveIndex} 波清空！+${waveClearBonus}g`, '#4be39a', true);
@@ -1373,7 +1374,7 @@ export function applyMazeForgeAction(state: MazeForgeState, action: MazeForgeAct
       s.waveIndex += 1;
       const entries = buildWaveEntries(s.waveIndex);
       if (isEarlyCall) {
-        const bounty = 22 + s.waveIndex * 5;
+        const bounty = 16 + s.waveIndex * 3;
         s.gold += bounty;
         s.totalGoldEarned += bounty;
         s.sunflareCharge = Math.min(100, s.sunflareCharge + 30);

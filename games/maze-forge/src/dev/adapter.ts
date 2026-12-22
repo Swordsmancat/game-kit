@@ -11,13 +11,17 @@ import type { ExperienceProbeBundle, GameAdapter } from '@game-kit/plugin-dev-co
 import type {
   BuildArchetypeObservation,
   ClimaxBurstSample,
+  EconomyTensionRun,
   FeedbackPacingRun,
   MechanicRunObservation,
   SignatureMomentObservation,
 } from '@game-kit/sim-tools';
 import { applyMazeForgeAction, createMazeForgeState } from '../core/mazeForgeCore';
+import { idxOf } from '../core/pathfinding';
 import {
   FIXED_DT,
+  GRID_COLS,
+  GRID_ROWS,
   STRUCTURE_SPECS,
   type MazeForgeAction,
   type MazeForgeState,
@@ -61,46 +65,44 @@ const OIL_WILDFIRE_PLAN: readonly BuildStep[] = [
 
 /** Archetype 2: Hairpin Straight Corridor + Ricochet Prism Rail + Gravity Tar Stall. */
 const CORRIDOR_PRISM_PLAN: readonly BuildStep[] = [
-  // Carve a long horizontal canyon at row 5 leading straight into a Prism Rail battery!
-  { type: 'place', col: 2, row: 2, structure: 'wall' },
-  { type: 'place', col: 2, row: 3, structure: 'wall' },
-  { type: 'place', col: 2, row: 4, structure: 'wall' },
-  { type: 'place', col: 5, row: 3, structure: 'tar' },
+  // Open cleanly with 110g: Central Tar (35g) + Corridor Rail (45g) + 3 Funnel Walls (30g) = 110g!
+  { type: 'place', col: 6, row: 5, structure: 'tar' },
   { type: 'place', col: 10, row: 5, structure: 'rail' },
-  { type: 'place', col: 5, row: 6, structure: 'wall' },
-  { type: 'place', col: 6, row: 6, structure: 'wall' },
-  { type: 'place', col: 7, row: 6, structure: 'wall' },
-  { type: 'place', col: 8, row: 6, structure: 'wall' },
-  { type: 'place', col: 9, row: 6, structure: 'wall' },
+  { type: 'place', col: 4, row: 1, structure: 'wall' },
+  { type: 'place', col: 4, row: 2, structure: 'wall' },
+  { type: 'place', col: 4, row: 3, structure: 'wall' },
   { type: 'place', col: 7, row: 3, structure: 'rail' },
   { type: 'branch', col: 10, row: 5, branch: 'prism_rail' },
-  { type: 'branch', col: 5, row: 3, branch: 'gravity_tar' },
+  { type: 'branch', col: 6, row: 5, branch: 'gravity_tar' },
   { type: 'place', col: 8, row: 4, structure: 'tesla' },
   { type: 'branch', col: 7, row: 3, branch: 'prism_rail' },
   { type: 'branch', col: 8, row: 4, branch: 'amp_tesla' },
+  { type: 'place', col: 8, row: 6, structure: 'wall' },
+  { type: 'place', col: 8, row: 7, structure: 'wall' },
+  { type: 'place', col: 8, row: 8, structure: 'wall' },
   { type: 'place', col: 12, row: 4, structure: 'rail' },
   { type: 'branch', col: 12, row: 4, branch: 'prism_rail' },
   { type: 'place', col: 11, row: 6, structure: 'tar' },
   { type: 'branch', col: 11, row: 6, branch: 'gravity_tar' },
   { type: 'place', col: 12, row: 6, structure: 'mortar' },
   { type: 'branch', col: 12, row: 6, branch: 'cluster_mortar' },
-  { type: 'place', col: 6, row: 3, structure: 'tesla' },
-  { type: 'branch', col: 6, row: 3, branch: 'storm_tesla' },
 ];
 
 /** Archetype 3: Central Switchback + Storm Tesla Relay Web + Gravity Tar. */
 const TESLA_WEB_PLAN: readonly BuildStep[] = [
-  { type: 'place', col: 5, row: 3, structure: 'tar' },
-  { type: 'place', col: 6, row: 3, structure: 'tesla' },
-  { type: 'place', col: 4, row: 1, structure: 'wall' },
+  // Open cleanly with 110g: Central Tar (35g) + Central Tesla (55g) + 2 Walls (20g) = 110g!
+  { type: 'place', col: 6, row: 5, structure: 'tar' },
+  { type: 'place', col: 7, row: 4, structure: 'tesla' },
   { type: 'place', col: 4, row: 2, structure: 'wall' },
   { type: 'place', col: 4, row: 3, structure: 'wall' },
-  { type: 'place', col: 8, row: 4, structure: 'tesla' },
-  { type: 'branch', col: 6, row: 3, branch: 'storm_tesla' },
-  { type: 'branch', col: 5, row: 3, branch: 'gravity_tar' },
-  { type: 'branch', col: 8, row: 4, branch: 'amp_tesla' },
-  { type: 'place', col: 7, row: 6, structure: 'tar' },
-  { type: 'branch', col: 7, row: 6, branch: 'gravity_tar' },
+  { type: 'place', col: 4, row: 1, structure: 'wall' },
+  { type: 'place', col: 9, row: 4, structure: 'tesla' },
+  { type: 'branch', col: 7, row: 4, branch: 'storm_tesla' },
+  { type: 'branch', col: 6, row: 5, branch: 'gravity_tar' },
+  { type: 'branch', col: 9, row: 4, branch: 'amp_tesla' },
+  { type: 'place', col: 8, row: 6, structure: 'wall' },
+  { type: 'place', col: 8, row: 7, structure: 'wall' },
+  { type: 'place', col: 8, row: 8, structure: 'wall' },
   { type: 'place', col: 10, row: 5, structure: 'tesla' },
   { type: 'branch', col: 10, row: 5, branch: 'storm_tesla' },
   { type: 'place', col: 10, row: 4, structure: 'mortar' },
@@ -109,9 +111,6 @@ const TESLA_WEB_PLAN: readonly BuildStep[] = [
   { type: 'branch', col: 12, row: 4, branch: 'thermal_rail' },
   { type: 'place', col: 12, row: 6, structure: 'tesla' },
   { type: 'branch', col: 12, row: 6, branch: 'storm_tesla' },
-  { type: 'place', col: 8, row: 6, structure: 'wall' },
-  { type: 'place', col: 8, row: 7, structure: 'wall' },
-  { type: 'place', col: 8, row: 8, structure: 'wall' },
 ];
 
 /** Sloppy Control: Zero mazing, scattered lone towers on far edges with no combo pairings or upgrades. */
@@ -124,6 +123,22 @@ const SLOPPY_SCATTER_PLAN: readonly BuildStep[] = [
   { type: 'place', col: 13, row: 9, structure: 'rail' },
   { type: 'place', col: 2, row: 0, structure: 'rail' },
   { type: 'place', col: 10, row: 9, structure: 'rail' },
+];
+
+/**
+ * Credible Underbuilt Central Baseline (Gate #7 anti-"too easy" control):
+ * Places basic Lv.1 towers right in the central lanes, but builds ZERO maze walls,
+ * ZERO Lv.2 morphological branches, and uses NO Sunflare. Must NOT beat all 8 waves!
+ */
+const UNDERBUILT_LV1_CENTRAL_PLAN: readonly BuildStep[] = [
+  { type: 'place', col: 5, row: 3, structure: 'tar' },
+  { type: 'place', col: 6, row: 3, structure: 'mortar' },
+  { type: 'place', col: 7, row: 5, structure: 'tar' },
+  { type: 'place', col: 8, row: 4, structure: 'mortar' },
+  { type: 'place', col: 10, row: 5, structure: 'rail' },
+  { type: 'place', col: 12, row: 5, structure: 'tesla' },
+  { type: 'place', col: 11, row: 4, structure: 'mortar' },
+  { type: 'place', col: 10, row: 3, structure: 'rail' },
 ];
 
 function applyNextPlanSteps(s: MazeForgeState, plan: readonly BuildStep[], cursor: { i: number }): MazeForgeState {
@@ -165,26 +180,47 @@ function applyNextPlanSteps(s: MazeForgeState, plan: readonly BuildStep[], curso
   return state;
 }
 
-export function simulateMazeArchetype(
+export interface SimulatedMazeResult {
+  readonly state: MazeForgeState;
+  readonly meanWaveDepth: number;
+  readonly minHealthRatio: number;
+  readonly totalSpent: number;
+}
+
+export function simulateMazeArchetypeDetailed(
   seed: number,
   plan: readonly BuildStep[],
   options?: { ablateSynergies?: boolean; useSunflare?: boolean },
-): MazeForgeState {
+): SimulatedMazeResult {
   let s = createMazeForgeState(seed, { ablateSynergies: options?.ablateSynergies });
   const cursor = { i: 0 };
   const useSunflare = options?.useSunflare ?? true;
+  const waveDepths: number[] = [];
+  let curWaveDepth = 0;
+  let minHealthRatio = 1;
 
-  let maxTicks = 60 * 220;
+  let maxTicks = 60 * 240;
   while (s.phase !== 'won' && s.phase !== 'lost' && maxTicks-- > 0) {
     if (s.phase === 'build') {
+      if (s.waveIndex > 0) {
+        waveDepths.push(curWaveDepth);
+        curWaveDepth = 0;
+      }
       s = applyNextPlanSteps(s, plan, cursor);
       s = applyMazeForgeAction(s, { kind: 'start_wave' });
     } else {
-      // Mid-wave building when gold allows
       if (s.stepIndex % 30 === 0) {
         s = applyNextPlanSteps(s, plan, cursor);
       }
-      // Cast Q Sunflare on the densest enemy cluster when ready!
+      const pathLen = Math.max(1, s.telemetry.maxPathLength);
+      for (const e of s.enemies) {
+        const ec = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(e.x)));
+        const er = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(e.y)));
+        const d = s.distField[idxOf(ec, er)] ?? pathLen;
+        const depth = Math.max(0, Math.min(1, 1 - d / pathLen));
+        if (depth > curWaveDepth) curWaveDepth = depth;
+      }
+      minHealthRatio = Math.min(minHealthRatio, s.lives / Math.max(1, s.maxLives));
       if (useSunflare && s.sunflareCharge >= 100 && s.enemies.length >= 3) {
         const target =
           s.enemies.find((e) => e.kind === 'leviathan' || e.kind === 'wallbreaker') ??
@@ -199,7 +235,18 @@ export function simulateMazeArchetype(
       s = applyMazeForgeAction(s, { kind: 'tick', dt: FIXED_DT });
     }
   }
-  return s;
+  waveDepths.push(curWaveDepth);
+  const meanWaveDepth = waveDepths.reduce((a, b) => a + b, 0) / Math.max(1, waveDepths.length);
+  const totalSpent = s.towers.reduce((acc, tw) => acc + tw.investedGold, 0);
+  return { state: s, meanWaveDepth, minHealthRatio, totalSpent };
+}
+
+export function simulateMazeArchetype(
+  seed: number,
+  plan: readonly BuildStep[],
+  options?: { ablateSynergies?: boolean; useSunflare?: boolean },
+): MazeForgeState {
+  return simulateMazeArchetypeDetailed(seed, plan, options).state;
 }
 
 function scoreState(s: MazeForgeState): number {
@@ -214,13 +261,32 @@ export function buildMazeForgeExperienceProbe(seeds: readonly number[] = [101, 2
   const pacingRuns: FeedbackPacingRun[] = [];
   const climaxSamples: ClimaxBurstSample[] = [];
   const buildObs: BuildArchetypeObservation[] = [];
+  const economyIntended: EconomyTensionRun[] = [];
+  const economyUnderbuilt: EconomyTensionRun[] = [];
 
   for (const seed of seeds) {
-    const oil = simulateMazeArchetype(seed, OIL_WILDFIRE_PLAN);
-    const prism = simulateMazeArchetype(seed, CORRIDOR_PRISM_PLAN);
-    const tesla = simulateMazeArchetype(seed, TESLA_WEB_PLAN);
+    const oilRes = simulateMazeArchetypeDetailed(seed, OIL_WILDFIRE_PLAN);
+    const prismRes = simulateMazeArchetypeDetailed(seed, CORRIDOR_PRISM_PLAN);
+    const teslaRes = simulateMazeArchetypeDetailed(seed, TESLA_WEB_PLAN);
+    const underbuiltRes = simulateMazeArchetypeDetailed(seed, UNDERBUILT_LV1_CENTRAL_PLAN, { useSunflare: false });
+    const oil = oilRes.state;
+    const prism = prismRes.state;
+    const tesla = teslaRes.state;
     const sloppy = simulateMazeArchetype(seed, SLOPPY_SCATTER_PLAN, { useSunflare: false });
     const ablated = simulateMazeArchetype(seed, OIL_WILDFIRE_PLAN, { ablateSynergies: true, useSunflare: false });
+
+    const toEconRun = (res: SimulatedMazeResult): EconomyTensionRun => ({
+      seed,
+      won: res.state.phase === 'won',
+      totalEarned: res.state.totalGoldEarned,
+      totalSpent: res.totalSpent,
+      endUnspent: res.state.gold,
+      progressRatio: res.state.phase === 'won' ? 1 : res.state.waveIndex / Math.max(1, res.state.totalWaves),
+      minHealthRatio: res.minHealthRatio,
+      meanThreatDepth: res.meanWaveDepth,
+    });
+    economyIntended.push(toEconRun(oilRes), toEconRun(prismRes), toEconRun(teslaRes));
+    economyUnderbuilt.push(toEconRun(underbuiltRes));
 
     normalObs.push({
       seed,
@@ -331,6 +397,13 @@ export function buildMazeForgeExperienceProbe(seeds: readonly number[] = [101, 2
       observations: buildObs,
       minViableBuilds: 3, // ALL THREE distinct archetypes must be viable!
       maxSloppyMetricRatio: 0.72,
+    },
+    economyTension: {
+      intendedRuns: economyIntended,
+      underbuiltControl: economyUnderbuilt,
+      maxEndUnspentRatio: 0.25,
+      maxUnderbuiltWinRate: 0.34,
+      minMeanThreatDepth: 0.48,
     },
   };
 }

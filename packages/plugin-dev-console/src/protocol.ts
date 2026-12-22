@@ -9,6 +9,7 @@ import type {
   BuildDivergenceOptions,
   ClimaxBurstOptions,
   EconomyObservation,
+  EconomyTensionOptions,
   FeedbackPacingOptions,
   MechanicBypassOptions,
   PlayableGoal,
@@ -224,6 +225,7 @@ export interface ExperienceProbeBundle {
   readonly progressionCurve?: ProgressionCurveOptions;
   readonly climaxBurst?: ClimaxBurstOptions;
   readonly buildDivergence?: BuildDivergenceOptions;
+  readonly economyTension?: EconomyTensionOptions;
 }
 
 export interface ActionPreview {

@@ -1,6 +1,6 @@
 # AI 玩法规划为何达不到 80 分：近期提交与三场会话深度复盘及框架重构方案
 
-- **状态**：阶段 1–3a 及 `inc-td` 复盘催生的 **6 维体验硬检（13/13 校准）+ 7 条硬否决 + 交付前红队自升维** 已落地提交（`b593662`）；纯净零指导「塔防」自主考题《折路熔阵》（`games/maze-forge`）已完成全 6 维硬检与两轮隔离盲测升维，进入**真人盲测终审阶段**
+- **状态**：阶段 1–3a 及 **7 维体验硬检（15/15 校准，含最新经济紧绷度与难度施压门禁 `analyzeEconomyTension`）+ 8 条硬否决 + 交付前红队自升维** 已全面落地；零指导「塔防」考题《折路熔阵》（`games/maze-forge`）首轮盲测获评“核心玩法很接近 80 分、主要掉分在偏易与金币过多”，已完成框架回灌与 v1.2 紧绷经济调优，进入复测阶段
 - **范围**：`game-kit` 框架验证体系、`game-design` 技能与日常创作工作流
 - **目标**：定位 AI 在玩法规划上长期停留在 55–68 分、难以稳定达到商业独立精品 80 分线的结构性根因，并落地可执行、可验证的框架与流程重构方案。
 - **用户已拍板决定（2026-12-22）**：
@@ -203,14 +203,17 @@ flowchart TD
      - `@game-kit/sim-tools/src/experience/` 新增 `progressionCurve.ts`（`analyzeProgressionCurve`）、`climaxBurst.ts`（`analyzeClimaxBurst`）、`buildDivergence.ts`（`analyzeBuildDivergence`）并接入 `auditCommand.ts`；
      - `npm run calibrate:experience` 扩充至 **13 组真实坏样本 + 4 组健康基线**（正式固化 `inc-td-v1.0:run1-buyout`、`inc-td-v1.1:timid-overclock`、`single-loop-void:layout-indifference`）；
      - `.agents/skills/game-design/references/design-generation.md` 升级为 **7 条立项硬否决检验**（新增「最爽 3 秒镜头」「反空旷单循环检验」）+ **交付前强制 1 轮隔离红队真玩挑刺与自主结构升维**。
-   - **当前阶段（纯净零指导自主考题已完成自主闭环，待真人盲测）**：用户出题 **「塔防」** 后，框架在零人工设计提示下自主产出《折路熔阵》（`games/maze-forge`），历经自动 6 维硬检拦截并自修（燃烧 DoT 刷屏、迫击炮提前量与 3 流派分化）→ 隔离盲评红队实机挑刺（v1.0 暴露战斗表现克制、右键黏滞笔刷、缺数值/目标优先级/波次进度/`Q` 瞄准圈）→ 自主升维至 v1.1 并通过红队复测与全量工程门禁。现待人类直接试玩 `http://localhost:5180/` 做纯净盲测裁判。
+   - **当前阶段（真人首测反馈与第 7 维门禁落地，2026-12-22）**：
+     - 真人首次盲测《折路熔阵》（`games/maze-forge` v1.1）确认**“核心玩法很接近 80 分”**，并指出主要掉分点是**数值偏容易、金币给得太多**。
+     - 量化复盘暴露了 AI 数值平衡的共性盲区（只设“能赢下限”、不设“过富/过易上限”导致自动偏向狂撒金币）：v1.1 总金币 `2,508g`（空置 `66%`），不筑墙不升 2 级的中路基础塔竟能 `18/18` 满血通关。
+     - 已将此盲区固化进框架：**新增第 7 维纯规则硬检 `analyzeEconomyTension`**（`OVERFUNDED_ECONOMY`、`UNDERBUILT_STOMP`、`ZERO_PRESSURE_CRUISE`），接入 `audit` 与 `designMemory`，`calibrate:experience` 扩至 **15/15 坏样本全检出、0/4 误报**，技能立项硬否决升级至 8 条；同步将《折路熔阵》调优至 v1.2（总金币 `2,508g → 864g`、结余 `66% → 6.6%`、不升 2 级中路对照 `0%` 通关、3 流派全过 7 维硬检）。
 
 ---
 
 ## 六、未决问题与下一步
 
-- **当前待真人盲测验收**：
-  - 请直接冷启动试玩 `http://localhost:5180/` 的《折路熔阵》（`games/maze-forge`），按“是否真正达到 80+ 分核心玩法标准”给出原始体感评判，以验证新框架（6 维硬检 + 7 条立项硬否决 + 交付前隔离红队自主升维）在**零人工中途救火**条件下是否跨过及格线。
+- **当前待真人复测验收**：
+  - 直接在 `http://localhost:5180/` 复测《折路熔阵》v1.2 的紧绷经济与中后期压力（每波 30–60g 紧缺抉择、2 级分支刚需、最终 Boss 绝杀张力），确认是否已稳跨 80 分线。
 - **持续注意边界**：
   - 历史实验目录（`experiments/`）保持冻结只读，仅由 `calibrate:experience` 引用验证；
   - 每次修改包、插件、模板或校准阈值后，均须重跑完整验证链（`typecheck`、`check:boundaries`、`test`、`calibrate:fun`、`calibrate:experience`、`build:starter`、`build:starter:standalone`、`test:e2e`）。

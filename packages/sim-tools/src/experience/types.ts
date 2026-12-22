@@ -25,7 +25,10 @@ export type ExperienceDefectCode =
   | 'TIMID_CLIMAX_PAYOFF'
   | 'NO_SETUP_PAYOFF_CASCADE'
   | 'LAYOUT_INDIFFERENCE'
-  | 'SINGLE_DOMINANT_BUILD';
+  | 'SINGLE_DOMINANT_BUILD'
+  | 'OVERFUNDED_ECONOMY'
+  | 'UNDERBUILT_STOMP'
+  | 'ZERO_PRESSURE_CRUISE';
 
 export interface ExperienceFinding {
   readonly code: ExperienceDefectCode;
@@ -348,4 +351,55 @@ export interface BuildDivergenceReport {
   readonly sloppyControl: BuildArchetypeSummary | null;
   readonly viableBuildCount: number;
   readonly sloppyToBestMetricRatio: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// 7. Economy Scarcity & Difficulty Tension (`analyzeEconomyTension`)
+// ---------------------------------------------------------------------------
+
+export interface EconomyTensionRun {
+  readonly seed: number;
+  readonly won: boolean;
+  /** Total currency/resources earned over the run. */
+  readonly totalEarned: number;
+  /** Total currency/resources spent/invested over the run. */
+  readonly totalSpent: number;
+  /** Idle unspent currency left over when the run ends. */
+  readonly endUnspent: number;
+  /** Fraction [0, 1] of chapter/wave progress reached (1.0 when won). */
+  readonly progressRatio?: number;
+  /** Lowest survival health/lives ratio [0, 1] experienced during the run. */
+  readonly minHealthRatio?: number;
+  /** Mean per-wave/encounter threat penetration depth [0, 1] (0 = spawn-camped, 1 = core reached). */
+  readonly meanThreatDepth?: number;
+}
+
+export interface EconomyTensionOptions {
+  /** Winning / engineered intended builds. */
+  readonly intendedRuns: readonly EconomyTensionRun[];
+  /** Credible casual/underbuilt control (e.g. Lv.1-only / no-upgrades / no-maze central towers). */
+  readonly underbuiltControl?: readonly EconomyTensionRun[];
+  /** Max allowed idle unspent currency fraction of totalEarned in winning runs (default 0.30). */
+  readonly maxEndUnspentRatio?: number;
+  /** Max win rate allowed for underbuiltControl before flagging UNDERBUILT_STOMP (default 0.35). */
+  readonly maxUnderbuiltWinRate?: number;
+  /** Max progress ratio allowed for underbuiltControl when staying healthy (default 0.90). */
+  readonly maxUnderbuiltProgress?: number;
+  readonly minUnderbuiltHealthForStomp?: number;
+  /** Untouched health threshold combined with shallow threat depth for ZERO_PRESSURE_CRUISE (default 0.98). */
+  readonly maxUntouchedHealthRatio?: number;
+  /** Minimum mean threat penetration depth required if winning runs take zero damage (default 0.48). */
+  readonly minMeanThreatDepth?: number;
+}
+
+export interface EconomyTensionReport {
+  readonly status: ExperienceGateStatus;
+  readonly findings: readonly ExperienceFinding[];
+  readonly intendedRunCount: number;
+  readonly underbuiltRunCount: number;
+  readonly meanEndUnspentRatio: number | null;
+  readonly meanMinHealthRatio: number | null;
+  readonly meanThreatDepth: number | null;
+  readonly underbuiltWinRate: number | null;
+  readonly underbuiltMeanProgress: number | null;
 }

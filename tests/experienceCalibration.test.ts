@@ -4,7 +4,7 @@ import { runExperienceCalibration } from '../scripts/experienceCalibration';
 describe('experience defect calibration suite (real historical failure samples)', () => {
   it('flags every historical broken sample by its expected experiential defect and never flags healthy controls', () => {
     const report = runExperienceCalibration();
-    expect(report.brokenTotal).toBe(13);
+    expect(report.brokenTotal).toBe(15);
     expect(report.healthyTotal).toBe(4);
     for (const c of report.cases) {
       if (c.kind === 'broken') {

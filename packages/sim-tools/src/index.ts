@@ -182,6 +182,7 @@ export {
 export {
   analyzeBuildDivergence,
   analyzeClimaxBurst,
+  analyzeEconomyTension,
   analyzeFeedbackPacing,
   analyzeMechanicBypass,
   analyzeProgressionCurve,
@@ -194,6 +195,9 @@ export {
   type ClimaxBurstOptions,
   type ClimaxBurstReport,
   type ClimaxBurstSample,
+  type EconomyTensionOptions,
+  type EconomyTensionReport,
+  type EconomyTensionRun,
   type ExperienceDefectCode,
   type ExperienceFinding,
   type ExperienceGateStatus,

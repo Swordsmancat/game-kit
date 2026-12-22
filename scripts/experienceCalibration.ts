@@ -12,6 +12,7 @@
 import {
   analyzeBuildDivergence,
   analyzeClimaxBurst,
+  analyzeEconomyTension,
   analyzeFeedbackPacing,
   analyzeMechanicBypass,
   analyzeProgressionCurve,
@@ -703,7 +704,77 @@ function calibrateLayoutIndifference(): ExperienceCalibrationCase {
   );
 }
 
-/** Healthy Control #4: Deep multi-archetype TD with progressive wall, explosive cascade, and real spatial differentiation. */
+/** Case 14: Real maze-forge v1.1 failure — 66% unspent gold surplus, 18/18 lives untouched, shallow 37% threat depth. */
+function calibrateMazeForgeV11Overfunded(): ExperienceCalibrationCase {
+  const report = analyzeEconomyTension({
+    intendedRuns: [101, 202, 303].map((seed) => ({
+      seed,
+      won: true,
+      totalEarned: 2508,
+      totalSpent: 843,
+      endUnspent: 1665,
+      progressRatio: 1,
+      minHealthRatio: 1.0,
+      meanThreatDepth: 0.37,
+    })),
+    underbuiltControl: [101, 202, 303].map((seed) => ({
+      seed,
+      won: true,
+      totalEarned: 2490,
+      totalSpent: 365,
+      endUnspent: 2125,
+      progressRatio: 1,
+      minHealthRatio: 1.0,
+      meanThreatDepth: 0.4,
+    })),
+  });
+  return makeCase(
+    'maze-forge-v1.1:overfunded-easy-cruise',
+    'games/maze-forge (v1.1 snapshot)',
+    'broken',
+    'OVERFUNDED_ECONOMY',
+    report.status,
+    report.findings,
+    `unspent=${((report.meanEndUnspentRatio ?? 0) * 100).toFixed(0)}%, underbuiltWin=${((report.underbuiltWinRate ?? 0) * 100).toFixed(0)}%, depth=${((report.meanThreatDepth ?? 0) * 100).toFixed(0)}%`,
+  );
+}
+
+/** Case 15: Underbuilt Lv.1-only stomp — tight-looking end gold, but a zero-upgrade central build still beats all waves. */
+function calibrateUnderbuiltLv1Stomp(): ExperienceCalibrationCase {
+  const report = analyzeEconomyTension({
+    intendedRuns: [101, 202, 303].map((seed) => ({
+      seed,
+      won: true,
+      totalEarned: 900,
+      totalSpent: 790,
+      endUnspent: 110, // 12% unspent — looks tight!
+      progressRatio: 1,
+      minHealthRatio: 0.85,
+      meanThreatDepth: 0.56,
+    })),
+    underbuiltControl: [101, 202, 303].map((seed) => ({
+      seed,
+      won: true, // Lv.1-only no-upgrade baseline STILL wins!
+      totalEarned: 900,
+      totalSpent: 380,
+      endUnspent: 520,
+      progressRatio: 1,
+      minHealthRatio: 0.78,
+      meanThreatDepth: 0.62,
+    })),
+  });
+  return makeCase(
+    'maze-forge-v1.1:underbuilt-lv1-stomp',
+    'games/maze-forge (no-Lv2 baseline)',
+    'broken',
+    'UNDERBUILT_STOMP',
+    report.status,
+    report.findings,
+    `underbuiltWin=${((report.underbuiltWinRate ?? 0) * 100).toFixed(0)}%, unspent=${((report.meanEndUnspentRatio ?? 0) * 100).toFixed(0)}%`,
+  );
+}
+
+/** Healthy Control #4: Deep multi-archetype TD with progressive wall, explosive cascade, tight economy & real tension. */
 function calibrateHealthyDeepTd(): ExperienceCalibrationCase {
   const prog = analyzeProgressionCurve({
     totalTreeNodes: 8,
@@ -731,7 +802,29 @@ function calibrateHealthyDeepTd(): ExperienceCalibrationCase {
       { archetypeId: 'sloppy-scattered', isSloppyControl: true, seed, won: false, metric: 135 + seed * 3 },
     ]),
   });
-  const findings = [...prog.findings, ...burst.findings, ...div.findings];
+  const econ = analyzeEconomyTension({
+    intendedRuns: [1, 2, 3, 4].map((seed) => ({
+      seed,
+      won: true,
+      totalEarned: 880,
+      totalSpent: 790,
+      endUnspent: 90,
+      progressRatio: 1,
+      minHealthRatio: 0.72,
+      meanThreatDepth: 0.64,
+    })),
+    underbuiltControl: [1, 2, 3, 4].map((seed) => ({
+      seed,
+      won: false,
+      totalEarned: 520,
+      totalSpent: 340,
+      endUnspent: 180,
+      progressRatio: 0.625,
+      minHealthRatio: 0,
+      meanThreatDepth: 0.88,
+    })),
+  });
+  const findings = [...prog.findings, ...burst.findings, ...div.findings, ...econ.findings];
   const status: ExperienceGateStatus = findings.length === 0 ? 'pass' : 'fail';
   return makeCase(
     'healthy:deep-td-multi-archetype',
@@ -740,7 +833,7 @@ function calibrateHealthyDeepTd(): ExperienceCalibrationCase {
     null,
     status,
     findings,
-    `burst=${burst.medianBurstRatio?.toFixed(1)}x, builds=${div.viableBuildCount}, sloppy=${div.sloppyToBestMetricRatio?.toFixed(2)}`,
+    `burst=${burst.medianBurstRatio?.toFixed(1)}x, builds=${div.viableBuildCount}, unspent=${((econ.meanEndUnspentRatio ?? 0) * 100).toFixed(0)}%`,
   );
 }
 
@@ -759,6 +852,8 @@ export function runExperienceCalibration(): ExperienceCalibrationReport {
     calibrateIncTdV1Run1Buyout(),
     calibrateIncTdV11TimidOverclock(),
     calibrateLayoutIndifference(),
+    calibrateMazeForgeV11Overfunded(),
+    calibrateUnderbuiltLv1Stomp(),
     calibrateHealthyComboBattler(),
     calibrateHealthyOverdrive(),
     calibrateHealthyRhythmDuel(),

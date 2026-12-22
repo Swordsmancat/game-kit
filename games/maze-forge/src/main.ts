@@ -372,7 +372,7 @@ function syncUi(): void {
 
   const canStart = (state.phase === 'build' || state.phase === 'wave') && state.waveIndex < state.totalWaves;
   waveBtn.disabled = !canStart;
-  const earlyBounty = 22 + (state.waveIndex + 1) * 5;
+  const earlyBounty = 16 + (state.waveIndex + 1) * 3;
   waveBtn.classList.toggle('early', state.phase === 'wave' && canStart);
   waveBtn.textContent =
     state.waveIndex >= state.totalWaves

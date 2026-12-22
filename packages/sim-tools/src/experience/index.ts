@@ -4,6 +4,7 @@ export { analyzeFeedbackPacing, decidePivotOrPolish } from './feedbackPacing';
 export { analyzeProgressionCurve } from './progressionCurve';
 export { analyzeClimaxBurst } from './climaxBurst';
 export { analyzeBuildDivergence } from './buildDivergence';
+export { analyzeEconomyTension } from './economyTension';
 export type {
   BuildArchetypeObservation,
   BuildArchetypeSummary,
@@ -12,6 +13,9 @@ export type {
   ClimaxBurstOptions,
   ClimaxBurstReport,
   ClimaxBurstSample,
+  EconomyTensionOptions,
+  EconomyTensionReport,
+  EconomyTensionRun,
   ExperienceDefectCode,
   ExperienceFinding,
   ExperienceGateStatus,

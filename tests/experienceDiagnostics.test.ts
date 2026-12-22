@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analyzeBuildDivergence,
   analyzeClimaxBurst,
+  analyzeEconomyTension,
   analyzeFeedbackPacing,
   analyzeMechanicBypass,
   analyzeProgressionCurve,
@@ -164,6 +165,19 @@ describe('experiential diagnostics & audit integration', () => {
     expect(divFail.status).toBe('fail');
     expect(divFail.findings.map((f) => f.code)).toEqual(
       expect.arrayContaining(['SINGLE_DOMINANT_BUILD', 'LAYOUT_INDIFFERENCE']),
+    );
+
+    const econFail = analyzeEconomyTension({
+      intendedRuns: [
+        { seed: 1, won: true, totalEarned: 2500, totalSpent: 840, endUnspent: 1660, minHealthRatio: 1.0, meanThreatDepth: 0.35 },
+      ],
+      underbuiltControl: [
+        { seed: 1, won: true, totalEarned: 2400, totalSpent: 360, endUnspent: 2040, progressRatio: 1, minHealthRatio: 1.0 },
+      ],
+    });
+    expect(econFail.status).toBe('fail');
+    expect(econFail.findings.map((f) => f.code)).toEqual(
+      expect.arrayContaining(['OVERFUNDED_ECONOMY', 'UNDERBUILT_STOMP', 'ZERO_PRESSURE_CRUISE']),
     );
   });
 });

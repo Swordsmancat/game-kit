@@ -158,6 +158,7 @@ function collectDefectCodes(subject) {
   ingest(exp?.progressionCurve?.findings);
   ingest(exp?.climaxBurst?.findings);
   ingest(exp?.buildDivergence?.findings);
+  ingest(exp?.economyTension?.findings);
   return codes;
 }
 

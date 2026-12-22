@@ -5,8 +5,8 @@ import { createMazeForgeDevAdapter } from '../games/maze-forge/src/dev/adapter';
 import { applyMazeForgeAction, createMazeForgeState } from '../games/maze-forge/src/core/mazeForgeCore';
 import { previewPlacement } from '../games/maze-forge/src/core/pathfinding';
 
-describe('games/maze-forge autonomous Tower Defense exam — full 6-gate experiential verification', () => {
-  it('passes ALL experiential hard-gates: mechanicBypass, signatureMoments, feedbackPacing, climaxBurst, and 3-archetype buildDivergence', () => {
+describe('games/maze-forge autonomous Tower Defense exam — full 7-gate experiential verification', () => {
+  it('passes ALL experiential hard-gates: mechanicBypass, signatureMoments, feedbackPacing, climaxBurst, 3-archetype buildDivergence, and economyTension', () => {
     const manager = createSessionManager();
     manager.registerAdapter(createMazeForgeDevAdapter());
 
@@ -20,12 +20,15 @@ describe('games/maze-forge autonomous Tower Defense exam — full 6-gate experie
         feedbackPacing?: { status: string; findings: unknown[] };
         climaxBurst?: { status: string; medianBurstRatio: number | null; medianCascadeDepth: number | null; findings: unknown[] };
         buildDivergence?: { status: string; viableBuildCount: number; sloppyToBestMetricRatio: number | null; findings: unknown[] };
+        economyTension?: { status: string; meanEndUnspentRatio: number | null; underbuiltWinRate: number | null; meanThreatDepth: number | null; findings: unknown[] };
       };
     };
 
-    console.log('[Maze Forge 6-Gate Audit]', JSON.stringify(data.experienceDiagnostics, null, 2));
+    console.log('[Maze Forge 7-Gate Audit]', JSON.stringify(data.experienceDiagnostics, null, 2));
     expect(data.experienceDiagnostics.buildDivergence?.viableBuildCount).toBeGreaterThanOrEqual(3);
     expect(data.experienceDiagnostics.climaxBurst?.medianBurstRatio ?? 0).toBeGreaterThanOrEqual(2.5);
+    expect(data.experienceDiagnostics.economyTension?.status).toBe('pass');
+    expect(data.experienceDiagnostics.economyTension?.underbuiltWinRate).toBe(0);
     expect(data.gateStatuses.experience).toBe('pass');
     expect(res.ok).toBe(true);
   });
