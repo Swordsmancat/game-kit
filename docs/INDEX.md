@@ -11,6 +11,7 @@
 
 ## 相关入口
 
+- [`codixel` 与 `claude-pxl` 离线像素美术管线与统一技能](plans/pixel-art-pipeline-codixel-pxl.md)已落地 M1+M2 并全量验收通过（MIT 净版 `pxl` DSL + `codixel` 核心 + Visual Bible 色板编译 + `npm run pixel:audit` 定量工艺门禁 + `.agents/skills/pixel-art/`）。
 - [`patch-gg/pixelfx` 像素特效资产库与创作技能](plans/pixelfx-asset-library.md)已落地 M1+M2 并全量验收通过（MIT 净版 244 特效库 + 双通道导出 CLI + `@game-kit/plugin-pixelfx` + `.agents/skills/pixelfx/`）。
 - [六款游戏的对照结果](plans/game-design-judgment.md#六款游戏的正式结果)已揭盲结案。两版评价逐款相同，五款都不选、一款并列。本批不再征集试玩。
 

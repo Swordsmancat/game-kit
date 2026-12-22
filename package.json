@@ -54,7 +54,14 @@
     "pixelfx:act": "node tools/asset-pipelines/pixelfx_cli.mjs act",
     "pixelfx:new": "node tools/asset-pipelines/pixelfx_cli.mjs new",
     "pixelfx:check": "node tools/asset-pipelines/pixelfx_cli.mjs check",
-    "pixelfx:export": "node tools/asset-pipelines/pixelfx_cli.mjs export"
+    "pixelfx:export": "node tools/asset-pipelines/pixelfx_cli.mjs export",
+    "pixel-tools:sync": "node scripts/sync-pixel-tools.mjs",
+    "pxl:init-palette": "node tools/asset-pipelines/pxl_cli.mjs init-palette",
+    "pxl:build": "node tools/asset-pipelines/pxl_cli.mjs build",
+    "pxl:ascii": "node tools/asset-pipelines/pxl_cli.mjs ascii",
+    "pxl:list": "node tools/asset-pipelines/pxl_cli.mjs list",
+    "pxl:serve": "node tools/asset-pipelines/pxl_cli.mjs serve",
+    "pixel:audit": "node tools/asset-pipelines/audit_pixel_craft.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

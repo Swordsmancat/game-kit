@@ -98,3 +98,29 @@ npm run pixelfx:check -- games/my-game/art/pixelfx/ember-slash.js
 ```
 
 > 运行时若需实时动态角度/换色/前后夹层渲染，可挂载可选插件 `@game-kit/plugin-pixelfx`（配合 `@game-kit/plugin-pixel-stage` 与 `@game-kit/plugin-feel`）。详细制作方法见 `.agents/skills/pixelfx/SKILL.md`。
+
+## 9. 声明式像素画 DSL 与像素工艺定量门禁 (`pxl_cli.mjs` / `audit_pixel_craft.mjs`)
+
+基于 MIT 净版 `crsolver/claude-pxl`（`tools/asset-pipelines/vendor/pxl/`，剔除画廊媒体）与 `mankidev/codixel` 核心（`tools/asset-pipelines/vendor/codixel/core/pixel.js`，剔除 71 MB 演示图），由 `scripts/sync-pixel-tools.mjs` 固定 SHA 同步，零外部依赖（Node ≥ 22.18）：
+
+```bash
+# 1. 从 Visual Bible 生成 pxl 原生色板与色带（避免默认 pico8 破坏全作色系）
+npm run pxl:init-palette -- \
+  --bible tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json \
+  --out games/my-game/art/palette.px.js
+
+# 2. 编译 .px.js/.px.ts（1x PNG + _n.png 法线图 + 图集 JSON + 溯源清单；放大预览自动隔离至 .local/pxl-previews/）
+npm run pxl:build -- games/my-game/art/props.px.js \
+  --out games/my-game/src/assets/sprites \
+  --provenance games/my-game/assets/asset-provenance.json
+
+# 低 Token 字符标尺微调与实时浏览器绘画回放
+npm run pxl:ascii -- games/my-game/art/props.px.js slime
+npm run pxl:serve -- games/my-game/art/props.px.js
+
+# 3. 像素工艺定量门禁（基于 codixel：检测 1px 轮廓毛刺/细条/空洞、色带利用率、透明毛边与动画防沸腾）
+npm run pixel:audit -- games/my-game/src/assets/sprites/sprites/slime.png
+npm run pixel:audit -- games/my-game/src/assets/sprites/anims/walk.png --frames 6 --max-frame-delta 0.35
+```
+
+> 复杂有机生物/Boss 参考图转像素、`P.Rig` 蒙皮骨骼/`ownerMap`/`P.bend` 脊柱弯曲与写实自然材质可直接导入 `tools/asset-pipelines/vendor/codixel/core/pixel.js`。完整决策路由与工作流见 `.agents/skills/pixel-art/SKILL.md`。

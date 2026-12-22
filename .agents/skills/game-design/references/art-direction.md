@@ -33,7 +33,10 @@
 - **按收益止损**。首批候选就与实机并排看。新渠道仍有机会改善匹配时再搜，重复撞到相同问题就改用免费通用配件和定制主体。已派出的海选不重复做。
 
 **商用安全免费源（严禁编造链接，有网先核实原页与授权）**：
-- **内置程序化像素特效库（MIT 净版）**：框架已内置 `patch-gg/pixelfx` 244 个程序化像素特效与制作工作流（见 `.agents/skills/pixelfx/SKILL.md` 与 `tools/asset-pipelines/README.md`，已剔除非 MIT 字体目录 `gallery/fonts/`）；支持 `visual-bible.json` 自动改色与双通道 `color`/`light` 烘焙——**仅限像素 / HD-Pixel 画风项目，严守三秒风格一票否决**。
+- **内置像素美术生产栈（MIT 净版）**：
+  - 精灵/道具/图标/地块/角色/场景与参考图骨骼化：见 `.agents/skills/pixel-art/SKILL.md`（整合 `pxl` 声明式 DSL + `codixel` 参考图转像素/骨骼/定量工艺门禁 `npm run pixel:audit` + `pixel_forge.py` 参数化骨架）；
+  - 程序化像素特效与出招顿帧：见 `.agents/skills/pixelfx/SKILL.md`（内置 244 个 MIT 净版双缓冲 `color`/`light` 特效与 `visual-bible.json` 改色管线）；
+  - **以上两者仅限已锁定像素 / HD-Pixel 画风的项目，严守三秒风格一票否决**。
 - **2D／像素／图标／色板**：**itch.io**（筛 `Free`＋核实 Commercial OK，优先同作者全套）、**Kenney.nl**（全站 CC0，适合符号／原型／同风新作，勿降级替代高精暗黑主地标）、**OpenGameArt**、**CraftPix**（逐包查商用条款）、**Game-icons.net**（CC BY 统一矢量图标，重着色泛用极强）、**Lospec**（调色板）。
 - **3D／材质**：**KayKit**（CC0 风格化 3D）、**Quaternius**（CC0 动画低模）、**Poly Pizza**、**Fab／Unity Asset Store 免费区**（逐包查条款）、**Poly Haven／AmbientCG**（CC0 PBR／HDRI）——**仅限 3D 或符合 HD-2D 纹理桥接规范者，严禁把光滑低模 3D 强贴 2D 像素地**。
 - **音效与字体**：**Freesound**（筛 CC0）、**Sonniss GDC**、**Kenney Audio**、**Google Fonts／思源／站酷免费商用字体**（核实缺字与商用权）。
