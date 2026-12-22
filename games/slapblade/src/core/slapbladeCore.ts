@@ -198,7 +198,7 @@ function spawnEnemy(s: SlapbladeState, kind: EnemyKind): void {
     shielder: { hp: 82 * waveScale, radius: 22, speed: 88 + s.waveIndex * 4 },
     magnet_thief: { hp: 72 * waveScale, radius: 20, speed: 138 + s.waveIndex * 5 },
     bomber: { hp: 46 * waveScale, radius: 19, speed: 102 + s.waveIndex * 4 },
-    blade_tyrant: { hp: 640, radius: 38, speed: 94 },
+    blade_tyrant: { hp: 760, radius: 38, speed: 98 },
   };
   const cfg = specs[kind];
   const hp = Math.round(cfg.hp);
@@ -359,9 +359,9 @@ function damageEnemy(
 ): number {
   if (enemy.hp <= 0 || amount <= 0) return 0;
   let dmg = amount;
-  // Boss armored chassis takes 55% less raw Tier 1 chip damage -> forces Slap-Boost / Parry Counter!
+  // Boss heavy armored chassis resists 70% of low-Tier chip -> forces Tier 3-4 Overdrive, Parry Counter, or Mods!
   if (enemy.kind === 'blade_tyrant' && !options.armorPierce) {
-    dmg *= 0.45;
+    dmg *= 0.3;
   }
   const dealt = Math.min(enemy.hp, dmg);
   enemy.hp -= dmg;
@@ -925,7 +925,8 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
         }
         damageEnemy(s, e, finalDmg, {
           kinetic: b.tier >= 2 || b.parryCounter,
-          armorPierce: b.tier >= 2 || b.parryCounter,
+          // Wave 6 Boss heavy plate requires Tier 3+ Overdrive, Parry-Counter, Recall Skewer, or Mods to pierce!
+          armorPierce: b.tier >= 3 || b.parryCounter,
           tag: b.parryCounter ? 'parry_counter' : `blade_t${b.tier}`,
           knockVx: (b.vx / speedNorm) * (130 + b.tier * 55),
           knockVy: (b.vy / speedNorm) * (130 + b.tier * 55),

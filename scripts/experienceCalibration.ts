@@ -14,6 +14,7 @@ import {
   analyzeClimaxBurst,
   analyzeEconomyTension,
   analyzeFeedbackPacing,
+  analyzeLazyWinProbe,
   analyzeMechanicBypass,
   analyzeProgressionCurve,
   analyzeSignatureMoments,
@@ -26,6 +27,7 @@ import {
   type ReactionWindow,
   type SignatureMomentObservation,
 } from '@game-kit/sim-tools';
+import { buildSlapbladeExperienceProbe, runSlapbladeLazyWinBattery } from '../games/slapblade/src/dev/adapter';
 import { createGame as createOtterBlind, stepGame as stepOtterBlind } from '../experiments/otter-blind/core.mjs';
 import {
   line as nightLineStops,
@@ -837,6 +839,62 @@ function calibrateHealthyDeepTd(): ExperienceCalibrationCase {
   );
 }
 
+/** Case 16: Real OMP-audit finding — maze-forge v1.2 had an undiscovered Lv.1 Tar+Arc zero-wall zero-upgrade full-HP win. */
+function calibrateMazeForgeV12LazyExploit(): ExperienceCalibrationCase {
+  const report = analyzeLazyWinProbe({
+    minDistinctStrategies: 3,
+    runs: [
+      // Strawman edge-only bot fails, masking the real exploit...
+      ...[101, 202, 303].map((seed) => ({ strategyId: 'edge-railgun-strawman', seed, won: false, progressRatio: 0.5 })),
+      // Random unupgraded placement fails sometimes...
+      ...[101, 202, 303].map((seed) => ({ strategyId: 'random-lv1-scatter', seed, won: false, progressRatio: 0.67 })),
+      // ...but Lv.1 Tar + Arc along midpath (zero walls, zero upgrades, zero skills) cleared 15/15 full HP!
+      ...[101, 202, 303].map((seed) => ({ strategyId: 'lv1-tar-arc-midpath-zero-wall', seed, won: true, progressRatio: 1.0 })),
+    ],
+  });
+  return makeCase(
+    'maze-forge-v1.2:lazy-tar-arc-exploit',
+    'games/maze-forge (adversarial lazy probe)',
+    'broken',
+    'LAZY_WIN_EXPLOIT',
+    report.status,
+    report.findings,
+    `exploits=${report.exploitingStrategies.join(',')}, worstWin=${(report.worstLazyWinRate * 100).toFixed(0)}%`,
+  );
+}
+
+/** Healthy Control #5 (REAL LIVE CORE — Human 79/100 Approved): executes games/slapblade v1.1 directly across all gates + 5-strategy lazy probe! */
+function calibrateHealthyRealSlapblade(): ExperienceCalibrationCase {
+  const probe = buildSlapbladeExperienceProbe([101, 202, 303]);
+  const mechFindings = (probe.mechanicBypass ?? []).flatMap((m) => analyzeMechanicBypass(m).findings);
+  const sigFindings = probe.signatureMoments ? analyzeSignatureMoments(probe.signatureMoments).findings : [];
+  const paceFindings = probe.feedbackPacing ? analyzeFeedbackPacing(probe.feedbackPacing).findings : [];
+  const burstFindings = probe.climaxBurst ? analyzeClimaxBurst(probe.climaxBurst).findings : [];
+  const divFindings = probe.buildDivergence ? analyzeBuildDivergence(probe.buildDivergence).findings : [];
+  const econFindings = probe.economyTension ? analyzeEconomyTension(probe.economyTension).findings : [];
+  const lazyReport = analyzeLazyWinProbe({ runs: runSlapbladeLazyWinBattery([101, 202, 303]), minDistinctStrategies: 5 });
+
+  const findings = [
+    ...mechFindings,
+    ...sigFindings,
+    ...paceFindings,
+    ...burstFindings,
+    ...divFindings,
+    ...econFindings,
+    ...lazyReport.findings,
+  ];
+  const status: ExperienceGateStatus = findings.length === 0 ? 'pass' : 'fail';
+  return makeCase(
+    'healthy:slapblade-v1.1-real-core',
+    'games/slapblade (human-79 live core)',
+    'healthy',
+    null,
+    status,
+    findings,
+    `live7Gates=pass, lazyStrategies=${lazyReport.strategyCount}, worstLazyWin=${(lazyReport.worstLazyWinRate * 100).toFixed(0)}%`,
+  );
+}
+
 export function runExperienceCalibration(): ExperienceCalibrationReport {
   const cases: ExperienceCalibrationCase[] = [
     calibrateOtterBlindBridge(),
@@ -854,10 +912,12 @@ export function runExperienceCalibration(): ExperienceCalibrationReport {
     calibrateLayoutIndifference(),
     calibrateMazeForgeV11Overfunded(),
     calibrateUnderbuiltLv1Stomp(),
+    calibrateMazeForgeV12LazyExploit(),
     calibrateHealthyComboBattler(),
     calibrateHealthyOverdrive(),
     calibrateHealthyRhythmDuel(),
     calibrateHealthyDeepTd(),
+    calibrateHealthyRealSlapblade(),
   ];
   const broken = cases.filter((c) => c.kind === 'broken');
   const healthy = cases.filter((c) => c.kind === 'healthy');

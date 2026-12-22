@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createSessionManager } from '@game-kit/plugin-dev-console/pure';
 import { runAuditCommand } from '@game-kit/game-cli/audit';
-import { createSlapbladeDevAdapter } from '../games/slapblade/src/dev/adapter';
+import { analyzeLazyWinProbe } from '@game-kit/sim-tools';
+import { createSlapbladeDevAdapter, runSlapbladeLazyWinBattery } from '../games/slapblade/src/dev/adapter';
 import { applySlapbladeAction, createSlapbladeState } from '../games/slapblade/src/core/slapbladeCore';
 
 describe('games/slapblade novel kinetic arena exam — full 7-gate experiential verification', () => {
@@ -66,5 +67,14 @@ describe('games/slapblade novel kinetic arena exam — full 7-gate experiential 
       input: { moveX: 0, moveY: 0, aimX: 600, aimY: 290, primaryPressed: false, recallPressed: true },
     });
     expect(s.blade.mode).toBe('recalling');
+  });
+
+  it('blocks ALL 5 adversarial minimal-effort / lazy strategies via analyzeLazyWinProbe', () => {
+    const runs = runSlapbladeLazyWinBattery([101, 202, 303]);
+    const report = analyzeLazyWinProbe({ runs, minDistinctStrategies: 5 });
+    expect(report.strategyCount).toBe(5);
+    expect(report.exploitingStrategies).toEqual([]);
+    expect(report.worstLazyWinRate).toBe(0);
+    expect(report.status).toBe('pass');
   });
 });

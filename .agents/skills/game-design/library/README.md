@@ -2,7 +2,7 @@
 
 爆款游戏的结构化设计记录和它们背后的心理学，供出方案和审稿时检索。四层材料，七条法则在 [`design-core.md`](../references/design-core.md)，原理的总论在 [`player-psychology.md`](../references/player-psychology.md)：
 
-- `chassis/<id>.md`：**玩法底盘**，7 套经市场验证的高上限核心动力学结构（最小动力学、高上限扭转、5 分钟后 3 个自发实验、退化一票否决反例），日常立项首选入口。
+- `chassis/<id>.md`：**玩法底盘**，7 套经市场验证的高上限核心动力学结构（最小动力学、高上限扭转、5 分钟后 3 个自发实验、退化一票否决反例），选中玩法后用来撑起完整一局。
 - `principles/<id>.md`：**原理**，好玩、投入与成瘾背后的心理学和设计理论，带证据等级，≤90 行。
 - `teardowns/<id>.md`：**拆解**，一部作品一份，≤150 行；「心理机制」一节用原理解释它为什么好玩、玩家为什么回来。
 - `patterns/<id>.md`：**设计模式**，至少两份拆解里复现的决策结构，≤60 行；「机制」一节引用原理说明它为什么成立。
@@ -13,7 +13,7 @@
 
 ## 玩法底盘
 
-`chassis/<id>.md` 收录 7 套经市场验证的高上限玩法动力学底盘，供日常开放立项直接选型（`library.py chassis` 列目录，`library.py chassis <id>` 读全文）。每个底盘均声明最小动力学结构、高上限扭转方向、5 分钟后玩家会自发提出的 3 个实验，以及退化预警与一票否决反例。`validate` 自动校验其 JSON 头与 4 个必需章节。
+`chassis/<id>.md` 收录 7 套经市场验证的高上限玩法动力学底盘，供[选中玩具以后做深](../references/design-generation.md#四围绕选中的一下在同一款上做深)时参考。构思候选时先不读，避免被现成例子带走（`library.py chassis` 列目录，`library.py chassis <id>` 读全文）。每个底盘均声明最小动力学结构、高上限扭转方向、5 分钟后玩家会自发提出的 3 个实验，以及退化预警与一票否决反例。`validate` 自动校验其 JSON 头与 4 个必需章节。
 
 ## 命令
 
@@ -32,7 +32,7 @@ python <skill目录>/scripts/library.py check-card <设计卡.md>
 python <skill目录>/scripts/library.py check-deck <1.md> <2.md> <3.md> [--lessons lessons.json]
 ```
 
-日常创作先按玩家要做的事挑原理。`principles` 列出 ID 和标题，带 ID 时按给定顺序去重，返回原文中的定义、机制、设计杠杆、过量与误用、观测信号，以及证据等级和原文路径。任一 ID 缺失或选中文档格式有误，命令报错并指出问题。需要核实研究边界、来源或案例时，沿路径读原文。
+日常创作排除默认做法后，按玩家要做的事挑原理。`principles` 列出 ID 和标题，带 ID 时按给定顺序去重，返回原文中的定义、机制、设计杠杆、过量与误用、观测信号，以及证据等级和原文路径。任一 ID 缺失或选中文档格式有误，命令报错并指出问题。需要核实研究边界、来源或案例时，沿路径读原文。
 
 选定 ID 后，`--include` 可用逗号分隔追加章节。`来源` 返回带有 `[S#]` 对应编号的 `sources`，`在游戏里` 附带 `teardownRefs`，沿 `teardowns/<id>.md` 找到对应章节。`--related` 单独展开关联 ID。原理元数据可选 `symptoms`（玩家说法）和 `aliases`（常用术语），均为非空短语数组。它们只用于召回。按品类、标签或法则检索时，同一拆解的双向引用只计一次，分别展示方向。
 
@@ -44,7 +44,7 @@ python <skill目录>/scripts/library.py check-deck <1.md> <2.md> <3.md> [--lesso
 
 需要严格协议时使用 `check-card` 或 `check-deck`。[设计卡模板](../references/design-generation.md)最多 32 行、700 字，标记不计字数。`check-deck` 逐张执行单卡检查，再比较「主乐趣」「核心操作」「核心张力」。同一字段去掉标记、空白、标点，统一全半角和大小写后相同即退回，`problems` 指明卡号、字段和位置。换词重复、题材和手感交独立审稿人判断。
 
-挑战型玩法可加 `--lessons lessons.json` 一并检查[卡旁的学习记录](../references/design-generation.md#挑战型玩法才写学习记录)。数组中 `card` 按传入卡序编号，整数 1、2、3 各一次。每项另含 `misread`、`signal`、`adjust`、`transfer`、`remove` 五句，缺项、额外字段、重复键、空句或跨卡五句全部重复会退回。允许共用部分线索。学习记录不进蒸馏库索引。
+挑战型玩法可加 `--lessons lessons.json` 一并检查[卡旁的学习记录](../references/legacy-protocols.md#挑战型玩法才写学习记录)。数组中 `card` 按传入卡序编号，整数 1、2、3 各一次。每项另含 `misread`、`signal`、`adjust`、`transfer`、`remove` 五句，缺项、额外字段、重复键、空句或跨卡五句全部重复会退回。允许共用部分线索。学习记录不进蒸馏库索引。
 
 改动任何文件后依次运行 `index` 与 `validate`。增补拆解时再加 `--check-links`：404、410 或域名不存在算错误；拒绝程序访问（401、403、429）、超时和连接失败只记警告，需用阅读器打开确认。
 

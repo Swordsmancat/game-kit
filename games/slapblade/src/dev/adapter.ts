@@ -14,6 +14,7 @@ import type {
   ClimaxBurstSample,
   EconomyTensionRun,
   FeedbackPacingRun,
+  LazyStrategyRun,
   MechanicRunObservation,
   SignatureMomentObservation,
 } from '@game-kit/sim-tools';
@@ -371,6 +372,59 @@ export function buildSlapbladeExperienceProbe(seeds: readonly number[] = [101, 2
       minMeanThreatDepth: 0.45,
     },
   };
+}
+
+/**
+ * Runs a 5-strategy Adversarial Lazy-Win Battery against the live Slapblade core
+ * so no single strawman control can mask an easy bypass!
+ */
+export function runSlapbladeLazyWinBattery(seeds: readonly number[] = [101, 202, 303]): LazyStrategyRun[] {
+  const lazyProfiles: readonly SlapBotProfile[] = [
+    PASSIVE_TIER1_BOT,
+    UNDERBUILT_NO_MODS_BOT,
+    {
+      id: 'recall-only-no-slap',
+      desiredMods: ['gravity_pin', 'tether_arc'],
+      buyMods: true,
+      useSlapBoost: false,
+      useHostileParry: false,
+      useRecall: true,
+      maxSlapTier: 1,
+    },
+    {
+      id: 'slap-tier2-no-recall-no-mods',
+      desiredMods: [],
+      buyMods: false,
+      useSlapBoost: true,
+      useHostileParry: false,
+      useRecall: false,
+      maxSlapTier: 2,
+    },
+    {
+      id: 'mods-but-never-slap-or-parry',
+      desiredMods: ['tether_arc', 'overdrive_nova', 'parry_dash'],
+      buyMods: true,
+      useSlapBoost: false,
+      useHostileParry: false,
+      useRecall: false,
+      maxSlapTier: 1,
+    },
+  ];
+  const runs: LazyStrategyRun[] = [];
+  for (const profile of lazyProfiles) {
+    for (const seed of seeds) {
+      const res = simulateSlapBot(seed, profile);
+      const s = res.state;
+      runs.push({
+        strategyId: profile.id,
+        seed,
+        won: s.phase === 'won',
+        progressRatio: s.phase === 'won' ? 1 : s.waveIndex / TOTAL_WAVES,
+        detail: `wave=${s.waveIndex},hp=${s.player.hp},kills=${s.telemetry.totalKills}`,
+      });
+    }
+  }
+  return runs;
 }
 
 export function createSlapbladeDevAdapter(): GameAdapter<SlapbladeState, SlapbladeAction> {

@@ -7,7 +7,7 @@
 ## P0　先解除日常创作与实验格式的绑定
 
 1. **项目规则**只常驻工程不变量、实机取证、资产授权、验收入口和项目决策来源。把原型数量、制作顺序、插件组合与人工评审时点交给具体项目。需要复现时查 [V2 制作流程](CEILING_UPGRADE_V2_BLUEPRINT.md)。
-2. **技能**以[日常创作](../.agents/skills/game-design/references/design-generation.md#日常创作)为默认。核心玩法开放时，从 `library.py chassis` 选高上限底盘，定单一结构扭转与纵深算子，过五条硬否决检验，用 ≤15% 预算写短案后直接做 1–2 个极速可玩玩具切片（不靠纸面辩论淘汰高上限点子，不阉割决定玩法的空间或规则）。按 **Fun-First → Balance-Second** 走四阶段高杠杆人机共创（3 个极轻人工试玩闸门：3 分钟玩具、5 分钟组合/Boss、10 分钟整章），并用 **Pivot-or-Polish 分流阀**防止在平庸内核上无效微调。历史三卡协议已归档至[历史实验协议](../.agents/skills/game-design/references/legacy-protocols.md)。用户已定方向直接深化，指定数量或人工纸面选案时依约执行。
+2. **技能**以[日常创作](../.agents/skills/game-design/references/design-generation.md#日常创作)为默认。核心玩法开放时，先写出并排除默认做法，每个候选换掉一条默认关系，做成小玩具由用户挑，再在同一款上连续做深。文字阶段不排名次，玩具不能省掉决定玩法的空间或规则。按 **Fun-First → Balance-Second** 走四阶段（3 个人工试玩闸门：挑玩具、确认做深、整章试玩），并用 **Pivot-or-Polish 分流阀**防止在平庸内核上无效微调。历史三卡协议已归档至[历史实验协议](../.agents/skills/game-design/references/legacy-protocols.md)。用户已定方向直接深化，指定数量或人工纸面选案时依约执行。
 3. **交付**按授权和合适的媒介完成。完整策划卡、三格图、独立审稿和实验排名按约定启用。制作后[实机验收](../.agents/skills/game-design/references/playtesting-critique.md#可玩版本验收)，固定挑战关逐关保留合法通关输入，另查失误恢复与胜败推进。无胜负作品检查表达差异和收尾。设计稿中的预期保留为待测。
 4. **协议隔离**。保留 [V3](CEILING_UPGRADE_V3_BLUEPRINT.md)、[V3.1](CEILING_UPGRADE_V3_1_BLUEPRINT.md)、[V3.2](CEILING_UPGRADE_V3_2_BLUEPRINT.md)、[V3.3](CEILING_UPGRADE_V3_3_BLUEPRINT.md)、[V3.4](CEILING_UPGRADE_V3_4_BLUEPRINT.md) 的题目、版本、预筛、操作记录、评审和历史结论。自动选案不代表人工认可。新研究独立登记。
 

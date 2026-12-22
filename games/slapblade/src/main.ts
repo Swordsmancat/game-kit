@@ -249,7 +249,7 @@ function syncUi(): void {
   const cdText = state.player.recallCooldown > 0 ? `冷却 ${state.player.recallCooldown.toFixed(1)}s` : '就绪 [右键/E]';
   bladeStatusEl.innerHTML = `
     <div class="mini-grid">
-      <div class="mini-box"><span>当前斩击伤害</span><strong style="color:${mCol}">${st.damage}${b.tier >= 2 ? ' (破甲)' : ''}</strong></div>
+      <div class="mini-box"><span>当前斩击伤害</span><strong style="color:${mCol}">${st.damage}${b.tier >= 3 ? ' (破甲)' : ''}</strong></div>
       <div class="mini-box"><span>磁力强拉</span><strong style="color:${state.player.recallCooldown > 0 ? '#93a7c4' : '#4ce39a'}">${cdText}</strong></div>
     </div>
     <div class="tier-bar">

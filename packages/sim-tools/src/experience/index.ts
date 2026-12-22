@@ -5,6 +5,7 @@ export { analyzeProgressionCurve } from './progressionCurve';
 export { analyzeClimaxBurst } from './climaxBurst';
 export { analyzeBuildDivergence } from './buildDivergence';
 export { analyzeEconomyTension } from './economyTension';
+export { analyzeLazyWinProbe } from './lazyWinProbe';
 export type {
   BuildArchetypeObservation,
   BuildArchetypeSummary,
@@ -24,6 +25,10 @@ export type {
   FeedbackPacingReport,
   FeedbackPacingRun,
   FeedbackTier,
+  LazyStrategyRun,
+  LazyStrategySummary,
+  LazyWinProbeOptions,
+  LazyWinProbeReport,
   MechanicBypassOptions,
   MechanicBypassReport,
   MechanicRunObservation,

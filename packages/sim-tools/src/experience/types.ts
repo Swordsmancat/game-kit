@@ -28,7 +28,8 @@ export type ExperienceDefectCode =
   | 'SINGLE_DOMINANT_BUILD'
   | 'OVERFUNDED_ECONOMY'
   | 'UNDERBUILT_STOMP'
-  | 'ZERO_PRESSURE_CRUISE';
+  | 'ZERO_PRESSURE_CRUISE'
+  | 'LAZY_WIN_EXPLOIT';
 
 export interface ExperienceFinding {
   readonly code: ExperienceDefectCode;
@@ -402,4 +403,46 @@ export interface EconomyTensionReport {
   readonly meanThreatDepth: number | null;
   readonly underbuiltWinRate: number | null;
   readonly underbuiltMeanProgress: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// 8. Adversarial Lazy-Win Probe (`analyzeLazyWinProbe`)
+// ---------------------------------------------------------------------------
+
+export interface LazyStrategyRun {
+  readonly strategyId: string;
+  readonly seed: number;
+  readonly won: boolean;
+  /** Fraction [0, 1] of campaign/waves cleared before failing (1.0 if won). */
+  readonly progressRatio: number;
+  readonly detail?: string;
+}
+
+export interface LazyStrategySummary {
+  readonly strategyId: string;
+  readonly runs: number;
+  readonly wins: number;
+  readonly winRate: number;
+  readonly meanProgress: number;
+  readonly exploited: boolean;
+}
+
+export interface LazyWinProbeOptions {
+  readonly runs: readonly LazyStrategyRun[];
+  /** Minimum distinct lazy/minimal-effort strategies required (default 3) to prevent single-strawman controls. */
+  readonly minDistinctStrategies?: number;
+  /** Max allowed win rate for any single lazy strategy before failing with LAZY_WIN_EXPLOIT (default 0.15). */
+  readonly maxAllowedWinRate?: number;
+  /** Max allowed mean progress ratio for any lazy strategy before warning (default 0.92). */
+  readonly maxAllowedProgress?: number;
+}
+
+export interface LazyWinProbeReport {
+  readonly status: ExperienceGateStatus;
+  readonly findings: readonly ExperienceFinding[];
+  readonly strategyCount: number;
+  readonly exploitingStrategies: readonly string[];
+  readonly worstLazyWinRate: number;
+  readonly worstLazyProgress: number;
+  readonly summaries: readonly LazyStrategySummary[];
 }
