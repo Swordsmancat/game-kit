@@ -36,7 +36,39 @@ sprite("crate_face", `...`, normals(0, 0, `
   1222223`))
 ```
 
-法线会随 `stamp`、`flip`、`rot`、`mx`/`my` 正确旋转翻转；上层若覆盖无发线像素会自动清零该处法线。
+法线随 `stamp`、`flip`、`rot`、`mx` 和 `my` 旋转翻转。上层像素没有法线时，会清除被覆盖位置的法线。
+
+### 在 PixiJS v8 WebGL 中接入
+
+`pxl` 导出 `brick_wall.png` 和 `brick_wall_n.png` 后，用同一帧的漫反射和法线创建滤镜。以下函数返回场景卸载时调用的清理函数。
+
+```ts
+import { Assets, Sprite, type Container, type Texture } from 'pixi.js';
+import { createNormalLightFilter } from '@game-kit/plugin-pixel-stage';
+
+async function addWall(parent: Container) {
+  const [color, normal] = await Promise.all([
+    Assets.load<Texture>('brick_wall.png'),
+    Assets.load<Texture>('brick_wall_n.png'),
+  ]);
+  color.source.scaleMode = normal.source.scaleMode = 'nearest';
+  const sprite = parent.addChild(new Sprite(color));
+  const light = createNormalLightFilter({
+    sprite, normalTexture: normal, texSize: [color.orig.width, color.orig.height],
+    pointLights: [{ x: 24, y: 8, z: 6, radius: 18, color: 0xffd18a, intensity: 1.2 }],
+  });
+  sprite.filters = [light.filter];
+  return () => {
+    sprite.filters = null;
+    light.destroy();
+    sprite.destroy();
+  };
+}
+```
+
+- 传受光 `sprite`，让法线和点光在镜像、旋转、出屏裁剪与滤镜留边时跟随精灵。不传时，整张法线铺满当前滤镜矩形。主光方向和点光都在局部空间，左上为原点，向右、向下为正。指定 `texSize` 后，点光坐标、高度和半径都用原图像素，省略时用归一化坐标。世界光源要先转为局部坐标，再调 `light.setPointLights(...)`。
+- 动画换帧时同步更换 `sprite.texture` 和 `light.setNormalTexture(normalFrame)`，用图集子帧 `Texture`，保留原始画布尺寸和裁剪信息。需要收色时将 `createPaletteSnapFilter` 放在法线光照之后。避免同一盏灯再乘一次全屏光照。共享纹理由资源所有者卸载。
+- 在仓库根目录运行 `npm run verify:pixel-light`，对照 `test-results/pixel-light.png` 的法线亮区、图集换帧和两种点光单位，实际像素和渲染后端见同名 JSON。
 
 ## 3. 静态场景 Terraria 风格烘焙光照（仅限静态背景/CG）
 

@@ -2,6 +2,7 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
+| 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复与验证完成**。留边回归、6 组 WebGL 像素读回和 4 组中文点阵字体样张通过 | 下次作品验收用红刃成功、错过和受击片段核对操作与反馈。 |
 | 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准（《抽刃弹穹》79 分）全部落地 | 进入实作检验：围绕已获 79 分认可的作品推进深度研发，不再堆叠离线元研究脚本。 |
 | 实时动作盲考（`slapblade`） | [抽刃弹穹 · 破默认关系跨品类盲考与 Steam 深度蓝图](../games/slapblade/docs/plans/slapblade.md) | **真人盲测 79/100**（「核心玩法比较有新意，无限接近 80 分」）；全 7 维门禁 + 对抗式偷懒搜索全绿；已完成 [Steam 商业成品深度设计蓝图](../games/slapblade/docs/plans/slapblade-steam-design.md) | 待用户拍板是否进入 M1 手感升维垂直切片（完美甜点抽刃 / 蓄停折射 / 空手飞踢 / 暴君三阶段）。 |
 | 塔防自主考题（`maze-forge`） | [折路熔阵 · 零人工指导塔防自主验收记录](../games/maze-forge/docs/plans/maze-forge.md) | 真人初测「很接近80分」，偏易、金币多；复核暴露作者手写对照假绿漏洞，已回灌为框架 `analyzeLazyWinProbe` | 保留作为塔防基线与假绿复盘对照样本。 |

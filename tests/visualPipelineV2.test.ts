@@ -240,7 +240,7 @@ for i in range(2):
     expect(manifest).toContain('#0e1118');
   });
 
-  it('catches mixels, smooth gradients/fonts, and palette split via audit_visual_readability --mode pixel-frame while passing clean 2x pixel framebuffers', () => {
+  it('catches grid, RGB budget and palette violations on a mixed 2x framebuffer', () => {
     const dir = makeTempDir();
     const biblePath = 'tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json';
 
@@ -300,7 +300,133 @@ broken.save(d / 'broken_mixel.png')
     expect(brokenRes.json.ok).toBe(false);
     const codes = ((brokenRes.json.issues as Array<{ code: string }>) ?? []).map((i) => i.code);
     expect(codes).toContain('MIXEL_GRID_VIOLATION');
-    expect(codes).toContain('SMOOTH_GRADIENT_OR_FONT_LEAK');
+    expect(codes).toContain('FRAME_COLOR_LIMIT');
     expect(codes).toContain('FRAME_PALETTE_DRIFT');
+  });
+
+  it('keeps drift limits and hitbox bounds through palette compilation and rejects empty palettes', () => {
+    const dir = makeTempDir();
+    const source = join(dir, 'bible.json');
+    const compiled = join(dir, 'compiled.json');
+    const sprite = join(dir, 'blade.png');
+    const preset = JSON.parse(readFileSync('tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json', 'utf8'));
+    preset.hitbox_ratios.custom = [0.1, 0.3];
+    writeFileSync(source, JSON.stringify(preset));
+    expect(runPythonJson(['tools/asset-pipelines/compile_visual_bible.py', '--bible', source, '--out-palette', compiled]).status).toBe(0);
+    execFileSync(pythonBin, ['-c', `
+from PIL import Image
+im = Image.new('RGB', (100, 4), '#eef3f9')
+im.paste('#00ff00', (0, 0, 13, 4))
+im.save(${JSON.stringify(sprite)})`]);
+    const audit = (path: string) => runPythonJson(['tools/asset-pipelines/audit_visual_readability.py', '--mode', 'sprite',
+      '--image', sprite, '--bible', path, '--hitbox-role', 'custom', '--hitbox-ratio', '0.5']);
+    for (const path of [source, compiled]) {
+      expect(audit(path).json).toMatchObject({ ok: false, paletteDriftRatio: 0.13, issues: [
+        { code: 'PALETTE_DRIFT' }, { code: 'HITBOX_RATIO_OUT_OF_RANGE' },
+      ] });
+    }
+    writeFileSync(compiled, JSON.stringify({ allColors: [] }));
+    expect(audit(compiled).json).toMatchObject({ ok: false, issues: [{ code: 'INVALID_PALETTE' }] });
+    writeFileSync(source, JSON.stringify({ palette_tokens: { hero: { hex: ['#eef3f9', '#nope'] } } }));
+    expect(audit(source).json).toMatchObject({ ok: false, issues: [{ code: 'INVALID_PALETTE' }] });
+  });
+
+  it('checks every cell at the real letterbox origin and distinguishes native, fractional and blank frames', () => {
+    const dir = makeTempDir();
+    execFileSync(pythonBin, ['-c', `
+from PIL import Image
+from pathlib import Path
+d = Path(${JSON.stringify(dir)})
+im = Image.new('RGB', (92, 64), '#0e1118')
+im.save(d / 'blank.png')
+for x in range(1, 91, 6):
+    im.paste('#eef3f9', (x, 2, x + 3, 62))
+im.save(d / 'clean.png')
+im.putpixel((90, 61), (238, 243, 249))
+im.save(d / 'split.png')`]);
+    const audit = (name: string, ...args: string[]) => runPythonJson(['tools/asset-pipelines/audit_visual_readability.py',
+      '--mode', 'pixel-frame', '--image', join(dir, `${name}.png`), ...args]);
+    const viewport = ['--pixel-scale', '3', '--pixel-viewport', '1', '2', '90', '60'];
+    expect(audit('clean', ...viewport).json).toMatchObject({ ok: true, gridChecked: true, splitEdgeBlocks: 0 });
+    expect(audit('split', ...viewport).json).toMatchObject({ ok: false, splitEdgeBlocks: 1, issues: [{ code: 'MIXEL_GRID_VIOLATION' }] });
+    expect(audit('clean', '--pixel-scale', '1').json).toMatchObject({ gridChecked: false, mixelEdgeRatio: null });
+    expect(audit('blank', ...viewport).json).toMatchObject({ ok: false, issues: [{ code: 'SOLID_OR_BLANK_FRAME' }] });
+    expect(audit('clean', '--pixel-scale', '3').json).toMatchObject({ ok: false, issues: [{ code: 'INVALID_PIXEL_SCALE' }] });
+    expect(audit('clean', '--pixel-scale', '1.5').status).toBe(2);
+    expect(audit('clean').status).toBe(2);
+  });
+
+  it('checks HD lighting on the composite, a small projectile on the base, and missing or mismatched evidence', () => {
+    const dir = makeTempDir();
+    execFileSync(pythonBin, ['-c', `
+from PIL import Image
+from pathlib import Path
+d = Path(${JSON.stringify(dir)})
+base = Image.new('RGB', (96, 64), '#0e1118')
+base.paste('#eef3f9', (40, 28, 44, 32))
+base.save(d / 'base.png')
+base.resize((48, 32)).save(d / 'wrong.png')
+final = base.copy()
+for y in range(16):
+    for x in range(96):
+        final.putpixel((x, y), (30 + x % 20, 30 + y, 42))
+final.save(d / 'lit.png')
+base.paste('#00ff00', (40, 28, 44, 32))
+base.save(d / 'drift.png')
+base.paste('#ff00ff', (0, 0, 96, 26))
+base.save(d / 'garish.png')`]);
+    const meta = join(dir, 'frame-meta.json');
+    const boxes = { viewport: { width: 48, height: 32 },
+      entities: [{ id: 'blade', role: 'projectile', bbox: { x: 20, y: 14, width: 2, height: 2 } }],
+      hud: [{ id: 'hp', bbox: { x: 0, y: 0, width: 12, height: 3 } }] };
+    writeFileSync(meta, JSON.stringify(boxes));
+    const audit = (base: string, image = 'lit') => runPythonJson(['tools/asset-pipelines/audit_visual_readability.py',
+      '--mode', 'frame', '--image', join(dir, `${image}.png`), '--meta', meta, '--require-hud',
+      '--pixel-base', join(dir, `${base}.png`), '--pixel-scale', '2', '--bible', 'tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json']);
+    expect(audit('base').json).toMatchObject({ ok: true, entities: [{ bbox: { x: 40, y: 28, width: 4, height: 4 } }],
+      pixelFrame: { gridChecked: true, entityPaletteDrift: [{ id: 'blade', ratio: 0 }] } });
+    expect(audit('base', 'base').status).toBe(0);
+    expect(audit('drift').json).toMatchObject({ ok: false, issues: [{ code: 'ENTITY_PALETTE_DRIFT', entityId: 'blade' }] });
+    expect(audit('wrong').json).toMatchObject({ ok: false, issues: [{ code: 'PIXEL_BASE_SIZE_MISMATCH' }] });
+    expect(audit('missing').json).toMatchObject({ ok: false, issues: [{ code: 'MISSING_PIXEL_IMAGE' }] });
+    expect(audit('base', 'garish').json.issues).toContainEqual(expect.objectContaining({ code: 'HIGH_BG_SATURATION' }));
+    writeFileSync(meta, JSON.stringify({ ...boxes, entities: [], hud: [] }));
+    expect(audit('base').json).toMatchObject({ ok: false, issues: [{ code: 'MISSING_HUD_ROI' }, { code: 'MISSING_ENTITY_ROI' }] });
+    writeFileSync(meta, JSON.stringify({ ...boxes, viewport: { width: 32, height: 32 } }));
+    expect(audit('base').json).toMatchObject({ ok: false, issues: [{ code: 'FRAME_VIEWPORT_MISMATCH' }] });
+  });
+
+  it('attaches a moving tip to the painted pixel after independent crops, packing and rounding', () => {
+    const dir = makeTempDir();
+    const result = runPythonJson(['-c', `
+import json, sys
+from pathlib import Path
+sys.path.insert(0, 'tools/asset-pipelines')
+from pixel_forge import PixelCanvas, PixelPalette, pack_indexed_atlas
+d = Path(${JSON.stringify(dir)})
+palette = PixelPalette({'#T': '0e1118 ffe394'})
+frames = []
+points = {}
+for name, tip in [('aim', (-4.5, -2)), ('fire', (8, -7.5))]:
+    canvas = PixelCanvas(palette)
+    canvas.dot('#', (0, 0))
+    canvas.dot('T', tip)
+    frames.append((name, *canvas.finish()))
+    points[name] = {'tip': tip}
+pack_indexed_atlas(frames, palette, d / 'body.png', d / 'body.mts', attachments=points, max_width=18)
+print(json.dumps({'ok': True}))`]);
+    expect(result.status).toBe(0);
+    const manifest = execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e',
+      `import { ATLAS_MANIFEST } from './body.mts'; console.log(JSON.stringify(ATLAS_MANIFEST))`], { cwd: dir, encoding: 'utf8' });
+    const positions = runPythonJson(['-c', `
+import json
+from PIL import Image
+im = Image.open(${JSON.stringify(join(dir, 'body.png'))})
+result = {}
+for name, frame in json.loads(${JSON.stringify(manifest)}).items():
+    x, y = frame['attachments']['tip']
+    result[name] = [x - frame['ax'], y - frame['ay'], im.getpixel((frame['x'] + x, frame['y'] + y))]
+print(json.dumps(result))`]);
+    expect(positions.json).toEqual({ aim: [-4, -2, [255, 227, 148, 255]], fire: [8, -8, [255, 227, 148, 255]] });
   });
 });

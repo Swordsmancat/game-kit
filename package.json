@@ -24,6 +24,8 @@
     "build:starter": "npm --workspace @game-kit/starter-game run build && npm --workspace @game-kit/starter-game run desktop:build",
     "build:starter:standalone": "npm --workspace @game-kit/starter-game run build && npm --workspace @game-kit/starter-game run desktop:build:standalone",
     "verify:p3": "node scripts/verify-p3-channels.mjs",
+    "verify:pixel-light": "node scripts/verify-pixel-light.mjs",
+    "verify:pixel-font": "node scripts/verify-pixel-font.mjs",
     "game-kit": "node scripts/game-kit.mjs",
     "bench:game-tools": "node scripts/game-kit.mjs --bench",
     "calibrate:fun": "node scripts/game-kit.mjs --calibrate",

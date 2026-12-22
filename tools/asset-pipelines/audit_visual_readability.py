@@ -6,9 +6,8 @@ Modes:
                       palette drift vs visual-bible.json, non-transparent bbox & semantic hitbox ratio).
   2. frame         -- Live frame audit consuming `frame.png` + `frame-meta.json` (Local Halo Contrast
                       per entity ROI, background saturation ceiling, solid/blank frame check, HUD occlusion).
-  3. pixel-frame   -- Live composite pixel-art purity audit (enforces single integer pixel grid / zero
-                      mixels, detects smooth vector/system-font anti-aliasing leaks, and enforces single
-                      master `visual-bible.json` palette lock across the entire composed screen).
+  3. pixel-frame   -- Pixel grid, RGB budget and palette checks on a pure pixel frame or an HD pixel
+                      base. Use frame with --pixel-base for the corresponding full composite.
   4. contact-sheet -- Stitches 2-5 event frames into a horizontal timestamped Contact Sheet PNG and
                       computes adjacent-frame ROI delta rates (catches static/no-anticipation or white flash).
 
@@ -22,6 +21,7 @@ import argparse
 import colorsys
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -50,29 +50,51 @@ def rgb_saturation(r: int, g: int, b: int) -> float:
     return s
 
 
-def load_visual_bible(path: str | Path | None) -> dict[str, Any]:
+def load_visual_bible(path: str | Path | None) -> dict[str, Any] | None:
     if not path:
-        return {}
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+        return None
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return data if isinstance(data, dict) else {}
+
+
+def _gates(bible: dict[str, Any]) -> dict[str, Any]:
+    return bible.get("readability_gates", bible.get("readabilityGates", {}))
 
 
 def extract_bible_palette(bible: dict[str, Any]) -> list[tuple[int, int, int]]:
-    colors: list[tuple[int, int, int]] = []
-    for token in bible.get("palette_tokens", {}).values():
-        if isinstance(token, dict):
-            for h in token.get("hex", []):
-                if isinstance(h, str) and len(h.lstrip("#")) == 6:
-                    colors.append(hex_to_rgb(h))
-    return colors
+    if "allColors" in bible:
+        ramps = [bible["allColors"]]
+    else:
+        tokens = bible.get("palette_tokens")
+        if not isinstance(tokens, dict):
+            return []
+        ramps = [token.get("hex") if isinstance(token, dict) else None for token in tokens.values()]
+    colors = set()
+    for ramp in ramps:
+        if not isinstance(ramp, list) or not ramp:
+            return []
+        for color in ramp:
+            if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                return []
+            colors.add(hex_to_rgb(color))
+    return sorted(colors)
 
 
-def clamp_bbox(bbox: dict[str, Any], width: int, height: int) -> tuple[int, int, int, int] | None:
-    x0 = max(0, int(round(float(bbox.get("x", 0)))))
-    y0 = max(0, int(round(float(bbox.get("y", 0)))))
-    w = int(round(float(bbox.get("width", 0))))
-    h = int(round(float(bbox.get("height", 0))))
-    x1 = min(width, x0 + max(0, w))
-    y1 = min(height, y0 + max(0, h))
+def _off_palette(rgb: tuple[int, int, int], palette: list[tuple[int, int, int]]) -> bool:
+    r, g, b = rgb
+    return not any((r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2 <= 48 ** 2 for pr, pg, pb in palette)
+
+
+def _missing_palette() -> dict[str, str]:
+    return {"code": "INVALID_PALETTE", "message": "Expected nonempty palette_tokens or allColors with #RRGGBB entries"}
+
+
+def clamp_bbox(bbox: dict[str, Any], width: int, height: int,
+               sx: float = 1, sy: float = 1) -> tuple[int, int, int, int] | None:
+    x, y = float(bbox.get("x", 0)), float(bbox.get("y", 0))
+    x0, y0 = max(0, round(x * sx)), max(0, round(y * sy))
+    x1 = min(width, round((x + float(bbox.get("width", 0))) * sx))
+    y1 = min(height, round((y + float(bbox.get("height", 0))) * sy))
     if x1 <= x0 or y1 <= y0:
         return None
     return (x0, y0, x1, y1)
@@ -95,11 +117,14 @@ def audit_sprite(
     hitbox_role: str | None = None,
     hitbox_area_ratio: float | None = None,
 ) -> dict[str, Any]:
+    palette = extract_bible_palette(bible) if bible is not None else []
+    if bible is not None and not palette:
+        return {"ok": False, "mode": "sprite", "image": str(image_path), "issues": [_missing_palette()]}
     bible = bible or {}
-    gates = bible.get("readability_gates", {})
+    gates = _gates(bible)
     max_fringe = float(gates.get("max_alpha_fringe_ratio", 0.08))
     max_drift = float(gates.get("max_palette_drift_ratio", 0.15))
-    palette = extract_bible_palette(bible)
+    drift_by_color: dict[tuple[int, int, int], bool] = {}
 
     im = Image.open(image_path).convert("RGBA")
     w, h = im.size
@@ -127,9 +152,10 @@ def audit_sprite(
             if y > max_y:
                 max_y = y
             if palette and a >= 128:
-                min_dist = min((r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2 for pr, pg, pb in palette)
-                if math.sqrt(min_dist) > 48.0:
-                    drift += 1
+                rgb = (r, g, b)
+                if rgb not in drift_by_color:
+                    drift_by_color[rgb] = _off_palette(rgb, palette)
+                drift += drift_by_color[rgb]
 
     visible = opaque + semi
     issues: list[dict[str, Any]] = []
@@ -166,7 +192,7 @@ def audit_sprite(
             })
 
     if hitbox_role and hitbox_area_ratio is not None:
-        ratios = bible.get("hitbox_ratios", {})
+        ratios = bible.get("hitbox_ratios", bible.get("hitboxRatios", {}))
         bounds = ratios.get(hitbox_role, DEFAULT_HITBOX_RATIOS.get(hitbox_role))
         if bounds and len(bounds) == 2:
             lo, hi = float(bounds[0]), float(bounds[1])
@@ -191,13 +217,23 @@ def audit_sprite(
     }
 
 
+def _pixel_bounds(viewport: list[int], w: int, h: int, issues: list[dict[str, Any]]) -> tuple[int, int, int, int] | None:
+    x, y, width, height = viewport
+    if min(x, y) < 0 or min(width, height) <= 0 or x + width > w or y + height > h:
+        issues.append({"code": "INVALID_PIXEL_VIEWPORT", "message": "Pixel viewport must fit inside the screenshot"})
+        return None
+    return x, y, x + width, y + height
+
+
 def audit_frame(
     image_path: str | Path,
     meta_path: str | Path,
     bible: dict[str, Any] | None = None,
+    *,
+    require_hud: bool = False,
+    pixel_viewport: list[int] | None = None,
 ) -> dict[str, Any]:
-    bible = bible or {}
-    gates = bible.get("readability_gates", {})
+    gates = _gates(bible or {})
     min_halo_contrast = float(gates.get("min_halo_contrast", 0.15))
     max_bg_saturation = float(gates.get("max_bg_saturation", 0.35))
     halo_pad = int(gates.get("halo_padding_px", 12))
@@ -206,19 +242,29 @@ def audit_frame(
     w, h = im.size
     px = im.load()
     meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
-
     issues: list[dict[str, Any]] = []
+    # Metadata describes the whole page. The active rectangle is already in screenshot pixels.
+    region = pixel_viewport or [0, 0, w, h]
+    bounds = _pixel_bounds(region, w, h, issues)
+    viewport = meta.get("viewport", {})
+    vw, vh = viewport.get("width", 0), viewport.get("height", 0)
+    if vw <= 0 or vh <= 0 or abs(w * vh - h * vw) > max(vw, vh):
+        issues.append({"code": "FRAME_VIEWPORT_MISMATCH",
+                       "message": f"Cannot map metadata viewport {vw}x{vh} onto screenshot {w}x{h}"})
+    if bounds is None or issues:
+        return {"ok": False, "mode": "frame", "image": str(image_path), "entities": [],
+                "size": {"width": w, "height": h}, "issues": issues}
+    sx, sy = w / vw, h / vh
+    left, top, right, bottom = bounds
 
-    # 1. Blank / solid-screen detection via strided sampling
-    stride_x = max(1, w // 64)
-    stride_y = max(1, h // 64)
+    # 1. Anchor both sampling grids to the content, independent of letterboxing.
+    sample_x = range(left, right, max(1, (right - left) // 64))
+    sample_y = range(top, bottom, max(1, (bottom - top) // 64))
     lums: list[float] = []
-    sats: list[float] = []
-    for y in range(0, h, stride_y):
-        for x in range(0, w, stride_x):
+    for y in sample_y:
+        for x in sample_x:
             r, g, b = px[x, y]
             lums.append(rgb_luminance(r, g, b))
-            sats.append(rgb_saturation(r, g, b))
     mean_lum = sum(lums) / max(1, len(lums))
     lum_var = sum((v - mean_lum) ** 2 for v in lums) / max(1, len(lums))
     lum_std = math.sqrt(lum_var)
@@ -231,22 +277,31 @@ def audit_frame(
 
     # Collect clamped HUD and foreground entity boxes
     hud_boxes: list[tuple[str, tuple[int, int, int, int]]] = []
-    for item in meta.get("hud", []):
-        box = clamp_bbox(item.get("bbox", {}), w, h)
+    hud = meta.get("hud")
+    for item in hud or []:
+        box = clamp_bbox(item.get("bbox", {}), w, h, sx, sy)
         if box:
             hud_boxes.append((str(item.get("id", "hud")), box))
+    if hud is None or (require_hud and not hud_boxes) or len(hud_boxes) != len(hud):
+        issues.append({"code": "MISSING_HUD_ROI", "message": "Missing or invalid HUD boxes for this scene"})
 
     fg_roles = {"player", "enemy", "projectile", "pickup"}
     entity_results: list[dict[str, Any]] = []
     entity_boxes: list[tuple[str, str, tuple[int, int, int, int]]] = []
-    for ent in meta.get("entities", []):
+    for ent in meta.get("entities") or []:
         role = str(ent.get("role", "unknown"))
         if role not in fg_roles:
             continue
-        box = clamp_bbox(ent.get("bbox", {}), w, h)
-        if not box:
-            continue
+        box = clamp_bbox(ent.get("bbox", {}), w, h, sx, sy)
         eid = str(ent.get("id", role))
+        if not box:
+            issues.append({"code": "INVALID_ENTITY_ROI", "entityId": eid, "message": f"No visible bbox for {eid}"})
+            continue
+        box = boxes_intersect(box, bounds)
+        if box is None:
+            issues.append({"code": "ENTITY_OUTSIDE_PIXEL_VIEWPORT", "entityId": eid,
+                           "message": f"Entity {eid} is outside the audited pixel viewport"})
+            continue
         entity_boxes.append((eid, role, box))
 
         x0, y0, x1, y1 = box
@@ -257,10 +312,10 @@ def audit_frame(
                 fg_lums.append(rgb_luminance(r, g, b))
 
         # Outer ring (halo_pad px around bbox, excluding inner bbox)
-        hx0 = max(0, x0 - halo_pad)
-        hy0 = max(0, y0 - halo_pad)
-        hx1 = min(w, x1 + halo_pad)
-        hy1 = min(h, y1 + halo_pad)
+        hx0 = max(left, x0 - halo_pad)
+        hy0 = max(top, y0 - halo_pad)
+        hx1 = min(right, x1 + halo_pad)
+        hy1 = min(bottom, y1 + halo_pad)
         ring_lums: list[float] = []
         ring_sats: list[float] = []
         for y in range(hy0, hy1):
@@ -294,17 +349,22 @@ def audit_frame(
                 "threshold": min_halo_contrast,
             })
 
+    if not entity_boxes:
+        issues.append({"code": "MISSING_ENTITY_ROI", "message": "No foreground entity boxes for contrast and occlusion checks"})
+
     # 2. Background saturation ceiling (sampled outside entity & HUD boxes)
     bg_sats: list[float] = []
     excluded = [b for _, b in hud_boxes] + [b for _, _, b in entity_boxes]
-    for y in range(0, h, stride_y):
-        for x in range(0, w, stride_x):
+    for y in sample_y:
+        for x in sample_x:
             if any(b[0] <= x < b[2] and b[1] <= y < b[3] for b in excluded):
                 continue
             r, g, b = px[x, y]
             bg_sats.append(rgb_saturation(r, g, b))
-    bg_mean_sat = sum(bg_sats) / len(bg_sats) if bg_sats else (sum(sats) / max(1, len(sats)))
-    if bg_mean_sat > max_bg_saturation:
+    bg_mean_sat = sum(bg_sats) / len(bg_sats) if bg_sats else None
+    if bg_mean_sat is None:
+        issues.append({"code": "MISSING_BACKGROUND", "message": "No background samples outside foreground and HUD"})
+    elif bg_mean_sat > max_bg_saturation:
         issues.append({
             "code": "HIGH_BG_SATURATION",
             "message": f"Background mean saturation {bg_mean_sat:.3f} > max {max_bg_saturation:.3f}",
@@ -338,8 +398,10 @@ def audit_frame(
         "image": str(image_path),
         "meta": str(meta_path),
         "size": {"width": w, "height": h},
+        "pixelViewport": region,
         "luminanceStd": round(lum_std, 4),
-        "bgMeanSaturation": round(bg_mean_sat, 4),
+        "bgMeanSaturation": round(bg_mean_sat, 4) if bg_mean_sat is not None else None,
+        "hudBoxesChecked": len(hud_boxes),
         "entitiesChecked": len(entity_results),
         "entities": entity_results,
         "occlusions": occlusions,
@@ -439,148 +501,122 @@ def build_contact_sheet(
     }
 
 
+def _grid_counts(im: Image.Image, scale: int) -> tuple[int, int]:
+    """Count every grid cell at the declared origin, including sparse defects near the edges."""
+    w, h = im.size
+    px = im.load()
+    active = split = 0
+    for y in range(0, h, scale):
+        for x in range(0, w, scale):
+            color = px[x, y]
+            if any(px[x + dx, y + dy] != color for dy in range(scale) for dx in range(1 if dy == 0 else 0, scale)):
+                split += 1
+                active += 1
+            elif (x + scale < w and px[x + scale, y] != color) or (y + scale < h and px[x, y + scale] != color):
+                active += 1
+    return active, split
+
+
 def audit_pixel_frame(
     image_path: str | Path,
     bible: dict[str, Any] | None = None,
-    pixel_scale: int = 2,
-    max_mixel_ratio: float = 0.04,
-    max_unique_colors: int = 256,
+    *,
+    pixel_scale: int,
+    pixel_viewport: list[int] | None = None,
+    max_mixel_ratio: float = 0.0,
+    max_unique_colors: int | None = None,
     max_palette_drift: float | None = None,
+    frame: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Composite pixel-art purity gate for live rendered frames (catches mixels, smooth fonts/vectors, palette split)."""
-    bible = bible or {}
-    gates = bible.get("readability_gates", {})
-    drift_limit = float(max_palette_drift if max_palette_drift is not None else gates.get("max_palette_drift_ratio", 0.15))
-    palette = extract_bible_palette(bible)
-
+    """Check only the declared pixel surface. Entity boxes use full screenshot coordinates."""
+    palette = extract_bible_palette(bible) if bible is not None else []
+    if max_unique_colors is None:
+        max_unique_colors = max(256, len(palette))
+    if max_palette_drift is None:
+        max_palette_drift = float(_gates(bible or {}).get("max_palette_drift_ratio", 0.15))
+    issues: list[dict[str, Any]] = []
+    report: dict[str, Any] = {
+        "ok": False, "mode": "pixel-frame", "image": str(image_path), "issues": issues,
+        "pixelScale": pixel_scale, "gridChecked": False, "mixelEdgeRatio": None,
+        "paletteDriftRatio": None, "entityPaletteDrift": [],
+    }
+    if bible is not None and not palette:
+        issues.append(_missing_palette())
+    if not Path(image_path).is_file():
+        issues.append({"code": "MISSING_PIXEL_IMAGE", "message": f"Missing pixel surface: {image_path}"})
+        return report
     im = Image.open(image_path).convert("RGB")
     w, h = im.size
-    px = im.load()
-    issues: list[dict[str, Any]] = []
+    report["size"] = {"width": w, "height": h}
+    if frame is not None and report["size"] != frame["size"]:
+        issues.append({"code": "PIXEL_BASE_SIZE_MISMATCH", "message": "Pixel base and composite must have identical dimensions"})
+        return report
+    region = pixel_viewport or [0, 0, w, h]
+    report["pixelViewport"] = region
+    bounds = _pixel_bounds(region, w, h, issues)
+    if bounds is None:
+        return report
+    _, _, width, height = region
+    if pixel_scale < 1 or width % pixel_scale or height % pixel_scale:
+        issues.append({"code": "INVALID_PIXEL_SCALE", "message": "Pixel viewport must contain whole cells at the declared scale"})
+        return report
+    surface = im.crop(bounds) if pixel_viewport else im
+    cap = max(4096, max_unique_colors + 1)
+    histogram = surface.getcolors(maxcolors=cap)
+    unique = len(histogram) if histogram is not None else cap
+    report.update(uniqueColors=unique, uniqueColorsCapped=histogram is None)
+    if unique == 1:
+        issues.append({"code": "SOLID_OR_BLANK_FRAME", "message": "Pixel surface has only one RGB color"})
+    if unique > max_unique_colors:
+        issues.append({"code": "FRAME_COLOR_LIMIT", "message": f"Pixel surface exceeds the RGB color budget of {max_unique_colors}",
+                       "actual": unique, "capped": histogram is None, "threshold": max_unique_colors})
 
-    # 1. Unique exact RGB count (catches smooth browser fonts, smooth Canvas radial gradients, and unquantized JPEGs)
-    color_cap = max(4096, max_unique_colors + 64)
-    color_hist = im.getcolors(maxcolors=color_cap)
-    unique_colors = len(color_hist) if color_hist is not None else color_cap
-    color_overflow = color_hist is None or unique_colors > max_unique_colors
-    if color_overflow:
-        issues.append({
-            "code": "SMOOTH_GRADIENT_OR_FONT_LEAK",
-            "message": (
-                f"Composite pixel frame has {unique_colors}{'+' if color_hist is None else ''} unique RGB colors "
-                f"(limit {max_unique_colors}) — indicates smooth anti-aliased system fonts, smooth vector gradients, "
-                f"or unquantized per-sprite palettes."
-            ),
-            "actual": unique_colors,
-            "capped": color_hist is None,
-            "threshold": max_unique_colors,
-        })
+    if pixel_scale > 1 and unique > 1:
+        active, split = _grid_counts(surface, pixel_scale)
+        ratio = split / active
+        report.update(gridChecked=True, activeEdgeBlocks=active, splitEdgeBlocks=split, mixelEdgeRatio=round(ratio, 6))
+        if ratio > max_mixel_ratio:
+            issues.append({"code": "MIXEL_GRID_VIOLATION", "message": f"{split} of {active} active grid cells contain different colors",
+                           "actual": ratio, "threshold": max_mixel_ratio})
 
-    # 2. Integer Pixel Grid / Mixel Density Check (finds best phase offset ox, oy in [0..scale-1] to support letterboxing)
-    mixel_edge_ratio = 0.0
-    best_offset = [0, 0]
-    active_blocks = 0
-    split_blocks = 0
-    if pixel_scale >= 2 and w >= pixel_scale * 4 and h >= pixel_scale * 4:
-        s = pixel_scale
-        best_ratio = 2.0
-        for oy in range(s):
-            for ox in range(s):
-                cols = (w - ox) // s
-                rows = (h - oy) // s
-                step_c = max(1, cols // 180)
-                step_r = max(1, rows // 120)
-                cur_active = 0
-                cur_split = 0
-                for br in range(0, rows, step_r):
-                    y0 = oy + br * s
-                    for bc in range(0, cols, step_c):
-                        x0 = ox + bc * s
-                        c0 = px[x0, y0]
-                        is_split = False
-                        for dy in range(s):
-                            for dx in range(s):
-                                if dx == 0 and dy == 0:
-                                    continue
-                                if px[x0 + dx, y0 + dy] != c0:
-                                    is_split = True
-                                    break
-                            if is_split:
-                                break
-                        # Count block as active if it splits internally OR differs from right/bottom macro-pixel neighbor
-                        has_neighbor_edge = is_split
-                        if not has_neighbor_edge and bc + 1 < cols and px[x0 + s, y0] != c0:
-                            has_neighbor_edge = True
-                        if not has_neighbor_edge and br + 1 < rows and px[x0, y0 + s] != c0:
-                            has_neighbor_edge = True
-                        if has_neighbor_edge:
-                            cur_active += 1
-                            if is_split:
-                                cur_split += 1
-                ratio = (cur_split / cur_active) if cur_active > 0 else 0.0
-                if ratio < best_ratio:
-                    best_ratio = ratio
-                    best_offset = [ox, oy]
-                    active_blocks = cur_active
-                    split_blocks = cur_split
-        mixel_edge_ratio = best_ratio if active_blocks > 0 else 0.0
-        if active_blocks > 0 and mixel_edge_ratio > max_mixel_ratio:
-            issues.append({
-                "code": "MIXEL_GRID_VIOLATION",
-                "message": (
-                    f"{mixel_edge_ratio * 100:.1f}% of edge-active {s}x{s} macro-pixels split internally "
-                    f"(limit {max_mixel_ratio * 100:.1f}%) — mixed pixel densities (mixels), non-integer scaling, "
-                    f"or 1x smooth UI/vectors drawn over a {s}x pixel canvas."
-                ),
-                "pixelScale": s,
-                "bestGridOffset": best_offset,
-                "activeBlocks": active_blocks,
-                "splitBlocks": split_blocks,
-                "actual": round(mixel_edge_ratio, 4),
-                "threshold": max_mixel_ratio,
-            })
-
-    # 3. Master Palette Lock across the full composite frame (catches per-sprite MEDIANCUT & style-clashing stitched assets)
-    drift_ratio: float | None = None
     if palette:
-        stride_x = max(1, w // 128)
-        stride_y = max(1, h // 96)
-        sampled = 0
-        drifted = 0
-        for y in range(0, h, stride_y):
-            for x in range(0, w, stride_x):
-                r, g, b = px[x, y]
-                sampled += 1
-                min_dist = min((r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2 for pr, pg, pb in palette)
-                if math.sqrt(min_dist) > 48.0:
-                    drifted += 1
-        drift_ratio = drifted / max(1, sampled)
-        if drift_ratio > drift_limit:
-            issues.append({
-                "code": "FRAME_PALETTE_DRIFT",
-                "message": (
-                    f"Composite frame palette drift {drift_ratio * 100:.1f}% > max {drift_limit * 100:.1f}% vs "
-                    f"visual-bible.json — sprites/backgrounds were not locked to the single master palette."
-                ),
-                "actual": round(drift_ratio, 4),
-                "threshold": drift_limit,
-            })
+        # A small projectile can be entirely off-palette while the frame average barely changes.
+        cache: dict[tuple[int, int, int], bool] = {}
 
-    return {
-        "ok": len(issues) == 0,
-        "mode": "pixel-frame",
-        "image": str(image_path),
-        "size": {"width": w, "height": h},
-        "pixelScale": pixel_scale,
-        "bestGridOffset": best_offset,
-        "uniqueColors": unique_colors,
-        "uniqueColorsCapped": color_hist is None,
-        "mixelEdgeRatio": round(mixel_edge_ratio, 4),
-        "activeEdgeBlocks": active_blocks,
-        "splitEdgeBlocks": split_blocks,
-        "paletteDriftRatio": round(drift_ratio, 4) if drift_ratio is not None else None,
-        "issues": issues,
-    }
+        def drift(region: Image.Image, colors: list | None) -> float:
+            if colors is None:
+                # RGB budget already exceeded. Bound the number of distance calculations on photos.
+                region = region.resize((min(128, region.width), min(96, region.height)), Image.Resampling.NEAREST)
+                colors = region.getcolors(maxcolors=region.width * region.height)
+            count = 0
+            for n, rgb in colors:
+                if rgb not in cache:
+                    cache[rgb] = _off_palette(rgb, palette)
+                if cache[rgb]:
+                    count += n
+            return count / (region.width * region.height)
+
+        ratio = drift(surface, histogram)
+        report.update(paletteDriftRatio=round(ratio, 6), paletteSampled=histogram is None)
+        if ratio > max_palette_drift:
+            issues.append({"code": "FRAME_PALETTE_DRIFT", "message": f"Pixel surface palette drift {ratio:.1%} exceeds {max_palette_drift:.1%}",
+                           "actual": ratio, "threshold": max_palette_drift})
+        if frame is not None:
+            for ent in frame["entities"]:
+                box = clamp_bbox(ent["bbox"], w, h)
+                if boxes_intersect(box, bounds) != box:
+                    issues.append({"code": "ENTITY_OUTSIDE_PIXEL_VIEWPORT", "entityId": ent["id"],
+                                   "message": f"Entity {ent['id']} is outside the audited pixel viewport"})
+                    continue
+                region = im.crop(box)
+                ratio = drift(region, region.getcolors(maxcolors=cap))
+                report["entityPaletteDrift"].append({"id": ent["id"], "ratio": round(ratio, 6)})
+                if ratio > max_palette_drift:
+                    issues.append({"code": "ENTITY_PALETTE_DRIFT", "entityId": ent["id"],
+                                   "message": f"Entity {ent['id']} palette drift {ratio:.1%} exceeds {max_palette_drift:.1%}",
+                                   "actual": ratio, "threshold": max_palette_drift})
+    report["ok"] = not issues
+    return report
 
 
 def main() -> int:
@@ -588,11 +624,14 @@ def main() -> int:
     parser.add_argument("--mode", required=True, choices=["sprite", "frame", "pixel-frame", "contact-sheet"])
     parser.add_argument("--image", help="Sprite or frame PNG path")
     parser.add_argument("--meta", help="frame-meta.json path for --mode frame")
-    parser.add_argument("--bible", help="Optional visual-bible.json path")
-    parser.add_argument("--pixel-scale", type=int, default=2, help="Expected integer pixel scale for --mode pixel-frame (default 2)")
-    parser.add_argument("--max-mixel-ratio", type=float, default=0.04, help="Max allowed split-block edge ratio for --mode pixel-frame")
-    parser.add_argument("--max-unique-colors", type=int, default=256, help="Max allowed unique RGB colors for --mode pixel-frame")
-    parser.add_argument("--max-palette-drift", type=float, default=None, help="Override max palette drift ratio for --mode pixel-frame")
+    parser.add_argument("--bible", help="Source visual-bible.json or compiled.palette.json")
+    parser.add_argument("--require-hud", action="store_true", help="Require visible HUD boxes in frame metadata")
+    parser.add_argument("--pixel-base", help="Same-size pixel base PNG for HD-Pixel --mode frame")
+    parser.add_argument("--pixel-scale", type=int, help="Actual screenshot pixels per logical pixel (1 = native, no grid test)")
+    parser.add_argument("--pixel-viewport", type=int, nargs=4, metavar=("X", "Y", "W", "H"), help="Active frame rectangle in screenshot pixels, excluding letterboxing")
+    parser.add_argument("--max-mixel-ratio", type=float, default=0, help="Maximum split-cell ratio among active edges")
+    parser.add_argument("--max-unique-colors", type=int, help="RGB budget (default: larger of 256 or palette size)")
+    parser.add_argument("--max-palette-drift", type=float, help="Override the palette drift ratio on pixel surfaces")
     parser.add_argument("--anchor", help="Optional comma-separated normalized anchor e.g. 0.5,0.9")
     parser.add_argument("--hitbox-role", help="Optional semantic hitbox role for sprite check")
     parser.add_argument("--hitbox-ratio", type=float, help="Optional hitbox/visual area ratio")
@@ -602,27 +641,38 @@ def main() -> int:
     parser.add_argument("--out", help="Output PNG path for --mode contact-sheet")
     args = parser.parse_args()
 
+    if (args.pixel_base or args.require_hud) and args.mode != "frame":
+        parser.error("--pixel-base and --require-hud require --mode frame")
+    if (args.mode == "pixel-frame" or args.pixel_base) and args.pixel_scale is None:
+        parser.error("Specify --pixel-scale using actual screenshot pixels per logical pixel")
+    if (args.pixel_scale is not None or args.pixel_viewport) and args.mode not in ("frame", "pixel-frame"):
+        parser.error("--pixel-scale and --pixel-viewport require --mode frame or pixel-frame")
     bible = load_visual_bible(args.bible)
     if args.mode == "sprite":
         if not args.image:
             parser.error("--mode sprite requires --image")
         anchor = [float(x) for x in args.anchor.split(",")] if args.anchor else None
         report = audit_sprite(args.image, bible, anchor, args.hitbox_role, args.hitbox_ratio)
-    elif args.mode == "frame":
-        if not args.image or not args.meta:
-            parser.error("--mode frame requires --image and --meta")
-        report = audit_frame(args.image, args.meta, bible)
-    elif args.mode == "pixel-frame":
-        if not args.image:
-            parser.error("--mode pixel-frame requires --image")
-        report = audit_pixel_frame(
-            args.image,
-            bible,
-            pixel_scale=args.pixel_scale,
-            max_mixel_ratio=args.max_mixel_ratio,
-            max_unique_colors=args.max_unique_colors,
-            max_palette_drift=args.max_palette_drift,
-        )
+    elif args.mode in ("frame", "pixel-frame"):
+        if not args.image or (args.mode == "frame" and not args.meta):
+            parser.error("Frame audits need --image and --mode frame also needs --meta")
+        frame = None
+        if args.mode == "frame":
+            frame = audit_frame(args.image, args.meta, bible, require_hud=args.require_hud, pixel_viewport=args.pixel_viewport)
+        if args.pixel_scale is not None and (frame is None or "pixelViewport" in frame):
+            pixels = audit_pixel_frame(
+                args.pixel_base or args.image, bible, frame=frame,
+                pixel_scale=args.pixel_scale, pixel_viewport=args.pixel_viewport,
+                max_mixel_ratio=args.max_mixel_ratio, max_unique_colors=args.max_unique_colors,
+                max_palette_drift=args.max_palette_drift,
+            )
+            if frame is not None:
+                frame["pixelFrame"] = pixels
+                frame["issues"].extend(pixels["issues"])
+                frame["ok"] = not frame["issues"]
+            report = frame or pixels
+        else:
+            report = frame
     else:
         if not args.frames or not args.out:
             parser.error("--mode contact-sheet requires --frames and --out")

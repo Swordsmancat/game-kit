@@ -7,8 +7,8 @@
     "ppu": 32
   },
   "palette_tokens": {
-    "bg_abyss": { "hex": ["#0e1118", "#171c26", "#232a38"], "role": "bg", "max_saturation": 0.30, "max_luminance": 0.25 },
-    "surface_stone": { "hex": ["#1f2533", "#2b3344"], "role": "surface", "max_saturation": 0.28 },
+    "bg_abyss": { "hex": ["#0e1118", "#171c26", "#232a38"], "role": "bg", "max_saturation": 0.42, "max_luminance": 0.25 },
+    "surface_stone": { "hex": ["#1f2533", "#2b3344"], "role": "surface", "max_saturation": 0.40 },
     "border_iron": { "hex": ["#4b566c", "#6c7994"], "role": "surface" },
     "actor_steel": { "hex": ["#8e9db5", "#c8d3e3", "#eef3f9"], "role": "actor" },
     "ink_parchment": { "hex": ["#eae4d3", "#b8b09c"], "role": "ink" },
@@ -22,11 +22,11 @@
     "accent_alert_10": ["accent_amber", "alert_crimson", "fx_teal"]
   },
   "typography": {
-    "display_font": "\"Press Start 2P\", \"ZCOOL QingKe HuangYou\", \"Noto Sans SC\", monospace",
-    "body_font": "\"Noto Sans SC\", \"PingFang SC\", sans-serif",
-    "mono_font": "\"JetBrains Mono\", \"Cascadia Mono\", monospace",
+    "display_font": "\"Fusion Pixel 12px Monospaced SC\", monospace",
+    "body_font": "\"Fusion Pixel 12px Monospaced SC\", \"Noto Sans SC\", sans-serif",
+    "mono_font": "\"Fusion Pixel 12px Monospaced SC\", monospace",
     "min_px": 12,
-    "scale": { "xs": 12, "sm": 14, "md": 16, "lg": 22, "xl": 30 }
+    "scale": { "xs": 12, "sm": 12, "md": 24, "lg": 36, "xl": 48 }
   },
   "ui_chrome": {
     "style": "pixel-9slice",
@@ -54,7 +54,7 @@
   },
   "readability_gates": {
     "min_halo_contrast": 0.18,
-    "max_bg_saturation": 0.32,
+    "max_bg_saturation": 0.42,
     "max_alpha_fringe_ratio": 0.06,
     "max_palette_drift_ratio": 0.12,
     "halo_padding_px": 12

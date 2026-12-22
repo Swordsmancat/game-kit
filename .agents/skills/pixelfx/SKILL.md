@@ -24,6 +24,8 @@ compatibility: Node >= 22 (zero external runtime dependencies; ffmpeg optional f
 
 ## 使用前置护栏（先守边界再动手）
 
+单个效果按下方流程制作。涉及整屏主次、动作抢占或规则误读时，回到 [game-design 的视听编排](../game-design/references/art-motion-audio.md)和[制作交接](../game-design/references/production.md#写给制作者的交接)。需要角色逐帧握点或喷口时与 [pixel-art](../pixel-art/SKILL.md) 共用帧名、裁剪坐标和朝向。
+
 1. **画风一票否决**：仅用于已锁定**像素 / HD-Pixel** 美术方向的项目。非像素画风（光滑矢量、厚涂手绘、低模 3D）严禁硬贴像素特效。
 2. **实体行为优先**：机制与动作关系先靠角色姿态、位移与世界反馈交代，特效负责放大辨识度与打击峰值，绝不用糊屏粒子遮挡格挡/受击瞬间的可读性。
 3. **表现与规则分离**：`src/core/` 绝不导入像素渲染或 DOM；仅发射确定性事件（如 `{ type: 'vfx', id, x, y, seed }`）或读取纯常量 `actTiming`（`windup`、`hits[].t`、`hits[].freeze`）。
@@ -121,7 +123,13 @@ const handle = pixelfx.play(frostNova, {
 - `hits: [{ t, freeze, index }]`：每个命中瞬间与建议顿帧时长（秒）
 - `recovery`：收招时长（秒）
 
-用 `createActHitDispatcher(timing)` 在确定性规则或表现层精确对齐命中时刻与 `@game-kit/plugin-feel` 的 `onHitstop` / `onCameraPulse`。
+用 `createActHitDispatcher(timing)` 对齐演出节奏。由实际战斗事件确认命中、落空和中断，再触发 `@game-kit/plugin-feel` 的 `onHitstop` / `onCameraPulse`。回放、暂停或倍速时沿用同一事件时钟，避免重复播放。
+
+### 跟随、脱离与中断
+
+- **贴身阶段**。从这一帧的手、刃或喷口取点，与角色共用镜像、缩放和位移。火焰近端跟随炉门，远端按遮挡关系绘制。检查起手时是否瞬间铺满、收势时是否先断根。普通受击未打断攻击时仍跟随攻击帧。
+- **离体阶段**。弹体发射后按真实轨迹更新。连锁首段从发射点起，后续段按记录的命中点连接。施法者死亡、目标消失、攻击中断分别核对哪些效果和声音停止、哪些继续。链条只作连接时，让真正造成伤害的末端（如链锤的锤头）最醒目。
+- **同屏复看**。原速看预警、接触、结果，再用逐帧查镜像转身、移动中出招、近远遮挡与余波。HD-Pixel 的 `color` 主体按实际网格检查，`light` 放回最终画面复查可读性。按[像素验收范围](../pixel-art/SKILL.md#按交付范围取证)交付。
 
 ## 3. 自研新特效（起草 → 渲染 → 肉眼审稿 → 精修闭环）
 

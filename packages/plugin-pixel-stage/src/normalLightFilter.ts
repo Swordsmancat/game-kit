@@ -1,4 +1,4 @@
-import { Filter, GlProgram, Texture, UniformGroup, defaultFilterVert } from 'pixi.js';
+import { Filter, GlProgram, Matrix, type Sprite, type Texture, UniformGroup } from 'pixi.js';
 import { hexToLinear } from './paletteLut';
 
 export interface NormalKeyLight {
@@ -26,6 +26,8 @@ export interface NormalPointLight {
 export interface NormalLightFilterOptions {
   /** Tangent-space normal map texture (`RGB = normal * 0.5 + 0.5`, green pointing up, flat `#8080ff` — exact `pxl` `_n.png` format). */
   readonly normalTexture: Texture;
+  /** Bind the lit sprite for anchor, transforms, clipping and padding. Omit to light the full filter rectangle. */
+  readonly sprite?: Sprite;
   readonly ambientColor?: number | string;
   readonly ambientIntensity?: number;
   readonly keyLight?: NormalKeyLight;
@@ -50,12 +52,39 @@ export interface NormalLightFilterHandle {
   destroy(): void;
 }
 
+// Pixi's filter quad spans the active frame, which can be smaller than its pooled texture.
+// Interpolate the two affine maps from the vertices, not once per pixel or per light.
+const NORMAL_LIGHT_VERT = /* glsl */ `
+in vec2 aPosition;
+out vec2 vTextureCoord;
+out vec2 vLocalUV;
+out vec2 vNormalUV;
+
+uniform vec4 uInputSize;
+uniform vec4 uOutputFrame;
+uniform vec4 uOutputTexture;
+uniform mat3 uInputToLocal;
+uniform mat3 uLocalToNormal;
+
+void main() {
+  vec2 position = aPosition * uOutputFrame.zw + uOutputFrame.xy;
+  vec2 clip = position * (2.0 / uOutputTexture.xy) - 1.0;
+  gl_Position = vec4(clip.x, clip.y * uOutputTexture.z, 0.0, 1.0);
+  vTextureCoord = aPosition * (uOutputFrame.zw * uInputSize.zw);
+  vLocalUV = (uInputToLocal * vec3(vTextureCoord, 1.0)).xy;
+  vNormalUV = (uLocalToNormal * vec3(vLocalUV, 1.0)).xy;
+}
+`;
+
 const NORMAL_LIGHT_FRAG = /* glsl */ `
 in vec2 vTextureCoord;
+in vec2 vLocalUV;
+in vec2 vNormalUV;
 out vec4 finalColor;
 
 uniform sampler2D uTexture;
 uniform sampler2D uNormalMap;
+uniform vec4 uNormalClamp;
 
 uniform vec4 uAmbient;        // rgb = linear ambient * intensity, w = relief
 uniform vec4 uKeyDir;         // xyz = normalized key dir, w = wrap
@@ -79,7 +108,7 @@ void main() {
   }
 
   vec3 baseLin = srgbToLin(albedo.rgb / albedo.a);
-  vec4 nSample = texture(uNormalMap, vTextureCoord);
+  vec4 nSample = texture(uNormalMap, clamp(vNormalUV, uNormalClamp.xy, uNormalClamp.zw));
   vec3 n = nSample.a > 0.01 ? (nSample.rgb * 2.0 - 1.0) : vec3(0.0, 0.0, 1.0);
   // Flip green channel because pxl/Godot tangent-space normal maps encode +Y up while screen UV has +Y down.
   n.y = -n.y;
@@ -97,8 +126,8 @@ void main() {
     if (invR <= 0.0) continue;
     float aspect = uPointCol[i].w;
     vec3 delta = vec3(
-      (uPointPos[i].x - vTextureCoord.x) * aspect,
-      (uPointPos[i].y - vTextureCoord.y),
+      (uPointPos[i].x - vLocalUV.x) * aspect,
+      uPointPos[i].y - vLocalUV.y,
       uPointPos[i].z
     );
     float dist = length(delta);
@@ -177,7 +206,13 @@ export function createNormalLightFilter(options: NormalLightFilterOptions): Norm
   let activeTexSize = options.texSize;
   packPointLights(options.pointLights ?? [], activeTexSize, pointPos, pointCol);
 
+  let { sprite } = options;
+  const inputToLocal = new Matrix();
+  const normalUV = options.normalTexture.textureMatrix;
   const normalUniforms = new UniformGroup({
+    uInputToLocal: { value: inputToLocal, type: 'mat3x3<f32>' },
+    uLocalToNormal: { value: normalUV.mapCoord, type: 'mat3x3<f32>' },
+    uNormalClamp: { value: normalUV.uClampFrame, type: 'vec4<f32>' },
     uAmbient: {
       value: new Float32Array([
         ambLin[0] * ambInt,
@@ -205,7 +240,7 @@ export function createNormalLightFilter(options: NormalLightFilterOptions): Norm
   });
 
   const glProgram = GlProgram.from({
-    vertex: defaultFilterVert,
+    vertex: NORMAL_LIGHT_VERT,
     fragment: NORMAL_LIGHT_FRAG,
     name: 'game-kit-normal-light-filter',
   });
@@ -219,6 +254,15 @@ export function createNormalLightFilter(options: NormalLightFilterOptions): Norm
     },
   });
 
+  filter.apply = (manager, input, output, clear) => {
+    if (sprite) {
+      manager.calculateSpriteMatrix(inputToLocal, sprite);
+    } else {
+      inputToLocal.set(input.source.width / input.frame.width, 0, 0, input.source.height / input.frame.height, 0, 0);
+    }
+    manager.applyFilter(filter, input, output, clear);
+  };
+
   let disposed = false;
 
   return {
@@ -226,6 +270,8 @@ export function createNormalLightFilter(options: NormalLightFilterOptions): Norm
     setNormalTexture(texture) {
       if (disposed) return;
       filter.resources.uNormalMap = texture.source;
+      normalUniforms.uniforms.uLocalToNormal = texture.textureMatrix.mapCoord;
+      normalUniforms.uniforms.uNormalClamp = texture.textureMatrix.uClampFrame;
     },
     setAmbient(color, intensity = 1) {
       if (disposed) return;
@@ -273,6 +319,7 @@ export function createNormalLightFilter(options: NormalLightFilterOptions): Norm
     destroy() {
       if (disposed) return;
       disposed = true;
+      sprite = undefined;
       filter.destroy();
     },
   };

@@ -33,6 +33,57 @@ afterAll(() => {
 });
 
 describe('P0-2 pixel-level visual readability auditor & contact sheet', () => {
+  it('keeps letterbox bars out of frame and edge contrast metrics at 2x device scale', () => {
+    const dir = makeTempDir();
+    execFileSync(pythonBin, ['-c', `
+from PIL import Image
+from pathlib import Path
+d = Path(${JSON.stringify(dir)})
+for name, bg, fg in [('blank', '#aaaaaa', '#aaaaaa'), ('vivid', '#c85a5a', '#ffffff'),
+                     ('camo', '#aaaaaa', '#aeaeae'), ('clean', '#222222', '#ffffff')]:
+    im = Image.new('RGB', (132, 68), bg)
+    im.paste(fg, (0, 0, 12, 12))
+    if name == 'camo':
+        im.paste('#ffffff', (70, 32, 88, 44))
+    im.save(d / (name + '.png'))
+    padded = Image.new('RGB', (216, 108), 'black')
+    padded.paste(im, (34, 16))
+    padded.save(d / (name + '-bars.png'))`]);
+    const meta = join(dir, 'meta.json');
+    const viewport = ['--pixel-viewport', '34', '16', '132', '68'];
+    const audit = (image: string, ...args: string[]) => runPythonJson(['tools/asset-pipelines/audit_visual_readability.py',
+      '--mode', 'frame', '--image', join(dir, `${image}.png`), '--meta', meta, '--require-hud', ...args]).json;
+    function metadata(x: number, y: number, hudX: number, heroX = x - 2) {
+      writeFileSync(meta, JSON.stringify({
+        viewport: x ? { width: 108, height: 54 } : { width: 66, height: 34 },
+        entities: [{ id: 'hero', role: 'player', bbox: { x: heroX, y, width: 8, height: 6 } }],
+        hud: [{ id: 'hp', bbox: { x: hudX, y, width: 4, height: 6 } }],
+      }));
+    }
+    metadata(0, 0, 60);
+    const clean = audit('clean');
+    const camo = audit('camo');
+    metadata(17, 8, 1);
+    expect(audit('clean-bars', ...viewport, '--pixel-scale', '2', '--pixel-base', join(dir, 'clean-bars.png')))
+      .toMatchObject({ ok: true, luminanceStd: clean.luminanceStd, bgMeanSaturation: 0, hudBoxesChecked: 1,
+        entities: [{ bbox: { x: 34, y: 16, width: 12, height: 12 }, localHaloContrast: 0.8667 }],
+        pixelFrame: { gridChecked: true, pixelViewport: [34, 16, 132, 68] } });
+    expect(audit('blank-bars', ...viewport)).toMatchObject({ luminanceStd: 0,
+      issues: expect.arrayContaining([expect.objectContaining({ code: 'SOLID_OR_BLANK_FRAME' })]) });
+    expect(audit('vivid-bars', ...viewport)).toMatchObject({ bgMeanSaturation: 0.55, issues: [{ code: 'HIGH_BG_SATURATION' }] });
+    expect(audit('camo-bars', ...viewport)).toMatchObject({ luminanceStd: camo.luminanceStd,
+      entities: [{ localHaloContrast: 0.0157, haloBgLuminance: 0.6667 }], issues: [{ code: 'LOW_HALO_CONTRAST' }] });
+    metadata(17, 8, 16);
+    expect(audit('clean-bars', ...viewport)).toMatchObject({ issues: [{ code: 'HUD_OCCLUSION', occludedRatio: 0.5 }] });
+    metadata(17, 8, 16, 1);
+    expect(audit('clean-bars', ...viewport).issues).toContainEqual(expect.objectContaining({ code: 'ENTITY_OUTSIDE_PIXEL_VIEWPORT' }));
+    for (const rect of [['-1', '0', '132', '68'], ['34', '16', '0', '68'], ['34', '16', '132', '94']]) {
+      expect(audit('clean-bars', '--pixel-viewport', ...rect, '--pixel-scale', '2')).toMatchObject({
+        ok: false, issues: [{ code: 'INVALID_PIXEL_VIEWPORT' }],
+      });
+    }
+  });
+
   it('detects alpha fringe, hitbox ratio violations, low halo contrast, HUD occlusion, and contact-sheet defects', () => {
     const dir = makeTempDir();
 

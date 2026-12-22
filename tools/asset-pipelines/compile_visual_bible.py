@@ -235,6 +235,7 @@ def build_compiled_palette(bible: dict[str, Any]) -> dict[str, Any]:
         "fgColors": fg_colors or all_colors,
         "accentColors": accent_colors or all_colors,
         "readabilityGates": bible.get("readability_gates", {}),
+        "hitboxRatios": bible.get("hitbox_ratios", {}),
     }
 
 

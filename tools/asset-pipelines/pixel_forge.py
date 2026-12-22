@@ -202,6 +202,7 @@ class PackedFrame:
     h: int
     ax: int
     ay: int
+    attachments: dict[str, tuple[int, int]] | None = None
 
 
 def pack_indexed_atlas(
@@ -214,8 +215,14 @@ def pack_indexed_atlas(
     max_width: int = 768,
     gap: int = 2,
     export_name: str = 'ATLAS_MANIFEST',
+    attachments: Mapping[str, Mapping[str, Point]] | None = None,
 ) -> list[PackedFrame]:
-    """Shelf-pack named indexed frames into RGBA atlas PNG (+ optional hit-flash PNG + TS manifest)."""
+    """Pack frames and convert named points from canvas-local to cropped frame coordinates."""
+    names = {name for name, _, _ in frames}
+    if len(names) != len(frames):
+        raise ValueError('Duplicate atlas frame name')
+    if attachments and (unknown := attachments.keys() - names):
+        raise ValueError(f'Attachments reference unknown frames: {sorted(unknown)}')
     # Sort rows by descending height for compact packing while keeping deterministic order
     ordered = sorted(frames, key=lambda item: (-item[1].height, item[0]))
     placed: list[tuple[str, Image.Image, int, int, int, int]] = []
@@ -236,7 +243,10 @@ def pack_indexed_atlas(
     packed: list[PackedFrame] = []
     for name, im, x, y, ax, ay in placed:
         sheet_idx.paste(im, (x, y))
-        packed.append(PackedFrame(name=name, x=x, y=y, w=im.width, h=im.height, ax=ax, ay=ay))
+        points = attachments.get(name) if attachments else None
+        # Match PixelCanvas.px rounding before translation, even at half pixels.
+        local = {key: (ax + round(dx), ay + round(dy)) for key, (dx, dy) in points.items()} if points else None
+        packed.append(PackedFrame(name, x, y, im.width, im.height, ax, ay, local))
 
     out_png.parent.mkdir(parents=True, exist_ok=True)
     palette.to_rgba(sheet_idx).save(out_png)
@@ -246,7 +256,8 @@ def pack_indexed_atlas(
 
     # Emit clean typed TS manifest
     manifest_map = {
-        f.name: {'x': f.x, 'y': f.y, 'w': f.w, 'h': f.h, 'ax': f.ax, 'ay': f.ay}
+        f.name: {'x': f.x, 'y': f.y, 'w': f.w, 'h': f.h, 'ax': f.ax, 'ay': f.ay,
+                 **({'attachments': f.attachments} if f.attachments else {})}
         for f in sorted(packed, key=lambda p: p.name)
     }
     out_manifest_ts.parent.mkdir(parents=True, exist_ok=True)
@@ -259,6 +270,7 @@ def pack_indexed_atlas(
         "  readonly h: number;\n"
         "  readonly ax: number;\n"
         "  readonly ay: number;\n"
+        "  readonly attachments?: Readonly<Record<string, readonly [number, number]>>;\n"
         "}\n\n"
         f"export const {export_name}_SIZE = {{ width: {sheet_idx.width}, height: {sheet_idx.height} }} as const;\n"
         f"export const {export_name} = {json.dumps(manifest_map, indent=2)} as const satisfies Record<string, PixelFrameRect>;\n"
