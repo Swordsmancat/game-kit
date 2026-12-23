@@ -4,15 +4,12 @@
 | --- | --- | --- | --- |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
 | 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复已验证，HUD 建议已复核**。独立字体样张与实际控件接入分开验收 | 共享控件验收完成后，仍需项目从正常入口单独接入字库与主题。 |
-| 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准（《抽刃弹穹》79 分）全部落地 | 转向正式商业新项目实战检验，不再堆叠离线元研究脚本或继续精修验证 Demo 外壳。 |
-| 塔防自主考题（`maze-forge`） | [折路熔阵 · 零人工指导塔防自主验收记录](../games/maze-forge/docs/plans/maze-forge.md) | 真人初测「很接近80分」，偏易、金币多；复核暴露作者手写对照假绿漏洞，已回灌为框架 `analyzeLazyWinProbe` | 保留作为塔防基线与假绿复盘对照样本。 |
-| 跨品类盲考（`vector-breach`） | [移阵反杀 · 跨品类回合战棋自主盲考记录](../games/vector-breach/docs/plans/vector-breach.md) | **已结案（真人 60/100）**：全 7 维门禁通过但照搬《陷阵之志》默认动词被评“无新意”，直接促成新颖度换关系流程实证 | 归档作为“无新意天花板（60 分）”历史反例对照。 |
-| 增量塔防（`inc-td`） | [增量塔防 Phase 1 双原型对决与四阶段计划](../games/inc-td/docs/plans/incremental-td.md) | 暂停扩写（已提取 3 项盲区回灌框架校准靶场） | 保留作为 Phase 1 历史实测样本。 |
+| 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准全部落地 | 通过 `sdk:init` 在框架外部独立仓库启动正式商业项目实战检验。 |
 | 框架与创作工具 | [玩家的自定目标与落选创意](plans/game-design-judgment.md#玩家怎样有了自己的打算落选案有多大机会) | 已完成十组旧作复判、雪橇规则搜索和文字敏感性对照 | 暂缓继续扩写文本离线实验，成果已并入新构思流程。 |
 
 ## 相关入口
 
-- [抽刃弹穹（`slapblade`）M1 验证基线与设计蓝图](../games/slapblade/docs/plans/slapblade-steam-design.md)已归档（真人盲测 79/100 基线 + M1 甜点抽刃/空手飞踢/暴君三阶段/HD-Pixel 管线与 `plugin-runtime` 手柄改键沉淀均已全量验收通过；后续转向正式商业新项目）。
+- [框架与游戏项目解耦方案（外部多项目引用 + 双向反哺同步）](plans/external-game-consumption.md)已落地验收（`sdk:pack` / `sdk:init` / `sdk:upgrade` / `sdk:link` / `sdk:unlink` / `sdk:sync-skills` + 外部 `--project` CLI）；历史考题与原型游戏（`slapblade` M1、`maze-forge`、`vector-breach`、`inc-td`、`mag-storm`、`mysteamgame`）已于 git 提交 `a64e9c6` 归档并从 `games/` 清出，框架仓 `games/` 现仅保留两项内部集成回归夹具（见 [games/README.md](../games/README.md)）。
 - [框架精简与优化：实施与验收](plans/framework-simplification.md#实施与验收)已完成。保留独立包、资产和实验入口；Steam 在线与抖音真机验收随目标游戏进行。
 
 - [架构技术选型评估：当前是否引入 Rust 底层](plans/rust-runtime-architecture-decision.md)已定案（锁定 Steam 2D / 轻量 3D 主攻方向：维持纯 TS/Web/Electron 主干，不重构为 Rust 双层引擎；万人同屏战场按「GPU 实例化渲染 + SoA 布局 + 按需零拷贝 Rust→Wasm 热循环插件」分层应对）。

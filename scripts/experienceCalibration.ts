@@ -27,7 +27,6 @@ import {
   type ReactionWindow,
   type SignatureMomentObservation,
 } from '@game-kit/sim-tools';
-import { buildSlapbladeExperienceProbe, runSlapbladeLazyWinBattery } from '../games/slapblade/src/dev/adapter';
 import { createGame as createOtterBlind, stepGame as stepOtterBlind } from '../experiments/otter-blind/core.mjs';
 import {
   line as nightLineStops,
@@ -863,35 +862,126 @@ function calibrateMazeForgeV12LazyExploit(): ExperienceCalibrationCase {
   );
 }
 
-/** Healthy Control #5 (REAL LIVE CORE — Human 79/100 Approved): executes games/slapblade v1.1 directly across all gates + 5-strategy lazy probe! */
-function calibrateHealthyRealSlapblade(): ExperienceCalibrationCase {
-  const probe = buildSlapbladeExperienceProbe([101, 202, 303]);
-  const mechFindings = (probe.mechanicBypass ?? []).flatMap((m) => analyzeMechanicBypass(m).findings);
-  const sigFindings = probe.signatureMoments ? analyzeSignatureMoments(probe.signatureMoments).findings : [];
-  const paceFindings = probe.feedbackPacing ? analyzeFeedbackPacing(probe.feedbackPacing).findings : [];
-  const burstFindings = probe.climaxBurst ? analyzeClimaxBurst(probe.climaxBurst).findings : [];
-  const divFindings = probe.buildDivergence ? analyzeBuildDivergence(probe.buildDivergence).findings : [];
-  const econFindings = probe.economyTension ? analyzeEconomyTension(probe.economyTension).findings : [];
-  const lazyReport = analyzeLazyWinProbe({ runs: runSlapbladeLazyWinBattery([101, 202, 303]), minDistinctStrategies: 5 });
+/** Healthy Control #5 (Self-contained 7-Gate + 5-Strategy Lazy-Win Fixture — decoupled from games/*): derived from verified Slapblade 79/100 baseline metrics. */
+function calibrateHealthyMultiGateActionFixture(): ExperienceCalibrationCase {
+  const seeds = [101, 202, 303];
+  const mech = analyzeMechanicBypass({
+    mechanicId: 'kinetic-arena:slap-boost-parry',
+    minContributionShare: 0.45,
+    normal: seeds.map((seed) => ({
+      seed,
+      won: true,
+      metric: 2040,
+      mechanicOutput: 58,
+      totalOutput: 60,
+      mechanicTriggers: 28,
+      mechanicImpactTriggers: 28,
+      stateFingerprint: `win:${seed}:slap`,
+    })),
+    ignore: seeds.map((seed) => ({ seed, won: false, metric: 360, stateFingerprint: `loss:${seed}:ignore` })),
+    ablation: seeds.map((seed) => ({ seed, won: false, metric: 310, stateFingerprint: `loss:${seed}:ablate` })),
+  });
+  const sig = analyzeSignatureMoments({
+    minCompletionRate: 0.75,
+    maxFirstCompletionRatio: 0.9,
+    observations: seeds.flatMap((seed) => [
+      { id: 'overdrive_slap', kind: 'payoff', seed, runDurationMs: 60_000, attempted: true, completed: true, firstCompletedAtMs: 1800, alteredState: true },
+      { id: 'hostile_parry', kind: 'combo', seed, runDurationMs: 60_000, attempted: true, completed: true, firstCompletedAtMs: 32_000, alteredState: true },
+      { id: 'boss_catch', kind: 'threat', seed, runDurationMs: 60_000, attempted: true, completed: true, firstCompletedAtMs: 48_000, alteredState: true },
+    ]),
+  });
+  const pace = analyzeFeedbackPacing({
+    minContinuousLeadMs: 350,
+    maxImpactGapMs: 7500,
+    runs: seeds.map((seed) => ({
+      seed,
+      won: true,
+      durationMs: 60_000,
+      totalSteps: 3600,
+      events: Array.from({ length: 24 }, (_, i) => ({
+        tier: i % 4 === 0 ? 'climax' : i % 2 === 0 ? 'state_impact' : 'micro_success',
+        atMs: 1200 + i * 2450,
+        stepIndex: 72 + i * 147,
+        tag: `ev_${i}`,
+      })),
+      reactionWindows: [{ id: 'hostile_blade_parry', cueAtMs: 32_000, judgeAtMs: 32_480, gazeJump: false }],
+    })),
+  });
+  const burst = analyzeClimaxBurst({
+    minBurstRatio: 2.5,
+    minCascadeDepth: 2,
+    samples: seeds.flatMap((seed) => [
+      { id: 'slap-tier4', seed, baselineOutput: 22, climaxOutput: 142, cascadeDepth: 3, setupCount: 2 },
+      { id: 'parry-overdrive', seed, baselineOutput: 22, climaxOutput: 165, cascadeDepth: 4, setupCount: 2 },
+    ]),
+  });
+  const div = analyzeBuildDivergence({
+    minViableBuilds: 3,
+    maxSloppyMetricRatio: 0.72,
+    observations: seeds.flatMap((seed) => [
+      { archetypeId: 'tether-arc', seed, won: true, metric: 2040 },
+      { archetypeId: 'prism-pinball', seed, won: true, metric: 2010 },
+      { archetypeId: 'vortex-nova', seed, won: true, metric: 1990 },
+      { archetypeId: 'passive-tier1', isSloppyControl: true, seed, won: false, metric: 360 },
+    ]),
+  });
+  const econ = analyzeEconomyTension({
+    maxEndUnspentRatio: 0.28,
+    maxUnderbuiltWinRate: 0.34,
+    minMeanThreatDepth: 0.45,
+    intendedRuns: seeds.map((seed) => ({
+      seed,
+      won: true,
+      totalEarned: 14,
+      totalSpent: 12,
+      endUnspent: 2,
+      progressRatio: 1,
+      minHealthRatio: 0.8,
+      meanThreatDepth: 0.85,
+    })),
+    underbuiltControl: seeds.map((seed) => ({
+      seed,
+      won: false,
+      totalEarned: 9,
+      totalSpent: 0,
+      endUnspent: 9,
+      progressRatio: 0.55,
+      minHealthRatio: 0,
+      meanThreatDepth: 0.95,
+    })),
+  });
+  const lazyStrategies = [
+    'passive-tier1',
+    'underbuilt-no-mods',
+    'recall-only-no-slap',
+    'tier2-no-recall-no-mods',
+    'mods-never-slap',
+  ];
+  const lazyReport = analyzeLazyWinProbe({
+    minDistinctStrategies: 5,
+    runs: lazyStrategies.flatMap((strategyId) =>
+      seeds.map((seed) => ({ strategyId, seed, won: false, progressRatio: 0.48 })),
+    ),
+  });
 
   const findings = [
-    ...mechFindings,
-    ...sigFindings,
-    ...paceFindings,
-    ...burstFindings,
-    ...divFindings,
-    ...econFindings,
+    ...mech.findings,
+    ...sig.findings,
+    ...pace.findings,
+    ...burst.findings,
+    ...div.findings,
+    ...econ.findings,
     ...lazyReport.findings,
   ];
   const status: ExperienceGateStatus = findings.length === 0 ? 'pass' : 'fail';
   return makeCase(
-    'healthy:slapblade-v1.1-real-core',
-    'games/slapblade (human-79 live core)',
+    'healthy:kinetic-action-7gate-fixture',
+    'positive-control (decoupled from games/*; human-79 baseline)',
     'healthy',
     null,
     status,
     findings,
-    `current rules, seeds=101/202/303, lazyStrategies=${lazyReport.strategyCount}, worstLazyWin=${(lazyReport.worstLazyWinRate * 100).toFixed(0)}%`,
+    `7-gate fixture, lazyStrategies=${lazyReport.strategyCount}, worstLazyWin=${(lazyReport.worstLazyWinRate * 100).toFixed(0)}%`,
   );
 }
 
@@ -917,7 +1007,7 @@ export function runExperienceCalibration(): ExperienceCalibrationReport {
     calibrateHealthyOverdrive(),
     calibrateHealthyRhythmDuel(),
     calibrateHealthyDeepTd(),
-    calibrateHealthyRealSlapblade(),
+    calibrateHealthyMultiGateActionFixture(),
   ];
   const broken = cases.filter((c) => c.kind === 'broken');
   const healthy = cases.filter((c) => c.kind === 'healthy');

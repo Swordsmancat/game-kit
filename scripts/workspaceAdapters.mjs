@@ -41,6 +41,31 @@ export function discoverWorkspaceAdapterManifests(repoRoot) {
   return found;
 }
 
+/** Discover a single adapter manifest from an external standalone game directory outside the framework repo. */
+export function discoverExternalAdapterManifest(projectDir) {
+  const packageDir = resolve(projectDir);
+  if (!existsSync(packageDir)) {
+    throw new Error(`External game directory not found: ${packageDir}`);
+  }
+  const packageJson = join(packageDir, 'package.json');
+  const pkg = existsSync(packageJson) ? JSON.parse(readFileSync(packageJson, 'utf8')) : {};
+  const config = pkg.gameKit;
+  const fallbackName = packageDir.replaceAll('\\', '/').split('/').filter(Boolean).pop() ?? 'external-game';
+  const id = config?.id ?? fallbackName;
+  const entry = config?.devAdapter ?? 'src/dev/adapter.ts';
+  if (typeof entry !== 'string' || !entry.trim() || isAbsolute(entry)) {
+    throw new Error(`${packageJson}: gameKit.devAdapter must be a package-relative path`);
+  }
+  const file = resolve(packageDir, entry);
+  if (!existsSync(file)) return [];
+  if (!isInside(packageDir, file) || !statSync(file, { throwIfNoEntry: false })?.isFile() ||
+      !isInside(realpathSync(packageDir), realpathSync(file))) {
+    throw new Error(`${packageJson}: adapter must be a file inside its package: ${entry}`);
+  }
+  if (typeof id !== 'string' || !id.trim()) throw new Error(`${packageJson}: invalid gameKit.id`);
+  return [{ id, packageDir: packageDir.replaceAll('\\', '/'), devAdapterEntry: file.replaceAll('\\', '/') }];
+}
+
 export const adapterRegistryId = 'virtual:game-kit-adapters';
 
 /** Generate static imports so both Vitest and esbuild resolve the same synchronous factory registry. */

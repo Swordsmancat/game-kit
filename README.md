@@ -10,7 +10,8 @@ game-kit 面向创作者与 AI 协作开发，目标覆盖**小体量游戏到�
 | --- | --- | --- |
 | 验证玩法 | 规则放在游戏的 `src/core/`。固定步进直接用 `@game-kit/plugin-runtime/pure` 的 `createFixedStepClock`；短促合成音用 `@game-kit/plugin-audio` 的 `TonePlayer` | 不需要先装配宿主。[轻量用法](docs/ARCHITECTURE.md#轻量原型) |
 | 调试一款游戏 | `node scripts/game-kit.mjs inspect --game p1-2d-outpost`。先看支持的动作、场景和模式，再选 [execute、回放](docs/AI_GAME_TOOLS.md) 或 [audit](docs/AUDIT_PROFILES.md) | 省略游戏名列出全部游戏与实验；常驻多项目用 MCP / daemon |
-| 建桌面项目 | `npm run new:game -- ember-tactics --dev-tools`；不需要开发桥时省略末项 | 共享音轨、手感、界面等按需[组合插件](docs/ARCHITECTURE.md)；抖音另用 [douyin-game](templates/douyin-game/package.json) |
+| 外部独立建商业游戏（推荐） | 先 `npm run sdk:pack` 打本地版本包，再 `npm run sdk:init -- E:\games\my-game --plugins audio,pixel-stage,pixelfx,feel --install` 在仓外建独立项目 | 多项目各自锁版本并行；反哺框架用 `sdk:link`，发版同步用 `sdk:upgrade` / `sdk:sync-skills`（见[解耦方案](docs/plans/external-game-consumption.md)） |
+| 建框架内实验/模板项目 | `npm run new:game -- ember-tactics --dev-tools`；不需要开发桥时省略末项 | 共享音轨、手感、界面等按需[组合插件](docs/ARCHITECTURE.md)；抖音另用 [douyin-game](templates/douyin-game/package.json) |
 | 做资产 | [离线管线](tools/asset-pipelines/README.md) | 查手写源码时限定 `packages/*/src`、排除 `generated/`；特效创作再查 `plugin-pixelfx/vendor/` |
 | 验证渠道 | `npm run verify:p3`，按 [交付记录](docs/RELEASE_DELIVERY_RECORD.md) 查看各渠道目录、摘要与限制 | 正式发行另验签名、升级和在线能力 |
 
