@@ -29,6 +29,6 @@
 | 领域 | 当前限制 | 触发补齐时机 |
 | --- | --- | --- |
 | 真机分发与商店链路 | `npm run verify:p3` 已验证 Web 生产包、Electron Standalone（零 Steam 原生依赖）与 Steam 离线降级，但尚未包含签名安装包（Electron Builder）、真实 Steam 客户端在线成就/排行榜联调 | 首个作品准备对外发包或提审 Steam 时 |
-| 小游戏与异步存储宿主 | `@game-kit/core` 当前仅提供同步 `HostStorageBridge`，尚无微信/抖音小游戏宿主适配器与 IndexedDB 异步持久化层 | 明确立项微信/抖音小游戏或大存档 Web 项目时 |
+| 小游戏与异步存储宿主 | 已有抖音模板与同步存储桥，Web 模拟和构建结果不代表平台真机；尚无微信宿主与 IndexedDB 异步持久化层 | 明确渠道后单独验真机与旧档恢复；大存档 Web 项目另验异步存储 |
 | 3D 渲染插件化 | 3D 仍位于 `experiments/p1-3d-explorer`（已纳入根 `typecheck` 与 `check:boundaries`），未抽离为通用 `@game-kit/plugin-three-stage` | 立项正式 3D 作品且出现跨项目复用需求时 |
 | 真人手感与长期美术验收 | 自动化测试仅能证明逻辑确定性、零崩溃与无遮挡，不能替代真人在目标设备上的手感与美术可读性试玩 | 每款游戏进入 Play & Polish 阶段时 |

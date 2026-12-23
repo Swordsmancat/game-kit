@@ -3,53 +3,13 @@
  * Includes escalating pentatonic domino chord synthesis for Slag Chain-Detonations!
  */
 
+import { TonePlayer } from '@game-kit/plugin-audio';
+
 const PENTATONIC_RATIOS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2, 3, 10 / 3, 4];
 
-export class ToyAudioSynth {
-  private ctx: AudioContext | null = null;
-  private muted = false;
+export class ToyAudioSynth extends TonePlayer {
   private pickupCombo = 0;
   private lastPickupAt = 0;
-
-  unlock(): void {
-    if (this.muted) return;
-    if (!this.ctx && typeof AudioContext !== 'undefined') {
-      this.ctx = new AudioContext();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
-  }
-
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-  }
-
-  isMuted(): boolean {
-    return this.muted;
-  }
-
-  private tone(
-    freq: number,
-    endFreq: number,
-    duration: number,
-    type: OscillatorType,
-    volume: number,
-  ): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + duration);
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.01);
-  }
 
   playArcCue(cue: string): void {
     switch (cue) {

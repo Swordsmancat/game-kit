@@ -20,7 +20,13 @@
    - **预加载层 (`@game-kit/desktop-host/preload`)**：`exposeDesktopHostPreload()` 保持严格沙箱（`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`），只暴露 `storage`、`display` 和显式注册的 `plugins[id]`。
    - **构建层 (`@game-kit/desktop-host/build`)**：`buildElectronEntries()` 统一打包 `main.cjs` 与 `preload.cjs` 并注入渠道宏 `__GAME_KIT_CHANNEL__`。
 
-3. **12 个按需可选运行时/开发期插件（零强绑定）**
+3. **按需可选运行时/开发期插件**
+   - **`@game-kit/plugin-douyin`**：小游戏画布、触控、存储、前后台和开放能力。读取失败不可当成空档；模板在恢复旧档前暂停写入，点击可重试读取。
+   - **`@game-kit/plugin-pixelfx`**：按品类装配实时效果，或用离线管线烘焙双层图集。
+   - **`@game-kit/plugin-feel`**：由规则事件驱动音画反馈、顿帧与镜头脉冲。
+   - **`@game-kit/plugin-ui-kit`**：基于 UI 原语装配主题面板、按钮、追赶式数值条。
+   - **`@game-kit/plugin-fairness`**：按需使用公平性工具。
+   - **`@game-kit/plugin-telemetry`**：在明确同意和采集范围下导出本地试玩数据。
    - **`@game-kit/plugin-runtime`**（`.` + `./pure`）：2D/3D 共享运行时原语——场景生命周期与输入焦点栈（弹窗独占/单次触发/失焦清键/异常全量回滚）、固定步进时钟与事件播放队列、引用计数资源作用域、版本化防覆写存档、以及跨槽幂等结算账本（`reconcileCrossSlotSettlement`）。
    - **`@game-kit/plugin-steam`**（Main + Preload + Renderer）：Steamworks 生命周期、离线降级、`standalone` 零加载裁剪、成就解锁、Leaderboard/UGC Port、FFI 补丁。
    - **`@game-kit/plugin-steam-ghost`**（Main + Preload + Renderer）：消费 `@game-kit/plugin-steam` 的 `SteamLeaderboardPort`，将快照泛型化为 `SnapshotCodec<TSnapshot>`，提供零服务器 Steam 异步 PvP。
@@ -39,6 +45,25 @@
    - **`@game-kit/game-cli` 与 `@game-kit/game-mcp`**（`npm run game-kit` / `npm run game-kit:mcp`）：统一 JSON/退出码 CLI、本地常驻 IPC/NDJSON 会话守护进程与 MCP JSON-RPC 2.0 适配器，共用同一命令注册表。
    - **`@game-kit/cli-guards`**：TypeScript 7 AST 玩家可见文案禁用词检查器 + Playwright 视觉解码等待与测试配置种子夹具。
    - **`tools/asset-pipelines/`**：参数化的 `import_cc0_audio.py`、`build_indexed_atlas.py`、`build_icon.py`、`validate_asset_manifest.py`。
+
+## 轻量原型
+
+以下两个入口可直接使用，无需启动 `GameHost`。保存一次实例；在输入事件中解锁音频，失焦时清掉未消费的时钟余量，退出时释放音频。音高、事件映射与动作时序仍归游戏所有。
+
+```ts
+import { createFixedStepClock } from '@game-kit/plugin-runtime/pure';
+import { TonePlayer } from '@game-kit/plugin-audio';
+
+const clock = createFixedStepClock({ stepMs: 1000 / 60 });
+const tones = new TonePlayer();
+// 用户按下时
+function onPress() {
+  tones.unlock();
+  tones.tone(440, 220, 0.1, 'triangle', 0.08);
+}
+```
+
+用 `clock.advance(deltaMs, step)` 推进规则，`clock.onBlur()` 处理失焦，`tones.dispose()` 释放上下文。需要柔和起音和多总线时改用 `scheduleTone` 或 `createAudioEngine`。参考[轻量提示音](../games/vector-breach/src/audio/vectorAudio.ts)与[多插件事件表现](../games/rail-breach/src/presentation/audioFeelHost.ts)。
 
 ## 组合示例：下一款游戏按需选装
 

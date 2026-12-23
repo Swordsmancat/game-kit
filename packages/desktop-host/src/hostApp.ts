@@ -112,7 +112,7 @@ export function startDesktopHost(config: DesktopHostConfig): void {
   const notifyDisplayChanged = (): void => {
     const win = mainWindow;
     if (!win || win.isDestroyed() || recreatingWindow) return;
-    win.webContents.send(`${ipcPrefix}:display:changed`, displayPrefs);
+    win.webContents.send(`${ipcPrefix}:display:changed`, displayPrefs, settingsKey);
   };
 
   const applyDisplayPatch = (patch: Partial<DisplayPrefs>): void => {

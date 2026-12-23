@@ -12,7 +12,10 @@ const FLAG_TRANSPORTS = {
   '--generation': 'generation',
 };
 const transport = Object.hasOwn(FLAG_TRANSPORTS, args[0] ?? '') ? FLAG_TRANSPORTS[args[0]] : 'cli';
-const outFile = await prepareGameKitBundle(resolve(import.meta.dirname, '..'), transport);
+const gameFlag = transport === 'cli' && !args.includes('daemon')
+  ? args.findLastIndex(arg => arg === '--game' || arg.startsWith('--game=')) : -1;
+const game = gameFlag < 0 ? undefined : args[gameFlag] === '--game' ? args[gameFlag + 1] : args[gameFlag].slice(7);
+const outFile = await prepareGameKitBundle(resolve(import.meta.dirname, '..'), transport, game);
 const forwardedArgs = transport === 'cli' ? args : args.slice(1);
 const nodeFlags = transport === 'bench' ? ['--expose-gc'] : [];
 const res = spawnSync(process.execPath, [...nodeFlags, outFile, ...forwardedArgs], { stdio: 'inherit' });

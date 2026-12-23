@@ -179,7 +179,7 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
     id: 'replay.run', group: 'replay', access: 'read', mcp: operation('game_replay', 'run'),
     description: 'Strictly replay a ReproRecord with tuning overrides and locate the first divergence.',
     inputSchema: alternatives([
-      input(['game', 'record'], ['allowVersionMismatch', 'overrides'], sessionModes),
+      input(['game', 'record'], ['allowVersionMismatch', 'overrides'], { modes: ['replay'] }),
       visual(['record'], ['expectedRevision']),
     ]),
     errorCodes: ['GAME_NOT_FOUND', 'UNSUPPORTED_CAPABILITY', 'VERSION_MISMATCH', 'ASSERTION_FAILED', 'INVALID_PLAN'],

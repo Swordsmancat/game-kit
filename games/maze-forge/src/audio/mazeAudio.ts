@@ -3,42 +3,11 @@
  * Features escalating pentatonic chords for Oil Wildfire Domino Chains & resonant prism ricochets!
  */
 
+import { TonePlayer } from '@game-kit/plugin-audio';
+
 const PENTA = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2, 3, 10 / 3, 4];
 
-export class MazeAudio {
-  private ctx: AudioContext | null = null;
-  private muted = false;
-
-  unlock(): void {
-    if (this.muted) return;
-    if (!this.ctx && typeof AudioContext !== 'undefined') this.ctx = new AudioContext();
-    if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume();
-  }
-
-  setMuted(m: boolean): void {
-    this.muted = m;
-  }
-
-  isMuted(): boolean {
-    return this.muted;
-  }
-
-  private tone(f1: number, f2: number, dur: number, type: OscillatorType, vol: number): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(f1, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
-    g.gain.setValueAtTime(vol, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(g);
-    g.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + dur + 0.01);
-  }
-
+export class MazeAudio extends TonePlayer {
   play(cue: { kind: string; step?: number }): void {
     if (cue.kind === 'oil_chain') {
       const idx = Math.min(PENTA.length - 1, Math.max(0, (cue.step ?? 1) - 1));

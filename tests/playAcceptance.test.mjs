@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 import { createGameCliDispatcher, loadBuiltinGameAdapters } from '@game-kit/game-cli';
 import { linkEvidence } from '../scripts/play-evidence/acceptance.mjs';
@@ -49,23 +50,33 @@ it('keeps the strict audit and unresolved scope when a route is absent, incomple
   }
 });
 
-it('compares a common start without attributing automation or feedback to a player', () => {
-  const { dir, args } = prepare(['choiceConsequences', 'beatSync']);
+function makePair(dir, delivery, { errors = [], schedule } = {}) {
   const start = record([]);
-  const dirs = ['manual', 'auto'].map((source, i) => {
+  return ['manual', 'auto'].map((source, i) => {
     const path = join(dir, source);
     mkdirSync(path);
     saveJson(join(path, 'start.json'), start);
     saveJson(join(path, 'replay.json'), record([i ? { kind: 'end_turn' } : { kind: 'ram', dir: 'right' }]));
+    const failures = i ? errors : [];
     saveJson(join(path, 'timeline.json'), { inputs: [{ ms: 10, type: 'click' }], durationMs: 350,
-      observations: [{ ms: 50, throughStep: 1 }], script: i ? [{ click: 'wait' }] : undefined });
+      observations: [{ ms: 50, throughStep: 1 }], script: i ? [{ click: 'wait' }] : undefined,
+      ...(delivery && { device: { viewport: { width: 800, height: 450 } }, delivery, errors: failures,
+        schedule: i ? schedule ?? [{ step: 1, startedMs: 0, armedMs: 5, finishedMs: 12 }] : undefined }) });
     // Two EBML video blocks, no audio track. This fixture only tests provenance and missing evidence.
     writeFileSync(join(path, 'play.webm'), Buffer.from('18538067a31654ae6b88ae86d781018381011f43b67591e78164a38581fff68000a3858100d48000', 'hex'));
-    sealRun(path, { format: 1, source, game, errors: [] });
+    sealRun(path, { format: delivery ? 2 : 1, source, game, errors: failures });
     saveJson(join(path, 'feedback.json'), { source: 'self-report', text: 'private test sentinel' });
     return path;
   });
+}
+
+it('compares a common start without attributing automation or feedback to a player', () => {
+  const { dir, args } = prepare(['choiceConsequences', 'beatSync']);
+  const dirs = makePair(dir);
   const result = linkEvidence(cli, args, dirs);
+  expect(result.linked).toBe(false);
+  expect(result.evidence.pair.delivery.status).toBe('unverified');
+  expect(result.uncovered.map(row => row.id)).toContain('pair.delivery');
   expect(result.evidence.pair).toMatchObject({ sameFinalState: false, sameRuleInputs: false,
     captures: [{ source: 'manual' }, { source: 'auto' }] });
   expect(result.uncovered.map(row => row.id)).toEqual(expect.arrayContaining(['beatSync.audio', 'choiceConsequences.review']));
@@ -78,4 +89,60 @@ it('compares a common start without attributing automation or feedback to a play
   expect(mismatch.uncovered).toContainEqual({ id: 'choiceConsequences.pair', next: expect.stringMatching(/START_MISMATCH/) });
   const stale = linkEvidence(cli, { ...args, seed: 999 }, dirs);
   expect(stale.uncovered.map(row => row.id)).toContain('audit.scope');
+});
+
+it('rechecks the files behind two old recordings even when their rules and both recordings still match', () => {
+  const { dir, args } = prepare(['choiceConsequences']);
+  const assets = mkdtempSync(join(import.meta.dirname, 'play-assets-'));
+  onTestFinished(() => rmSync(assets, { recursive: true, force: true }));
+  const css = 'body{color:red}';
+  const sourceSha256 = createHash('sha256').update(css).digest('hex');
+  const path = `tests/${basename(assets)}/theme.css`;
+  const file = join(assets, 'theme.css');
+  writeFileSync(file, css);
+  const dirs = makePair(dir, { kind: 'vite-dev', unresolved: 0, resources: [{ path, sourceSha256, responses: [sourceSha256] }] });
+  const current = linkEvidence(cli, args, dirs);
+  expect(current.linked).toBe(true);
+  expect(current.evidence.pair.delivery).toMatchObject({ status: 'same', release: 'unverified' });
+  expect(current.handoff).toMatchObject({ intent: args.intent, expect: args.expect,
+    coverage: [{ goal: 'choiceConsequences', status: 'needs-human' }] });
+  writeFileSync(file, 'body{color:tan}');
+  const stale = linkEvidence(cli, args, dirs);
+  expect(stale.audit).toEqual(current.audit);
+  expect(stale.linked).toBe(false);
+  expect(stale.evidence.pair.delivery).toMatchObject({ recorded: 'same', status: 'changed',
+    current: [{ current: 'changed', changed: [path] }, { current: 'changed', changed: [path] }] });
+  expect(stale.handoff.coverage[0].status).toBe('mismatch');
+  rmSync(file);
+  expect(linkEvidence(cli, args, dirs).evidence.pair.delivery.status).toBe('unverified');
+});
+
+it.each([
+  [{ errors: ['page error'] }, /RUN_FAILED/],
+  [{ schedule: [] }, /RUN_INCOMPLETE/],
+  [{ schedule: [{ step: 1, startedMs: 0, armedMs: 5 }] }, /RUN_INCOMPLETE/],
+  [{ schedule: [{ step: 1, startedMs: 0, armedMs: 5, finishedMs: 12, error: 'timeout' }] }, /RUN_INCOMPLETE/],
+])('keeps a failed or interrupted run out of acceptance despite valid final checkpoints %j', (failure, reason) => {
+  const { dir, args } = prepare(['choiceConsequences']);
+  const dirs = makePair(dir, { kind: 'vite-dev', unresolved: 1, resources: [] }, failure);
+  const result = linkEvidence(cli, args, dirs);
+  expect(result.linked).toBe(false);
+  expect(result.evidence.pair).toBeUndefined();
+  expect(result.uncovered).toContainEqual({ id: 'choiceConsequences.pair', next: expect.stringMatching(reason) });
+});
+
+it('rejects a copied recording and a changed manifest even with two different paths', () => {
+  const { dir, args } = prepare(['choiceConsequences']);
+  const [first, second] = makePair(dir, { kind: 'vite-dev', unresolved: 1, resources: [] });
+  const copy = join(dir, 'copy');
+  cpSync(first, copy, { recursive: true });
+  const duplicate = linkEvidence(cli, args, [first, copy]);
+  expect(duplicate.uncovered).toContainEqual({ id: 'choiceConsequences.pair', next: expect.stringMatching(/同一份录制/) });
+  const path = join(second, 'manifest.json');
+  const manifest = readJson(path);
+  manifest.delivery.unresolved = 0;
+  writeFileSync(path, JSON.stringify(manifest));
+  const changed = linkEvidence(cli, args, [first, second]);
+  expect(changed.evidence.pair).toBeUndefined();
+  expect(changed.uncovered).toContainEqual({ id: 'choiceConsequences.pair', next: expect.stringMatching(/实机资源/) });
 });

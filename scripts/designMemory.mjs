@@ -139,6 +139,18 @@ function evalMetricOp(actual, op, expected) {
   return false;
 }
 
+// Only a measured check can rule out its own defects. Legacy reports omit coverage.
+const defectChecks = {
+  mechanicBypass: ['DECORATIVE_RULE', 'INVERSE_INCENTIVE', 'LOW_MECHANIC_CONTRIBUTION', 'UNPRESSURED_CAP_HOARDING', 'BYPASSABLE_CORE'],
+  signatureMoments: ['SIGNATURE_NEVER_REALIZED', 'SIGNATURE_NO_IMPACT', 'SIGNATURE_TOO_LATE'],
+  feedbackPacing: ['EMPTY_ACTION_LOOP', 'FEEDBACK_DROUGHT', 'DOOMED_TAIL', 'INSUFFICIENT_REACTION_WINDOW'],
+  progressionCurve: ['TRIVIAL_RUN1_CLEAR', 'SHOP_BUYOUT_COLLAPSE', 'DEAD_RUN_STALL', 'FLAT_PROGRESSION'],
+  climaxBurst: ['TIMID_CLIMAX_PAYOFF', 'NO_SETUP_PAYOFF_CASCADE'],
+  buildDivergence: ['LAYOUT_INDIFFERENCE', 'SINGLE_DOMINANT_BUILD'],
+  economyTension: ['OVERFUNDED_ECONOMY', 'UNDERBUILT_STOMP', 'ZERO_PRESSURE_CRUISE'],
+  lazyWinProbe: ['LAZY_WIN_EXPLOIT'],
+};
+
 function collectDefectCodes(subject) {
   const codes = new Set();
   const ingest = list => {
@@ -152,14 +164,22 @@ function collectDefectCodes(subject) {
   ingest(subject?.blockers);
   const exp = subject?.experienceDiagnostics ?? subject?.data?.experienceDiagnostics;
   ingest(exp?.defects);
-  ingest(exp?.mechanicBypass?.flatMap?.(m => m.findings ?? []) ?? exp?.mechanicBypass?.defects);
-  ingest(exp?.signatureMoments?.findings ?? exp?.signatureMoments?.defects);
-  ingest(exp?.feedbackPacing?.findings ?? exp?.feedbackPacing?.defects);
-  ingest(exp?.progressionCurve?.findings);
-  ingest(exp?.climaxBurst?.findings);
-  ingest(exp?.buildDivergence?.findings);
-  ingest(exp?.economyTension?.findings);
-  return codes;
+  const measured = new Set();
+  for (const [name, check] of Object.entries(exp ?? {})) {
+    const reports = Array.isArray(check) ? check : [check];
+    for (const report of reports) {
+      ingest(report?.findings);
+      ingest(report?.defects);
+    }
+    if (!Object.hasOwn(defectChecks, name) || !reports.length) continue;
+    if (exp.coverage && (!exp.coverage.executed.includes(name) || exp.coverage.uncovered.includes(name))) continue;
+    if (reports.some(r => !r || r.status === 'uncovered' || !Array.isArray(r.findings ?? r.defects))) continue;
+    for (const code of defectChecks[name]) {
+      if (code === 'INSUFFICIENT_REACTION_WINDOW' && !check.worstReactionWindow && !Number.isFinite(check.minReactionWindowMs)) continue;
+      measured.add(code);
+    }
+  }
+  return { codes, measured };
 }
 
 function collectSubjectTokens(subject) {
@@ -187,7 +207,7 @@ export function checkContractViolations(memory, subject) {
     ...(memory?.contracts?.hardBans ?? []),
     ...(memory?.contracts?.uxContracts ?? []),
   ];
-  const defects = collectDefectCodes(subject);
+  const { codes: defects, measured } = collectDefectCodes(subject);
   const tokens = collectSubjectTokens(subject);
   const violations = [];
   const uncovered = [];
@@ -222,6 +242,11 @@ export function checkContractViolations(memory, subject) {
       }
     } else if (guard.type === 'forbid_defect') {
       const hit = guard.codes.filter(code => defects.has(code));
+      const missing = guard.codes.filter(code => !defects.has(code) && !measured.has(code));
+      if (missing.length) uncovered.push({
+        contractId: contract.id, kind: contract.kind, topic: contract.topic, text: contract.text,
+        reason: 'DEFECT_CHECK_MISSING', codes: missing,
+      });
       if (hit.length > 0) {
         violations.push({
           contractId: contract.id,
@@ -253,6 +278,7 @@ export function checkContractViolations(memory, subject) {
   return {
     project: memory?.project ?? null,
     ok: violations.length === 0,
+    complete: uncovered.length === 0,
     checked,
     violations,
     uncovered,

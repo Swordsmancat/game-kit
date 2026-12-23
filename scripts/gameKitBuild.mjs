@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +43,7 @@ function registryPlugin(source) {
 }
 
 /** Discover new entries shallowly, then check only the files used in this transport's last bundle. */
-export async function prepareGameKitBundle(repoRoot, transport) {
+export async function prepareGameKitBundle(repoRoot, transport, game) {
   const entry = transport === 'bench' ? join(repoRoot, 'scripts', 'bench-game-tools.mjs')
     : transport === 'generation' ? join(repoRoot, 'experiments', 'generation', 'run.mjs')
     : transport === 'calibrate' ? join(repoRoot, 'packages', 'fun-calibration', 'src', 'bin.ts')
@@ -50,9 +51,13 @@ export async function prepareGameKitBundle(repoRoot, transport) {
     : transport === 'api' ? join(repoRoot, 'packages', 'game-cli', 'src', 'index.ts')
     : join(repoRoot, 'packages', `game-${transport}`, 'src', 'bin.ts');
   const cacheDir = join(repoRoot, 'node_modules', '.cache', 'game-kit-cli');
-  const outFile = join(cacheDir, `${transport}.mjs`);
-  const cacheFile = `${outFile}.json`;
-  const source = renderAdapterRegistry(discoverWorkspaceAdapterManifests(repoRoot));
+  // Validate all manifest IDs, but do not import unrelated gameplay into a single-game process.
+  const manifests = discoverWorkspaceAdapterManifests(repoRoot);
+  const selected = game ? manifests.filter(entry => entry.id === game) : manifests;
+  const scope = !game ? '' : selected.length ? '-' + createHash('sha256').update(game).digest('hex').slice(0, 24) : '-missing';
+  const outFile = join(cacheDir, transport + scope + '.mjs');
+  const cacheFile = outFile + '.json';
+  const source = renderAdapterRegistry(selected);
   const aliases = discoverWorkspaceAliases(repoRoot);
   const signature = JSON.stringify([source, aliases]);
   if (canReuse(cacheFile, signature)) return outFile;

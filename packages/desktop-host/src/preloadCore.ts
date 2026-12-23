@@ -34,7 +34,8 @@ export function createHostPreloadBridge(options: CreateHostPreloadOptions): Game
   };
 
   const displayListeners = new Set<(state: DisplayPrefs) => void>();
-  ipc.on(`${ipcPrefix}:display:changed`, (_event, state: unknown) => {
+  ipc.on(`${ipcPrefix}:display:changed`, (_event, state: unknown, settingsKey: unknown) => {
+    if (typeof settingsKey === 'string') cache.delete(settingsKey);
     for (const listener of displayListeners) {
       listener(state as DisplayPrefs);
     }

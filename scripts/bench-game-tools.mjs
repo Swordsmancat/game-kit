@@ -92,18 +92,19 @@ global.gc();
 result.memory = { actions: 5000, retainedHeapDeltaBytes: process.memoryUsage().heapUsed - before,
   peakRssKiB: process.resourceUsage().maxRSS };
 
-for (const rebuild of [true, false]) {
+for (const targeted of [false, true]) for (const rebuild of [true, false]) {
   const times = [];
   let bytes = 0;
   for (let i = 0; i < (rebuild ? 1 : 5); i++) {
     const start = performance.now();
-    const stdout = execFileSync(process.execPath, ['scripts/game-kit.mjs', 'inspect'], {
+    const stdout = execFileSync(process.execPath, ['scripts/game-kit.mjs', 'inspect', ...(targeted ? ['--game', game] : [])], {
       env: { ...process.env, GAME_KIT_REBUILD: rebuild ? '1' : '0' }, encoding: 'utf8',
     });
     if (!JSON.parse(stdout).ok) throw new Error(stdout);
     times.push(performance.now() - start);
     bytes = Math.max(bytes, Buffer.byteLength(stdout));
   }
-  result[rebuild ? 'coldCliRebuild' : 'cachedCli'] = statistics(times, bytes);
+  const key = rebuild ? 'coldCliRebuild' : 'cachedCli';
+  result[targeted ? key + 'SingleGame' : key] = statistics(times, bytes);
 }
 console.log(JSON.stringify(result, null, 2));

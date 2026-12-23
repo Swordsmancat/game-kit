@@ -66,12 +66,75 @@ describe('V2-Stage 1 visual SSoT compiler, 3 presets, OKLab atlas, and 4-step de
       const ts = readFileSync(outTs, 'utf8');
       expect(ts).toContain('export const VISUAL_THEME_TOKENS');
       expect(ts).toContain('contactShadowAlpha');
+      if (preset === 'dark-amber-pixel') {
+        const png = readFileSync(`tools/asset-pipelines/presets/${preset}/sprites/frame.png`);
+        const uri = `data:image/png;base64,${png.toString('base64')}`;
+        expect(css).toContain(`--gk-ui-frame-image: url("${uri}");`);
+        expect(css).toContain('--gk-ui-frame-slice: 4 5 6 7;');
+        expect(css).toContain('--gk-ui-frame-width: 4px 5px 6px 7px;');
+        expect(css).toContain('--gk-font-grid: 12px;');
+        const values = JSON.parse(ts.slice(ts.indexOf('{'), ts.indexOf(' as const;')));
+        expect(values).toMatchObject({ fontGridPx: 12, uiChrome: {
+          textureUri: uri, slicePx: { top: 4, right: 5, bottom: 6, left: 7 },
+        } });
+      } else {
+        expect(css).not.toContain('--gk-ui-frame-');
+        expect(css).not.toContain('--gk-font-grid');
+      }
 
       const pal = JSON.parse(readFileSync(outPal, 'utf8')) as { allColors: string[]; bgColors: string[]; fgColors: string[] };
       expect(pal.allColors.length).toBeGreaterThanOrEqual(8);
       expect(pal.bgColors.length).toBeGreaterThan(0);
       expect(pal.fgColors.length).toBeGreaterThan(0);
     }
+  });
+
+  it('detects a same-size frame substitution without replacing previously reviewed outputs', () => {
+    const dir = makeTempDir();
+    const source = 'tools/asset-pipelines/presets/dark-amber-pixel';
+    const bible = join(dir, 'bible.json');
+    const frame = join(dir, 'frame.png');
+    const preset = JSON.parse(readFileSync(`${source}/visual-bible.json`, 'utf8'));
+    preset.ui_chrome.texture_uri = 'frame.png';
+    writeFileSync(bible, JSON.stringify(preset));
+    writeFileSync(frame, readFileSync(`${source}/sprites/frame.png`));
+    const css = join(dir, 'theme.css');
+    const args = ['tools/asset-pipelines/compile_visual_bible.py', '--bible', bible, '--out-css', css,
+      '--out-ts', join(dir, 'theme.ts'), '--out-palette', join(dir, 'palette.json')];
+    const check = () => runPythonJson([...args, '--check']);
+    expect(check().status).toBe(1);
+    expect(existsSync(css)).toBe(false);
+    expect(runPythonJson(args).status).toBe(0);
+    const original = readFileSync(css, 'utf8');
+    expect(check().status).toBe(0);
+    execFileSync(pythonBin, ['-c', `from PIL import Image; Image.new('RGBA', (17,17), 'black').save(${JSON.stringify(frame)})`]);
+    expect(check()).toMatchObject({ status: 1, json: { ok: false, issues: [expect.stringMatching(/^css outdated/), expect.stringMatching(/^ts outdated/)] } });
+    expect(readFileSync(css, 'utf8')).toBe(original);
+  });
+
+  it('rejects incomplete or impossible cuts, untrusted textures and off-grid sizes before emitting a theme', () => {
+    const dir = makeTempDir();
+    const bible = join(dir, 'bible.json');
+    const css = join(dir, 'theme.css');
+    const preset = JSON.parse(readFileSync('tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json', 'utf8'));
+    const image = readFileSync('tools/asset-pipelines/presets/dark-amber-pixel/sprites/frame.png');
+    writeFileSync(join(dir, 'frame.png'), image);
+    writeFileSync(join(dir, 'invalid.png'), 'not an image');
+    const sides = preset.ui_chrome.slice_px;
+    for (const changes of [
+      { slice_px: [7, 5, 4, 6] }, { slice_px: { ...sides, left: undefined } }, { slice_px: { ...sides, top: true } },
+      { slice_px: { ...sides, bottom: 13 } }, { slice_px: { ...sides, right: 11 } }, { style: 'paper-card' },
+      { texture_uri: null }, { texture_uri: 'absent.png' }, { texture_uri: 'invalid.png' }, { texture_uri: '../frame.png' },
+    ]) {
+      writeFileSync(bible, JSON.stringify({ ...preset, ui_chrome: { ...preset.ui_chrome, texture_uri: 'frame.png', ...changes } }));
+      const result = runPythonJson(['tools/asset-pipelines/compile_visual_bible.py', '--bible', bible, '--out-css', css]);
+      expect(result).toMatchObject({ status: 1, json: { issues: [expect.stringContaining('ui_chrome.')] } });
+    }
+    preset.typography.scale.sm = 11;
+    writeFileSync(bible, JSON.stringify(preset));
+    expect(runPythonJson(['tools/asset-pipelines/compile_visual_bible.py', '--bible', bible, '--out-css', css]).json)
+      .toMatchObject({ issues: [expect.stringContaining('typography.scale.sm')] });
+    expect(existsSync(css)).toBe(false);
   });
 
   it('rejects broken visual-bible token references cleanly', () => {

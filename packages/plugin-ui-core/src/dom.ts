@@ -1,3 +1,5 @@
+import { fitLabelSize } from './pure';
+
 export type DomChild = Node | string | number | null | undefined | false;
 
 export interface ElOptions {
@@ -60,53 +62,55 @@ let fitCanvas: HTMLCanvasElement | null = null;
 /**
  * Shrink-to-fit for single-line labels (critical for multi-language game UIs):
  * waits for web fonts to load, measures text width via Canvas while subtracting inline icon/chrome widths,
- * and steps the font size down in whole pixels until it fits or reaches `minPx`.
+ * and steps down by whole pixels or multiples of the theme's `--gk-font-grid`.
  */
 export function fitText(node: HTMLElement, minPx = 12): void {
-  const fontsReady =
-    'fonts' in document
-      ? Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 800))])
-      : Promise.resolve();
+  requestAnimationFrame(async () => {
+    if (!node.isConnected) return;
+    const style = getComputedStyle(node);
+    const base = parseFloat(style.fontSize);
+    if (!Number.isFinite(base) || base <= 0) return;
 
-  void fontsReady.then(() =>
-    requestAnimationFrame(() => {
+    let text = '';
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) text += child.textContent;
+    }
+    if (!text.trim()) return;
+
+    // Force layout after mounting so the label's web font is requested before measuring.
+    if (!node.clientWidth) return;
+    if (document.fonts?.status === 'loading') {
+      await document.fonts.ready;
       if (!node.isConnected) return;
-      const style = getComputedStyle(node);
-      const base = parseFloat(style.fontSize);
-      if (!Number.isFinite(base) || base <= 0) return;
+    }
+    fitCanvas ??= document.createElement('canvas');
+    const ctx = fitCanvas.getContext('2d');
+    if (!ctx) return;
 
-      const text = Array.from(node.childNodes)
-        .filter((c) => c.nodeType === Node.TEXT_NODE)
-        .map((c) => c.textContent ?? '')
-        .join('');
-      if (!text.trim()) return;
+    let chromeWidth = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    for (const child of node.children) {
+      if (child instanceof HTMLElement) chromeWidth += child.offsetWidth;
+      else if (child instanceof SVGElement) chromeWidth += child.clientWidth;
+    }
+    const gap = parseFloat(style.columnGap) || 0;
+    const available = node.clientWidth - chromeWidth - gap * node.children.length;
+    if (available <= 0) return;
 
-      fitCanvas ??= document.createElement('canvas');
-      const ctx = fitCanvas.getContext('2d');
-      if (!ctx) return;
-
-      let chromeWidth = 0;
-      for (const child of Array.from(node.childNodes)) {
-        if (child instanceof HTMLElement) chromeWidth += child.offsetWidth;
-        else if (child instanceof SVGElement) chromeWidth += child.clientWidth;
-      }
-      const gap = parseFloat(style.columnGap) || 0;
-      const inlineCount = Math.max(0, node.childNodes.length - 1);
-      const available = node.clientWidth - chromeWidth - gap * inlineCount - 1;
-      if (available <= 0) return;
-
-      const weight = style.fontWeight;
-      const family = style.fontFamily;
-      const widthAt = (size: number): number => {
-        ctx.font = `${weight} ${size}px ${family}`;
-        return ctx.measureText(text).width;
-      };
-
-      let size = base;
-      while (size > minPx && widthAt(size) > available) size -= 1;
-      if (size >= base) return;
-      node.style.fontSize = `${size}px`;
-      node.style.lineHeight = '1.15';
-    }),
-  );
+    const weight = style.fontWeight;
+    const family = style.fontFamily;
+    const grid = parseFloat(style.getPropertyValue('--gk-font-grid')) || 0;
+    ctx.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
+    const { sizePx, wrap } = fitLabelSize(base, minPx, available, (size) => {
+      ctx.font = `${weight} ${size}px ${family}`;
+      return ctx.measureText(text).width;
+    }, grid);
+    if (sizePx !== base) {
+      node.style.fontSize = `${sizePx}px`;
+      if (!grid) node.style.lineHeight = '1.15';
+    }
+    if (grid && wrap) {
+      node.style.whiteSpace = 'normal';
+      node.style.overflowWrap = 'anywhere';
+    }
+  });
 }

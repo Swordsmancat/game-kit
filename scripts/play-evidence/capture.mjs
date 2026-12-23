@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { beginCapture } from './tab.mjs';
+import { observeDelivery } from './delivery.mjs';
 import { readJson, saveJson, sealRun } from './evidence.mjs';
 import { recordingOptions, runScript } from './script.mjs';
 
@@ -32,9 +33,10 @@ export async function capture(root, dir, { game = 'p1-2d-outpost', auto, scenari
     browser = await chromium.launch({ ...(channel === 'bundled' ? {} : { channel }), headless: Boolean(script),
       args: ['--auto-accept-this-tab-capture', '--enable-webgl', '--use-gl=angle'], ignoreDefaultArgs: ['--mute-audio'] });
     const context = await browser.newContext(pageOptions);
+    const finishDelivery = observeDelivery(context, server);
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', () => errors.push('游戏页发生未处理异常，请在本机排查控制台'));
     await page.goto(`${server.resolvedUrls.local[0]}?gameKitDev=1`);
     // Navigation can replace the renderer and restore Playwright's emulated focus.
     const session = await context.newCDPSession(page);
@@ -64,8 +66,9 @@ export async function capture(root, dir, { game = 'p1-2d-outpost', auto, scenari
     ]);
     await download.saveAs(join(dir, 'play.webm'));
     saveJson(join(dir, 'replay.json'), replay);
-    saveJson(join(dir, 'timeline.json'), { ...timeline, script });
-    return sealRun(dir, { format: 1, game, recordedAt, source: script ? 'auto' : 'manual', errors });
+    const delivery = await finishDelivery();
+    saveJson(join(dir, 'timeline.json'), { ...timeline, script, delivery, errors });
+    return sealRun(dir, { format: 2, game, recordedAt, source: script ? 'auto' : 'manual', errors });
   } finally {
     try { await browser?.close(); } finally { await server.close(); }
   }

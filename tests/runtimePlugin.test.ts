@@ -67,6 +67,18 @@ describe('@game-kit/plugin-runtime shared P1 capabilities', () => {
     expect(stack.isIntentHeld('move_up', 'gameplay')).toBe(false);
   });
 
+  it('releases resources exactly once even when the last scene fails to exit', async () => {
+    const host = createGameHost({ appId: 'exit-failure' }).use(createRuntimePlugin());
+    await host.start();
+    const rt = host.require(RUNTIME_SERVICE);
+    const dispose = vi.fn();
+    await rt.resources.createScope('level').acquire({ key: 'texture', load: () => 'atlas', dispose });
+    await rt.scenes.enter({ id: 'battle', enter(ctx) { ctx.onExit(() => { throw new Error('exit failed'); }); } });
+    await expect(host.dispose()).rejects.toThrow();
+    await host.dispose().catch(() => undefined);
+    expect(dispose).toHaveBeenCalledExactlyOnceWith('atlas');
+  });
+
   it('cleans up scene resources in reverse order on scene transition and host dispose', async () => {
     const log: string[] = [];
     const scenes = createSceneManager();

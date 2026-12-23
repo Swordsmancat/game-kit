@@ -854,7 +854,7 @@ function calibrateMazeForgeV12LazyExploit(): ExperienceCalibrationCase {
   });
   return makeCase(
     'maze-forge-v1.2:lazy-tar-arc-exploit',
-    'games/maze-forge (adversarial lazy probe)',
+    'games/maze-forge (fixed historical outcomes, not current rules)',
     'broken',
     'LAZY_WIN_EXPLOIT',
     report.status,
@@ -891,7 +891,7 @@ function calibrateHealthyRealSlapblade(): ExperienceCalibrationCase {
     null,
     status,
     findings,
-    `live7Gates=pass, lazyStrategies=${lazyReport.strategyCount}, worstLazyWin=${(lazyReport.worstLazyWinRate * 100).toFixed(0)}%`,
+    `current rules, seeds=101/202/303, lazyStrategies=${lazyReport.strategyCount}, worstLazyWin=${(lazyReport.worstLazyWinRate * 100).toFixed(0)}%`,
   );
 }
 
@@ -937,12 +937,12 @@ export function renderExperienceCalibrationMarkdown(report: ExperienceCalibratio
   const lines = [
     `# Experience Defect Calibration (${report.brokenCaught}/${report.brokenTotal} broken caught, ${report.healthyFalsePositives}/${report.healthyTotal} false positives)`,
     '',
-    '| Case | Kind | Expected | Detected | Status | Detail |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| Case | Source | Kind | Expected | Detected | Status | Detail |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const c of report.cases) {
     lines.push(
-      `| ${c.id} | ${c.kind} | ${c.expectedDefect ?? 'pass'} | ${c.detectedCodes.join(', ') || 'none'} | ${c.passed ? 'PASS' : 'FAIL'} | ${c.summary} |`,
+      `| ${c.id} | ${c.source} | ${c.kind} | ${c.expectedDefect ?? 'pass'} | ${c.detectedCodes.join(', ') || 'none'} | ${c.passed ? 'PASS' : 'FAIL'} | ${c.summary} |`,
     );
   }
   return lines.join('\n');

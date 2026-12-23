@@ -82,14 +82,18 @@ describe('V2-Stage 2 @game-kit/plugin-ui-kit pure models & plugin registration',
     ).toMatchObject({ status: 'maxed', owned: true, canBuy: false, badgeText: 'MAX', progressRatio: null });
   });
 
-  it('registers ui-kit plugin cleanly alongside ui-core in headless Node', async () => {
+  it.each([
+    [undefined, 'bevel-cut'],
+    ['paper-card', 'paper-card'],
+    ['pixel-9slice', 'pixel-9slice'],
+  ] as const)('registers ui-kit alongside ui-core with chrome %s in headless Node', async (chromeStyle, expected) => {
     const host = createGameHost({ appId: 'test.uikit' })
       .use(createUiCorePlugin())
-      .use(createUiKitPlugin({ chromeStyle: 'paper-card', injectStyles: false }));
+      .use(createUiKitPlugin({ chromeStyle, injectStyles: false }));
     await host.start();
     const svc = host.get(UI_KIT_SERVICE);
     expect(svc?.enabled).toBe(true);
-    expect(svc?.chromeStyle).toBe('paper-card');
+    expect(svc?.chromeStyle).toBe(expected);
     expect(typeof svc?.iconNode).toBe('function');
     expect(typeof svc?.bindHoldRepeat).toBe('function');
     await host.dispose();

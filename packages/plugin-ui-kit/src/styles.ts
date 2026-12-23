@@ -18,7 +18,7 @@ export const UI_KIT_BASE_STYLES = `
 }
 
 .gk-panel[data-chrome="pixel-9slice"] {
-  border-radius: 0;
+  font-size: var(--gk-text-md, var(--gk-font-grid, inherit));
   box-shadow:
     0 3px 0 0 rgba(0, 0, 0, 0.55),
     inset 0 2px 0 0 rgba(255, 255, 255, 0.14),
@@ -66,6 +66,33 @@ export const UI_KIT_BASE_STYLES = `
   transition: transform 70ms ease-out, box-shadow 70ms ease-out, border-color 90ms ease-out;
 }
 
+/* The same four insets reserve layout space and size the unstretched corners.
+   Without a texture the ordinary solid border and surface remain visible. */
+.gk-panel[data-chrome="pixel-9slice"],
+.gk-btn[data-chrome="pixel-9slice"] {
+  border-radius: 0;
+  border-width: var(--gk-ui-frame-width, var(--gk-ui-border-width, 2px));
+  border-image-source: var(--gk-ui-frame-image, none);
+  border-image-slice: var(--gk-ui-frame-slice, 100%) fill;
+  border-image-repeat: stretch;
+  background-clip: padding-box;
+  image-rendering: pixelated;
+  font-synthesis: none;
+}
+
+.gk-btn[data-chrome="pixel-9slice"] {
+  font-size: var(--gk-text-md, var(--gk-font-grid, inherit));
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  transition: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.gk-btn[data-chrome="pixel-9slice"][data-variant="accent"] { color: var(--gk-ui-accent, #f4b942); }
+.gk-btn[data-chrome="pixel-9slice"][data-variant="alert"] { color: var(--gk-ui-alert, #e65353); }
+
 .gk-btn[data-variant="accent"] {
   border-color: var(--gk-ui-accent, #f4b942);
   box-shadow: 0 var(--gk-ui-press-offset, 2px) 0 rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 232, 160, 0.25);
@@ -93,9 +120,21 @@ export const UI_KIT_BASE_STYLES = `
   box-shadow: none;
 }
 
+/* A border image covers border-color, so show interaction on the whole frame. */
+.gk-btn[data-chrome="pixel-9slice"]:enabled:hover { filter: brightness(1.2); }
+.gk-btn[data-chrome="pixel-9slice"]:enabled:focus-visible {
+  outline: 2px solid var(--gk-ui-accent, #f4b942);
+  outline-offset: 2px;
+}
+.gk-btn[data-chrome="pixel-9slice"]:enabled:is(:active, [aria-pressed="true"]) {
+  filter: brightness(0.8);
+  transform: translateY(var(--gk-ui-press-offset, 2px));
+  box-shadow: none;
+}
+
 .gk-meter {
   position: relative;
-  height: 16px;
+  height: max(16px, var(--gk-font-grid, 16px));
   min-width: 96px;
   background: var(--gk-ui-surface-alt, #111520);
   border: var(--gk-ui-border-width, 2px) solid var(--gk-ui-border, #5c677d);
@@ -132,7 +171,8 @@ export const UI_KIT_BASE_STYLES = `
   align-items: center;
   justify-content: center;
   height: 100%;
-  font-size: 11px;
+  font-size: var(--gk-font-grid, 11px);
+  line-height: var(--gk-font-grid, inherit);
   font-weight: 700;
   color: var(--gk-ui-ink, #eae4d3);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
@@ -173,7 +213,7 @@ export const UI_KIT_BASE_STYLES = `
   background: var(--gk-ui-surface-alt, #111520);
   color: var(--gk-ui-ink, #eae4d3);
   font-family: var(--gk-font-mono, monospace);
-  font-size: 12px;
+  font-size: var(--gk-font-grid, 12px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -192,6 +232,7 @@ export const UI_KIT_BASE_STYLES = `
 }
 
 .gk-intent-badge {
+  font-size: var(--gk-font-grid, inherit);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -215,6 +256,9 @@ export const UI_KIT_BASE_STYLES = `
 }
 
 .gk-icon-node {
+  font-family: var(--gk-font-mono, revert);
+  font-size: var(--gk-font-grid, revert);
+  line-height: var(--gk-font-grid, revert);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -259,9 +303,9 @@ export const UI_KIT_BASE_STYLES = `
   transform: translateX(-50%);
   padding: 0 4px;
   font-family: var(--gk-font-mono, monospace);
-  font-size: 9px;
+  font-size: var(--gk-font-grid, 9px);
   font-weight: 800;
-  line-height: 13px;
+  line-height: max(13px, var(--gk-font-grid, 13px));
   background: var(--gk-ui-surface-alt, #111520);
   border: 1px solid var(--gk-ui-border, #5c677d);
   pointer-events: none;
@@ -289,7 +333,9 @@ export const UI_KIT_BASE_STYLES = `
     transition: none;
   }
   .gk-btn:not(:disabled):hover,
-  .gk-btn:not(:disabled):active {
+  .gk-btn:not(:disabled):focus-visible,
+  .gk-btn:not(:disabled):active,
+  .gk-btn[data-chrome="pixel-9slice"]:enabled:is(:active, [aria-pressed="true"]) {
     transform: none;
   }
 }

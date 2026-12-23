@@ -12,7 +12,8 @@ const bundle = await build({
   stdin: {
     resolveDir: repo,
     contents: `
-      export { Container, Rectangle, Sprite, Texture, VERSION, WebGLRenderer } from 'pixi.js';
+      export { Container, ImageSource, Rectangle, Sprite, Texture, VERSION, WebGLRenderer } from 'pixi.js';
+      export { createPixelStage } from './packages/plugin-pixel-stage/src/stage.ts';
       export { createNormalLightFilter } from './packages/plugin-pixel-stage/src/normalLightFilter.ts';
     `,
   },
@@ -167,6 +168,60 @@ async function measure() {
   return report;
 }
 
+// Keep the stage alive across a browser GC, without resizing it or retaining the destroyed sources.
+async function startSourceCase() {
+  const { createPixelStage, ImageSource, Texture } = fixture;
+  const host = document.createElement('div');
+  host.style.cssText = 'width:96px;height:96px';
+  document.body.append(host);
+  const stage = await createPixelStage({ host, viewport: { artWidth: 64, artHeight: 64 } });
+  // Let the initial ResizeObserver delivery finish before testing fixed-window retention.
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  let layouts = 0;
+  stage.onResize(() => { layouts++; });
+  function makeSource() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 4;
+    return new ImageSource({ resource: canvas });
+  }
+  const shared = makeSource();
+  let ownerNotified = false;
+  shared.once('destroy', () => { ownerNotified = true; });
+  const baseline = shared.listenerCount('destroy');
+  const frame = new Texture({ source: shared });
+  stage.trackPixelSource(shared, 'nearest');
+  stage.trackPixelSource(frame.source, 'linear');
+  frame.destroy(false);
+  const listeners = shared.listenerCount('destroy') - baseline;
+  const sampling = [shared.scaleMode];
+  const expired = [];
+  for (let i = 0; i < 128; i++) {
+    const source = makeSource();
+    const texture = new Texture({ source });
+    stage.trackPixelSource(source, 'nearest');
+    expired.push(new WeakRef(source));
+    texture.destroy(false);
+    source.destroy();
+  }
+  return () => {
+    const retained = expired.filter(ref => ref.deref() !== undefined).length;
+    const fixedWindowLayouts = layouts;
+    host.style.cssText = 'width:128px;height:128px';
+    stage.setMode('embedded');
+    sampling.push(shared.scaleMode);
+    host.style.cssText = 'width:96px;height:96px';
+    stage.setMode('fullscreen');
+    sampling.push(shared.scaleMode);
+    stage.destroy();
+    const remainingListeners = shared.listenerCount('destroy') - baseline;
+    const ownerStillLive = !shared.destroyed;
+    if (ownerStillLive) shared.destroy();
+    host.remove();
+    return { created: expired.length, retained, fixedWindowLayouts, listeners, sampling,
+      remainingListeners, ownerStillLive, ownerNotified };
+  };
+}
+
 const browser = await chromium.launch(channel === 'bundled' ? {} : { channel });
 try {
   const page = await browser.newPage({ viewport: { width: 1152, height: 1056 } });
@@ -178,6 +233,20 @@ try {
     </style><strong>WebGL ×3</strong><b>Normal</b><b>Atlas swap</b><b>UV light</b><b>Pixel light</b>`);
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   const report = { channel, browser: browser.version(), ...await page.evaluate(measure) };
+  const finish = await page.evaluateHandle(startSourceCase);
+  await page.requestGC();
+  const sources = await finish.evaluate(complete => complete());
+  await finish.dispose();
+  report.sources = sources;
+  if (sources.fixedWindowLayouts !== 0 || sources.retained !== 0) {
+    report.failures.push(`Fixed window: ${sources.fixedWindowLayouts} layouts, ${sources.retained}/${sources.created} destroyed sources retained`);
+  }
+  if (sources.listeners !== 1 || sources.remainingListeners !== 0 || !sources.ownerStillLive || !sources.ownerNotified) {
+    report.failures.push(`Shared source ownership: ${JSON.stringify(sources)}`);
+  }
+  if (sources.sampling.join(',') !== 'linear,nearest,linear') {
+    report.failures.push(`Shared source sampling at 1.5×, 2×, 1.5×: ${sources.sampling}`);
+  }
   mkdirSync(output, { recursive: true });
   await page.screenshot({ path: join(output, 'pixel-light.png'), fullPage: true });
   writeFileSync(join(output, 'pixel-light.json'), JSON.stringify(report, null, 2) + '\n');

@@ -53,6 +53,28 @@ it.each([
   expect(() => checkPair(a, { ...b, start: { ...b.start, ...changed } })).toThrow(code);
 });
 
+it.each(['theme.ts', 'style.css', 'text.woff2', 'atlas.json', 'sprites.png'])(
+  'detects a changed browser response for %s without relying on a version bump or source edit', file => {
+    const path = `games/outpost/${file}`;
+    const withResponse = value => ({ ...a, delivery: { kind: 'vite-dev', unresolved: 0,
+      resources: [{ path, sourceSha256: 'a'.repeat(64), responses: [value.repeat(64)] }] } });
+    expect(checkPair(withResponse('b'), withResponse('c'))).toMatchObject({ status: 'changed', recorded: 'changed', changed: [path] });
+  });
+
+it('keeps missing, partial and differently scoped resource sets unverified and rejects unsafe identities', () => {
+  const file = { path: 'games/outpost/a.png', sourceSha256: 'a'.repeat(64), responses: ['b'.repeat(64)] };
+  const delivery = { kind: 'vite-dev', unresolved: 0, resources: [file] };
+  const run = { ...a, delivery };
+  expect(checkPair(a, run).status).toBe('unverified');
+  expect(checkPair(run, { ...a, delivery: { ...delivery, resources: [] } }).recorded).toBe('unverified');
+  const partial = { ...a, delivery: { ...delivery, unresolved: 1 } };
+  expect(checkPair(partial, partial).recorded).toBe('unverified');
+  for (const path of ['../external.css', '/external.css', 'games/outpost/.env', 'config.key', 'ui.css?token=test']) {
+    expect(() => checkPair(run, { ...a, delivery: { ...delivery, resources: [{ ...file, path }] } })).toThrow(/无效的实机资源/);
+  }
+  expect(() => checkPair(run, { ...a, delivery: { ...delivery, kind: 'release' } })).toThrow(/无效的实机资源/);
+});
+
 // EBML index fixture with a single video track, two irregularly spaced blocks,
 // a cluster base of 100 and a negative relative timestamp. No audio packets.
 const video = Buffer.from('18538067a3' + '1654ae6b88ae86d78101838101' +

@@ -3,9 +3,10 @@ import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { join, resolve } from 'node:path';
 import { capture } from './capture.mjs';
+import { checkDelivery } from './delivery.mjs';
 import { checkPair, readRun, saveJson } from './evidence.mjs';
 import { buildBlindMotionPacket, loadAndVerifyBlindMotion } from './motionCritic.mjs';
-import { verifyReplay } from './replay.mjs';
+import { spawnSync } from 'node:child_process';
 
 const root = resolve(import.meta.dirname, '../..');
 const usage = `node scripts/play-evidence/index.mjs record [--game ID] [--scenario ID --seed N | --start FILE]
@@ -46,17 +47,35 @@ async function main() {
     }
     console.log(JSON.stringify({ dir, source: run.source, game: run.game, scenario: run.start.sceneId, seed: run.start.seed,
       frames: run.frames.length, audio: run.audio, peak: run.timeline.peak, inputs: run.timeline.inputs.length,
-      actions: run.replay.steps.length - run.start.steps.length, warnings: run.warnings }));
-    if (run.errors.length) process.exitCode = 1;
+      actions: run.replay.steps.length - run.start.steps.length, delivery: checkDelivery(run.delivery), warnings: run.warnings }));
+    if (run.failure) process.exitCode = 1;
   } else if (command === 'compare' && positionals.length === 2) {
     const dirs = positionals.map(dir => realpathSync(dir));
     if (dirs[0] === dirs[1]) throw new Error('需要两次独立的录制');
     const runs = dirs.map(dir => readRun(dir));
-    checkPair(...runs);
-    for (const [i, run] of runs.entries()) run.reconstructed = await verifyReplay(dirs[i], run);
+    const delivery = checkPair(...runs);
+    if (delivery.status !== 'same') {
+      for (const run of runs) run.warnings.push(`实机资源 ${delivery.status}，仅供历史复查`);
+      process.exitCode = 1;
+    }
+    const worker = spawnSync(process.execPath, [join(import.meta.dirname, 'replay.mjs')], {
+      cwd: root, timeout: 15000, maxBuffer: 16 << 20, encoding: 'utf8',
+      input: JSON.stringify({ game: runs[0].game, records: runs.map(run => run.replay) }),
+    });
+    if (worker.error) throw worker.error;
+    if (worker.status !== 0) throw new Error(worker.stderr.trim() || '回放验证中断');
+    const results = JSON.parse(worker.stdout);
+    for (const [i, run] of runs.entries()) {
+      const { verified, finalState } = results[i];
+      run.reconstructed = finalState;
+      if (!verified) {
+        run.warnings.push('缺少已核实的终态检查点，仅供历史复查');
+        process.exitCode = 1;
+      }
+    }
     const { render } = await import('./review.mjs');
     const file = render(createDir('compare-'), dirs, runs);
-    console.log(JSON.stringify({ file, warnings: runs.map(run => run.warnings) }));
+    console.log(JSON.stringify({ file, delivery, warnings: runs.map(run => run.warnings) }));
   } else if (command === 'blind-motion' && positionals.length === 1) {
     const runDir = realpathSync(positionals[0]);
     const outDir = createDir('blind-motion-');

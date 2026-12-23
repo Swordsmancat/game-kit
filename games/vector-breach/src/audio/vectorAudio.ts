@@ -3,44 +3,12 @@
  * Crisp mechanical servos, resonant collision bumps, magma splashes,
  * rising pentatonic domino chimes, and dramatic friendly-fire fanfare!
  */
+import { TonePlayer } from '@game-kit/plugin-audio';
 import type { ResolutionCue } from '../core/types';
 
 const PENTA = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2];
 
-export class VectorAudio {
-  private ctx: AudioContext | null = null;
-  private muted = false;
-
-  unlock(): void {
-    if (this.muted) return;
-    if (!this.ctx && typeof AudioContext !== 'undefined') this.ctx = new AudioContext();
-    if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume();
-  }
-
-  setMuted(m: boolean): void {
-    this.muted = m;
-  }
-
-  isMuted(): boolean {
-    return this.muted;
-  }
-
-  private tone(f1: number, f2: number, dur: number, type: OscillatorType, vol: number, delay = 0): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    const start = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(f1, start);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), start + dur);
-    g.gain.setValueAtTime(vol, start);
-    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
-    osc.connect(g);
-    g.connect(this.ctx.destination);
-    osc.start(start);
-    osc.stop(start + dur + 0.01);
-  }
-
+export class VectorAudio extends TonePlayer {
   playUi(kind: 'select' | 'move' | 'undo' | 'shop' | 'win' | 'lose'): void {
     switch (kind) {
       case 'select':

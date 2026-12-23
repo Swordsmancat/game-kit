@@ -6,6 +6,15 @@
 
 校验 `visual-bible.json`（兼容 v1/v2），一键编译出 DOM/UI CSS 变量（`theme.tokens.css`）、Pixi/Canvas 强类型常量（`themeTokens.ts`）以及资产重映射调色盘（`compiled.palette.json`）：
 
+带有 `ui_chrome.slice_px` 的 `pixel-9slice` 预设还会校验相对 PNG 的真实尺寸和四角边界，并将小图内联到 CSS/TS。四边使用具名字段 `top`、`right`、`bottom`、`left`，生成的 CSS 顺序固定为上、右、下、左。可用 `--check` 检查已有产物是否因主题或纹理变化而过期：
+
+```bash
+python tools/asset-pipelines/compile_visual_bible.py \
+  --bible tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json \
+  --out-css src/ui/theme.tokens.css --out-ts src/visual/themeTokens.ts \
+  --out-palette art/compiled.palette.json --check
+```
+
 ```bash
 python tools/asset-pipelines/compile_visual_bible.py \
   --bible tools/asset-pipelines/presets/tabletop-print-card/visual-bible.json \

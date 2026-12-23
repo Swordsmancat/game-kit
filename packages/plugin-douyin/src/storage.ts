@@ -33,30 +33,7 @@ function resolveBrowserStorage(): HostStorageBridge | null {
       typeof ls.setItem === 'function' &&
       typeof ls.removeItem === 'function'
     ) {
-      const storage = ls as Storage;
-      return {
-        getItem(key) {
-          try {
-            return storage.getItem(key);
-          } catch {
-            return null;
-          }
-        },
-        setItem(key, value) {
-          try {
-            storage.setItem(key, value);
-          } catch {
-            // ignore quota / private mode errors
-          }
-        },
-        removeItem(key) {
-          try {
-            storage.removeItem(key);
-          } catch {
-            // ignore
-          }
-        },
-      };
+      return ls as Storage;
     }
   } catch {
     // ignore inaccessible localStorage
@@ -75,31 +52,16 @@ export function createDouyinStorage(options: DouyinStorageOptions = {}): HostSto
     if (hasDouyinStorage(tt)) {
       return {
         getItem(key) {
-          try {
-            const raw = tt.getStorageSync?.(key);
-            if (raw === '' || raw === null || raw === undefined) return null;
-            return typeof raw === 'string' ? raw : JSON.stringify(raw);
-          } catch {
-            return null;
-          }
+          const raw = tt.getStorageSync!(key);
+          if (raw === '' || raw === null || raw === undefined) return null;
+          return typeof raw === 'string' ? raw : JSON.stringify(raw);
         },
         setItem(key, value) {
-          try {
-            tt.setStorageSync?.(key, value);
-          } catch {
-            // ignore
-          }
+          tt.setStorageSync!(key, value);
         },
         removeItem(key) {
-          try {
-            if (typeof tt.removeStorageSync === 'function') {
-              tt.removeStorageSync(key);
-            } else {
-              tt.setStorageSync?.(key, '');
-            }
-          } catch {
-            // ignore
-          }
+          if (tt.removeStorageSync) tt.removeStorageSync(key);
+          else tt.setStorageSync!(key, '');
         },
       };
     }

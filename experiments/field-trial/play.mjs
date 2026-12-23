@@ -12,8 +12,8 @@ const assets = new Map([
   ['/mark.svg', 'image/svg+xml', '../ablation/mark.svg'],
 ].map(([url, type, file]) => [url, { type, bytes: readFileSync(join(import.meta.dirname, file)) }]));
 
-export function serve(dir, port) {
-  const { current, games, apply } = openPanel(dir);
+export function serve(dir, port, expectedProtocol) {
+  const { current, games, apply } = openPanel(dir, expectedProtocol);
   current();
   const server = createServer(async (req, res) => {
     const address = `${host}:${server.address().port}`;

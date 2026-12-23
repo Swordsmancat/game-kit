@@ -4,6 +4,7 @@ import path from 'node:path';
 import { build } from 'esbuild';
 import { describe, expect, it, vi } from 'vitest';
 import { createGameHost, createMemoryStorage } from '@game-kit/core';
+import { createDouyinSaveStore, createInitialDouyinState } from '../templates/douyin-game/src/core/state';
 import {
   DOUYIN_PLUGIN_ID,
   DOUYIN_SERVICE,
@@ -134,6 +135,27 @@ describe('@game-kit/plugin-douyin/pure', () => {
 });
 
 describe('@game-kit/plugin-douyin plugin & storage', () => {
+  it('distinguishes empty slots from unavailable storage and refuses corrupt or future saves', () => {
+    const tt = makeMockTt();
+    const storage = createDouyinStorage({ tt });
+    const slot = createDouyinSaveStore({ key: 'save', getStorage: () => storage });
+    const initial = createInitialDouyinState();
+    expect(slot.load().status).toBe('empty');
+    expect(slot.save({ ...initial, score: 123 })).toBe(true);
+    const read = vi.spyOn(tt, 'getStorageSync').mockImplementation(() => { throw new Error('offline'); });
+    expect(slot.load().status).toBe('corrupt');
+    expect(slot.save(initial)).toBe(false);
+    read.mockRestore();
+    const write = vi.spyOn(tt, 'setStorageSync').mockImplementation(() => { throw new Error('full'); });
+    expect(slot.save(initial)).toBe(false);
+    write.mockRestore();
+    expect(slot.load().state?.score).toBe(123);
+    for (const text of ['broken', JSON.stringify({ formatVersion: 2, state: initial })]) {
+      storage.setItem('save', text);
+      expect(slot.save(initial)).toBe(false);
+      expect(storage.getItem('save')).toBe(text);
+    }
+  });
   it('registers on GameHost and supports Web fallback mode', async () => {
     resetDouyinRuntimeStateForTest();
     const rankSpy = vi.fn();

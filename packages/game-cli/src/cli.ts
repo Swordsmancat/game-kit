@@ -251,7 +251,8 @@ export async function runCli(
 ): Promise<{ readonly exitCode: 0 | 1 | 2 | 3; readonly stdout: string; readonly response?: ConsoleResponse }> {
   const parsed = parseCliArgs(argv);
   const localDispatcher = () => dispatcher ?? createGameCliDispatcher({
-    adapters: loadBuiltinGameAdapters(), defaultArtifactDir: 'test-results/game-kit',
+    adapters: loadBuiltinGameAdapters([], parsed.request?.game ?? parsed.request?.experiment?.game),
+    defaultArtifactDir: 'test-results/game-kit',
   });
 
   if (parsed.startDaemon) {

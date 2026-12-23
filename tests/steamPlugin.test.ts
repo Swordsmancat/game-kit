@@ -28,6 +28,14 @@ function fakePort(idProvider: () => string): SteamLeaderboardPort {
 }
 
 describe('@game-kit/plugin-steam', () => {
+  it('closes a newly opened session if the initial account lookup fails', async () => {
+    const shutdown = vi.fn();
+    const service = await createSteamService({ onLog: () => {}, openSession: async () => ({
+      port: fakePort(() => { throw new Error('account unavailable'); }), shutdown,
+    }) });
+    expect(service.getStatus()).toMatchObject({ available: false, reason: 'account unavailable' });
+    expect(shutdown).toHaveBeenCalledTimes(1);
+  });
   it('mounts cleanly across Desktop Host -> Preload -> Renderer GameHost and shuts down cleanly', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'gamekit-steam-'));
     try {

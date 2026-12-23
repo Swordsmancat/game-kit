@@ -6,9 +6,10 @@
  * edits to root `package.json`.
  */
 import { existsSync, readdirSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { execFile } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 
 const WORKSPACE_ROOTS = ['packages', 'templates', 'games'];
 
@@ -58,39 +59,35 @@ export function discoverTypecheckConfigs(repoRoot) {
   return configs;
 }
 
-function resolveTscBin(repoRoot) {
-  const binName = process.platform === 'win32' ? 'tsc.cmd' : 'tsc';
-  const localBin = join(repoRoot, 'node_modules', '.bin', binName);
-  return existsSync(localBin) ? localBin : binName;
-}
-
-function runCli() {
-  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const configs = discoverTypecheckConfigs(repoRoot);
-  const tscBin = resolveTscBin(repoRoot);
-  const useShell = process.platform === 'win32';
-
+async function runCli() {
+  const root = resolve(import.meta.dirname, '..');
+  const configs = discoverTypecheckConfigs(root);
+  const compiler = join(root, 'node_modules', 'typescript', 'bin', 'tsc');
+  const jobs = Math.min(4, availableParallelism(), configs.length);
   let failed = 0;
-  for (const configPath of configs) {
-    const rel = relative(repoRoot, configPath).replace(/\\/g, '/');
-    const res = spawnSync(tscBin, ['--noEmit', '-p', configPath], {
-      cwd: repoRoot,
-      stdio: 'inherit',
-      shell: useShell,
-    });
-    if (res.status !== 0) {
-      console.error(`[typecheck] FAILED: ${rel}`);
-      failed += 1;
+  const pending = configs.values();
+  async function worker() {
+    for (const config of pending) {
+      await new Promise(done => {
+        execFile(process.execPath, [compiler, '--noEmit', '-p', config], { cwd: root, maxBuffer: 8 << 20 }, (error, stdout, stderr) => {
+          if (stdout) process.stdout.write(stdout);
+          if (stderr) process.stderr.write(stderr);
+          if (error) {
+            console.error('[typecheck] FAILED:', relative(root, config), stdout || stderr ? '' : error.message);
+            failed++;
+          }
+          done();
+        });
+      });
     }
   }
-
-  if (failed > 0) {
-    console.error(`[typecheck] ${failed}/${configs.length} project(s) failed.`);
-    process.exit(1);
-  }
-  console.log(`[typecheck] Passed ${configs.length} auto-discovered TypeScript project(s).`);
+  await Promise.all(Array.from({ length: jobs }, worker));
+  if (failed) {
+    console.error('[typecheck] Failed', failed, 'of', configs.length, 'projects');
+    process.exitCode = 1;
+  } else console.log('[typecheck] Passed all', configs.length, 'projects with', jobs, 'workers.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  runCli();
+  await runCli();
 }

@@ -172,31 +172,25 @@ export function createGameCliDispatcher(options: {
         }
         case 'execute': {
           if (!req.plan) return makeErr(requestId, 'INVALID_PLAN', 'execute requires plan');
-          let sessionId = req.session;
-          let ephemeral = false;
-          if (!sessionId) {
+          let session = req.session;
+          let plan = req.plan;
+          if (!session) {
             if (!req.game) return makeErr(requestId, 'INVALID_PLAN', 'execute requires either session or game');
-            const started = manager.startSession({
-              game: req.game,
-              scenario: req.plan.scenario ?? req.scenario,
-              seed: req.plan.seed ?? req.seed,
-              mode: req.mode ?? 'headless',
-              overrides: req.plan.overrides ?? req.overrides,
-              requestId: `${requestId}:boot`,
-            });
+            // Consume opening fields here only. In an existing session these fields request a restart.
+            const { scenario = req.scenario, seed = req.seed, overrides = req.overrides, ...steps } = plan;
+            const boot = { game: req.game, scenario, seed, overrides, mode: req.mode ?? 'headless', requestId: `${requestId}:boot` };
+            const bootIssue = validateCommandRequest({ command: 'session.start', ...boot });
+            if (bootIssue) return makeErr(requestId, 'INVALID_PLAN', bootIssue);
+            const started = manager.startSession(boot);
             if (!started.ok) return started;
-            sessionId = started.session!;
-            ephemeral = true;
+            session = started.session!;
+            plan = steps;
           }
-          const res = manager.executeInSession({
-            session: sessionId,
-            plan: req.plan,
-            expectedRevision: req.expectedRevision,
-            includeRepro: req.includeRepro,
-            requestId,
-          });
-          if (ephemeral) {
-            manager.stopSession(sessionId, `${requestId}:cleanup`);
+          let res: ConsoleResponse;
+          try {
+            res = manager.executeInSession({ session, plan, expectedRevision: req.expectedRevision, includeRepro: req.includeRepro, requestId });
+          } finally {
+            if (!req.session) manager.stopSession(session, `${requestId}:cleanup`);
           }
           const payloadData = res.data as { readonly repro?: unknown } | undefined;
           if (artifactDir && payloadData?.repro) {

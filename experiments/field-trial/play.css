@@ -32,6 +32,8 @@ progress { accent-color: var(--mint); width: 84px; height: 9px }
 main { display: grid; grid-template-columns: minmax(0, 800px) minmax(319px, 1fr); gap: 18px 24px; padding-bottom: 32px }
 nav, .heading { justify-content: space-between; flex-wrap: wrap }
 nav { margin-bottom: 12px }
+#topics { flex-wrap: wrap; gap: 4px; flex: 1 1 240px }
+#recap { max-height: 60dvh; overflow: auto }
 nav button, .transport button, header button { font-size: 14px }
 #topics button { background: transparent; border-color: transparent; padding: 8px 12px; color: var(--muted) }
 #topics button[aria-pressed=true] { background: #233b48; color: var(--ink) }

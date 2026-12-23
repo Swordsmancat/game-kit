@@ -14,6 +14,8 @@
 
 ## 2. 分渠道交付矩阵（可构建 / 可启动 / 可完成游玩 / 可升级）
 
+单独构建仍输出到模板的 `dist/` 与 `dist-electron/`。组合验收 `npm run verify:p3` 只构建一次共享渲染端，分别从 `test-results/p3-desktop-*/standalone/` 和 `steam/` 启动。以当次两份报告的 `artifact`、`gameVersion` 和 `sha256` 为准，保留各自的渲染文件、主进程与预加载脚本。
+
 | 渠道 | 实际构建产物 | 游戏 / 内容版本 | 可构建 | 可启动 | 可完成游玩 | 可升级 | 正式包工作台关闭 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Web（2D 切片）** | `games/p1-2d-outpost/dist/` | `0.2.0` / `outpost-c2` | ✓ `vite build` | ✓ 首次加载 0 个 404 资源、ETag 缓存更新 `0.2.0 -> 0.2.1` | ✓ 音频手势解锁、失焦/聚焦恢复、存储不可用（`SecurityError`）降级可玩 + 完整游玩闭环（`e2e/outpost.spec.ts`） | ✓ v1→v2 旧档迁移（重命名/删物品补偿/缺地图/未完成任务） | ✓ `repro-inspector` / `Dev Workbench` 编译期剔除，运行时 `?repro=` / `?workbench=` 不挂载 |

@@ -155,6 +155,14 @@ for i in range(3):
     expect(existsSync(res.artifacts!.contactSheet!)).toBe(true);
     expect(existsSync(res.artifacts!.vlmRubricPack!)).toBe(true);
 
+    for (const simulation of [true, false]) {
+      const target = simulation ? cli : createGameCliDispatcher({ adapters: [{ ...outpost, policies: [], metrics: [] } as unknown as GameAdapter] });
+      for (const profiles of [undefined, ['action'] as const]) {
+        const valid = target.dispatch({ command: 'audit', game: outpost.id, profiles, frame: join(dir, 'frame.png'), frameMeta: metaPath, artifactDir: dir });
+        expect(valid.data).toMatchObject({ gateStatuses: { visual: 'pass' }, visual: { status: 'pass' } });
+      }
+    }
+
     // Also verify pure previewAction contract on p1-2d-outpost
     const s0 = outpost.scenarios[0]!.createInitialState(101, {}, { getItem: () => null, setItem: () => true, removeItem: () => true });
     const preview = outpost.previewAction?.(s0, { kind: 'choose_opening', doctrine: 'merchant' }, {});

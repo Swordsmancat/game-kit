@@ -28,8 +28,18 @@ async function record(name, script, failure = false) {
   const start = runs.early && join(dir('early'), 'start.json');
   await capture(root, folder, { game, auto, viewport: '800x450', start });
   const run = readRun(folder);
-  if (start) checkPair(runs.early, run);
-  if (!failure) assert.deepEqual(run.errors, []);
+  assert.equal(run.delivery.kind, 'vite-dev');
+  assert.ok(run.delivery.resources.some(file => file.path.endsWith('/track.css') && file.responses.includes(file.sourceSha256)));
+  assert.ok(!JSON.stringify(run.delivery).includes('private-test-sentinel'));
+  if (failure) assert.throws(() => checkPair(runs.early, run), /RUN_FAILED/);
+  else {
+    assert.deepEqual(run.errors, []);
+    if (start) {
+      const delivery = checkPair(runs.early, run);
+      assert.equal(delivery.status, 'same', JSON.stringify(delivery));
+      assert.equal(delivery.release, 'unverified');
+    }
+  }
   assert.deepEqual(run.timeline.device.viewport, { width: 800, height: 450 });
   const result = manager.replayRecord({ game, record: run.replay });
   assert.ok(result.ok, JSON.stringify(result.error));

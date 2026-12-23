@@ -16,13 +16,15 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
-import sys
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+CSS_SIDES = ("top", "right", "bottom", "left")
 
 
 def sanitize_css_token(name: str) -> str:
@@ -57,8 +59,10 @@ def validate_bible(bible: dict[str, Any]) -> list[str]:
             if not isinstance(h, str) or not HEX_RE.match(h):
                 issues.append(f"palette_tokens.{name} has invalid hex {h!r}")
 
-    chrome = bible.get("ui_chrome")
-    if isinstance(chrome, dict):
+    chrome = bible.get("ui_chrome", {})
+    if not isinstance(chrome, dict):
+        issues.append("ui_chrome must be an object")
+    else:
         for ref_key in (
             "surface_token",
             "surface_alt_token",
@@ -70,6 +74,18 @@ def validate_bible(bible: dict[str, Any]) -> list[str]:
             ref = chrome.get(ref_key)
             if ref is not None and ref not in tokens:
                 issues.append(f"ui_chrome.{ref_key} references unknown palette token {ref!r}")
+
+    typo = bible.get("typography", {})
+    if not isinstance(typo, dict) or not isinstance(typo.get("scale", {}), dict):
+        issues.append("typography and typography.scale must be objects")
+    elif "font_grid_px" in typo:
+        grid = typo["font_grid_px"]
+        if type(grid) is not int or grid <= 0:
+            issues.append("typography.font_grid_px must be a positive integer")
+        else:
+            for name, size in typo.get("scale", {}).items():
+                if type(size) is not int or size <= 0 or size % grid:
+                    issues.append(f"typography.scale.{name} must be a positive multiple of {grid}px")
 
     layers = bible.get("layers_60_30_10")
     if isinstance(layers, dict):
@@ -90,6 +106,35 @@ def validate_bible(bible: dict[str, Any]) -> list[str]:
     return issues
 
 
+def load_frame(chrome: dict[str, Any], base: Path) -> str | None:
+    if "slice_px" not in chrome:
+        return None
+    if chrome.get("style") != "pixel-9slice":
+        raise ValueError("ui_chrome.slice_px requires pixel-9slice")
+    sides = chrome["slice_px"]
+    if (not isinstance(sides, dict) or set(sides) != set(CSS_SIDES)
+            or any(type(v) is not int or v <= 0 for v in sides.values())):
+        raise ValueError("ui_chrome.slice_px needs positive integer top, right, bottom and left")
+    uri = chrome.get("texture_uri")
+    if not isinstance(uri, str) or not uri or Path(uri).anchor or ":" in uri or "\\" in uri:
+        raise ValueError("ui_chrome.texture_uri must be a relative PNG path")
+    path = (base / uri).resolve()
+    if not path.is_relative_to(base.resolve()) or not path.is_file():
+        raise ValueError("ui_chrome.texture_uri must resolve to a file inside the bible directory")
+
+    from PIL import Image
+    try:
+        data = path.read_bytes()
+        with Image.open(BytesIO(data), formats=["PNG"]) as image:
+            image.load()
+            if (sides["left"] + sides["right"] >= image.width
+                    or sides["top"] + sides["bottom"] >= image.height):
+                raise ValueError(f"ui_chrome.slice_px leaves no center in {image.width}x{image.height} PNG")
+    except (OSError, Image.DecompressionBombError) as exc:
+        raise ValueError(f"ui_chrome.texture_uri is not a readable PNG: {uri}") from exc
+    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+
+
 def first_hex(tokens: dict[str, Any], token_name: str | None, fallback: str) -> str:
     if token_name and token_name in tokens:
         hexes = tokens[token_name].get("hex", [])
@@ -98,7 +143,7 @@ def first_hex(tokens: dict[str, Any], token_name: str | None, fallback: str) -> 
     return fallback
 
 
-def build_css(bible: dict[str, Any]) -> str:
+def build_css(bible: dict[str, Any], frame: str | None = None) -> str:
     tokens: dict[str, Any] = bible["palette_tokens"]
     typo: dict[str, Any] = bible.get("typography", {})
     chrome: dict[str, Any] = bible.get("ui_chrome", {})
@@ -145,7 +190,20 @@ def build_css(bible: dict[str, Any]) -> str:
         f"  --gk-grain-alpha: {float(atmo.get('grain_alpha', 0.04)):.3f};",
     ])
 
-    scale = typo.get("scale", {"xs": 12, "sm": 14, "md": 16, "lg": 22, "xl": 30})
+    if frame:
+        sides = [str(chrome["slice_px"][name]) for name in CSS_SIDES]
+        lines.extend([
+            f'  --gk-ui-frame-image: url("{frame}");',
+            f"  --gk-ui-frame-slice: {' '.join(sides)};",
+            f"  --gk-ui-frame-width: {' '.join(v + 'px' for v in sides)};",
+        ])
+    grid = typo.get("font_grid_px")
+    if grid:
+        lines.append(f"  --gk-font-grid: {grid}px;")
+    scale = typo.get("scale")
+    if scale is None:
+        scale = ({"xs": grid, "sm": grid, "md": grid * 2, "lg": grid * 3, "xl": grid * 4}
+                 if grid else {"xs": 12, "sm": 14, "md": 16, "lg": 22, "xl": 30})
     if isinstance(scale, dict):
         for k, v in scale.items():
             lines.append(f"  --gk-text-{sanitize_css_token(k)}: {int(v)}px;")
@@ -154,7 +212,7 @@ def build_css(bible: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_ts(bible: dict[str, Any], export_name: str) -> str:
+def build_ts(bible: dict[str, Any], export_name: str, frame: str | None = None) -> str:
     tokens: dict[str, Any] = bible["palette_tokens"]
     chrome: dict[str, Any] = bible.get("ui_chrome", {})
     atmo: dict[str, Any] = bible.get("atmosphere", {})
@@ -194,6 +252,10 @@ def build_ts(bible: dict[str, Any], export_name: str) -> str:
             "grainAlpha": float(atmo.get("grain_alpha", 0.04)),
         },
     }
+    if frame:
+        payload["uiChrome"].update(textureUri=frame, slicePx=chrome["slice_px"])
+    if "font_grid_px" in bible.get("typography", {}):
+        payload["fontGridPx"] = bible["typography"]["font_grid_px"]
     return (
         "// Auto-generated by compile_visual_bible.py — do not edit by hand.\n"
         f"export const {export_name} = {json.dumps(payload, ensure_ascii=False, indent=2)} as const;\n"
@@ -246,42 +308,56 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-ts", help="Optional output path for themeTokens.ts")
     parser.add_argument("--out-palette", help="Optional output path for compiled.palette.json")
     parser.add_argument("--export-name", default="VISUAL_THEME_TOKENS", help="Exported TS const name")
+    parser.add_argument("--check", action="store_true", help="Check requested outputs against current inputs without writing")
     args = parser.parse_args(argv)
 
     bible_path = Path(args.bible)
     bible = json.loads(bible_path.read_text(encoding="utf-8"))
     issues = validate_bible(bible)
+    if args.check and not (args.out_css or args.out_ts or args.out_palette):
+        issues.append("--check requires at least one output path")
+    frame = None
+    # A standalone palette extraction has no UI asset dependency.
+    if not issues and (args.out_css or args.out_ts or not args.out_palette):
+        try:
+            frame = load_frame(bible.get("ui_chrome", {}), bible_path.parent)
+        except (ValueError, OSError) as exc:
+            issues.append(str(exc))
     if issues:
         print(json.dumps({"ok": False, "bible": str(bible_path), "issues": issues}, ensure_ascii=False, indent=2))
         return 1
 
-    written: dict[str, str] = {}
+    outputs: dict[str, tuple[Path, str]] = {}
     if args.out_css:
-        out_css = Path(args.out_css)
-        out_css.parent.mkdir(parents=True, exist_ok=True)
-        out_css.write_text(build_css(bible), encoding="utf-8")
-        written["css"] = str(out_css).replace("\\", "/")
+        outputs["css"] = Path(args.out_css), build_css(bible, frame)
     if args.out_ts:
-        out_ts = Path(args.out_ts)
-        out_ts.parent.mkdir(parents=True, exist_ok=True)
-        out_ts.write_text(build_ts(bible, args.export_name), encoding="utf-8")
-        written["ts"] = str(out_ts).replace("\\", "/")
+        outputs["ts"] = Path(args.out_ts), build_ts(bible, args.export_name, frame)
     if args.out_palette:
-        out_pal = Path(args.out_palette)
-        out_pal.parent.mkdir(parents=True, exist_ok=True)
-        out_pal.write_text(json.dumps(build_compiled_palette(bible), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        written["palette"] = str(out_pal).replace("\\", "/")
+        outputs["palette"] = Path(args.out_palette), json.dumps(build_compiled_palette(bible), ensure_ascii=False, indent=2) + "\n"
+
+    for key, (path, text) in outputs.items():
+        if args.check:
+            try:
+                if path.read_text(encoding="utf-8") != text:
+                    issues.append(f"{key} outdated: {path.as_posix()}")
+            except (OSError, UnicodeError):
+                issues.append(f"{key} missing or unreadable: {path.as_posix()}")
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
 
     report = {
-        "ok": True,
+        "ok": not issues,
         "bible": str(bible_path).replace("\\", "/"),
         "formatVersion": bible["formatVersion"],
         "preset": bible.get("preset", "custom"),
         "tokenCount": len(bible["palette_tokens"]),
-        "written": written,
+        "checked" if args.check else "written": {key: path.as_posix() for key, (path, _) in outputs.items()},
     }
+    if issues:
+        report["issues"] = issues
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0
+    return 1 if issues else 0
 
 
 if __name__ == "__main__":

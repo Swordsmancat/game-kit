@@ -26,6 +26,7 @@
     "body_font": "\"Fusion Pixel 12px Monospaced SC\", \"Noto Sans SC\", sans-serif",
     "mono_font": "\"Fusion Pixel 12px Monospaced SC\", monospace",
     "min_px": 12,
+    "font_grid_px": 12,
     "scale": { "xs": 12, "sm": 12, "md": 24, "lg": 36, "xl": 48 }
   },
   "ui_chrome": {
@@ -39,7 +40,8 @@
     "ink_token": "ink_parchment",
     "accent_token": "accent_amber",
     "alert_token": "alert_crimson",
-    "texture_uri": null
+    "texture_uri": "sprites/frame.png",
+    "slice_px": { "left": 7, "right": 5, "top": 4, "bottom": 6 }
   },
   "atmosphere": {
     "ambient_hex": "#2a3044",

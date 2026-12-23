@@ -151,6 +151,7 @@ export function buildBlindMotionPacket(options) {
   if (!runDir || !outDir) throw new Error('必须提供 runDir 与 outDir');
 
   const run = readRun(runDir);
+  if (run.failure) throw new Error(run.failure);
   const durationMs = run.timeline.durationMs;
   const winStart = startMs === undefined ? 0 : Number(startMs);
   const winEnd = endMs === undefined ? durationMs : Number(endMs);

@@ -41,11 +41,10 @@ export function createRuntimePlugin<TIntent extends string = string>(
 
       const service: RuntimeService<TIntent> = { scenes, input, clock, resources };
       ctx.provide(RUNTIME_SERVICE, service as unknown as RuntimeService);
-      ctx.onDispose(async () => {
-        input.blur();
-        await scenes.exitCurrent();
-        await resources.disposeAll();
-      });
+      // Host disposers run in reverse order and collect failures independently.
+      ctx.onDispose(() => resources.disposeAll());
+      ctx.onDispose(() => scenes.exitCurrent());
+      ctx.onDispose(() => input.blur());
     },
   };
 }

@@ -44,8 +44,12 @@ export function createUiKitPlugin(options: UiKitOptions = {}): GamePlugin {
       ctx.provide(UI_KIT_SERVICE, {
         enabled,
         chromeStyle,
-        panel: createArtifactPanel,
-        button: createArtifactButton,
+        panel(panelOptions, ...children) {
+          return createArtifactPanel({ ...panelOptions, chrome: panelOptions?.chrome ?? chromeStyle }, ...children);
+        },
+        button(buttonOptions, label) {
+          return createArtifactButton({ ...buttonOptions, chrome: buttonOptions.chrome ?? chromeStyle }, label);
+        },
         lagMeter: createLagMeter,
         deltaTooltip: createDeltaTooltip,
         previewOverlay: createPreviewOverlay,

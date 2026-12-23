@@ -4,6 +4,7 @@ import { createUiCorePlugin, UI_CORE_SERVICE } from '@game-kit/plugin-ui-core';
 import {
   closedPopoverState,
   computePopoverPosition,
+  fitLabelSize,
   popoverAfterBlur,
   popoverAfterFocus,
   popoverAfterHover,
@@ -12,6 +13,16 @@ import {
 } from '@game-kit/plugin-ui-core/pure';
 
 describe('@game-kit/plugin-ui-core', () => {
+  it('fits whole glyph cells and wraps at the next legal minimum', () => {
+    const labelWidth = (px: number) => px * 5;
+    expect(fitLabelSize(36, 12, 120, labelWidth, 12)).toEqual({ sizePx: 24, wrap: false });
+    expect(fitLabelSize(24, 12, 119, labelWidth, 12)).toEqual({ sizePx: 12, wrap: false });
+    expect(fitLabelSize(24, 12, 59, labelWidth, 12)).toEqual({ sizePx: 12, wrap: true });
+    expect(fitLabelSize(36, 13, 100, labelWidth, 12)).toEqual({ sizePx: 24, wrap: true });
+    expect(fitLabelSize(20, 12, 100, labelWidth, 8)).toEqual({ sizePx: 16, wrap: false });
+    expect(fitLabelSize(24, 12, 119, labelWidth)).toEqual({ sizePx: 23, wrap: false });
+  });
+
   it('enforces hover, focus, and pinned popover state transitions accurately', () => {
     const cardA = { id: 'card-a', title: 'Card A' };
     const cardB = { id: 'card-b', title: 'Card B' };

@@ -1,6 +1,7 @@
 import { createRemoteUgcClient } from './steamRemoteUgc';
 import {
   STEAM_MAX_LEADERBOARD_DETAILS,
+  type RemoteUgcClient,
   type SteamLeaderboardPort,
   type SteamSession,
   type SteamSessionOptions,
@@ -76,10 +77,20 @@ export async function openSteamSession(options: SteamSessionOptions): Promise<St
     );
   }
 
-  const ugc = await createRemoteUgcClient(steam, { maxBytes: options.maxUgcBytes });
+  try {
+    return createSession(steam, lib, options.maxUgcBytes);
+  } catch (error) {
+    steam.shutdown();
+    throw error;
+  }
+}
 
-  const pump = setInterval(() => steam.runCallbacks(), 100);
-  pump.unref();
+function createSession(steam: SteamworksSdkInstance, lib: SteamworksLibLike, maxBytes?: number): SteamSession {
+  // Lazy and single-flight: ordinary leaderboards and inline snapshots never bind RemoteStorage.
+  let ugc: Promise<RemoteUgcClient> | undefined;
+  const attachments = () => ugc ??= createRemoteUgcClient(steam, { maxBytes }).catch(cause => {
+    throw new Error('Steam UGC attachment transport is unavailable', { cause });
+  });
 
   const toRows = (entries: readonly SteamLeaderboardEntryLike[]): StoredLeaderboardRow[] =>
     entries.map((entry) => {
@@ -137,9 +148,9 @@ export async function openSteamSession(options: SteamSessionOptions): Promise<St
         ),
       );
     },
-    shareFile: (filename, bytes) => ugc.shareFile(filename, bytes),
+    shareFile: async (filename, bytes) => (await attachments()).shareFile(filename, bytes),
     attachUgc: (handle, ugcHandle) => steam.leaderboards.attachLeaderboardUGC(handle, ugcHandle),
-    downloadUgc: (ugcHandle) => ugc.downloadUgc(ugcHandle),
+    downloadUgc: async (ugcHandle) => (await attachments()).downloadUgc(ugcHandle),
   };
 
   const selfId = steam.getStatus().steamId;
@@ -161,6 +172,8 @@ export async function openSteamSession(options: SteamSessionOptions): Promise<St
       }
     : undefined;
 
+  const pump = setInterval(() => steam.runCallbacks(), 100);
+  pump.unref();
   return {
     port,
     ...(achievements ? { achievements } : {}),

@@ -95,7 +95,9 @@ function render() {
   const played = all.filter(g => g.played).length;
   const count = group.games.filter(g => g.played).length;
   el('count').textContent = state.locked ? '已锁票' : `已玩 ${played} / ${all.length}`;
-  document.querySelector('progress').value = played;
+  const progress = document.querySelector('progress');
+  progress.max = all.length;
+  progress.value = played;
   el('topics').replaceChildren(...groups().map((g, i) => button(g.title, i === groupIndex, () => switchTo(i, firstUnplayed(g)))));
   el('items').replaceChildren(...group.games.map((entry, i) => {
     const item = button(label(i), index === i, () => switchTo(groupIndex, i));
@@ -184,9 +186,11 @@ el('summary').onclick = () => {
   if (busy) return;
   if (dirty) return notify('请先保存当前评价。');
   el('recap').replaceChildren(...groups().map(recap));
-  const remaining = groups().flatMap(g => g.games).filter(g => !g.played).length;
-  el('lock').hidden = state.locked || remaining === 6;
-  el('warning').textContent = state.locked ? '答卷已锁定。' : remaining === 6 ? '至少实际玩过并保存一版才能锁票。' :
+  const games = groups().flatMap(g => g.games);
+  const remaining = games.filter(g => !g.played).length;
+  const empty = remaining === games.length;
+  el('lock').hidden = state.locked || empty;
+  el('warning').textContent = state.locked ? '答卷已锁定。' : empty ? '至少实际玩过并保存一版才能锁票。' :
     `${remaining ? `还有 ${remaining} 版未记录。` : ''}锁票后无法再修改，未答项会保留为空。`;
   dialog.showModal();
 };

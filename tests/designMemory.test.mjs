@@ -146,7 +146,16 @@ it('enforces locked_invariant, hard_ban, and ux_contract locks and catches regre
   // Missing guarded metric is explicitly reported as uncovered
   const missingMetric = checkContractViolations(mem, { tags: ['arena'], experienceDiagnostics: {} });
   expect(missingMetric.ok).toBe(true);
-  expect(missingMetric.uncovered).toMatchObject([{ contractId: 'inv-window', reason: 'METRIC_MISSING' }]);
+  expect(missingMetric.complete).toBe(false);
+  expect(missingMetric.uncovered).toMatchObject([
+    { contractId: 'inv-window', reason: 'METRIC_MISSING' },
+    { contractId: 'inv-signature', reason: 'DEFECT_CHECK_MISSING', codes: ['SIGNATURE_NEVER_REALIZED'] },
+  ]);
+  const partial = checkContractViolations(mem, { experienceDiagnostics: {
+    feedbackPacing: { minReactionWindowMs: 360 }, signatureMoments: { findings: [], status: 'uncovered' },
+    coverage: { executed: ['signatureMoments'], uncovered: ['signatureMoments'] },
+  } });
+  expect(partial.uncovered).toMatchObject([{ contractId: 'inv-signature' }]);
 
   // CLI contracts + check-contracts round-trip
   const local = mkdtempSync(join(tmpdir(), 'design-contracts-'));

@@ -136,6 +136,26 @@ describe('@game-kit/desktop-host IPC, preload bridge & plugins', () => {
     await bridge.display!.apply({ resolution: { width: 10, height: 10 } });
     expect(applied).toEqual([{ windowMode: 'borderless', resolution: { width: 1920, height: 1080 } }]);
 
+    const key = 'app.settings.v1';
+    const readSettings = () => JSON.parse(bridge.storage.getItem(key) ?? '{}');
+    const loads = vi.spyOn(bus.ipcRenderer, 'sendSync');
+    const merge = (patch: Record<string, unknown>) => bridge.storage.setItem(key, JSON.stringify({ ...readSettings(), ...patch }));
+    const stop = bridge.display!.onChanged(state => merge(state.windowMode === 'fullscreen' ? { muted: true } : { language: 'en' }));
+    for (const state of [
+      { windowMode: 'fullscreen', resolution: { width: 1280, height: 720 } },
+      { windowMode: 'windowed', resolution: { width: 1600, height: 900 } },
+    ]) {
+      const previous = readSettings();
+      bus.ipcRenderer.sendSync('demo:storage:set', key, JSON.stringify({ ...previous, ...state }));
+      bus.emitToRenderer('demo:display:changed', state, key);
+      const restarted = createHostPreloadBridge({ ipcRenderer: bus.ipcRenderer, ipcPrefix: 'demo' });
+      expect(JSON.parse(restarted.storage.getItem(key)!)).toMatchObject({ ...state, muted: true,
+        ...(state.windowMode === 'windowed' ? { language: 'en' } : {}) });
+    }
+    stop();
+    bridge.storage.getItem('app.save.v1');
+    expect(loads).not.toHaveBeenCalledWith('demo:storage:get', 'app.save.v1');
+
     const received: DisplayPrefs[] = [];
     const unsubscribe = bridge.display!.onChanged((state) => received.push(state));
     bus.emitToRenderer('demo:display:changed', {

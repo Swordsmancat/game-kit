@@ -1,5 +1,7 @@
 // Runs in an isolated Playwright page with the game's opt-in live bridge.
 export async function beginCapture({ automated, prefix, browser }) {
+  const bridge = window.__GAME_KIT_DEV__;
+  const { generation } = bridge.replayProgress();
   const stream = await navigator.mediaDevices.getDisplayMedia({
     preferCurrentTab: true,
     video: { displaySurface: 'browser', frameRate: { ideal: 30 } },
@@ -32,18 +34,19 @@ export async function beginCapture({ automated, prefix, browser }) {
   const epoch = performance.now();
   recorder.start();
   const now = () => Math.round(performance.now() - epoch);
-  async function observe() {
-    const response = await window.__GAME_KIT_DEV__.dispatch({ command: 'replay.record' });
-    if (!response.ok) throw new Error(response.error.message);
-    const length = response.data.steps.length;
-    if (length < count) throw new Error('录制时规则历史已重置');
+  function observe() {
+    const { steps: length, generation: current } = bridge.replayProgress();
+    if (bridge !== window.__GAME_KIT_DEV__ || current !== generation || length < count) throw new Error('录制时规则历史已重置');
     if (length > count) {
       observations.push({ ms: now(), throughStep: length });
       count = length;
     }
-    return response.data;
   }
-  const sample = () => observe().catch(error => { failure = error; });
+  const sample = () => {
+    if (!failure && !events.signal.aborted) {
+      try { observe(); } catch (error) { failure = error; }
+    }
+  };
   const poll = setInterval(sample, timing.observationPollMs);
   const events = new AbortController();
   for (const type of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'click', 'wheel', 'keydown', 'keyup', 'blur', 'focus']) {
@@ -114,7 +117,11 @@ export async function beginCapture({ automated, prefix, browser }) {
       events.abort();
       if (failure) throw failure;
       if (recorder.state !== 'recording' || video.readyState !== 'live') throw new Error('标签页录制提前中断');
-      const replay = await observe();
+      const response = await bridge.dispatch({ command: 'replay.record' });
+      if (!response.ok) throw new Error(response.error.message);
+      observe();
+      const replay = response.data;
+      if (count !== replay.steps.length) throw new Error('录制结束时动作数量不一致');
       const durationMs = now();
       recorder.stop();
       const blob = await recorded;

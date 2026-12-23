@@ -1,13 +1,32 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createOutpostDevAdapter } from '../games/p1-2d-outpost/src/dev/adapter';
 import { createGameHost } from '@game-kit/core';
 import {
   DEV_WORKBENCH_SERVICE,
   createDevWorkbench,
+  createLiveBridge,
   createDevWorkbenchPlugin,
 } from '@game-kit/plugin-dev-workbench';
 import { buildWorkbenchHref, parseWorkbenchQuery } from '@game-kit/plugin-dev-workbench/pure';
 
 describe('@game-kit/plugin-dev-workbench', () => {
+  it('detects reset and regrowth to the same action count between two recording samples', async () => {
+    vi.stubGlobal('window', new EventTarget());
+    const live = createLiveBridge({ adapter: createOutpostDevAdapter(), present() {}, setPaused() {} });
+    try {
+      const port = window.__GAME_KIT_DEV__!;
+      await port.dispatch({ command: 'resume' });
+      const action = { kind: 'choose_opening', doctrine: 'merchant' } as const;
+      live.dispatch(action);
+      const before = port.replayProgress();
+      live.reset();
+      live.dispatch(action);
+      const after = port.replayProgress();
+      expect(after.steps).toBe(1);
+      expect(after.generation).not.toBe(before.generation);
+      expect((await port.dispatch({ command: 'replay.record' })).data).toMatchObject({ steps: [{ input: action }] });
+    } finally { live.dispose(); vi.unstubAllGlobals(); }
+  });
   it('parses query strings, matches registered surfaces, and stays completely disabled in production', () => {
     expect(parseWorkbenchQuery('?stage=lookdev&seed=7')).toMatchObject({ group: 'stage', id: 'lookdev' });
     expect(parseWorkbenchQuery('?sheet=audio')).toMatchObject({ group: 'sheet', id: 'audio' });

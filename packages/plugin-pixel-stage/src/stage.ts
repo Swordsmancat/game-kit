@@ -124,6 +124,7 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
   const resizeListeners = new Set<(next: StageLayout) => void>();
   const tickHandlers = new Set<StageTickHandler>();
   const pixelSources = new Map<TextureSource, 'linear' | 'nearest'>();
+  const forgetSource = (source: TextureSource): void => { pixelSources.delete(source); };
 
   const syncLayerPositions = (): void => {
     for (const { container } of layerMap.values()) {
@@ -142,10 +143,6 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
     syncLayerPositions();
 
     for (const [source, fractionalMode] of pixelSources) {
-      if (source.destroyed) {
-        pixelSources.delete(source);
-        continue;
-      }
       source.scaleMode = layout.pixelExact ? 'nearest' : fractionalMode;
     }
 
@@ -211,7 +208,8 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
       syncLayerPositions();
     },
     trackPixelSource(source, fractionalMode = 'linear') {
-      if (source.destroyed) return;
+      if (destroyed || source.destroyed) return;
+      if (!pixelSources.has(source)) source.once('destroy', forgetSource);
       pixelSources.set(source, fractionalMode);
       source.scaleMode = layout.pixelExact ? 'nearest' : fractionalMode;
     },
@@ -233,6 +231,7 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
       resizeObserver?.disconnect();
       resizeListeners.clear();
       tickHandlers.clear();
+      for (const source of pixelSources.keys()) source.off('destroy', forgetSource);
       pixelSources.clear();
       app.ticker.remove(onFrame);
       app.destroy({ removeView: true }, { children: true, texture: true, textureSource: true });

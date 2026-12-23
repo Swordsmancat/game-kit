@@ -49,6 +49,7 @@
         "body_font": { "type": "string" },
         "mono_font": { "type": "string" },
         "min_px": { "type": "integer", "minimum": 10, "maximum": 24, "default": 12 },
+        "font_grid_px": { "type": "integer", "minimum": 1, "description": "When provided, each font size must be a positive multiple of this grid." },
         "scale": {
           "type": "object",
           "properties": {
@@ -74,7 +75,22 @@
         "ink_token": { "type": "string" },
         "accent_token": { "type": "string" },
         "alert_token": { "type": "string" },
-        "texture_uri": { "type": ["string", "null"] }
+        "texture_uri": { "type": ["string", "null"] },
+        "slice_px": {
+          "description": "Insets in source pixels. Opposite sides must leave a nonempty center in the local PNG.",
+          "type": "object",
+          "required": ["top", "right", "bottom", "left"],
+          "propertyNames": { "enum": ["top", "right", "bottom", "left"] },
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "if": { "required": ["slice_px"] },
+      "then": {
+        "required": ["style", "texture_uri"],
+        "properties": {
+          "style": { "const": "pixel-9slice" },
+          "texture_uri": { "type": "string", "minLength": 1 }
+        }
       }
     },
     "atmosphere": {

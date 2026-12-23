@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createGameHost } from '@game-kit/core';
 import {
   AUDIO_SERVICE,
+  TonePlayer,
   createAudioEngine,
   createAudioPlugin,
   createSoundBurstLimiter,
@@ -17,6 +18,7 @@ import {
 function createFakeAudioContext(options: { failDecode?: boolean } = {}) {
   const createdOscs: SoundOscNode[] = [];
   const startedBuffers: Array<{ buffer: unknown; loop: boolean }> = [];
+  const stoppedBuffers: unknown[] = [];
   const makeParam = (): SoundParam => ({
     value: 1,
     setValueAtTime(v) {
@@ -67,7 +69,7 @@ function createFakeAudioContext(options: { failDecode?: boolean } = {}) {
         start() {
           startedBuffers.push({ buffer: src.buffer, loop: src.loop });
         },
-        stop() {},
+        stop() { stoppedBuffers.push(src.buffer); },
       };
       return src;
     },
@@ -77,10 +79,64 @@ function createFakeAudioContext(options: { failDecode?: boolean } = {}) {
     },
   };
 
-  return { ctx, createdOscs, startedBuffers };
+  return { ctx, createdOscs, startedBuffers, stoppedBuffers };
 }
 
 describe('@game-kit/plugin-audio', () => {
+  it('retires decoded loops when switching tracks and entering silence', async () => {
+    const fake = createFakeAudioContext();
+    const engine = createAudioEngine({ assets: { a: '/a', b: '/b' }, createContext: () => fake.ctx,
+      scenes: { first: { bgmKey: 'a' }, second: { bgmKey: 'b' }, quiet: { bgmKey: null } },
+      fetchAsset: async () => new ArrayBuffer(8) });
+    engine.unlockFromGesture();
+    await Promise.all([engine.preloadAsset('a'), engine.preloadAsset('b')]);
+    engine.setScene('first');
+    engine.setScene('second');
+    expect(fake.stoppedBuffers).toEqual([fake.startedBuffers[0]!.buffer]);
+    engine.setScene('quiet');
+    expect(fake.stoppedBuffers).toEqual(fake.startedBuffers.map(s => s.buffer));
+    engine.destroy();
+    expect(fake.stoppedBuffers).toHaveLength(2);
+  });
+
+  it('keeps a suspended synth paused and resumes just one timer', () => {
+    vi.useFakeTimers();
+    const { ctx } = createFakeAudioContext();
+    const step = vi.fn();
+    let state = 'running';
+    const engine = createAudioEngine({ assets: {}, initialScene: 'home', scenes: { home: { synthStepMs: 100 } },
+      synthMusicStep: step, createContext: () => ({ ...ctx, get state() { return state; },
+        suspend() { state = 'suspended'; }, resume() { state = 'running'; } }) });
+    try {
+      engine.unlockFromGesture();
+      engine.suspend();
+      vi.advanceTimersByTime(450);
+      expect(state).toBe('suspended');
+      expect(step).toHaveBeenCalledTimes(1);
+      engine.resume();
+      engine.resume();
+      vi.advanceTimersByTime(210);
+      expect(state).toBe('running');
+      expect(step).toHaveBeenCalledTimes(4);
+    } finally { engine.destroy(); vi.useRealTimers(); }
+  });
+
+  it('keeps the immediate attack, pitch floor and delay of lightweight cues', () => {
+    const fake = createFakeAudioContext();
+    const osc = fake.ctx.createOscillator();
+    const gain = fake.ctx.createGain();
+    const attack = vi.spyOn(gain.gain, 'setValueAtTime');
+    const end = vi.spyOn(osc.frequency, 'exponentialRampToValueAtTime');
+    const play = new TonePlayer(() => ({ ...fake.ctx, createOscillator: () => osc, createGain: () => gain }));
+    play.unlock();
+    play.tone(80, 20, 0.25, 'square', 0.3, 0.125);
+    play.setMuted(true);
+    play.tone(120, 80, 0.5, 'triangle', 0.1);
+    expect(attack).toHaveBeenCalledExactlyOnceWith(0.3, 0.125);
+    expect(end).toHaveBeenCalledExactlyOnceWith(30, 0.375);
+    expect(osc.type).toBe('square');
+    play.dispose();
+  });
   it('computes muted/unmuted bus gains and limits high-frequency FX bursts with logarithmic merging', () => {
     expect(gainLevelsFromSettings({ masterVolume: 80, musicVolume: 50, sfxVolume: 100, muted: false })).toEqual({
       master: 0.8,

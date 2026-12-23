@@ -11,6 +11,7 @@ import {
 import {
   createNoiseBuffer,
   createPitchJitter,
+  rampParamExpOrLinear,
   rampParamLinear,
   scheduleNoiseBurst,
   scheduleTone,
@@ -164,6 +165,46 @@ function defaultCreateContext(): SoundContextLike | null {
   return typeof AudioCtor === 'function' ? new AudioCtor() : null;
 }
 
+/** Immediate attack for short procedural cues; deliberately not the mixer's soft attack. */
+export class TonePlayer {
+  private context: SoundContextLike | null = null;
+  private muted = false;
+
+  constructor(private readonly createContext: () => SoundContextLike | null = defaultCreateContext) {}
+
+  unlock(): void {
+    if (this.muted) return;
+    this.context ??= this.createContext();
+    if (this.context?.state === 'suspended') settleMaybePromise(this.context.resume?.());
+  }
+
+  setMuted(muted: boolean): void { this.muted = muted; }
+  isMuted(): boolean { return this.muted; }
+
+  tone(from: number, to: number, duration: number, type: SoundOscType, volume: number, delay = 0): void {
+    const ctx = this.context;
+    if (this.muted || !ctx || ctx.state !== 'running') return;
+    const start = ctx.currentTime + delay;
+    const end = start + duration;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    setParamAtTime(osc.frequency, from, start);
+    rampParamExpOrLinear(osc.frequency, Math.max(30, to), end);
+    setParamAtTime(gain.gain, volume, start);
+    rampParamExpOrLinear(gain.gain, 0.001, end);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(end + 0.01);
+  }
+
+  dispose(): void {
+    settleMaybePromise(this.context?.close?.());
+    this.context = null;
+  }
+}
+
 async function defaultFetchAsset(url: string, signal?: AbortSignal): Promise<ArrayBuffer | null> {
   if (typeof fetch !== 'function') return null;
   const res = signal ? await fetch(url, { signal }) : await fetch(url);
@@ -200,6 +241,7 @@ export function createAudioEngine<
   let filterTimer: ReturnType<typeof setTimeout> | undefined;
 
   let unlocked = false;
+  let suspended = false;
   let destroyed = false;
   let preloadStarted = false;
   let preloadAbort: AbortController | null = null;
@@ -289,7 +331,7 @@ export function createAudioEngine<
       masterBus.connect(ctx.destination);
       syncBusGains();
     }
-    if (ctx.state === 'suspended' && unlocked && typeof ctx.resume === 'function') {
+    if (ctx.state === 'suspended' && unlocked && !suspended && typeof ctx.resume === 'function') {
       try {
         settleMaybePromise(ctx.resume());
       } catch {
@@ -489,7 +531,7 @@ export function createAudioEngine<
   };
 
   const scheduleMusicStep = (): void => {
-    if (destroyed || !unlocked || currentScene === null) return;
+    if (destroyed || suspended || !unlocked || currentScene === null) return;
     try {
       const soundCtx = ensureContext(true);
       const layer = soundCtx ? activeMusicTarget(soundCtx) : null;
@@ -523,7 +565,11 @@ export function createAudioEngine<
     },
 
     suspend() {
-      if (destroyed || !ctx || typeof ctx.suspend !== 'function') return;
+      if (destroyed || suspended || !ctx) return;
+      suspended = true;
+      clearTimeout(musicTimer);
+      musicTimer = undefined;
+      if (typeof ctx.suspend !== 'function') return;
       if (ctx.state === undefined || ctx.state === 'running') {
         try {
           settleMaybePromise(ctx.suspend());
@@ -534,12 +580,17 @@ export function createAudioEngine<
     },
 
     resume() {
-      if (destroyed || !unlocked || !ctx || typeof ctx.resume !== 'function') return;
-      if (ctx.state === undefined || ctx.state === 'suspended') {
+      if (destroyed || !ctx) return;
+      const restart = suspended;
+      suspended = false;
+      if (!unlocked) return;
+      if (restart && currentScene !== null && !activeBgmSource) {
+        scheduleMusicStep();
+      } else if (typeof ctx.resume === 'function' && (restart || ctx.state === undefined || ctx.state === 'suspended')) {
         try {
           settleMaybePromise(ctx.resume());
         } catch {
-          // Ignore resume errors.
+          // Some mini-game contexts reject resume outside a gesture.
         }
       }
     },
@@ -582,13 +633,12 @@ export function createAudioEngine<
         rampParamLinear(nextLayer.gain, 1, now + 0.45);
         nextLayer.connect(musicBus);
         sceneLayerGain = nextLayer;
-        activeBgmSource = null;
-        activeBgmKey = null;
-        activeBgmGain = null;
+        stopActiveBgm(ctx);
       }
       syncBusGains();
 
       const spec = config.scenes?.[scene];
+      if (suspended) return;
       if (spec?.stingerKey && !settings.muted) {
         const soundCtx = ensureContext(unlocked);
         if (soundCtx && musicBus) {
@@ -630,7 +680,7 @@ export function createAudioEngine<
 
     playSfx(key, options = {}) {
       lastSfxMs = nowMsClock();
-      if (destroyed || settings.muted) return;
+      if (destroyed || suspended || settings.muted) return;
       try {
         const soundCtx = ensureContext(unlocked);
         if (!soundCtx || !sfxBus) return;
@@ -655,7 +705,7 @@ export function createAudioEngine<
     },
 
     playFxBatch(kinds, nowMs = nowMsClock()) {
-      if (destroyed || settings.muted || kinds.length === 0) return;
+      if (destroyed || suspended || settings.muted || kinds.length === 0) return;
       const triggers = fxLimiter.submit(kinds, nowMs);
       if (triggers.length === 0) return;
       try {

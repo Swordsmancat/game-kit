@@ -41,16 +41,9 @@ import {
   runPairedComparison,
   type BalanceParamValue,
   type BalancePolicy,
-  type BuildDivergenceReport,
-  type ClimaxBurstReport,
-  type EconomyTensionReport,
   type ExperienceGateStatus,
   type ExperimentCandidate,
   type ExperimentSpec,
-  type FeedbackPacingReport,
-  type MechanicBypassReport,
-  type ProgressionCurveReport,
-  type SignatureMomentsReport,
 } from '@game-kit/sim-tools';
 
 import { auditExpert, reservedPolicy, uniformPlayer } from './auditExpert';
@@ -104,18 +97,7 @@ export interface WhiteboxVariantAudit {
 
 type Overrides = Readonly<Record<string, ParameterValue>>;
 
-interface EvaluatedExperienceDiagnostics {
-  readonly status: ExperienceGateStatus;
-  readonly mechanicBypass: readonly MechanicBypassReport[];
-  readonly signatureMoments: SignatureMomentsReport | null;
-  readonly feedbackPacing: FeedbackPacingReport | null;
-  readonly progressionCurve: ProgressionCurveReport | null;
-  readonly climaxBurst: ClimaxBurstReport | null;
-  readonly buildDivergence: BuildDivergenceReport | null;
-  readonly economyTension: EconomyTensionReport | null;
-}
-
-function evaluateExperienceBundle(bundle: ExperienceProbeBundle): EvaluatedExperienceDiagnostics {
+function evaluateExperienceBundle(bundle: ExperienceProbeBundle, requestedSeeds: readonly number[]) {
   const mechanicBypass = (bundle.mechanicBypass ?? []).map((opts) => analyzeMechanicBypass(opts));
   const signatureMoments = bundle.signatureMoments ? analyzeSignatureMoments(bundle.signatureMoments) : null;
   const feedbackPacing = bundle.feedbackPacing ? analyzeFeedbackPacing(bundle.feedbackPacing) : null;
@@ -123,15 +105,18 @@ function evaluateExperienceBundle(bundle: ExperienceProbeBundle): EvaluatedExper
   const climaxBurst = bundle.climaxBurst ? analyzeClimaxBurst(bundle.climaxBurst) : null;
   const buildDivergence = bundle.buildDivergence ? analyzeBuildDivergence(bundle.buildDivergence) : null;
   const economyTension = bundle.economyTension ? analyzeEconomyTension(bundle.economyTension) : null;
-  const statuses: ExperienceGateStatus[] = [
-    ...mechanicBypass.map((r) => r.status),
-    ...(signatureMoments ? [signatureMoments.status] : []),
-    ...(feedbackPacing ? [feedbackPacing.status] : []),
-    ...(progressionCurve ? [progressionCurve.status] : []),
-    ...(climaxBurst ? [climaxBurst.status] : []),
-    ...(buildDivergence ? [buildDivergence.status] : []),
-    ...(economyTension ? [economyTension.status] : []),
-  ];
+  const checks = { mechanicBypass, signatureMoments, feedbackPacing, progressionCurve, climaxBurst, buildDivergence, economyTension };
+  const statuses: ExperienceGateStatus[] = [];
+  const executed: string[] = [];
+  const uncovered: string[] = [];
+  const disabled: string[] = [];
+  for (const [name, result] of Object.entries(checks)) {
+    const reports = Array.isArray(result) ? result : result ? [result] : [];
+    if (!reports.length) { disabled.push(name); continue; }
+    executed.push(name);
+    if (reports.some(report => report.status === 'uncovered')) uncovered.push(name);
+    for (const report of reports) statuses.push(report.status);
+  }
   const status: ExperienceGateStatus =
     statuses.length === 0 || statuses.every((s) => s === 'uncovered')
       ? 'uncovered'
@@ -142,13 +127,8 @@ function evaluateExperienceBundle(bundle: ExperienceProbeBundle): EvaluatedExper
           : 'pass';
   return {
     status,
-    mechanicBypass,
-    signatureMoments,
-    feedbackPacing,
-    progressionCurve,
-    climaxBurst,
-    buildDivergence,
-    economyTension,
+    coverage: { source: 'adapter', requestedSeeds, executed, uncovered, disabled },
+    ...checks,
   };
 }
 
@@ -207,6 +187,7 @@ export function runAuditCommand(
   // 2. Resolve experiment (explicit or synthesized defaults from adapter)
   let exp: ExperimentSpec;
   let seeds: readonly number[];
+  const defaultSeeds = [101, 202, 303, 404, 505];
   if (req.experiment) {
     const parsed = parseBalanceExperiment(req.experiment, req.split, CONSOLE_PROTOCOL_VERSION);
     if (!parsed.ok) return invalid(parsed.message);
@@ -217,9 +198,9 @@ export function runAuditCommand(
     const policies = automatic ? [automatic.id] : adapter.policies.map((p) => p.id);
     const metrics = adapter.metrics.map((m) => m.id);
     if (policies.length === 0 || metrics.length === 0) {
-      const visual = scope ? auditVisual(req, gameId, requestId) : null;
+      const visual = auditVisual(req, gameId, requestId);
       const probeDiag = adapter.runExperienceProbe
-        ? evaluateExperienceBundle(adapter.runExperienceProbe([101, 202, 303, 404, 505], Object.freeze({ ...defaults })))
+        ? evaluateExperienceBundle(adapter.runExperienceProbe(defaultSeeds, Object.freeze(defaults)), defaultSeeds)
         : null;
       const gateStatuses = {
         validation: validation.ok ? 'pass' : 'fail',
@@ -231,7 +212,7 @@ export function runAuditCommand(
       return {
         ...envelope,
         ok,
-        ...(!ok && (req.strict || scope || probeDiag?.status === 'fail') ? { error: { code: 'VALIDATION_FAILED' as const, message: probeDiag?.status === 'fail'
+        ...(!ok ? { error: { code: 'VALIDATION_FAILED' as const, message: probeDiag?.status === 'fail'
           ? 'Experiential diagnostics failed' : req.strict
           ? 'Strict audit requires simulation coverage.' : 'One or more hard quality gates failed during audit' } } : {}),
         ...(visual && Object.keys(visual.artifacts).length ? { artifacts: visual.artifacts } : {}),
@@ -247,11 +228,11 @@ export function runAuditCommand(
           ...(req.strict ? { strict: { failingGates: AUDIT_GATES } } : {}),
           gates: null,
           variants: null,
-          summary: probeDiag ? 'Ran static validation and experiential diagnostics.' : 'No simulation policies/metrics registered; ran static validation only.',
+          summary: `No simulation. Ran ${['static validation', ...(visual ? ['visual audit'] : []), ...(probeDiag ? ['experiential diagnostics'] : [])].join(', ')}.`,
         },
       };
     }
-    seeds = [101, 202, 303, 404, 505];
+    seeds = defaultSeeds;
     exp = { game: gameId, policies, seeds, metrics, maxStepsPerRun: 240 };
   }
 
@@ -497,7 +478,7 @@ export function runAuditCommand(
   const advisoryDiagnostics = { pacingCurve, synergyLift, archetypeEnvelopes, firstSynergyTiming, burstConcentration, droughtTail };
 
   const experienceDiagnostics = adapter.runExperienceProbe
-    ? evaluateExperienceBundle(adapter.runExperienceProbe(seeds, base))
+    ? evaluateExperienceBundle(adapter.runExperienceProbe(seeds, base), seeds)
     : null;
 
   const invalidStateCount = paired.base.invalidStateCount + invalidRuns;

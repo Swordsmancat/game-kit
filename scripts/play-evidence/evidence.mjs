@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { indexWebm } from './webm.mjs';
+import { compareDelivery, summarizeDelivery } from './delivery.mjs';
 
 const files = ['start.json', 'replay.json', 'timeline.json', 'play.webm'];
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -23,6 +24,21 @@ export function checkPair(a, b) {
   const comparable = start => ({ ...start, origin: start.origin === 'synthetic' ? 'synthetic' : 'regular' });
   if (!isDeepStrictEqual(comparable(a.start), comparable(b.start))) {
     throw new Error('START_MISMATCH 场景、种子、初始状态、规则参数或起点历史不同');
+  }
+  if (a.failure || b.failure) throw new Error(a.failure || b.failure);
+  if (a.checksums && isDeepStrictEqual(a.checksums, b.checksums)) throw new Error('同一份录制不能作对照');
+  return compareDelivery(a.delivery, b.delivery);
+}
+
+function recordingFailure({ source, errors, timeline, delivery }) {
+  if (errors.length) return 'RUN_FAILED 录制期间发生页面异常或操作失败';
+  const { script, schedule, durationMs } = timeline;
+  if (source !== 'auto' || (!delivery && schedule === undefined)) return;
+  if (!script.length || !Array.isArray(schedule) || schedule.length !== script.length || schedule.some((entry, i) =>
+    !entry || entry.step !== i + 1 || entry.error !== undefined || !Number.isFinite(entry.startedMs) ||
+    !Number.isFinite(entry.armedMs) || !Number.isFinite(entry.finishedMs) || entry.startedMs < (schedule[i - 1]?.finishedMs ?? 0) ||
+    entry.armedMs < entry.startedMs || entry.finishedMs < entry.armedMs || entry.finishedMs > durationMs)) {
+    return 'RUN_INCOMPLETE 自动操作未完整执行';
   }
 }
 
@@ -60,13 +76,15 @@ export function readRun(dir) {
 export function sealRun(dir, metadata) {
   const run = inspectFiles(dir, metadata);
   const { checksums, audio, warnings } = run;
-  saveJson(join(dir, 'manifest.json'), { ...metadata, checksums, audio, warnings });
+  const delivery = run.delivery && summarizeDelivery(run.delivery);
+  saveJson(join(dir, 'manifest.json'), { ...metadata, checksums, audio, warnings, delivery });
   return run;
 }
 
 function inspectFiles(dir, metadata) {
   const { format, game, source, recordedAt, checksums, errors } = metadata;
-  if (format !== 1 || !/^[a-z0-9][a-z0-9-]*$/.test(game)) throw new Error('不支持的证据版本或游戏目录');
+  if (![1, 2].includes(format) || !/^[a-z0-9][a-z0-9-]*$/.test(game)) throw new Error('不支持的证据版本或游戏目录');
+  if (!Array.isArray(errors)) throw new Error('缺失录制错误记录');
   const run = { game, source, recordedAt, errors };
   const hashes = {};
   for (const file of files) {
@@ -77,8 +95,18 @@ function inspectFiles(dir, metadata) {
     else run[file.slice(0, -5)] = JSON.parse(data.toString('utf8'));
   }
   inspect(run);
+  if (format === 2) {
+    run.delivery = run.timeline.delivery;
+    if (!run.delivery || !isDeepStrictEqual(run.timeline.errors, errors) ||
+        (checksums && !isDeepStrictEqual(metadata.delivery, summarizeDelivery(run.delivery)))) {
+      throw new Error('实机资源或运行错误与时间线不符');
+    }
+  }
   const audio = audioStatus(run.audioPackets, run.timeline.peak);
   const warnings = [...errors];
+  run.failure = recordingFailure(run);
+  if (run.failure) warnings.push(run.failure);
+  if (!run.delivery?.resources.length || run.delivery.unresolved) warnings.push('实机资源未完整核实');
   if (audio !== 'signal') warnings.push(`录音 ${audio}`);
   if (!run.timeline.inputs.length) warnings.push('未记录到输入');
   if (!run.timeline.observations.length) warnings.push('没有新增规则动作');

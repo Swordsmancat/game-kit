@@ -62,15 +62,15 @@ function freezePairs() {
   }
 }
 
-function openStudy(dir) {
+function openStudy(dir, expectedProtocol) {
   const study = json(join(dir, 'study.json'));
-  if (!isDeepStrictEqual(study.protocol, protocol)) throw Error('题目或口径已变更');
+  if (!isDeepStrictEqual(study.protocol, expectedProtocol)) throw Error('题目或口径已变更');
   return { study, frozen: loadFrozen(dir, study) };
 }
 
 // One order per panel. The automated browser exercise creates its own panel in a temporary directory.
-export function createOrder(dir) {
-  const { study, frozen } = openStudy(dir);
+export function createOrder(dir, expectedProtocol = protocol) {
+  const { study, frozen } = openStudy(dir, expectedProtocol);
   const { id } = ballot(dir, study, frozen);
   const orderFile = join(dir, `${id}.order.json`);
   save(join(dir, 'order.json'), { id, digest: hash(readFileSync(orderFile)) });
@@ -87,8 +87,8 @@ function validate(order, response) {
   validateBallot(order, { ...response, groups });
 }
 
-export function openPanel(dir) {
-  const { frozen } = openStudy(dir);
+export function openPanel(dir, expectedProtocol = protocol) {
+  const { frozen } = openStudy(dir, expectedProtocol);
   const { id, digest } = json(join(dir, 'order.json'));
   const orderFile = join(dir, `${id}.order.json`);
   if (hash(readFileSync(orderFile)) !== digest) throw Error('匿名顺序已变化');

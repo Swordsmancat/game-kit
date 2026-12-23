@@ -135,7 +135,9 @@ export async function runScript(page, session, script, errors) {
       }
       await page.evaluate(() => window.playEvidence.complete());
     } catch (error) {
-      const message = `自动操作 #${number} ${key} 失败，${error.message}`;
+      // Browser exceptions can include request URLs and page content. The step and condition are in the script.
+      const reason = when && error.message.includes('when 超时') ? 'when 超时' : '浏览器操作失败';
+      const message = `自动操作 #${number} ${key} 失败，${reason}`;
       errors.push(message);
       await page.evaluate(message => window.playEvidence.complete(message), message);
       break;

@@ -116,6 +116,24 @@ describe('Audit profiles', () => {
     } });
   });
 
+  it.each([true, false])('runs an explicitly requested visual check with or without scope (simulation=%s)', simulation => {
+    const cli = dispatchFor(simulation ? {} : { policies: [], metrics: [] });
+    for (const profiles of [undefined, ['action'] as const]) {
+      expect(cli.dispatch({ ...request, profiles, frame: 'missing-frame.png' })).toMatchObject({
+        ok: false, data: { gateStatuses: { visual: 'fail' } },
+      });
+      const result = cli.dispatch({ ...request, profiles, contactFrames: ['missing-a.png', 'missing-b.png'] });
+      expect(result).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' }, data: { gateStatuses: { visual: 'fail' } } });
+    }
+  });
+
+  it('distinguishes an unmeasured adapter probe from a disabled check', () => {
+    const result = dispatchFor({ policies: [], metrics: [], runExperienceProbe: () => ({ feedbackPacing: { runs: [] } }) }).dispatch(request);
+    expect(result.data).toMatchObject({ experienceDiagnostics: { coverage: {
+      executed: ['feedbackPacing'], uncovered: ['feedbackPacing'], disabled: expect.arrayContaining(['signatureMoments']),
+    } } });
+  });
+
   it('keeps requested checks and missing validation visible without simulation', () => {
     const cli = dispatchFor({ policies: [], metrics: [], isWin: undefined,
       validateContent: () => ({ id: 'assets', status: 'uncovered', summary: 'Supply final assets' }),

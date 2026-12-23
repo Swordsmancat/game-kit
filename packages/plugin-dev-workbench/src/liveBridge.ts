@@ -43,6 +43,7 @@ interface LivePort {
   readonly game: string;
   dispatch(request: LiveRequest): Promise<ConsoleResponse>;
   collectFrameMeta(): FrameMeta;
+  replayProgress(): { generation: number; steps: number };
 }
 
 declare global {
@@ -111,13 +112,17 @@ export function createLiveBridge<State, Action extends { readonly kind: string }
   manager.setPaused(session, true);
   options.setPaused(true);
   let cursor = 0;
+  let generation = 0;
   let disposed = false;
   let state = manager.queryState({ session, full: true }).data as State;
   let ready = Promise.resolve(options.present(state, [], true));
   let presentationError: unknown;
 
   const present = (restored: boolean): void => {
-    if (restored) cursor = 0;
+    if (restored) {
+      cursor = 0;
+      generation++;
+    }
     const next = manager.queryState({ session, full: true }).data as State;
     const events = manager.queryEvents({ session, cursor, limit: Number.MAX_SAFE_INTEGER }).data as readonly Event[];
     cursor += events.length;
@@ -193,6 +198,9 @@ export function createLiveBridge<State, Action extends { readonly kind: string }
       const result = tail.then(() => run(req));
       tail = result.then(() => {}, () => {});
       return result;
+    },
+    replayProgress() {
+      return { generation, steps: manager.listSessions().data![0]!.actionIndex };
     },
     collectFrameMeta() {
       if (options.collectFrameMeta) return options.collectFrameMeta(state);

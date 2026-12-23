@@ -60,7 +60,15 @@ describe('workspace adapter registration', () => {
     writeFileSync(conventional, factory('third'));
     expect(await inspectGames(root)).toEqual(['arena', 'third']);
     expect(await inspectGames(root, true)).toEqual(['arena', 'third']);
+    const single = await prepareGameKitBundle(root, 'cli', 'third');
+    writeFileSync(join(experiment, 'tools.ts'), 'throw new Error("must not load an unrelated game");');
+    const inspect = (bundle: string) => JSON.parse(execFileSync(process.execPath, [bundle, 'inspect'], { cwd: root, encoding: 'utf8' })).data.games;
+    expect(inspect(await prepareGameKitBundle(root, 'cli', 'third'))).toMatchObject([{ id: 'third' }]);
+    expect(inspect(await prepareGameKitBundle(root, 'cli', '../unknown'))).toEqual([]);
+    expect(inspect(single)).toMatchObject([{ id: 'third' }]);
+    writeFileSync(join(experiment, 'tools.ts'), factory('arena'));
     rmSync(conventional);
+    expect(inspect(await prepareGameKitBundle(root, 'cli', 'third'))).toEqual([]);
     expect(await inspectGames(root)).toEqual(['arena']);
   });
 });

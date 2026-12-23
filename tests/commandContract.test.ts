@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { createGameCliDispatcher, loadBuiltinGameAdapters } from '@game-kit/game-cli';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { createGameCliDispatcher, loadBuiltinGameAdapters, runCli } from '@game-kit/game-cli';
 import { createGameMcpServer, mapMcpToolToDispatch } from '@game-kit/game-mcp';
 import { validateCommandRequest } from '@game-kit/plugin-dev-console/pure';
 
@@ -13,6 +16,34 @@ function call(name: string, args: unknown) {
 }
 
 describe('Shared command contract', () => {
+  it.each([[202, undefined, 202], [0, undefined, 0], [202, 303, 303], [undefined, undefined, 101]])(
+    'uses one opening across CLI and MCP (seed %s, plan %s)', async (seed, planSeed, expected) => {
+      const cli = createGameCliDispatcher({ adapters: loadBuiltinGameAdapters() });
+      const plan = { scenario: 'outpost-opening', seed: planSeed, overrides: { [param]: 12 }, steps: [
+        { action: { kind: 'choose_opening', doctrine: 'merchant' } }, { action: { kind: 'buy_item', itemId: 'relic-compass' } },
+      ] };
+      const args = { game, seed, plan, includeRepro: true };
+      const dir = mkdtempSync(join(tmpdir(), 'opening-'));
+      onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+      const file = join(dir, 'plan.json');
+      writeFileSync(file, JSON.stringify(plan));
+      const result = await runCli(['execute', '--game', game, '--plan', file, '--include-repro', '--artifact-dir', dir,
+        ...(seed === undefined ? [] : ['--seed', String(seed)])], cli);
+      const rpc = createGameMcpServer(cli).handleRequest(call('game_execute', args));
+      const expectedData = { summary: { gold: 28 }, repro: { seed: expected, initialOverrides: { [param]: 12 } } };
+      expect(result.response).toMatchObject({ ok: true, data: expectedData });
+      expect(rpc.result).toMatchObject({ structuredContent: { ok: true, data: expectedData } });
+      expect(cli.manager.listSessions().data).toEqual([]);
+    },
+  );
+
+  it('rejects invalid nested seeds and unsupported local replay modes', () => {
+    const cli = createGameCliDispatcher({ adapters: loadBuiltinGameAdapters() });
+    expect(cli.dispatch({ command: 'execute', game, plan: { seed: -1, steps: [] } }).error?.code).toBe('INVALID_PLAN');
+    const record = { seed: 101 };
+    expect(validateCommandRequest({ command: 'replay.run', game, mode: 'headless', record })).toMatch(/mode/);
+    expect(validateCommandRequest({ command: 'replay.run', game, record })).toBeNull();
+  });
   it('rejects misspelled and malformed tuning operations without resetting the session', () => {
     const cli = createGameCliDispatcher({ adapters: loadBuiltinGameAdapters() });
     const server = createGameMcpServer(cli);

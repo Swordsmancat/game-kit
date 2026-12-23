@@ -39,7 +39,7 @@ function readPair(dirs, scope, audit, runCommand, dispatcherActionCheck) {
   const paths = dirs.map(dir => realpathSync(dir));
   if (paths[0] === paths[1]) throw new Error('需要两次独立录制');
   const runs = paths.map(readRun);
-  checkPair(...runs);
+  const delivery = checkPair(...runs);
   const { start } = runs[0];
   checkStart(scope, start);
   const fresh = runCommand('execute', { includeRepro: true, plan: {
@@ -66,8 +66,7 @@ function readPair(dirs, scope, audit, runCommand, dispatcherActionCheck) {
       actions: replay.steps.length - start.steps.length, durationMs: timeline.durationMs, audio, warnings, checksums };
   });
   const [a, b] = runs;
-  if (isDeepStrictEqual(a.checksums, b.checksums)) throw new Error('同一份录制不能作对照');
-  return { captures, sameFinalState: isDeepStrictEqual(...states),
+  return { captures, delivery, sameFinalState: isDeepStrictEqual(...states),
     sameRuleInputs: isDeepStrictEqual(a.replay.steps, b.replay.steps),
     sameDevice: Boolean(a.timeline.device && isDeepStrictEqual(a.timeline.device, b.timeline.device)) };
 }
@@ -87,7 +86,7 @@ async function main() {
   const report = linkEvidence(dispatcher, args, dirs);
   if (args.out) saveJson(args.out, report);
   console.log(JSON.stringify(report, null, 2));
-  if (!report.audit.ok) process.exitCode = 1;
+  if (!report.audit.ok || !report.linked) process.exitCode = 1;
 }
 
 export function linkEvidence(dispatcher, args, dirs) {
@@ -151,6 +150,15 @@ export function linkEvidence(dispatcher, args, dirs) {
       if (!result.levels.length || result.levels.length !== result.coverage.declaredLevels) gap('solvability.route', '未覆盖全部声明关卡');
     } catch (error) { gap('solvability.route', error.message); }
   }
+  // Evaluate only the observable claim. A readable pair never proves a free-text expectation.
+  const coverage = [];
+  const route = evidence.playable;
+  const verifiedRoute = Boolean(route?.verified && route.levels.length && route.levels.length === route.coverage.declaredLevels &&
+    route.levels.every(row => row.status === 'verified-win'));
+  if (goals.includes('solvability')) {
+    coverage.push({ goal: 'solvability', evidence: 'playable', status: verifiedRoute ? 'verified' : 'uncovered',
+      limit: '仅限本次种子与所列关卡的合法路线，不证明其他路线不会卡死。' });
+  }
   const pairedGoals = goals.filter(goal => Object.hasOwn(review, goal));
   if (dirs.length && !pairedGoals.length) throw new Error('请先声明实机对照的诊断目标');
   if (pairedGoals.length) {
@@ -163,13 +171,22 @@ export function linkEvidence(dispatcher, args, dirs) {
           replay.origin === 'synthetic' || replay.steps.some(s => adapter.isSyntheticAction?.(s.input)));
       } catch (error) { reason = error.message; }
     }
+    const pair = evidence.pair;
+    if (pair && pair.delivery.status !== 'same') {
+      gap('pair.delivery', pair.delivery.status === 'changed' ? '两次实机资源不同或当前文件已变，请按当前版本重录。' :
+        '无法核实同版实机资源，请检查两次加载范围及本机文件。旧录制只供历史复查。');
+    }
     for (const goal of pairedGoals) {
+      const missingAudio = goal === 'beatSync' && pair?.captures.some(c => c.audio !== 'signal');
       if (reason) gap(`${goal}.pair`, reason);
       else {
-        if (!evidence.pair.sameDevice) gap(`${goal}.device`, '设备条件不同或未记录');
-        if (goal === 'beatSync' && evidence.pair.captures.some(c => c.audio !== 'signal')) gap('beatSync.audio', '未核实两段声轨信号');
+        if (!pair.sameDevice) gap(`${goal}.device`, '设备条件不同或未记录');
+        if (missingAudio) gap('beatSync.audio', '未核实两段声轨信号');
         gap(`${goal}.review`, review[goal]);
       }
+      const status = pair?.delivery.status === 'changed' || (reason && dirs.length) ? 'mismatch' :
+        pair?.delivery.status !== 'same' || !pair.sameDevice || missingAudio ? 'uncovered' : 'needs-human';
+      coverage.push({ goal, evidence: 'pair', status, limit: reason ?? review[goal] });
     }
     if (args['feedback-consented']) {
       for (const capture of evidence.pair?.captures ?? []) {
@@ -185,7 +202,9 @@ export function linkEvidence(dispatcher, args, dirs) {
       if (!evidence.feedback.length) gap('feedback', '没有来自有效手动录制的玩家自述');
     }
   }
-  return { auditPath: resolve(args.audit), audit, scope, handoff, evidence, uncovered };
+  const linked = !mismatch && (!goals.includes('solvability') || verifiedRoute) &&
+    (!pairedGoals.length || evidence.pair?.delivery.status === 'same');
+  return { auditPath: resolve(args.audit), audit, scope, handoff: { ...handoff, coverage }, linked, evidence, uncovered };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) main().catch(error => {

@@ -172,6 +172,17 @@ describe('@game-kit/plugin-steam-ghost', () => {
     expect(bytesToDetails(new Uint8Array([1, 2, 3, 4])).length).toBe(1);
   });
 
+  it('keeps inline submissions usable after an unavailable attachment transport', async () => {
+    const backend = new FakeSteamBackend();
+    const port = backend.portFor('alice');
+    const alice = new SteamGhostProvider({ ...port, shareFile: async () => { throw new Error('UGC attachment transport is unavailable'); } }, demoCodec, { strict: true });
+    const bob = new SteamGhostProvider(backend.portFor('bob'), demoCodec, { strict: true });
+    const small: DemoBuild = { contentVersion: 5, poolTag: 1, floor: 3, wins: 2, deck: [1, 2, 3] };
+    await expect(alice.submit({ ...small, deck: Array.from({ length: 120 }, (_, i) => i) })).rejects.toThrow(/UGC attachment/);
+    await alice.submit(small);
+    expect(await bob.fetchOpponent({ bucket: 3, scoreKey: 2, seed: 42 })).toMatchObject({ ownerId: 'alice', snapshot: small });
+  });
+
   it('round-trips both inline and UGC-overflow snapshots on SteamGhostProvider and prefers close scoreKey', async () => {
     const backend = new FakeSteamBackend();
     const alice = new SteamGhostProvider(backend.portFor('alice'), demoCodec, { strict: true });

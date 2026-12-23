@@ -1,0 +1,177 @@
+{
+  "formatVersion": 1,
+  "id": "custom/sanctuary-explosion-smoke",
+  "name": "Sanctuary Explosion Smoke",
+  "source": "local:games/mysteamgame/art/pixelfx/sanctuary-explosion-smoke.js",
+  "license": "MIT",
+  "frameSize": [
+    64,
+    64
+  ],
+  "pivot": [
+    32,
+    38
+  ],
+  "fps": 27.272727272727273,
+  "loop": false,
+  "frameCount": 6,
+  "columns": 3,
+  "rows": 2,
+  "colorImage": "sanctuary-explosion-smoke.color.png",
+  "lightImage": "sanctuary-explosion-smoke.light.png",
+  "hasLight": true,
+  "act": null,
+  "frames": [
+    {
+      "filename": "sanctuary-explosion-smoke 0",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 37
+    },
+    {
+      "filename": "sanctuary-explosion-smoke 1",
+      "frame": {
+        "x": 64,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 37
+    },
+    {
+      "filename": "sanctuary-explosion-smoke 2",
+      "frame": {
+        "x": 128,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 37
+    },
+    {
+      "filename": "sanctuary-explosion-smoke 3",
+      "frame": {
+        "x": 0,
+        "y": 64,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 37
+    },
+    {
+      "filename": "sanctuary-explosion-smoke 4",
+      "frame": {
+        "x": 64,
+        "y": 64,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 37
+    },
+    {
+      "filename": "sanctuary-explosion-smoke 5",
+      "frame": {
+        "x": 128,
+        "y": 64,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      },
+      "duration": 37
+    }
+  ],
+  "meta": {
+    "app": "game-kit/export_pixelfx",
+    "version": "1",
+    "image": "sanctuary-explosion-smoke.color.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 192,
+      "h": 128
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "sanctuary-explosion-smoke",
+        "from": 0,
+        "to": 5,
+        "direction": "forward"
+      }
+    ]
+  }
+}

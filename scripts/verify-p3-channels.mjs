@@ -15,10 +15,11 @@
  *    - Reconnect button non-crashing & local gameplay/save unblocked
  */
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { _electron as electron, chromium } from '@playwright/test';
@@ -191,10 +192,29 @@ async function verifyWebChannel() {
   }
 }
 
-async function verifyDesktopStandaloneChannel() {
-  runNpm(['run', 'build:starter:standalone']);
-  const mainCjs = readFileSync(join(starterDir, 'dist-electron', 'main.cjs'), 'utf8');
-  const preloadCjs = readFileSync(join(starterDir, 'dist-electron', 'preload.cjs'), 'utf8');
+function buildDesktopChannel(parent, channel) {
+  const dir = join(parent, channel);
+  const { name, version, main } = JSON.parse(readFileSync(join(starterDir, 'package.json'), 'utf8'));
+  mkdirSync(dir);
+  cpSync(join(starterDir, 'dist'), join(dir, 'dist'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, main }));
+  const result = spawnSync(process.execPath, [join(starterDir, 'scripts', 'build-electron.mjs')], {
+    cwd: starterDir, stdio: 'inherit', env: { ...process.env, GAME_KIT_CHANNEL: channel, GAME_KIT_ELECTRON_OUT: join(dir, 'dist-electron') },
+  });
+  if (result.status !== 0) throw result.error ?? new Error('Electron build failed: ' + channel);
+  const sha256 = {};
+  for (const file of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!file.isFile()) continue;
+    const path = join(file.parentPath, file.name);
+    sha256[relative(dir, path).replaceAll('\\', '/')] = createHash('sha256').update(readFileSync(path)).digest('hex');
+  }
+  return { dir, artifact: relative(repoRoot, dir).replaceAll('\\', '/'), gameVersion: version, sha256 };
+}
+
+async function verifyDesktopStandaloneChannel(parent) {
+  const { dir, ...identity } = buildDesktopChannel(parent, 'standalone');
+  const mainCjs = readFileSync(join(dir, 'dist-electron', 'main.cjs'), 'utf8');
+  const preloadCjs = readFileSync(join(dir, 'dist-electron', 'preload.cjs'), 'utf8');
   for (const forbidden of ['steamworks-ffi-node', 'koffi', 'steamworks_sdk']) {
     assert(!mainCjs.includes(forbidden), `Standalone main.cjs leaked '${forbidden}'`);
     assert(!preloadCjs.includes(forbidden), `Standalone preload.cjs leaked '${forbidden}'`);
@@ -204,7 +224,7 @@ async function verifyDesktopStandaloneChannel() {
   try {
     // 1. Clean boot, window mode toggle, play 2 turns, persist to userDataDir
     const app1 = await electron.launch({
-      args: [starterDir],
+      args: [dir],
       env: { ...process.env, GAME_KIT_USER_DATA_DIR: userDataDir },
     });
     const win1 = await app1.firstWindow();
@@ -231,7 +251,7 @@ async function verifyDesktopStandaloneChannel() {
 
     // 2. Offline restart: relaunch with same userDataDir and confirm exact state restored
     const app2 = await electron.launch({
-      args: [starterDir],
+      args: [dir],
       env: { ...process.env, GAME_KIT_USER_DATA_DIR: userDataDir },
     });
     const win2 = await app2.firstWindow();
@@ -253,7 +273,7 @@ async function verifyDesktopStandaloneChannel() {
       'utf8',
     );
     const app3 = await electron.launch({
-      args: [starterDir],
+      args: [dir],
       env: { ...process.env, GAME_KIT_USER_DATA_DIR: userDataDir },
     });
     const win3 = await app3.firstWindow();
@@ -265,8 +285,7 @@ async function verifyDesktopStandaloneChannel() {
 
     const report = {
       channel: 'desktop-standalone',
-      artifact: 'templates/starter-game/dist-electron (channel=standalone)',
-      gameVersion: '0.1.0',
+      ...identity,
       zeroSteamNativeDeps: true,
       windowModeToggleVerified: true,
       saveFilesCreated: ['save.json', 'settings.json'],
@@ -281,15 +300,15 @@ async function verifyDesktopStandaloneChannel() {
   }
 }
 
-async function verifySteamChannel() {
-  runNpm(['run', 'build:starter']);
-  const mainCjs = readFileSync(join(starterDir, 'dist-electron', 'main.cjs'), 'utf8');
+async function verifySteamChannel(parent) {
+  const { dir, ...identity } = buildDesktopChannel(parent, 'steam');
+  const mainCjs = readFileSync(join(dir, 'dist-electron', 'main.cjs'), 'utf8');
   assert(mainCjs.includes('steamworks-ffi-node'), 'Steam main.cjs missing steamworks-ffi-node integration');
 
   const userDataDir = await mkdtemp(join(tmpdir(), 'gamekit-p3-steam-'));
   try {
     const app = await electron.launch({
-      args: [starterDir],
+      args: [dir],
       env: { ...process.env, GAME_KIT_USER_DATA_DIR: userDataDir },
     });
     const win = await app.firstWindow();
@@ -310,8 +329,7 @@ async function verifySteamChannel() {
 
     const report = {
       channel: 'desktop-steam',
-      artifact: 'templates/starter-game/dist-electron (channel=steam)',
-      gameVersion: '0.1.0',
+      ...identity,
       steamEnabled: initial.steam.enabled,
       steamLiveClientAvailableOnHost: initial.steam.available,
       offlineFallbackReason: initial.steam.reason ?? null,
@@ -327,6 +345,8 @@ async function verifySteamChannel() {
 
 mkdirSync(reportDir, { recursive: true });
 const web = await verifyWebChannel();
-const standalone = await verifyDesktopStandaloneChannel();
-const steam = await verifySteamChannel();
+runNpm(['run', 'build'], starterDir);
+const parent = await mkdtemp(join(reportDir, 'p3-desktop-'));
+const standalone = await verifyDesktopStandaloneChannel(parent);
+const steam = await verifySteamChannel(parent);
 console.log('[p3-channels:verified]', JSON.stringify({ web, standalone, steam }, null, 2));

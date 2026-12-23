@@ -35,6 +35,7 @@ export {
 
 export {
   createAudioEngine,
+  TonePlayer,
   type AudioEngine,
   type AudioEngineConfig,
   type AudioSceneSpec,

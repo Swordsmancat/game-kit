@@ -84,8 +84,13 @@ export async function createSteamService(options: SteamServiceOptions = {}): Pro
         opened.shutdown();
         return;
       }
+      try {
+        initialId = opened.port.selfId();
+      } catch (error) {
+        opened.shutdown();
+        throw error;
+      }
       session = opened;
-      initialId = opened.port.selfId();
       reason = 'Steam offline';
     } catch (error) {
       reason = error instanceof Error ? error.message : String(error);

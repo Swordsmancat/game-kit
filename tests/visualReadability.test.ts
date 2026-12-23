@@ -263,4 +263,18 @@ flash_f.save(d / 'flash.png')
     expect(manifestRes.status).toBe(1);
     expect(manifestRes.json.ok).toBe(false);
   });
+
+  it('reports missing selected and unreadable PNGs without requiring excluded assets', () => {
+    const dir = makeTempDir();
+    const path = join(dir, 'asset-provenance.json');
+    const asset = { kind: '2d-sprite', source: 'local', license: 'CC0', rawFile: 'art.px.js',
+      meta2d: { alphaEdgeClean: true, anchor: [0.5, 0.5], frameCount: 1, clips: ['base'] } };
+    writeFileSync(path, JSON.stringify({ formatVersion: 1, assets: ['missing', 'corrupt', 'excluded'].map(id =>
+      ({ ...asset, id, selectedInBuild: id !== 'excluded', outputPath: `${id}.png` })) }));
+    writeFileSync(join(dir, 'corrupt.png'), 'bad');
+    const result = runPythonJson(['tools/asset-pipelines/validate_asset_manifest.py', '--manifest', path, '--check-pixels']);
+    expect(result).toMatchObject({ status: 1, json: { issues: [
+      { assetId: 'missing', field: 'outputPath' }, { assetId: 'corrupt', field: 'outputPath' },
+    ] } });
+  });
 });

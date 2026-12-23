@@ -58,6 +58,10 @@ export function runVisualAudit(input: VisualAuditInput): VisualAuditSummary {
     mkdirSync(outDir, { recursive: true });
   };
 
+  if (input.frame && !existsSync(input.frame) && !input.frameMeta) {
+    checkedAny = true;
+    issues.push('Missing frame: ' + input.frame);
+  }
   if (input.frame && input.frameMeta) {
     checkedAny = true;
     if (!existsSync(input.frame) || !existsSync(input.frameMeta)) {

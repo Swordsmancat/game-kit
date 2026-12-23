@@ -38,6 +38,8 @@ export class DouyinTemplateGame {
   private audio: AudioEngine | null = null;
   private saveStore = createDouyinSaveStore({ key: DOUYIN_GAME_CONFIG.saveKey });
   private state: DouyinGameState = createInitialDouyinState();
+  private slotReady = false;
+  private unsaved = false;
   private runToken = 'run_1';
   private statusMessage = '点击「出击」开始回合，体验存档、音效与抖音能力。';
   private unsubOnShow: (() => void) | null = null;
@@ -154,15 +156,10 @@ export class DouyinTemplateGame {
     this.douyin = host.require(DOUYIN_SERVICE);
     this.audio = host.require(AUDIO_SERVICE);
 
-    const loaded = this.saveStore.load();
-    if (loaded.status === 'ok' && loaded.state) {
-      this.state = loaded.state;
-      this.setStatus('已恢复上次存档。');
-    } else {
-      this.saveStore.save(this.state);
-    }
+    this.restoreSlot();
 
     this.unsubOnShow = this.douyin.onShow(() => {
+      if (!this.slotReady && !this.restoreSlot()) return;
       if (this.douyin?.isSidebarReturn() && !this.state.sidebarRewardClaimed) {
         this.dispatch({ type: 'claim_sidebar_reward' });
         this.setStatus('侧边栏复访成功：奖励 +200 分、+2 体力！');
@@ -172,7 +169,27 @@ export class DouyinTemplateGame {
     this.render();
   }
 
+  private restoreSlot(): boolean {
+    const loaded = this.saveStore.load();
+    if (loaded.state) {
+      this.state = loaded.state;
+      this.setStatus('已恢复上次存档。');
+    } else if (loaded.status === 'empty') {
+      this.unsaved = !this.saveStore.save(this.state);
+      this.setStatus('点击「出击」开始回合。');
+    } else {
+      this.setStatus('无法读取存档，已暂停写入。点击重试。');
+      return false;
+    }
+    this.slotReady = true;
+    return true;
+  }
+
   public handlePointerDown(x: number, y: number): void {
+    if (!this.slotReady) {
+      this.restoreSlot();
+      return;
+    }
     this.audio?.unlockFromGesture();
     for (const btn of this.buttons) {
       if (x >= btn.x && x <= btn.x + btn.w && y >= btn.y && y <= btn.y + btn.h) {
@@ -244,7 +261,7 @@ export class DouyinTemplateGame {
       return;
     }
     this.state = outcome.state;
-    this.saveStore.save(this.state);
+    this.unsaved = !this.saveStore.save(this.state);
     if (outcome.deltaScore > 0) {
       this.audio?.playSfx('win');
       this.setStatus(`掷出 ${this.state.lastRoll ?? '-'} 点，获得 +${outcome.deltaScore} 分！`);
@@ -307,6 +324,6 @@ export class DouyinTemplateGame {
       `当前分：${this.state.score}    最高分：${this.state.bestScore}`,
       `上次点数：${this.state.lastRoll ?? '-'}`,
     ].join('\n');
-    this.statusText.text = this.statusMessage;
+    this.statusText.text = this.unsaved ? '保存失败，进度仅保留在本次运行中。' : this.statusMessage;
   }
 }

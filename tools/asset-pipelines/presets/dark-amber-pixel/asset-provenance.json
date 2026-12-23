@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "assets": [
+    {
+      "id": "pxl/frame/frame",
+      "kind": "2d-sprite",
+      "source": "local:tools/asset-pipelines/presets/dark-amber-pixel/frame.px.js#frame (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "tools/asset-pipelines/presets/dark-amber-pixel/frame.px.js",
+      "outputPath": "sprites/frame.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "frame"
+        ],
+        "frameSize": [
+          17,
+          17
+        ]
+      }
+    }
+  ]
+}

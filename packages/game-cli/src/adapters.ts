@@ -21,9 +21,13 @@ function instantiateAdapter({ id, exports }: (typeof registry)[number]): GameAda
 }
 
 /** Create fresh adapters for each dispatcher. Explicit overrides retain precedence. */
-export function loadBuiltinGameAdapters(extraAdapters: readonly GameAdapter[] = []): readonly GameAdapter[] {
+export function loadBuiltinGameAdapters(extraAdapters: readonly GameAdapter[] = [], game?: string): readonly GameAdapter[] {
   const byId = new Map<string, GameAdapter>();
-  for (const entry of registry) byId.set(entry.id, instantiateAdapter(entry));
-  for (const adapter of extraAdapters) byId.set(adapter.id, adapter);
+  for (const entry of registry) {
+    if (!game || entry.id === game) byId.set(entry.id, instantiateAdapter(entry));
+  }
+  for (const adapter of extraAdapters) {
+    if (!game || adapter.id === game) byId.set(adapter.id, adapter);
+  }
   return Array.from(byId.values());
 }

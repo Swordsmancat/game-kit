@@ -45,7 +45,7 @@ node scripts/game-kit.mjs audit --game p1-2d-outpost --profiles narrative,sandbo
 
 例如单键游戏可能在 `gateStatuses.actionEntropy` 得到 `warn`。选择 `single-button` 时，`actionEntropy` 列入 `notApplicable`，`inputTiming` 列入 `uncovered`。加 `--strict` 后，低动作熵仍会导致严格审计失败。即使 `ok` 为真，也要单独处理 `uncovered`。不要把退出码当成体验评分。
 
-原始证据仍在 `validation`、`gates`、`advisoryDiagnostics`、`visual` 和 `variants` 中。候选方案保留原筛选理由，品类不改变候选去留。样本、搜索设置和校准阈值不随品类调整。缺少仿真条件时，选了范围仍会执行明确请求的视觉检查。
+原始证据仍在 `validation`、`gates`、`advisoryDiagnostics`、`visual` 和 `variants` 中。候选方案保留原筛选理由，品类不改变候选去留。样本、搜索设置和校准阈值不随品类调整。显式请求视觉检查时，无论是否选择范围、能否仿真都会执行；单帧可读性需同时给 `--frame`、`--frame-meta`。
 
 ## 品类与目标
 
@@ -79,7 +79,9 @@ node scripts/play-evidence/acceptance.mjs --audit $r.artifacts.auditReport --see
 - 关联 `solvability` 时，传 `--playable` 和[逐关回放](AI_GAME_TOOLS.md#逐关回放)产出的 `artifacts.playableReport`。工具用当前适配器重新验证内含路线。每次关联一个种子，场景默认取审计记录。仅静态审计时需另给 `--scenario`。
 - `audit` 保存原报告及严格判定。`evidence.playable` 和 `evidence.pair` 分别列出重验结果和录制位置、设备、校验值、输入与终态是否相同。普通开局、参数、历史、版本、检查点或文件校验不匹配时，原因写入 `uncovered`。录制需保留从开局开始的历史。只截取分叉之后的状态不足以还原起点。
 - `auto`、`manual` 分列。默认不读玩家自述。确认已获本次用途的同意后才可加 `--feedback-consented`，只关联有效手动录制旁的 `feedback.json` 位置与来源，正文留在本机。该开关是操作者声明。
-- `uncovered` 保留原诊断及分项缺口，包括其余种子和待评阅的体验。规则终态相同仍可能有视听差异。退出码沿用原审计成败，输入错误为 2。`--out` 只写新文件，省略时只输出 JSON。
+- `evidence.pair.delivery` 同时核对[两段录制与当前资源](PLAY_EVIDENCE.md#核对录制版本与当前资源)。资源不同、缺失或旧版未留摘要时可保留历史观察，`pair.delivery` 缺口阻止用它证明当前版本。重复录制、自动操作不完整或页面异常会拒绝关联该对。开发实机不能替正式交付背书。
+- `handoff.coverage` 将本次决定或意图涉及的逐关及实机目标指向 `evidence` 中的 `playable` 或 `pair`。`verified` 仅指重验成功的完整合法路线。`mismatch` 表示取证条件不符或运行失败，`uncovered` 表示仍缺材料，`needs-human` 表示要按 `limit` 提示复看。文字预期和反例始终保留原意，不自动推断玩家偏好。单段录制可供多个目标复看，只算一次运行。
+- `uncovered` 保留原诊断及分项缺口，包括其余种子和待评阅的体验。规则终态相同仍可能有视听差异。`linked` 只说明所需路线及同版实机材料能否关联。审计失败或 `linked` 为假时返回 1，输入错误返回 2。即便为 0，仍要核对设备、声音和待评阅项。`--out` 只写新文件，省略时只输出 JSON。
 
 ## 证据边界
 
@@ -90,7 +92,7 @@ node scripts/play-evidence/acceptance.mjs --audit $r.artifacts.auditReport --see
 
 ## 体验动力学硬检（`experienceDiagnostics` 与校准靶场）
 
-在原有结构下限审计之外，游戏适配器可实现 `runExperienceProbe()`（返回 `ExperienceProbeBundle`），由 `audit` 自动计算三组面向玩家体验的纯逻辑诊断，并在 `gateStatuses.experience` 与 `experienceDiagnostics` 中输出（任一硬阻断缺陷即令 `gateStatuses.experience = 'fail'` 并阻止审计通过）：
+适配器可实现 `runExperienceProbe()`。查看 `experienceDiagnostics.coverage` 中的已运行项 `executed`、运行但缺证的 `uncovered` 和未提供输入的 `disabled`。`requestedSeeds` 是传给适配器的种子，不保证它逐一使用。常规仿真的实际配置另见 `simulation`。任一硬失败仍阻断，汇总通过不等于每项都测过。设计记忆的 `ok` 只表示未发现违规；缺少对应检查时 `complete=false`，查看 `uncovered`。
 
 1. **核心机制贡献度与绕过审计（`analyzeMechanicBypass`）**：同起点对照正常策略与忽略/近视/反向策略及规则删减反事实，捕获 `DECORATIVE_RULE`（删机制解法不变）、`INVERSE_INCENTIVE`（反向激励）、`LOW_MECHANIC_CONTRIBUTION`（机制贡献过低）、`UNPRESSURED_CAP_HOARDING`（满能无压迫且不触发）、`BYPASSABLE_CORE`（绕过核心仍轻松通关）。
 2. **招牌时刻完整演出率（`analyzeSignatureMoments`）**：验证声明的 Boss/核心机制招牌演出是否真正发生并改写战局，捕获 `SIGNATURE_NEVER_REALIZED`、`SIGNATURE_NO_IMPACT`、`SIGNATURE_TOO_LATE`。
@@ -99,4 +101,6 @@ node scripts/play-evidence/acceptance.mjs --audit $r.artifacts.auditReport --see
 5. **高潮峰值爆发与蓄势连锁（`analyzeClimaxBurst`）**：检查招牌爽点相对基线的爆发倍增比（默认 ≥2.5×）与多米诺连锁深度（默认 ≥2），捕获 `TIMID_CLIMAX_PAYOFF` 与 `NO_SETUP_PAYOFF_CASCADE`。
 6. **流派分化与空间决策权重（`analyzeBuildDivergence`）**：反“空旷圆盘单循环”门禁，验证至少 2 套不同构筑/阵型流派可行且胡乱摆放对照显著落后，捕获 `SINGLE_DOMINANT_BUILD` 与 `LAYOUT_INDIFFERENCE`。
 
-执行 `npm run calibrate:experience` 可直接针对真实历史失败样本（`otter-blind`、`night-line`、V3.4 幸存者/擂台变体、V3.1 `forge`、`inc-td v1.0/v1.1` 等 13 组坏样本）和 4 组健康基线验证全部体验缺陷阈值。
+7. **经济压力（`analyzeEconomyTension`）**：检查剩余资源、低投入打法与生命压力。
+
+低投入通关策略由独立测试和 `npm run calibrate:experience` 验证，不包含在常规体验汇总中。校准记录标明样本来源：塔防固定历史结果用于检验分析器，动作游戏实时对照调用当前规则。数量与预期见[校准测试](../tests/experienceCalibration.test.ts)。

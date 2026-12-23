@@ -68,15 +68,23 @@ def validate_manifest(
                     issues.append({"assetId": aid, "field": "meta2d.clips", "message": "Missing animation clips"})
                 if check_pixels and out_path:
                     candidate_path = (asset_root / out_path) if asset_root else Path(out_path)
-                    if candidate_path.exists() and candidate_path.suffix.lower() == ".png":
+                    if candidate_path.suffix.lower() == ".png":
+                        if not candidate_path.is_file():
+                            if entry.get("selectedInBuild"):
+                                issues.append({"assetId": aid, "field": "outputPath", "message": f"Selected PNG missing: {out_path}"})
+                            continue
                         from audit_visual_readability import audit_sprite
-                        pixel_report = audit_sprite(
-                            candidate_path,
-                            bible=bible,
-                            anchor=anchor if isinstance(anchor, list) else None,
-                            hitbox_role=m.get("hitboxRole"),
-                            hitbox_area_ratio=m.get("hitboxAreaRatio"),
-                        )
+                        try:
+                            pixel_report = audit_sprite(
+                                candidate_path,
+                                bible=bible,
+                                anchor=anchor if isinstance(anchor, list) else None,
+                                hitbox_role=m.get("hitboxRole"),
+                                hitbox_area_ratio=m.get("hitboxAreaRatio"),
+                            )
+                        except OSError:
+                            issues.append({"assetId": aid, "field": "outputPath", "message": f"Unreadable PNG: {out_path}"})
+                            continue
                         for p_issue in pixel_report.get("issues", []):
                             issues.append({
                                 "assetId": aid,
@@ -119,7 +127,7 @@ def main() -> int:
     parser.add_argument("--manifest", required=True, help="Path to asset-provenance.json")
     parser.add_argument("--expected-version", type=int, default=1)
     parser.add_argument("--dist-dir", help="Optional packaged assets dir to verify only selected assets are shipped")
-    parser.add_argument("--check-pixels", action="store_true", help="Run real pixel inspection on existing 2D sprite PNGs")
+    parser.add_argument("--check-pixels", action="store_true", help="Inspect 2D sprite PNGs and require selected PNGs to exist")
     parser.add_argument("--asset-root", help="Base directory to resolve outputPath for --check-pixels")
     parser.add_argument("--visual-bible", help="Optional visual-bible.json for palette and hitbox ratio checks")
     args = parser.parse_args()
