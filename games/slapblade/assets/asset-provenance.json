@@ -1,0 +1,305 @@
+{
+  "formatVersion": 1,
+  "assets": [
+    {
+      "id": "pxl/sprites/hero",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#hero (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/hero.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "hero"
+        ],
+        "frameSize": [
+          18,
+          15
+        ]
+      }
+    },
+    {
+      "id": "pxl/sprites/blade_t1",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#blade_t1 (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/blade_t1.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "blade_t1"
+        ],
+        "frameSize": [
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "id": "pxl/sprites/blade_overdrive",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#blade_overdrive (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/blade_overdrive.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "blade_overdrive"
+        ],
+        "frameSize": [
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "id": "pxl/sprites/blade_hostile",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#blade_hostile (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/blade_hostile.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "blade_hostile"
+        ],
+        "frameSize": [
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "id": "pxl/sprites/bumper",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#bumper (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/bumper.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "bumper"
+        ],
+        "frameSize": [
+          18,
+          18
+        ]
+      }
+    },
+    {
+      "id": "pxl/sprites/chaser",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#chaser (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/chaser.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "chaser"
+        ],
+        "frameSize": [
+          18,
+          11
+        ]
+      }
+    },
+    {
+      "id": "pxl/sprites/shielder",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#shielder (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/shielder.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "shielder"
+        ],
+        "frameSize": [
+          18,
+          12
+        ]
+      }
+    },
+    {
+      "id": "pxl/sprites/magnet_thief",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#magnet_thief (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/magnet_thief.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "magnet_thief"
+        ],
+        "frameSize": [
+          18,
+          12
+        ]
+      }
+    },
+    {
+      "id": "pxl/sprites/bomber",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#bomber (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/bomber.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "bomber"
+        ],
+        "frameSize": [
+          18,
+          11
+        ]
+      }
+    },
+    {
+      "id": "pxl/sprites/blade_tyrant",
+      "kind": "2d-sprite",
+      "source": "local:games/slapblade/art/sprites.px.js#blade_tyrant (compiled via crsolver/claude-pxl@21fee41f7ecc)",
+      "license": "MIT",
+      "rawFile": "games/slapblade/art/sprites.px.js",
+      "outputPath": "../src/assets/sprites/sprites/blade_tyrant.png",
+      "selectedInBuild": true,
+      "importParams": {
+        "tool": "pxl",
+        "kind": "sprite",
+        "hasNormalMap": false,
+        "normalMapPath": null
+      },
+      "meta2d": {
+        "alphaEdgeClean": true,
+        "anchor": [
+          0.5,
+          1
+        ],
+        "frameCount": 1,
+        "clips": [
+          "blade_tyrant"
+        ],
+        "frameSize": [
+          26,
+          22
+        ]
+      }
+    }
+  ]
+}

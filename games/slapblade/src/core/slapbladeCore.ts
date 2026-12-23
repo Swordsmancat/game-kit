@@ -1,13 +1,15 @@
 /**
- * 《抽刃弹穹》(Slapblade) — Pure Deterministic Core Engine (DOM-free / Node-free).
+ * 《抽刃弹穹》(Slapblade) M1 — Pure Deterministic Core Engine (DOM-free / Node-free).
  *
- * Breaks the action-arena default ("infinite auto-fire / twin-stick bullets"):
- *  - You own ONE heavy physical ricocheting blade. Throwing leaves you unarmed.
- *  - Slap-Boost it inside your glowing Strike Ring to escalate Tier 1 -> 2 -> 3 -> 4 OVERDRIVE (6.1x dmg!).
- *  - Right-Click Mag-Recall yanks it straight back through enemies (at the cost of Heat Tier + CD).
- *  - Shielders deflect Tier 1 blades back as Hostile Crimson Blades; Magnet Thieves steal your blade;
- *    Wave 6 Boss Blade Tyrant catches your blade (750ms telegraph) and hurls it back — Parry-Slap it
- *    straight into instant Tier 4 Boss-shredding counter!
+ * 5–8 min high-intensity kinetic arcade score-attack arena:
+ *  - You own ONE heavy physical ricocheting blade. Throwing leaves you unarmed (+16% move speed).
+ *  - Outer Strike Ring Slap-Boost (+1 Tier) vs Inner Sweet-Spot Slap (+2 Tiers, instant Recall CD reset, 55ms freeze).
+ *  - Unarmed Kick (primary when blade is outside ring): tiny 6 dmg (never replaces blade), but kicks Bombers/enemies
+ *    into the blade path & knocks stolen blades loose from Magnet Thieves!
+ *  - Wave 6 Boss Blade Tyrant (3 Phases):
+ *      P1 (100-65%): 750ms crimson lock-on Catch & Hurl.
+ *      P2 (65-30%): Telegraphed Pillar Smash destroys arena bumpers permanently!
+ *      P3 (<=30%): 3-Hit Ping-Pong Rally escalating into Tier 5 Incandescent Overdrive finisher!
  */
 import {
   ARENA_H,
@@ -16,6 +18,7 @@ import {
   MOD_SPECS,
   PLAYER_MAX_HP,
   TOTAL_WAVES,
+  type BladeTier,
   type EnemyEntity,
   type EnemyKind,
   type ModId,
@@ -58,7 +61,12 @@ export function getSlapRadius(s: Pick<SlapbladeState, 'installedMods'>, hostile 
   return hostile ? base + 14 : base;
 }
 
-export function getTierStats(tier: 1 | 2 | 3 | 4): { speed: number; radius: number; damage: number } {
+export function getSweetSpotRadius(s: Pick<SlapbladeState, 'installedMods'>, hostile = false): number {
+  const base = hasMod(s, 'parry_dash') ? 58 : 46;
+  return hostile ? base + 8 : base;
+}
+
+export function getTierStats(tier: BladeTier): { speed: number; radius: number; damage: number } {
   switch (tier) {
     case 1:
       return { speed: 460, radius: 18, damage: 22 };
@@ -68,7 +76,30 @@ export function getTierStats(tier: 1 | 2 | 3 | 4): { speed: number; radius: numb
       return { speed: 705, radius: 27, damage: 86 };
     case 4:
       return { speed: 830, radius: 34, damage: 142 };
+    case 5:
+      return { speed: 940, radius: 40, damage: 240 };
   }
+}
+
+function computeArcadeGrade(s: SlapbladeState): 'S' | 'A' | 'B' | 'C' {
+  const score = s.arcade.score;
+  if (s.phase === 'won' && score >= 9000 && s.telemetry.playerHitsTaken <= 2) return 'S';
+  if (score >= 6000 || (s.phase === 'won' && s.telemetry.playerHitsTaken <= 4)) return 'A';
+  if (score >= 3000) return 'B';
+  return 'C';
+}
+
+function addArcadeScore(s: SlapbladeState, basePoints: number, bumpCombo = false): void {
+  if (bumpCombo) {
+    s.arcade.combo += 1;
+    s.arcade.maxCombo = Math.max(s.arcade.maxCombo, s.arcade.combo);
+    s.arcade.comboTimer = 4.5;
+  } else if (s.arcade.combo > 0) {
+    s.arcade.comboTimer = Math.max(s.arcade.comboTimer, 3.0);
+  }
+  const mult = 1 + Math.min(3.0, Math.floor(s.arcade.combo / 3) * 0.25);
+  s.arcade.score += Math.round(basePoints * mult);
+  s.arcade.grade = computeArcadeGrade(s);
 }
 
 function defaultBumpers(): SlapbladeState['bumpers'] {
@@ -86,6 +117,9 @@ function emptyTelemetry(): SlapTelemetry {
     kineticKills: 0,
     tier1ChipKills: 0,
     slapBoosts: 0,
+    sweetSpotSlaps: 0,
+    unarmedKicks: 0,
+    tacticalKickHits: 0,
     maxTierReached: 1,
     tier3PlusSlaps: 0,
     hostileParries: 0,
@@ -93,6 +127,9 @@ function emptyTelemetry(): SlapTelemetry {
     bomberChains: 0,
     bossCatchesStarted: 0,
     bossHostileHurls: 0,
+    bossPillarsSmashed: 0,
+    bossRallyMaxCount: 0,
+    bossMaxPhaseReached: 1,
     minHostileWindowMs: null,
     firstTier3AtMs: null,
     firstParryAtMs: null,
@@ -170,7 +207,6 @@ function spawnEnemy(s: SlapbladeState, kind: EnemyKind): void {
   const [r2, rng2] = nextRand(rng1);
   s.rng = rng2;
 
-  // Spawn around arena edges away from player
   const side = Math.floor(r1 * 4);
   let x = 50;
   let y = 50;
@@ -198,7 +234,7 @@ function spawnEnemy(s: SlapbladeState, kind: EnemyKind): void {
     shielder: { hp: 82 * waveScale, radius: 22, speed: 88 + s.waveIndex * 4 },
     magnet_thief: { hp: 72 * waveScale, radius: 20, speed: 138 + s.waveIndex * 5 },
     bomber: { hp: 46 * waveScale, radius: 19, speed: 102 + s.waveIndex * 4 },
-    blade_tyrant: { hp: 760, radius: 38, speed: 98 },
+    blade_tyrant: { hp: 820, radius: 38, speed: 98 },
   };
   const cfg = specs[kind];
   const hp = Math.round(cfg.hp);
@@ -216,7 +252,12 @@ function spawnEnemy(s: SlapbladeState, kind: EnemyKind): void {
     facing: Math.atan2(s.player.y - y, s.player.x - x),
     hitFlash: 0,
     stunTimer: 0,
+    kickedTimer: 0,
+    bossPhase: 1,
     catchCooldown: kind === 'blade_tyrant' ? 1.8 : 0.8,
+    pillarSmashCooldown: 3.4,
+    pillarSmashTargetId: null,
+    pillarSmashTelegraph: 0,
     dashCooldown: 4.0,
     dashTelegraph: 0,
     dashTargetX: s.player.x,
@@ -232,12 +273,15 @@ function loadWave(s: SlapbladeState, wave: number): void {
   s.echoBlades = [];
   s.firePatches = [];
   s.bumpers = defaultBumpers();
+  s.arcade.waveNoHit = true;
   s.player.x = 200;
   s.player.y = ARENA_H * 0.5;
   s.player.vx = 0;
   s.player.vy = 0;
   s.player.invulnTimer = 0.6;
   s.player.recallCooldown = 0;
+  s.player.kickCooldown = 0;
+  s.player.kickFlash = 0;
   s.blade = {
     mode: 'held',
     x: s.player.x + 28,
@@ -249,9 +293,16 @@ function loadWave(s: SlapbladeState, wave: number): void {
     spin: 0,
     bouncesLeft: 10,
     launchGrace: 0,
+    pierceNoDecay: 0,
     parryCounter: false,
+    sweetBoosted: false,
+    rallyCount: 0,
     holderEnemyId: null,
     bossHoldTimer: 0,
+    bossHoldDuration: 0.75,
+    hostileWindupTimer: 0,
+    hostileLaunchVx: 0,
+    hostileLaunchVy: 0,
     hostileTelegraphMs: 0,
     hitCooldowns: {},
     trail: [],
@@ -273,6 +324,7 @@ export function createSlapbladeState(
     totalWaves: TOTAL_WAVES,
     hitstopTimer: 0,
     overdriveFlash: 0,
+    sweetFlash: 0,
     player: {
       x: 200,
       y: ARENA_H * 0.5,
@@ -284,9 +336,20 @@ export function createSlapbladeState(
       aimAngle: 0,
       invulnTimer: 0.6,
       recallCooldown: 0,
+      kickCooldown: 0,
+      kickFlash: 0,
       slapBufferTimer: 0,
       recallBufferTimer: 0,
       slapSwingFlash: 0,
+    },
+    arcade: {
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      comboTimer: 0,
+      waveNoHit: true,
+      perfectWaves: 0,
+      grade: 'C',
     },
     cores: 0,
     totalCoresEarned: 0,
@@ -305,9 +368,16 @@ export function createSlapbladeState(
       spin: 0,
       bouncesLeft: 10,
       launchGrace: 0,
+      pierceNoDecay: 0,
       parryCounter: false,
+      sweetBoosted: false,
+      rallyCount: 0,
       holderEnemyId: null,
       bossHoldTimer: 0,
+      bossHoldDuration: 0.75,
+      hostileWindupTimer: 0,
+      hostileLaunchVx: 0,
+      hostileLaunchVy: 0,
       hostileTelegraphMs: 0,
       hitCooldowns: {},
       trail: [],
@@ -344,6 +414,43 @@ function spawnEchoBlade(s: SlapbladeState, x: number, y: number, angle: number, 
   });
 }
 
+function updateTyrantPhase(s: SlapbladeState, boss: EnemyEntity): void {
+  if (boss.kind !== 'blade_tyrant' || boss.hp <= 0) return;
+  const ratio = boss.hp / boss.maxHp;
+  const nextPhase: 1 | 2 | 3 = ratio <= 0.34 ? 3 : ratio <= 0.68 ? 2 : 1;
+  if (nextPhase > boss.bossPhase) {
+    boss.bossPhase = nextPhase;
+    if (nextPhase > s.telemetry.bossMaxPhaseReached) {
+      s.telemetry.bossMaxPhaseReached = nextPhase;
+    }
+    boss.hitFlash = 0.28;
+    s.hitstopTimer = Math.max(s.hitstopTimer, 0.055);
+    s.rings.push({
+      x: boss.x,
+      y: boss.y,
+      radius: 18,
+      maxRadius: 165,
+      color: nextPhase === 3 ? '#fff29c' : '#ff7038',
+      ttl: 0.45,
+      maxTtl: 0.45,
+    });
+    s.sfxQueue.push({ kind: 'boss_phase' });
+    if (nextPhase === 2) {
+      boss.pillarSmashCooldown = 0.9;
+      boss.speed = 108;
+      addPop(s, boss.x, boss.y - 46, '⚠ 暴君 P2 · 狂怒拆弹柱!!', '#ff8c38', true);
+      recordEvent(s, 'power_shift', 'boss_phase_2_pillar_smash');
+    } else if (nextPhase === 3) {
+      boss.pillarSmashTargetId = null;
+      boss.pillarSmashTelegraph = 0;
+      boss.catchCooldown = 0.4;
+      boss.speed = 118;
+      addPop(s, boss.x, boss.y - 46, '🔥 暴君 P3 · 三连拍乒乓对抽!!', '#fff29c', true);
+      recordEvent(s, 'climax', 'boss_phase_3_ping_pong');
+    }
+  }
+}
+
 function damageEnemy(
   s: SlapbladeState,
   enemy: EnemyEntity,
@@ -359,7 +466,6 @@ function damageEnemy(
 ): number {
   if (enemy.hp <= 0 || amount <= 0) return 0;
   let dmg = amount;
-  // Boss heavy armored chassis resists 70% of low-Tier chip -> forces Tier 3-4 Overdrive, Parry Counter, or Mods!
   if (enemy.kind === 'blade_tyrant' && !options.armorPierce) {
     dmg *= 0.3;
   }
@@ -372,8 +478,11 @@ function damageEnemy(
     enemy.vy += (options.knockVy ?? 0) * resistance;
   }
 
+  if (enemy.hp > 0 && enemy.kind === 'blade_tyrant') {
+    updateTyrantPhase(s, enemy);
+  }
+
   if (enemy.hp <= 0) {
-    // Release blade if thief or boss died while holding it!
     if ((s.blade.mode === 'stolen' || s.blade.mode === 'boss_held') && s.blade.holderEnemyId === enemy.id) {
       s.blade.mode = 'flying';
       s.blade.holderEnemyId = null;
@@ -384,9 +493,9 @@ function damageEnemy(
     s.telemetry.totalKills += 1;
     if (options.kinetic) s.telemetry.kineticKills += 1;
     else s.telemetry.tier1ChipKills += 1;
+    addArcadeScore(s, enemy.kind === 'blade_tyrant' ? 1800 : options.kinetic ? 140 : 60, true);
     recordEvent(s, enemy.kind === 'blade_tyrant' ? 'climax' : 'state_impact', `kill_${options.tag}`);
 
-    // Bomber & Overdrive Nova chain explosions!
     const isBomber = enemy.kind === 'bomber';
     const isNovaDeath = hasMod(s, 'overdrive_nova') && s.blade.tier >= 3;
     if (isBomber || isNovaDeath) {
@@ -431,6 +540,10 @@ function hurtPlayer(s: SlapbladeState, sourceX: number, sourceY: number): void {
   if (s.player.invulnTimer > 0 || s.phase !== 'wave') return;
   s.player.hp = Math.max(0, s.player.hp - 1);
   s.player.invulnTimer = 0.9;
+  s.arcade.combo = 0;
+  s.arcade.comboTimer = 0;
+  s.arcade.waveNoHit = false;
+  s.arcade.grade = computeArcadeGrade(s);
   s.telemetry.playerHitsTaken += 1;
   const ang = Math.atan2(s.player.y - sourceY, s.player.x - sourceX);
   s.player.vx += Math.cos(ang) * 240;
@@ -444,83 +557,232 @@ function hurtPlayer(s: SlapbladeState, sourceX: number, sourceY: number): void {
   }
 }
 
+function executeUnarmedKick(s: SlapbladeState, aimX: number, aimY: number): void {
+  const p = s.player;
+  if (p.kickCooldown > 0) return;
+  const ang = Math.atan2(aimY - p.y, aimX - p.x);
+  p.kickCooldown = 0.48;
+  p.kickFlash = 0.2;
+  p.vx += Math.cos(ang) * 290;
+  p.vy += Math.sin(ang) * 290;
+  s.telemetry.unarmedKicks += 1;
+  s.sfxQueue.push({ kind: 'kick' });
+  s.rings.push({
+    x: p.x + Math.cos(ang) * 22,
+    y: p.y + Math.sin(ang) * 22,
+    radius: 8,
+    maxRadius: 52,
+    color: '#78e8ff',
+    ttl: 0.2,
+    maxTtl: 0.2,
+  });
+
+  const dirX = Math.cos(ang);
+  const dirY = Math.sin(ang);
+  let hitAny = false;
+  for (const e of s.enemies) {
+    if (e.hp <= 0) continue;
+    const dx = e.x - p.x;
+    const dy = e.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 74 + e.radius) continue;
+    const dot = d > 1 ? (dx * dirX + dy * dirY) / d : 1;
+    if (d > 42 && dot < 0.2) continue;
+
+    hitAny = true;
+    s.telemetry.tacticalKickHits += 1;
+    // Tiny 6 dmg (never replaces blade!), HUGE knockback + tactical interrupt!
+    damageEnemy(s, e, 6, {
+      kinetic: false,
+      armorPierce: false,
+      silentHit: true,
+      tag: 'unarmed_kick',
+      knockVx: dirX * 540,
+      knockVy: dirY * 540,
+    });
+    if (e.hp > 0) {
+      e.stunTimer = Math.max(e.stunTimer, e.kind === 'blade_tyrant' ? 0.15 : 0.48);
+      if (e.kind !== 'blade_tyrant') {
+        e.kickedTimer = 0.52;
+      }
+      // Kick knocks stolen blade loose from Magnet Thief!
+      if (s.blade.mode === 'stolen' && s.blade.holderEnemyId === e.id) {
+        s.blade.mode = 'flying';
+        s.blade.holderEnemyId = null;
+        const backAng = Math.atan2(p.y - e.y, p.x - e.x);
+        s.blade.vx = Math.cos(backAng) * 320;
+        s.blade.vy = Math.sin(backAng) * 320;
+        s.blade.launchGrace = 0.08;
+        addArcadeScore(s, 160, true);
+        addPop(s, e.x, e.y - 24, '🥾 飞踢断吸夺刃!', '#78e8ff', true);
+      } else if (e.kind === 'bomber') {
+        addArcadeScore(s, 90, false);
+        addPop(s, e.x, e.y - 22, '🥾 踢飞熔桶!', '#ffbe42', false);
+      }
+    }
+  }
+  if (hitAny) {
+    s.sfxQueue.push({ kind: 'kick_hit' });
+    s.hitstopTimer = Math.max(s.hitstopTimer, 0.025);
+    recordEvent(s, 'micro_success', 'unarmed_kick_hit');
+  }
+}
+
 function executeSlapBoost(s: SlapbladeState, aimX: number, aimY: number, isHostileParry: boolean): void {
   if (s.ablateKinetic) return;
   const b = s.blade;
-  const nextTier = isHostileParry ? 4 : (Math.min(4, b.tier + 1) as 1 | 2 | 3 | 4);
+  const p = s.player;
+  const dToPlayer = dist(b.x, b.y, p.x, p.y);
+  const sweetR = getSweetSpotRadius(s, isHostileParry);
+  const isSweetSpot = dToPlayer <= sweetR + b.radius * 0.45;
+  const isFinalRallyParry = isHostileParry && b.rallyCount >= 2;
+
+  let nextTier: BladeTier;
+  if (isFinalRallyParry) {
+    nextTier = 5;
+  } else if (isHostileParry) {
+    nextTier = isSweetSpot && b.tier >= 4 ? 5 : 4;
+  } else {
+    const step = isSweetSpot ? 2 : 1;
+    nextTier = Math.min(4, b.tier + step) as BladeTier;
+  }
+
   const stats = getTierStats(nextTier);
   const ang = Math.atan2(aimY - b.y, aimX - b.x);
 
   b.mode = 'flying';
   b.holderEnemyId = null;
+  b.hostileWindupTimer = 0;
   b.tier = nextTier;
   b.radius = stats.radius;
   b.vx = Math.cos(ang) * stats.speed;
   b.vy = Math.sin(ang) * stats.speed;
   b.bouncesLeft = 10;
   b.launchGrace = 0.16;
+  b.pierceNoDecay = isSweetSpot || nextTier === 5 ? 2 : 0;
   b.parryCounter = isHostileParry;
+  b.sweetBoosted = isSweetSpot;
   b.hitCooldowns = {};
 
-  s.player.slapSwingFlash = 0.22;
-  s.player.slapBufferTimer = 0;
+  p.slapSwingFlash = isSweetSpot ? 0.28 : 0.22;
+  p.slapBufferTimer = 0;
+  if (isSweetSpot) {
+    p.recallCooldown = 0; // Sweet-spot slap immediately refreshes Mag-Recall!
+    s.sweetFlash = 1.0;
+    s.telemetry.sweetSpotSlaps += 1;
+  }
+
   s.telemetry.slapBoosts += 1;
   s.telemetry.maxTierReached = Math.max(s.telemetry.maxTierReached, nextTier);
 
   if (nextTier >= 3) {
     s.telemetry.tier3PlusSlaps += 1;
     if (s.telemetry.firstTier3AtMs === null) s.telemetry.firstTier3AtMs = Math.round(s.time * 1000);
-    s.overdriveFlash = nextTier === 4 ? 0.95 : 0.45;
+    s.overdriveFlash = nextTier >= 5 ? 1.0 : nextTier === 4 ? 0.95 : 0.45;
   }
   if (isHostileParry) {
     s.telemetry.hostileParries += 1;
     if (s.telemetry.firstParryAtMs === null) s.telemetry.firstParryAtMs = Math.round(s.time * 1000);
   }
 
-  s.hitstopTimer = isHostileParry ? 0.068 : nextTier === 4 ? 0.058 : nextTier === 3 ? 0.045 : 0.032;
-  const col = isHostileParry || nextTier === 4 ? '#fff29c' : nextTier === 3 ? '#ff6e38' : '#ffbe38';
-  s.rings.push({ x: b.x, y: b.y, radius: 14, maxRadius: isHostileParry ? 128 : 74 + nextTier * 12, color: col, ttl: 0.34, maxTtl: 0.34 });
-  s.sfxQueue.push({ kind: 'slap', tier: nextTier, parry: isHostileParry });
-  addPop(
+  addArcadeScore(
     s,
-    b.x,
-    b.y - 24,
-    isHostileParry ? '⚡ 绝杀反抽 · 4阶超频!' : nextTier === 4 ? '🔥 4阶超频金刃!!' : `⚡ 抽刃 ${nextTier}阶!`,
-    col,
-    nextTier >= 3 || isHostileParry,
+    isFinalRallyParry ? 600 : isHostileParry ? 260 : isSweetSpot ? 180 : 60 + nextTier * 20,
+    true,
   );
-  recordEvent(s, nextTier >= 3 || isHostileParry ? 'climax' : 'power_shift', isHostileParry ? 'hostile_parry_counter' : `slap_tier_${nextTier}`);
 
-  if (s.telemetry.climaxSamples.length < 40 && (nextTier >= 3 || isHostileParry)) {
+  s.hitstopTimer = isFinalRallyParry
+    ? 0.085
+    : isHostileParry
+      ? 0.068
+      : isSweetSpot
+        ? 0.055
+        : nextTier === 4
+          ? 0.058
+          : nextTier === 3
+            ? 0.045
+            : 0.032;
+
+  const col =
+    nextTier === 5
+      ? '#ffffff'
+      : isHostileParry || nextTier === 4
+        ? '#fff29c'
+        : isSweetSpot
+          ? '#fff6b8'
+          : nextTier === 3
+            ? '#ff6e38'
+            : '#ffbe38';
+
+  s.rings.push({
+    x: b.x,
+    y: b.y,
+    radius: 14,
+    maxRadius: isFinalRallyParry ? 170 : isHostileParry ? 128 : isSweetSpot ? 112 : 74 + nextTier * 12,
+    color: col,
+    ttl: 0.36,
+    maxTtl: 0.36,
+  });
+  s.sfxQueue.push({ kind: 'slap', tier: nextTier, parry: isHostileParry, sweet: isSweetSpot, rally: b.rallyCount });
+
+  const label = isFinalRallyParry
+    ? '⚡ 三连乒乓绝杀 · 5阶白炽超频!!'
+    : isHostileParry
+      ? isSweetSpot
+        ? `⚡ 甜点绝杀反抽 · ${nextTier}阶超频!!`
+        : '⚡ 绝杀反抽 · 4阶超频!'
+      : isSweetSpot
+        ? `★ 完美甜点 +2阶 · ${nextTier}阶!!`
+        : nextTier === 4
+          ? '🔥 4阶超频金刃!!'
+          : `⚡ 抽刃 ${nextTier}阶!`;
+
+  addPop(s, b.x, b.y - 24, label, col, nextTier >= 3 || isHostileParry || isSweetSpot);
+  recordEvent(
+    s,
+    nextTier >= 3 || isHostileParry || isSweetSpot ? 'climax' : 'power_shift',
+    isFinalRallyParry
+      ? 'boss_ping_pong_finisher'
+      : isHostileParry
+        ? 'hostile_parry_counter'
+        : isSweetSpot
+          ? `sweet_slap_tier_${nextTier}`
+          : `slap_tier_${nextTier}`,
+  );
+
+  if (s.telemetry.climaxSamples.length < 40 && (nextTier >= 3 || isHostileParry || isSweetSpot)) {
     s.telemetry.climaxSamples.push({
-      id: isHostileParry ? 'hostile-parry-overdrive' : `slap-tier-${nextTier}`,
+      id: isFinalRallyParry
+        ? 'boss-ping-pong-tier5'
+        : isHostileParry
+          ? 'hostile-parry-overdrive'
+          : isSweetSpot
+            ? `sweet-slap-tier-${nextTier}`
+            : `slap-tier-${nextTier}`,
       baselineOutput: 22,
-      climaxOutput: isHostileParry ? 165 : stats.damage,
-      cascadeDepth: nextTier,
-      setupCount: isHostileParry ? 2 : nextTier - 1,
+      climaxOutput: isFinalRallyParry ? 324 : isHostileParry ? 165 : stats.damage,
+      cascadeDepth: Math.max(2, nextTier),
+      setupCount: isFinalRallyParry ? 3 : isHostileParry ? 2 : Math.max(1, nextTier - 1),
     });
   }
 
-  // Mod: parry_dash -> quick invulnerable dash + burst!
   if (hasMod(s, 'parry_dash')) {
-    s.player.invulnTimer = Math.max(s.player.invulnTimer, 0.35);
-    s.player.vx -= Math.cos(ang) * 320;
-    s.player.vy -= Math.sin(ang) * 320;
+    p.invulnTimer = Math.max(p.invulnTimer, 0.35);
+    p.vx -= Math.cos(ang) * 320;
+    p.vy -= Math.sin(ang) * 320;
   }
-  // Mod: prism_split -> spawn an echoing split blade!
   if (hasMod(s, 'prism_split') && nextTier >= 2) {
     spawnEchoBlade(s, b.x, b.y, ang + 0.34, nextTier);
     spawnEchoBlade(s, b.x, b.y, ang - 0.34, nextTier);
   }
-  // Mod: bumper_forge -> forge a temporary kinetic bumper!
   if (hasMod(s, 'bumper_forge')) {
     const tempBumpers = s.bumpers.filter((bm) => bm.temporary);
     if (tempBumpers.length >= 2) {
       const oldest = tempBumpers[0]!;
       s.bumpers = s.bumpers.filter((bm) => bm.id !== oldest.id);
     }
-    const bx = clamp(s.player.x + Math.cos(ang) * 78, 70, ARENA_W - 70);
-    const by = clamp(s.player.y + Math.sin(ang) * 78, 70, ARENA_H - 70);
+    const bx = clamp(p.x + Math.cos(ang) * 78, 70, ARENA_W - 70);
+    const by = clamp(p.y + Math.sin(ang) * 78, 70, ARENA_H - 70);
     s.bumpers.push({ id: s.nextEntityId++, x: bx, y: by, radius: 22, temporary: true, ttl: 9.0, hitFlash: 0.3 });
   }
 }
@@ -539,6 +801,11 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
   s.time += dt;
   s.stepIndex += 1;
   if (s.overdriveFlash > 0) s.overdriveFlash = Math.max(0, s.overdriveFlash - dt * 2.2);
+  if (s.sweetFlash > 0) s.sweetFlash = Math.max(0, s.sweetFlash - dt * 4.5);
+  if (s.arcade.comboTimer > 0) {
+    s.arcade.comboTimer = Math.max(0, s.arcade.comboTimer - dt);
+    if (s.arcade.comboTimer === 0) s.arcade.combo = 0;
+  }
 
   // Decay FX
   s.rings = s.rings.filter((r) => {
@@ -573,17 +840,22 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
     }
   }
 
-  // 2. Player movement & input buffering
+  // 2. Player movement (+16% Unarmed Lightfoot speed!) & input buffering
   const p = s.player;
+  const b = s.blade;
   if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
   if (p.recallCooldown > 0) p.recallCooldown = Math.max(0, p.recallCooldown - dt);
+  if (p.kickCooldown > 0) p.kickCooldown = Math.max(0, p.kickCooldown - dt);
+  if (p.kickFlash > 0) p.kickFlash = Math.max(0, p.kickFlash - dt);
   if (p.slapBufferTimer > 0) p.slapBufferTimer = Math.max(0, p.slapBufferTimer - dt);
   if (p.recallBufferTimer > 0) p.recallBufferTimer = Math.max(0, p.recallBufferTimer - dt);
   if (p.slapSwingFlash > 0) p.slapSwingFlash = Math.max(0, p.slapSwingFlash - dt);
 
   p.aimAngle = Math.atan2(input.aimY - p.y, input.aimX - p.x);
   const mag = Math.hypot(input.moveX, input.moveY);
-  const moveSpd = 270;
+  // Kinetic Lightfoot: +16% speed (313) when chasing a Slap-Boosted blade (Tier >= 2) or right after a kick;
+  // mild +4% lift (280) on unslapped Tier 1 so zero-slap lazy kiting never gets free infinite kite speed!
+  const moveSpd = b.mode === 'held' ? 270 : b.tier >= 2 || p.kickFlash > 0 ? 313 : 280;
   const targetVx = mag > 0.01 ? (input.moveX / mag) * moveSpd : 0;
   const targetVy = mag > 0.01 ? (input.moveY / mag) * moveSpd : 0;
   p.vx += (targetVx - p.vx) * Math.min(1, dt * 14);
@@ -591,7 +863,6 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
   p.x = clamp(p.x + p.vx * dt, p.radius + 16, ARENA_W - p.radius - 16);
   p.y = clamp(p.y + p.vy * dt, p.radius + 16, ARENA_H - p.radius - 16);
 
-  // Push player gently out of bumpers
   for (const bm of s.bumpers) {
     const d = dist(p.x, p.y, bm.x, bm.y);
     const minD = p.radius + bm.radius;
@@ -604,13 +875,23 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
   if (input.primaryPressed) {
     p.slapBufferTimer = 0.22;
     recordEvent(s, 'input_ack', 'primary_action');
+
+    // Tactical Unarmed Kick when blade is NOT held and NOT near the Strike Ring!
+    const isHostile = b.mode === 'hostile';
+    const slapR = getSlapRadius(s, isHostile);
+    const dBlade = dist(b.x, b.y, p.x, p.y);
+    const nearRing =
+      (b.mode === 'flying' || b.mode === 'hostile' || b.mode === 'stolen') &&
+      dBlade <= slapR + b.radius + 40;
+    if (b.mode !== 'held' && !nearRing && p.kickCooldown <= 0) {
+      executeUnarmedKick(s, input.aimX, input.aimY);
+    }
   }
   if (input.recallPressed) {
     p.recallBufferTimer = 0.18;
   }
 
   // 3. Handle Primary Throw / Slap-Boost / Hostile Parry / Recall!
-  const b = s.blade;
   if (b.launchGrace > 0) b.launchGrace = Math.max(0, b.launchGrace - dt);
   for (const key of Object.keys(b.hitCooldowns)) {
     const id = Number(key);
@@ -619,12 +900,22 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
   }
 
   // Right-click Mag-Recall
-  if (p.recallBufferTimer > 0 && !s.ablateKinetic && p.recallCooldown <= 0 && b.mode !== 'held' && b.mode !== 'recalling' && b.mode !== 'boss_held') {
+  if (
+    p.recallBufferTimer > 0 &&
+    !s.ablateKinetic &&
+    p.recallCooldown <= 0 &&
+    b.mode !== 'held' &&
+    b.mode !== 'recalling' &&
+    b.mode !== 'boss_held'
+  ) {
     p.recallBufferTimer = 0;
     const wasStolen = b.mode === 'stolen';
     const thiefId = b.holderEnemyId;
     b.mode = 'recalling';
+    b.hostileWindupTimer = 0;
     b.parryCounter = false;
+    b.sweetBoosted = false;
+    b.rallyCount = 0;
     b.holderEnemyId = null;
     b.hitCooldowns = {};
     p.recallCooldown = hasMod(s, 'gravity_pin') ? 1.45 : 2.1;
@@ -655,7 +946,11 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
       b.vy = Math.sin(p.aimAngle) * stats.speed;
       b.bouncesLeft = 10;
       b.launchGrace = 0.16;
+      b.pierceNoDecay = 0;
       b.parryCounter = false;
+      b.sweetBoosted = false;
+      b.rallyCount = 0;
+      b.hostileWindupTimer = 0;
       b.hitCooldowns = {};
       b.trail = [];
       s.sfxQueue.push({ kind: 'throw' });
@@ -665,32 +960,39 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
     const dToPlayer = dist(b.x, b.y, p.x, p.y);
     const slapR = getSlapRadius(s, isHostile);
 
-    // Check Slap-Boost or Hostile Parry Counter!
-    if (p.slapBufferTimer > 0 && b.launchGrace <= 0 && dToPlayer <= slapR + b.radius) {
+    // Shielder 220ms crimson flare telegraph before launching hostile blade (fair human reaction window!)
+    if (isHostile && b.hostileWindupTimer > 0) {
+      b.spin += dt * 26;
+      b.hostileWindupTimer = Math.max(0, b.hostileWindupTimer - dt);
+      if (p.slapBufferTimer > 0 && dToPlayer <= slapR + b.radius) {
+        executeSlapBoost(s, input.aimX, input.aimY, true);
+      } else if (b.hostileWindupTimer <= 0) {
+        b.vx = b.hostileLaunchVx;
+        b.vy = b.hostileLaunchVy;
+      }
+    } else if (p.slapBufferTimer > 0 && b.launchGrace <= 0 && dToPlayer <= slapR + b.radius) {
       executeSlapBoost(s, input.aimX, input.aimY, isHostile);
     } else if (isHostile && dToPlayer <= p.radius + b.radius * 0.78) {
-      // Unparried Hostile Crimson Blade hits player!
       hurtPlayer(s, b.x, b.y);
       b.mode = 'held';
       b.tier = 1;
       b.radius = 18;
+      b.rallyCount = 0;
       b.trail = [];
     } else {
-      // Advance blade physics
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.spin += dt * (12 + b.tier * 6);
       b.trail.push({ x: b.x, y: b.y, tier: b.tier, hostile: isHostile });
       if (b.trail.length > 14) b.trail.shift();
 
-      // Gentle deceleration on friendly blade so it becomes catchable after bouncing around
       if (!isHostile) {
-        const drag = b.bouncesLeft <= 0 ? 1.8 : 0.12;
+        const drag = b.pierceNoDecay > 0 ? 0.02 : b.bouncesLeft <= 0 ? 1.8 : 0.12;
         b.vx *= Math.max(0, 1 - drag * dt);
         b.vy *= Math.max(0, 1 - drag * dt);
       }
 
-      // Arena wall ricochet!
+      // Arena wall ricochet
       let bounced = false;
       if (b.x - b.radius < 14) {
         b.x = 14 + b.radius;
@@ -711,7 +1013,7 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
         bounced = true;
       }
 
-      // Kinetic Bumper ricochet!
+      // Kinetic Bumper ricochet
       let hitBumper = false;
       for (const bm of s.bumpers) {
         const d = dist(b.x, b.y, bm.x, bm.y);
@@ -742,7 +1044,6 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
         b.hitCooldowns = {};
         s.sfxQueue.push({ kind: 'bounce' });
         if (!isHostile) {
-          // Kinetic Return-Assist: gently bend wall/pillar bank shots 26% toward the player's Strike Ring!
           const curSpd = Math.hypot(b.vx, b.vy);
           const dxP = p.x - b.x;
           const dyP = p.y - b.y;
@@ -757,8 +1058,8 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
           }
         }
         if (isHostile && b.bouncesLeft <= 7) {
-          // Hostile blade cools down back into neutral flying blade after 2 bounces!
           b.mode = 'flying';
+          b.rallyCount = 0;
         }
         if (!isHostile && hasMod(s, 'prism_split') && b.tier >= 2) {
           const ang = Math.atan2(b.vy, b.vx);
@@ -766,18 +1067,17 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
         }
       }
 
-      // Overdrive Nova fire wake!
       if (!isHostile && hasMod(s, 'overdrive_nova') && b.tier >= 3 && s.stepIndex % 7 === 0) {
         if (s.firePatches.length >= 16) s.firePatches.shift();
         s.firePatches.push({ x: b.x, y: b.y, radius: 34, ttl: 2.4, maxTtl: 2.4 });
       }
 
-      // Passive safe catch when slow (resets tier to 1)
       const spd = Math.hypot(b.vx, b.vy);
       if (!isHostile && b.launchGrace <= 0 && spd < 220 && dToPlayer <= p.radius + b.radius + 10) {
         b.mode = 'held';
         b.tier = 1;
         b.radius = 18;
+        b.rallyCount = 0;
         b.trail = [];
       }
     }
@@ -790,6 +1090,7 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
       b.mode = 'held';
       b.tier = 1;
       b.radius = 18;
+      b.rallyCount = 0;
       b.trail = [];
     } else {
       const prevX = b.x;
@@ -801,18 +1102,17 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
       if (b.trail.length > 14) b.trail.shift();
 
       const pinMod = hasMod(s, 'gravity_pin');
-      const skewerDmg = (28 + (b.tier - 1) * 14) * (pinMod ? 2.0 : 1.0);
+      const skewerDmg = (20 + (b.tier - 1) * 18) * (pinMod ? 1.8 : 1.0);
       for (const e of s.enemies) {
         if (e.hp <= 0) continue;
         const sd = pointToSegDist(e.x, e.y, prevX, prevY, b.x, b.y);
         if (pinMod && sd <= 95 + e.radius) {
-          // Vacuum pull straight into skewer line!
           e.x += (b.x - e.x) * Math.min(1, dt * 11);
           e.y += (b.y - e.y) * Math.min(1, dt * 11);
         }
         if (!b.hitCooldowns[e.id] && sd <= b.radius + e.radius + (pinMod ? 14 : 6)) {
           b.hitCooldowns[e.id] = 0.25;
-          damageEnemy(s, e, skewerDmg, { kinetic: true, armorPierce: true, tag: 'recall_skewer' });
+          damageEnemy(s, e, skewerDmg, { kinetic: true, armorPierce: b.tier >= 2, tag: 'recall_skewer' });
         }
       }
     }
@@ -826,7 +1126,6 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
       const orbitA = s.time * 5.2;
       b.x = thief.x + Math.cos(orbitA) * (thief.radius + 20);
       b.y = thief.y + Math.sin(orbitA) * (thief.radius + 20);
-      // Player can walk close and Slap-Boost it straight off the thief!
       if (p.slapBufferTimer > 0 && dist(b.x, b.y, p.x, p.y) <= getSlapRadius(s, true) + b.radius) {
         damageEnemy(s, thief, 48, { kinetic: true, armorPierce: true, tag: 'steal_slap' });
         executeSlapBoost(s, input.aimX, input.aimY, false);
@@ -841,41 +1140,70 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
       const ang = Math.atan2(p.y - boss.y, p.x - boss.x);
       b.x = boss.x + Math.cos(ang) * (boss.radius + 16);
       b.y = boss.y + Math.sin(ang) * (boss.radius + 16);
-      b.spin += dt * 24;
+      b.spin += dt * (24 + b.rallyCount * 8);
       b.bossHoldTimer -= dt;
       if (b.bossHoldTimer <= 0) {
-        // Boss hurls Hostile Crimson Blade straight at player!
-        const spd = 450;
+        const spd = 450 + b.rallyCount * 35;
         b.mode = 'hostile';
         b.holderEnemyId = null;
+        b.hostileWindupTimer = 0;
         b.vx = Math.cos(ang) * spd;
         b.vy = Math.sin(ang) * spd;
         b.bouncesLeft = 9;
         b.launchGrace = 0.05;
-        b.radius = 25;
+        b.radius = 25 + b.rallyCount * 2;
         s.telemetry.bossHostileHurls += 1;
-        const travelMs = Math.round((Math.max(120, dist(b.x, b.y, p.x, p.y) - 60) / spd) * 1000) + 750;
+        const holdMs = Math.round(b.bossHoldDuration * 1000);
+        const travelDist = Math.max(0, dist(b.x, b.y, p.x, p.y) - (p.radius + b.radius));
+        const windowMs = holdMs + Math.round((travelDist / spd) * 1000);
+        b.hostileTelegraphMs = windowMs;
         s.telemetry.minHostileWindowMs =
-          s.telemetry.minHostileWindowMs === null ? travelMs : Math.min(s.telemetry.minHostileWindowMs, travelMs);
+          s.telemetry.minHostileWindowMs === null ? windowMs : Math.min(s.telemetry.minHostileWindowMs, windowMs);
         s.sfxQueue.push({ kind: 'shield_deflect' });
-        addPop(s, boss.x, boss.y - 36, '⚠ 暴君掷回红刃 · 迎面反抽!', '#ff5666', true);
+        addPop(
+          s,
+          boss.x,
+          boss.y - 36,
+          b.rallyCount > 0 ? `🔥 乒乓第 ${b.rallyCount + 1} 拍回抽 · 迎面反击!` : '⚠ 暴君掷回红刃 · 迎面反抽!',
+          '#ff5666',
+          true,
+        );
       }
     }
   }
 
-  // 4. Blade vs Enemy Collisions (Flying friendly blade + Echo blades + Tether Arc + Fire Patches!)
+  // 4. Blade vs Enemy Collisions
   if (b.mode === 'flying') {
     const stats = getTierStats(b.tier);
-    const dmg = stats.damage * (hasMod(s, 'bumper_forge') ? 1.18 : 1.0);
+    const dmg = stats.damage * (hasMod(s, 'bumper_forge') ? 1.18 : 1.0) * (b.sweetBoosted ? 1.12 : 1.0);
     for (const e of s.enemies) {
       if (e.hp <= 0 || b.hitCooldowns[e.id]) continue;
       if (dist(b.x, b.y, e.x, e.y) <= b.radius + e.radius) {
-        // Check Wave 6 Boss Blade Catch! Catches ANY non-Parry-Counter blade when guard is up -> forces epic Boss Catch & Hurl duel!
-        if (e.kind === 'blade_tyrant' && e.catchCooldown <= 0 && !b.parryCounter && !s.ablateKinetic) {
-          e.catchCooldown = 5.2;
+        // Wave 6 Boss P3 Ping-Pong Rally interception (bounces back up to 2 times -> 3rd player parry erupts into Tier 5!)
+        if (e.kind === 'blade_tyrant' && e.bossPhase === 3 && b.parryCounter && b.rallyCount < 2 && !s.ablateKinetic) {
+          b.rallyCount += 1;
+          s.telemetry.bossRallyMaxCount = Math.max(s.telemetry.bossRallyMaxCount, b.rallyCount);
           b.mode = 'boss_held';
           b.holderEnemyId = e.id;
-          b.bossHoldTimer = 0.75; // Clear 750ms crimson telegraph!
+          b.bossHoldDuration = b.rallyCount === 1 ? 0.56 : 0.48;
+          b.bossHoldTimer = b.bossHoldDuration;
+          b.parryCounter = false;
+          s.hitstopTimer = Math.max(s.hitstopTimer, 0.048);
+          s.rings.push({ x: e.x, y: e.y, radius: 14, maxRadius: 112, color: '#ff5666', ttl: 0.34, maxTtl: 0.34 });
+          s.sfxQueue.push({ kind: 'boss_catch' });
+          addPop(s, e.x, e.y - 44, `⚡ 暴君强行回抽! (${b.rallyCount}/2)`, '#ff8066', true);
+          recordEvent(s, 'power_shift', `boss_ping_pong_rally_${b.rallyCount}`);
+          break;
+        }
+
+        // Boss Blade Catch (P1/P2/P3)
+        if (e.kind === 'blade_tyrant' && e.catchCooldown <= 0 && !b.parryCounter && !s.ablateKinetic) {
+          e.catchCooldown = e.bossPhase === 3 ? 3.8 : 5.2;
+          b.mode = 'boss_held';
+          b.holderEnemyId = e.id;
+          b.rallyCount = 0;
+          b.bossHoldDuration = e.bossPhase === 3 ? 0.62 : 0.75;
+          b.bossHoldTimer = b.bossHoldDuration;
           s.telemetry.bossCatchesStarted += 1;
           if (s.telemetry.firstBossCatchAtMs === null) s.telemetry.firstBossCatchAtMs = Math.round(s.time * 1000);
           s.sfxQueue.push({ kind: 'boss_catch' });
@@ -884,7 +1212,7 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
           break;
         }
 
-        // Check Magnet Thief steal (steals Tier 1-2 blade!)
+        // Magnet Thief steal (Tier 1-2)
         if (e.kind === 'magnet_thief' && e.catchCooldown <= 0 && b.tier <= 2 && !b.parryCounter && !s.ablateKinetic) {
           e.catchCooldown = 6.0;
           b.mode = 'stolen';
@@ -895,19 +1223,25 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
           break;
         }
 
-        // Check Shielder deflection on low Tier 1-2 blade -> Hostile Crimson Blade (Tier 3+ or Parry-Counter shatters shield!)
+        // Shielder deflection on low Tier 1-2 blade -> 360ms crimson flare telegraph + hostile return (always human-parryable!)
         if (e.kind === 'shielder' && b.tier <= 2 && !b.parryCounter && !s.ablateKinetic) {
           const toPlayerAng = Math.atan2(p.y - e.y, p.x - e.x);
-          const spd = 390;
+          const spd = 380;
+          const windupSec = 0.36;
           b.mode = 'hostile';
-          b.vx = Math.cos(toPlayerAng) * spd;
-          b.vy = Math.sin(toPlayerAng) * spd;
+          b.vx = 0;
+          b.vy = 0;
+          b.hostileWindupTimer = windupSec;
+          b.hostileLaunchVx = Math.cos(toPlayerAng) * spd;
+          b.hostileLaunchVy = Math.sin(toPlayerAng) * spd;
           b.bouncesLeft = 9;
-          b.launchGrace = 0.08;
+          b.launchGrace = 0.04;
           b.hitCooldowns[e.id] = 0.35;
-          const travelMs = Math.round((Math.max(180, dist(e.x, e.y, p.x, p.y)) / spd) * 1000);
+          const travelDist = Math.max(0, dist(e.x, e.y, p.x, p.y) - (p.radius + b.radius));
+          const windowMs = Math.round(windupSec * 1000 + (travelDist / spd) * 1000);
+          b.hostileTelegraphMs = windowMs;
           s.telemetry.minHostileWindowMs =
-            s.telemetry.minHostileWindowMs === null ? travelMs : Math.min(s.telemetry.minHostileWindowMs, travelMs);
+            s.telemetry.minHostileWindowMs === null ? windowMs : Math.min(s.telemetry.minHostileWindowMs, windowMs);
           s.hitstopTimer = Math.max(s.hitstopTimer, 0.042);
           s.rings.push({ x: e.x, y: e.y, radius: 14, maxRadius: 84, color: '#ff3b5c', ttl: 0.34, maxTtl: 0.34 });
           s.sfxQueue.push({ kind: 'shield_deflect' });
@@ -917,36 +1251,44 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
         }
 
         b.hitCooldowns[e.id] = 0.22;
+        if (b.pierceNoDecay > 0) b.pierceNoDecay -= 1;
         const speedNorm = Math.max(1, Math.hypot(b.vx, b.vy));
-        const finalDmg = b.parryCounter ? dmg * 1.25 : dmg;
-        if (b.parryCounter && e.kind === 'blade_tyrant') {
-          e.stunTimer = 0.7;
-          addPop(s, e.x, e.y - 44, '⚡ 破盾重创暴君!!', '#fff29c', true);
+        const finalDmg = b.tier === 5 ? dmg * 1.35 : b.parryCounter ? dmg * 1.25 : dmg;
+        if ((b.parryCounter || b.tier === 5) && e.kind === 'blade_tyrant') {
+          e.stunTimer = b.tier === 5 ? 1.1 : 0.7;
+          addPop(
+            s,
+            e.x,
+            e.y - 44,
+            b.tier === 5 ? '💥 5阶白炽斩裂暴君核心!!' : '⚡ 破盾重创暴君!!',
+            '#fff29c',
+            true,
+          );
         }
         damageEnemy(s, e, finalDmg, {
           kinetic: b.tier >= 2 || b.parryCounter,
-          // Wave 6 Boss heavy plate requires Tier 3+ Overdrive, Parry-Counter, Recall Skewer, or Mods to pierce!
           armorPierce: b.tier >= 3 || b.parryCounter,
-          tag: b.parryCounter ? 'parry_counter' : `blade_t${b.tier}`,
+          tag: b.tier === 5 ? 'tier5_rally_finisher' : b.parryCounter ? 'parry_counter' : `blade_t${b.tier}`,
           knockVx: (b.vx / speedNorm) * (130 + b.tier * 55),
           knockVy: (b.vy / speedNorm) * (130 + b.tier * 55),
         });
         b.parryCounter = false;
+        b.rallyCount = 0;
         s.sfxQueue.push({ kind: 'hit' });
         if (b.tier >= 3) {
-          s.hitstopTimer = Math.max(s.hitstopTimer, 0.022);
+          s.hitstopTimer = Math.max(s.hitstopTimer, b.tier === 5 ? 0.065 : 0.022);
         }
       }
     }
   }
 
-  // Tether Arc Mod: high-voltage wire between Player & Flying Blade!
+  // Tether Arc Mod: high-voltage wire scales with Blade Tier (armor-piercing once Slap-Boosted to Tier >= 2!)
   if (hasMod(s, 'tether_arc') && (b.mode === 'flying' || b.mode === 'recalling') && !s.ablateKinetic) {
-    const dps = 38 + b.tier * 22;
+    const dps = b.tier === 1 ? 30 : 38 + b.tier * 22;
     for (const e of s.enemies) {
       if (e.hp <= 0) continue;
       if (pointToSegDist(e.x, e.y, p.x, p.y, b.x, b.y) <= e.radius + 9) {
-        damageEnemy(s, e, dps * dt, { kinetic: true, armorPierce: true, silentHit: true, tag: 'tether_arc' });
+        damageEnemy(s, e, dps * dt, { kinetic: true, armorPierce: b.tier >= 2, silentHit: true, tag: 'tether_arc' });
       }
     }
   }
@@ -985,12 +1327,58 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
   }
   s.echoBlades = keptEchoes;
 
-  // 5. Move Enemies & Player Contact Damage
+  // 5. Move Enemies, Boss P2 Pillar Smash, Kicked Bowling Collisions, & Player Contact Damage
   for (const e of s.enemies) {
     if (e.hp <= 0) continue;
     if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
     if (e.stunTimer > 0) e.stunTimer = Math.max(0, e.stunTimer - dt);
+    if (e.kickedTimer > 0) e.kickedTimer = Math.max(0, e.kickedTimer - dt);
     if (e.catchCooldown > 0) e.catchCooldown = Math.max(0, e.catchCooldown - dt);
+
+    // Boss P2 Pillar Smash AI!
+    if (e.kind === 'blade_tyrant' && e.bossPhase === 2 && b.mode !== 'boss_held') {
+      if (e.pillarSmashTargetId !== null) {
+        const target = s.bumpers.find((bm) => bm.id === e.pillarSmashTargetId);
+        if (!target) {
+          e.pillarSmashTargetId = null;
+          e.pillarSmashTelegraph = 0;
+        } else {
+          e.pillarSmashTelegraph -= dt;
+          if (e.pillarSmashTelegraph <= 0) {
+            // Smash & permanently destroy the arena bumper!
+            s.bumpers = s.bumpers.filter((bm) => bm.id !== target.id);
+            e.pillarSmashTargetId = null;
+            e.pillarSmashCooldown = 5.2;
+            s.telemetry.bossPillarsSmashed += 1;
+            s.hitstopTimer = Math.max(s.hitstopTimer, 0.042);
+            s.rings.push({
+              x: target.x,
+              y: target.y,
+              radius: 16,
+              maxRadius: 118,
+              color: '#ff6e38',
+              ttl: 0.42,
+              maxTtl: 0.42,
+            });
+            s.sfxQueue.push({ kind: 'pillar_smash' });
+            addPop(s, target.x, target.y - 24, '💥 暴君砸碎弹柱!!', '#ff7c38', true);
+            recordEvent(s, 'state_impact', 'boss_smashed_pillar');
+            if (dist(p.x, p.y, target.x, target.y) <= 102 + p.radius) {
+              hurtPlayer(s, target.x, target.y);
+            }
+          }
+        }
+      } else {
+        e.pillarSmashCooldown -= dt;
+        const candidates = s.bumpers.filter((bm) => !bm.temporary);
+        if (e.pillarSmashCooldown <= 0 && candidates.length > 0) {
+          const nearest = candidates.slice().sort((a, c) => dist(e.x, e.y, a.x, a.y) - dist(e.x, e.y, c.x, c.y))[0]!;
+          e.pillarSmashTargetId = nearest.id;
+          e.pillarSmashTelegraph = 0.85;
+          addPop(s, nearest.x, nearest.y - 30, '⚠ 暴君锁定砸柱!', '#ff9b42', false);
+        }
+      }
+    }
 
     const targetX = e.kind === 'magnet_thief' && b.mode === 'flying' && e.catchCooldown <= 0 ? b.x : p.x;
     const targetY = e.kind === 'magnet_thief' && b.mode === 'flying' && e.catchCooldown <= 0 ? b.y : p.y;
@@ -1004,11 +1392,26 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
       e.vx += ((dx / d) * spd - e.vx) * Math.min(1, dt * 6);
       e.vy += ((dy / d) * spd - e.vy) * Math.min(1, dt * 6);
     } else {
-      e.vx *= Math.max(0, 1 - dt * 5);
-      e.vy *= Math.max(0, 1 - dt * 5);
+      e.vx *= Math.max(0, 1 - dt * 4.5);
+      e.vy *= Math.max(0, 1 - dt * 4.5);
     }
     e.x = clamp(e.x + e.vx * dt, e.radius + 16, ARENA_W - e.radius - 16);
     e.y = clamp(e.y + e.vy * dt, e.radius + 16, ARENA_H - e.radius - 16);
+
+    // Kicked enemy bowling knockback into peers (makes Unarmed Kick a real physical positioning tool!)
+    if (e.kickedTimer > 0 && Math.hypot(e.vx, e.vy) > 160) {
+      for (const other of s.enemies) {
+        if (other.id === e.id || other.hp <= 0) continue;
+        if (dist(e.x, e.y, other.x, other.y) <= e.radius + other.radius + 2) {
+          const ang = Math.atan2(other.y - e.y, other.x - e.x);
+          other.vx += Math.cos(ang) * 260;
+          other.vy += Math.sin(ang) * 260;
+          other.stunTimer = Math.max(other.stunTimer, 0.25);
+          e.kickedTimer = 0;
+          break;
+        }
+      }
+    }
 
     const dPlayer = dist(e.x, e.y, p.x, p.y);
     const threatRatio = clamp(1 - (dPlayer - (p.radius + e.radius)) / 240, 0, 1);
@@ -1023,13 +1426,18 @@ function stepSlapblade(s: SlapbladeState, input: SlapbladeInput, dt: number): vo
 
   // 6. Check wave clear / campaign victory!
   if (s.phase === 'wave' && s.spawnQueue.length === 0 && s.enemies.length === 0) {
+    if (s.arcade.waveNoHit) {
+      s.arcade.perfectWaves += 1;
+      addArcadeScore(s, 500, false);
+    }
     if (s.waveIndex >= s.totalWaves) {
       s.phase = 'won';
+      // Speedrun time bonus for 5-8 min arcade score-attack!
+      const timeBonus = Math.max(0, Math.round((300 - s.time) * 12));
+      addArcadeScore(s, 1500 + timeBonus, false);
       addPop(s, ARENA_W * 0.5, ARENA_H * 0.45, '🏆 夺刃暴君已斩落！全 6 波制霸！', '#ffe066', true);
       recordEvent(s, 'climax', 'campaign_won');
     } else {
-      // 14 Cores total across Waves 1-5 (4 + 2 + 3 + 2 + 3 = 14):
-      // Wave 1 grants 4 Cores immediately so the player ALWAYS makes a real Mod-vs-Repair build choice before Wave 2!
       const WAVE_CORE_REWARDS = [4, 2, 3, 2, 3];
       const reward = WAVE_CORE_REWARDS[s.waveIndex - 1] ?? 3;
       s.cores += reward;
@@ -1044,6 +1452,7 @@ export function applySlapbladeAction(state: SlapbladeState, action: SlapbladeAct
   const s: SlapbladeState = {
     ...state,
     player: { ...state.player },
+    arcade: { ...state.arcade },
     installedMods: [...state.installedMods],
     blade: {
       ...state.blade,

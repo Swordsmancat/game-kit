@@ -1,0 +1,70 @@
+{
+  "formatVersion": 2,
+  "preset": "slapblade-forge-hd-pixel",
+  "style_anchor": {
+    "art_style": "hd-pixel-kinetic-forge",
+    "light_direction_deg": 315,
+    "ppu": 24
+  },
+  "palette_tokens": {
+    "bg_abyss": { "hex": ["#090d16", "#111827", "#1c273b"], "role": "bg", "max_saturation": 0.42, "max_luminance": 0.25 },
+    "surface_iron": { "hex": ["#223047", "#334766"], "role": "surface", "max_saturation": 0.40 },
+    "bronze_pillar": { "hex": ["#5c3e26", "#8c5f38", "#c88d55"], "role": "surface" },
+    "actor_steel": { "hex": ["#6e839e", "#a9bdd6", "#e6f0fa"], "role": "actor" },
+    "hero_cyan": { "hex": ["#1f7a96", "#42d4f0", "#b8fbff"], "role": "fx" },
+    "overdrive_amber": { "hex": ["#c9541e", "#f7a42b", "#fff199"], "role": "accent" },
+    "alert_crimson": { "hex": ["#7a1628", "#d92b48", "#ff6b81"], "role": "alert" },
+    "magnet_violet": { "hex": ["#4b1f6e", "#954ce0", "#ddb8ff"], "role": "fx" }
+  },
+  "layers_60_30_10": {
+    "background_60": ["bg_abyss", "surface_iron"],
+    "foreground_30": ["actor_steel", "bronze_pillar"],
+    "accent_alert_10": ["hero_cyan", "overdrive_amber", "alert_crimson", "magnet_violet"]
+  },
+  "typography": {
+    "display_font": "\"Fusion Pixel 12px Monospaced SC\", monospace",
+    "body_font": "\"Fusion Pixel 12px Monospaced SC\", \"Noto Sans SC\", sans-serif",
+    "mono_font": "\"Fusion Pixel 12px Monospaced SC\", monospace",
+    "min_px": 12,
+    "font_grid_px": 12,
+    "scale": { "xs": 12, "sm": 12, "md": 24, "lg": 36, "xl": 48 }
+  },
+  "ui_chrome": {
+    "style": "pixel-9slice",
+    "corner_px": 0,
+    "border_px": 3,
+    "press_offset_px": 2,
+    "surface_token": "surface_iron",
+    "surface_alt_token": "bg_abyss",
+    "border_token": "actor_steel",
+    "ink_token": "actor_steel",
+    "accent_token": "overdrive_amber",
+    "alert_token": "alert_crimson",
+    "texture_uri": null,
+    "slice_px": { "left": 6, "right": 6, "top": 6, "bottom": 6 }
+  },
+  "atmosphere": {
+    "ambient_hex": "#212b40",
+    "tint_hex": "#121826",
+    "tint_alpha": 0.14,
+    "vignette_hex": "#05070d",
+    "vignette_alpha": 0.34,
+    "contact_shadow_hex": "#04060b",
+    "contact_shadow_alpha": 0.48,
+    "grain_alpha": 0.03,
+    "grain_texture_uri": null
+  },
+  "readability_gates": {
+    "min_halo_contrast": 0.18,
+    "max_bg_saturation": 0.42,
+    "max_alpha_fringe_ratio": 0.06,
+    "max_palette_drift_ratio": 0.12,
+    "halo_padding_px": 10
+  },
+  "hitbox_ratios": {
+    "player_hurtbox": [0.40, 0.65],
+    "player_attack_hitbox": [1.00, 1.25],
+    "enemy_hurtbox": [0.90, 1.15],
+    "solid_collider": [0.80, 1.00]
+  }
+}

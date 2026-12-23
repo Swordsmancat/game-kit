@@ -4,8 +4,7 @@
 | --- | --- | --- | --- |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
 | 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复已验证，HUD 建议已复核**。独立字体样张与实际控件接入分开验收 | 共享控件验收完成后，仍需项目从正常入口单独接入字库与主题。 |
-| 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准（《抽刃弹穹》79 分）全部落地 | 进入实作检验：围绕已获 79 分认可的作品推进深度研发，不再堆叠离线元研究脚本。 |
-| 实时动作盲考（`slapblade`） | [抽刃弹穹 · 破默认关系跨品类盲考与 Steam 深度蓝图](../games/slapblade/docs/plans/slapblade.md) | **真人盲测 79/100**（「核心玩法比较有新意，无限接近 80 分」）；全 7 维门禁 + 对抗式偷懒搜索全绿；已完成 [Steam 商业成品深度设计蓝图](../games/slapblade/docs/plans/slapblade-steam-design.md) | 待用户拍板是否进入 M1 手感升维垂直切片（完美甜点抽刃 / 蓄停折射 / 空手飞踢 / 暴君三阶段）。 |
+| 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准（《抽刃弹穹》79 分）全部落地 | 转向正式商业新项目实战检验，不再堆叠离线元研究脚本或继续精修验证 Demo 外壳。 |
 | 塔防自主考题（`maze-forge`） | [折路熔阵 · 零人工指导塔防自主验收记录](../games/maze-forge/docs/plans/maze-forge.md) | 真人初测「很接近80分」，偏易、金币多；复核暴露作者手写对照假绿漏洞，已回灌为框架 `analyzeLazyWinProbe` | 保留作为塔防基线与假绿复盘对照样本。 |
 | 跨品类盲考（`vector-breach`） | [移阵反杀 · 跨品类回合战棋自主盲考记录](../games/vector-breach/docs/plans/vector-breach.md) | **已结案（真人 60/100）**：全 7 维门禁通过但照搬《陷阵之志》默认动词被评“无新意”，直接促成新颖度换关系流程实证 | 归档作为“无新意天花板（60 分）”历史反例对照。 |
 | 增量塔防（`inc-td`） | [增量塔防 Phase 1 双原型对决与四阶段计划](../games/inc-td/docs/plans/incremental-td.md) | 暂停扩写（已提取 3 项盲区回灌框架校准靶场） | 保留作为 Phase 1 历史实测样本。 |
@@ -13,6 +12,7 @@
 
 ## 相关入口
 
+- [抽刃弹穹（`slapblade`）M1 验证基线与设计蓝图](../games/slapblade/docs/plans/slapblade-steam-design.md)已归档（真人盲测 79/100 基线 + M1 甜点抽刃/空手飞踢/暴君三阶段/HD-Pixel 管线与 `plugin-runtime` 手柄改键沉淀均已全量验收通过；后续转向正式商业新项目）。
 - [框架精简与优化：实施与验收](plans/framework-simplification.md#实施与验收)已完成。保留独立包、资产和实验入口；Steam 在线与抖音真机验收随目标游戏进行。
 
 - [架构技术选型评估：当前是否引入 Rust 底层](plans/rust-runtime-architecture-decision.md)已定案（锁定 Steam 2D / 轻量 3D 主攻方向：维持纯 TS/Web/Electron 主干，不重构为 Rust 双层引擎；万人同屏战场按「GPU 实例化渲染 + SoA 布局 + 按需零拷贝 Rust→Wasm 热循环插件」分层应对）。

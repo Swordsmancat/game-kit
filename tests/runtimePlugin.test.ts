@@ -324,4 +324,79 @@ describe('@game-kit/plugin-runtime shared P1 capabilities', () => {
     await host.dispose();
     expect(disposedOnHost).toEqual(['track']);
   });
+
+  it('normalizes gamepad sticks, tracks rising edges across reconnects, and persists validated key/gamepad bindings', async () => {
+    const {
+      STANDARD_GAMEPAD_BUTTONS,
+      applyRadialDeadzone,
+      createGamepadMapper,
+      createInputBindingStore,
+    } = await import('@game-kit/plugin-runtime/pure');
+
+    // Radial deadzone zeroes drift and rescales outer range cleanly
+    expect(applyRadialDeadzone(0.1, 0.1, 0.2).magnitude).toBe(0);
+    const outer = applyRadialDeadzone(0.6, 0, 0.2);
+    expect(outer.x).toBeCloseTo(0.5, 4);
+    expect(outer.y).toBe(0);
+
+    const mapper = createGamepadMapper({ moveDeadzone: 0.2, aimDeadzone: 0.25, triggerThreshold: 0.4 });
+    const makePad = (
+      axes: number[],
+      pressed: Record<number, { pressed: boolean; value?: number }> = {},
+      connected = true,
+    ) => ({
+      id: 'Steam Deck Controller',
+      index: 0,
+      connected,
+      axes,
+      buttons: Array.from({ length: 16 }, (_, i) => pressed[i] ?? { pressed: false, value: 0 }),
+    });
+
+    // Frame 1: RT analog trigger >= 0.4 triggers justPressed; right stick aims
+    const snap1 = mapper.poll([makePad([0.6, 0, 0, -0.8], { [STANDARD_GAMEPAD_BUTTONS.rt]: { pressed: false, value: 0.65 } })]);
+    expect(snap1.connected).toBe(true);
+    expect(snap1.justPressedButtons.has(STANDARD_GAMEPAD_BUTTONS.rt)).toBe(true);
+    expect(snap1.aimActive).toBe(true);
+    expect(snap1.aim.y).toBeLessThan(0);
+
+    // Frame 2: held RT stays pressed but NOT justPressed
+    const snap2 = mapper.poll([makePad([0, 0, 0, 0], { [STANDARD_GAMEPAD_BUTTONS.rt]: { pressed: true, value: 1 } })]);
+    expect(snap2.pressedButtons.has(STANDARD_GAMEPAD_BUTTONS.rt)).toBe(true);
+    expect(snap2.justPressedButtons.has(STANDARD_GAMEPAD_BUTTONS.rt)).toBe(false);
+
+    // D-pad fallback drives move when left stick is idle
+    const snap3 = mapper.poll([makePad([0, 0, 0, 0], { [STANDARD_GAMEPAD_BUTTONS.dpadRight]: { pressed: true } })]);
+    expect(snap3.move.x).toBe(1);
+
+    // Disconnect clears active state
+    const snap4 = mapper.poll([makePad([0, 0, 0, 0], {}, false)]);
+    expect(snap4.connected).toBe(false);
+
+    // Rebinding store persists and sanitizes corrupt values
+    const storage = createMemoryStorage();
+    const defaults = () => ({
+      keyboard: { primary: ['Space'], recall: ['KeyE'], pause: ['KeyP', 'Escape'] },
+      gamepad: {
+        primary: [STANDARD_GAMEPAD_BUTTONS.rt, STANDARD_GAMEPAD_BUTTONS.rb],
+        recall: [STANDARD_GAMEPAD_BUTTONS.lt, STANDARD_GAMEPAD_BUTTONS.lb],
+        pause: [STANDARD_GAMEPAD_BUTTONS.start],
+      },
+    });
+    const store1 = createInputBindingStore({ key: 'test.bindings.v1', defaults, getStorage: () => storage });
+    expect(store1.anyGamepadJustPressed('primary', snap1)).toBe(true);
+    store1.rebindKeyboard('recall', ['KeyQ', 'KeyR']);
+    store1.rebindGamepad('recall', [STANDARD_GAMEPAD_BUTTONS.west]);
+
+    // Reloading from storage restores persisted bindings
+    const store2 = createInputBindingStore({ key: 'test.bindings.v1', defaults, getStorage: () => storage });
+    expect(store2.matchesKeyboard('recall', 'KeyQ')).toBe(true);
+    expect(store2.matchesGamepad('recall', STANDARD_GAMEPAD_BUTTONS.west)).toBe(true);
+    store2.setActiveDevice('gamepad');
+    expect(store2.getActiveDevice()).toBe('gamepad');
+
+    // Corrupt storage falls back cleanly to defaults
+    storage.setItem('test.bindings.v1', '{broken-json');
+    const store3 = createInputBindingStore({ key: 'test.bindings.v1', defaults, getStorage: () => storage });
+    expect(store3.matchesKeyboard('recall', 'KeyE')).toBe(true);
+  });
 });

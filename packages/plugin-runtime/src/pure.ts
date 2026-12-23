@@ -45,3 +45,21 @@ export {
   type SettlementReconcileResult,
   type SettlementReconcileStatus,
 } from './settlementLedger';
+
+export {
+  STANDARD_GAMEPAD_BUTTONS,
+  applyRadialDeadzone,
+  createGamepadMapper,
+  createInputBindingStore,
+  type GamepadButtonLike,
+  type GamepadLike,
+  type GamepadMapper,
+  type GamepadMapperOptions,
+  type GamepadPollSnapshot,
+  type InputBindingMap,
+  type InputBindingStore,
+  type InputBindingStoreOptions,
+  type InputDeviceKind,
+  type StandardGamepadButtonName,
+  type StickVector,
+} from './gamepadInput';

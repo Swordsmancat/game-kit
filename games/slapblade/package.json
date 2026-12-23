@@ -1,9 +1,9 @@
 {
   "name": "@game-kit/slapblade",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "抽刃弹穹 (Slapblade)：破默认关系实时动作肉鸽——全身唯一物理回弹飞刃，迎面抽刃加速升阶、右键强拉穿串，敌人更会反盾弹回与夺刃反杀！",
+  "description": "抽刃弹穹 (Slapblade) M1：5–8 分钟高强街机短局冲分动作肉鸽——HD-Pixel 锻炉画风、完美甜点抽刃、空手飞踢、夺刃暴君三阶段与手柄/改键支持！",
   "gameKit": {
     "id": "slapblade",
     "devAdapter": "src/dev/adapter.ts"
@@ -15,7 +15,11 @@
   },
   "dependencies": {
     "@game-kit/core": "0.1.0",
+    "@game-kit/plugin-audio": "0.1.0",
     "@game-kit/plugin-dev-console": "0.1.0",
+    "@game-kit/plugin-pixel-stage": "0.1.0",
+    "@game-kit/plugin-pixelfx": "0.1.0",
+    "@game-kit/plugin-runtime": "0.1.0",
     "@game-kit/sim-tools": "0.1.0"
   }
 }

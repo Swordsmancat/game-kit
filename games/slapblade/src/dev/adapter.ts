@@ -299,15 +299,18 @@ export function buildSlapbladeExperienceProbe(seeds: readonly number[] = [101, 2
       alteredState: sT.telemetry.bossCatchesStarted >= 1,
     });
 
-    const cueAt = sT.telemetry.firstBossCatchAtMs ?? 20_000;
-    const leadMs = Math.max(450, sT.telemetry.minHostileWindowMs ?? 750);
+    const cueAt = sT.telemetry.firstBossCatchAtMs ?? sT.telemetry.firstParryAtMs ?? 20_000;
+    const reactionWindows =
+      sT.telemetry.minHostileWindowMs !== null
+        ? [{ id: 'hostile_blade_parry', cueAtMs: cueAt, judgeAtMs: cueAt + sT.telemetry.minHostileWindowMs, gazeJump: false }]
+        : [];
     pacingRuns.push({
       seed,
       won: sT.phase === 'won',
       durationMs: durMs,
       totalSteps: sT.stepIndex,
       events: sT.telemetry.events,
-      reactionWindows: [{ id: 'hostile_blade_parry', cueAtMs: cueAt, judgeAtMs: cueAt + leadMs, gazeJump: false }],
+      reactionWindows,
     });
 
     for (const c of sT.telemetry.climaxSamples.slice(0, 6)) climaxSamples.push({ ...c, seed });
@@ -403,6 +406,15 @@ export function runSlapbladeLazyWinBattery(seeds: readonly number[] = [101, 202,
     {
       id: 'mods-but-never-slap-or-parry',
       desiredMods: ['tether_arc', 'overdrive_nova', 'parry_dash'],
+      buyMods: true,
+      useSlapBoost: false,
+      useHostileParry: false,
+      useRecall: false,
+      maxSlapTier: 1,
+    },
+    {
+      id: 'unarmed-kick-only-no-slap',
+      desiredMods: ['parry_dash', 'tether_arc'],
       buyMods: true,
       useSlapBoost: false,
       useHostileParry: false,
