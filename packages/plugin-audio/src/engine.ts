@@ -584,14 +584,19 @@ export function createAudioEngine<
       const restart = suspended;
       suspended = false;
       if (!unlocked) return;
-      if (restart && currentScene !== null && !activeBgmSource) {
-        scheduleMusicStep();
-      } else if (typeof ctx.resume === 'function' && (restart || ctx.state === undefined || ctx.state === 'suspended')) {
+      const willSchedule = restart && currentScene !== null && !activeBgmSource;
+      if (
+        typeof ctx.resume === 'function' &&
+        (ctx.state === undefined || (!willSchedule && (restart || ctx.state === 'suspended')))
+      ) {
         try {
           settleMaybePromise(ctx.resume());
         } catch {
           // Some mini-game contexts reject resume outside a gesture.
         }
+      }
+      if (willSchedule) {
+        scheduleMusicStep();
       }
     },
 

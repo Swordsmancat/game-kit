@@ -186,6 +186,7 @@ const channel = process.argv.includes('--standalone') || process.env.GAME_KIT_CH
 console.log(\`[${slug}] building electron entries (channel=\${channel})\`);
 
 await buildElectronEntries({
+  outDir: process.env.GAME_KIT_ELECTRON_OUT,
   mainEntry: 'electron/main.ts',
   preloadEntry: 'electron/preload.ts',
   channel,

@@ -121,6 +121,39 @@ describe('@game-kit/plugin-audio', () => {
     } finally { engine.destroy(); vi.useRealTimers(); }
   });
 
+  it('calls ctx.resume() when resuming a synth scene on a stateless mini-game context', () => {
+    vi.useFakeTimers();
+    const { ctx } = createFakeAudioContext();
+    const step = vi.fn();
+    const suspendSpy = vi.fn();
+    const resumeSpy = vi.fn();
+    const statelessCtx: SoundContextLike = {
+      ...ctx,
+      state: undefined,
+      suspend: suspendSpy,
+      resume: resumeSpy,
+    };
+    const engine = createAudioEngine({
+      assets: {},
+      initialScene: 'home',
+      scenes: { home: { synthStepMs: 100 } },
+      synthMusicStep: step,
+      createContext: () => statelessCtx,
+    });
+    try {
+      engine.unlockFromGesture();
+      expect(step).toHaveBeenCalledTimes(1);
+      engine.suspend();
+      expect(suspendSpy).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(300);
+      expect(step).toHaveBeenCalledTimes(1);
+      engine.resume();
+      expect(resumeSpy).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(110);
+      expect(step).toHaveBeenCalledTimes(3);
+    } finally { engine.destroy(); vi.useRealTimers(); }
+  });
+
   it('keeps the immediate attack, pitch floor and delay of lightweight cues', () => {
     const fake = createFakeAudioContext();
     const osc = fake.ctx.createOscillator();

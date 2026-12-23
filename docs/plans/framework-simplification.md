@@ -163,3 +163,18 @@
 - `node tests/playEvidenceCapture.mjs` 通过快速输入、失焦、取消和超时等 7 条轨迹。两次真实开发页录制初次因 Vite 缓存文件响应摘要不同而正确拒绝作同版结论；同一热缓存下重录，商人和工程师两条路线各 146 个资源一致，独立重验通过。另验终点检查点缺失、版本错误与重复录像。结果仅指开发环境，不是发行证明。
 
 后续由项目渠道触发 Steam 在线与抖音真机验收；不以本轮结果承诺大规模负载或商店可发行性。
+
+## 后 P2 最优性复核与拉动式演进边界（2026-12-23，基于 `713268b`）
+
+**复核结论**：工程可靠性与防踩坑底座已进入高性价比区间，**不再主动空转大改框架**；后续能力统一由真实商业作品（优先《抽刃弹穹》M1 商业切片）反向拉动。
+
+### 已顺手补齐的 3 项极轻收尾
+1. 补齐 [README.md](../../README.md#模块总览) 对全部 25 个工作区包的覆盖，消除文档入口与仓库实际的漂移。
+2. 修复 [plugin-audio/src/engine.ts](../../packages/plugin-audio/src/engine.ts) 中 `resume()` 在无 `state` 的小游戏上下文且需重启合成音轨时漏调 `ctx.resume()` 的边缘路径，并补单测回归。
+3. 同步 [scripts/new-game.mjs](../../scripts/new-game.mjs) 生成的 `build-electron.mjs` 支持 `GAME_KIT_ELECTRON_OUT`，与 `starter-game` 双渠道输出目录隔离保持一致。
+
+### 留待真实作品拉动的结构性缺口（不提前空建）
+- **商业分发最后一公里**：`desktop-host` 正式打包分发（免安装目录 / 安装包 / Steam Depot 与升级烟测）、Steam 玩家云存档与真机在线联调 → 随首个对外试玩/提审作品落地。
+- **手柄与键位重绑**：`@game-kit/plugin-runtime` 补齐 Gamepad 模拟量输入、热插拔、提示切换与改键持久化 → 随《抽刃弹穹》动作手感与 Steam Deck 支持落地。
+- **原型建项目与统一偷懒门禁**：`new:game` 补轻量原型模式并减少 `main.ts` 字符串锚点、`game-kit audit` 接入 `analyzeLazyWinProbe`（以及开启《抽刃弹穹》迭代时同步去掉其适配器的 450 ms 预警下限掩盖） → 随下一轮新原型或作品迭代顺势合入。
+- **零散低优先级优化**：CLI `--json` / `--experiment` 路径定向打包、`pixelfx` 离线/实时纯计算合并、UI Kit 稳态跳过冗余写 DOM、TS/Python 资产字段对齐与 TS Project References 增量检查 → 出现可测量痛点时再按数据投入。

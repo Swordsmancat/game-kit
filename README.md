@@ -36,19 +36,12 @@ game-kit 面向创作者与 AI 协作开发，目标覆盖**小体量游戏到�
 | --- | --- | --- |
 | **Core 底座** | `@game-kit/core` | 零 DOM/Electron 依赖：类型化插件宿主 `GameHost`、确定性 PRNG (`Rng`/`mixSeed`)、显示规格、存储桥接、校验设置库、超时控制 |
 | **Desktop 宿主壳** | `@game-kit/desktop-host` | Electron 主进程 + 沙箱 Preload 壳：单实例锁、三态显示切换/快捷键/防抖记忆、原子文件存储+坏档隔离、主进程插件挂载、esbuild 打包工具 |
-| **平台插件** | `@game-kit/plugin-steam` | Steamworks SDK 生命周期、离线降级、单飞重连、实时账号检测、成就解锁、Leaderboard/UGC Port、FFI 补丁；支持 `standalone` 零依赖裁剪 |
-| **异步联机插件** | `@game-kit/plugin-steam-ghost` | 零服务器 Steam 异步联机（排行榜内联 245B + UGC 溢出 + FNV-1a 校验 + 版本/模式隔离 + Memory/Storage/Resilient/Split Provider） |
-| **渲染舞台插件** | `@game-kit/plugin-pixel-stage` | PixiJS v8 HD-Pixel 双轨舞台、动态 2D 光影、自发光与软渲染降级、索引调色盘换色图集、2D 飘字与头顶标牌避让算法 |
-| **音频插件** | `@game-kit/plugin-audio` | Web Audio 三总线混音、并发预加载、解码失败程序合成降级、场景音乐平滑切换、环境音轨、高频滑窗限流器 |
-| **本地化插件** | `@game-kit/plugin-i18n` | 源语言 fallback `t()` 占位符重排、`Intl.ListFormat`、无损 `WeakMap` 配置表原位本地化 |
-| **UI 原语插件** | `@game-kit/plugin-ui-core` | 无框架 XSS 安全 DOM 原语、字体就绪 Canvas 测宽 `fitText`、hover/focus/pinned 四方向自适应防误触浮层 |
-| **档案与成就插件** | `@game-kit/plugin-meta-profile` | 坏档拒覆盖的跨局档案库、验证回读的旧档迁移、声明式成就评估、一次性提示追踪、可选同步 Steam 成就 |
-| **引导插件** | `@game-kit/plugin-tutorial` | 状态推导式纯新手引导引擎（自动容错退步 + `requiresAck`）与 DOM 高亮/引导卡遮罩 |
-| **研发工作台插件** | `@game-kit/plugin-dev-workbench` | `?stage=` / `?sheet=` 内嵌验收路由（生产一键关闭）、CC0 音频盲听对比页、像素图集帧动画检视页 |
-| **质量守卫包** | `@game-kit/cli-guards` | TypeScript 7 AST 玩家文案/禁用词静态检查器（跳过注释 + 白名单腐烂检测）与 Playwright E2E 视觉解码/设置种子夹具 |
-| **离线资产管线** | `tools/asset-pipelines/` | 参数化 Python 脚本：CC0 音频拉取归一化 + `LICENSES.txt`、索引调色盘像素图集构建、多尺寸 `.ico` 图标打包 |
-| **AI 研发规范 & 策划技能** | `AGENTS.md` + `.agents/skills/game-design/` | AI 架构红线、自动化脚手架（`sync:paths` / `new:plugin`）与内置商业级 `game-design` 全套策划/美术/音频技能 |
-| **模板工程** | `templates/starter-game` | 示范 `src/core/` 纯逻辑与 `src/main.ts` 插件装配、双渠道 Electron 壳与 Playwright 视觉截图烟测 |
+| **核心运行时与表现插件** | `@game-kit/plugin-runtime`、`@game-kit/plugin-audio`、`@game-kit/plugin-feel`、`@game-kit/plugin-pixel-stage`、`@game-kit/plugin-pixelfx` | 场景生命周期与焦点栈、固定步进时钟、引用计数资源、版本化防覆写存档与跨槽对账；Web Audio 三总线/合成降级/`TonePlayer`；规则事件驱动手感反馈；PixiJS v8 HD-Pixel 双轨舞台与 2D 光影；程序化像素特效运行时 |
+| **UI、本地化与局外插件** | `@game-kit/plugin-ui-core`、`@game-kit/plugin-ui-kit`、`@game-kit/plugin-i18n`、`@game-kit/plugin-meta-profile`、`@game-kit/plugin-tutorial`、`@game-kit/plugin-fairness`、`@game-kit/plugin-telemetry` | 无框架安全 DOM 原语与主题控件（面板/按钮/追赶数值条）；占位符本地化；坏档拒覆盖跨局档案与成就；状态推导新手引导；公平性工具；用户同意范围内的本地试玩遥测导出 |
+| **平台与联机插件** | `@game-kit/plugin-steam`、`@game-kit/plugin-steam-ghost`、`@game-kit/plugin-douyin` | Steamworks SDK 生命周期、离线降级、成就/排行榜与按需 UGC 附件（`standalone` 零加载）；零服务器 Steam 异步 Ghost 联机；抖音小游戏画布/存储/开放能力适配 |
+| **AI 调试、模拟与校准工具** | `@game-kit/plugin-tuning`、`@game-kit/plugin-dev-console`、`@game-kit/plugin-dev-workbench`、`@game-kit/sim-tools`、`@game-kit/game-cli`、`@game-kit/game-mcp`、`@game-kit/fun-calibration`、`@game-kit/cli-guards` | 参数热调与边界快照；自描述控制台协议与会话/回放；开发期验收工作台；无界面批量模拟/配对实验/体验诊断；统一 CLI 与 MCP 入口；体验与乐趣校准套件；AST 文案守卫与 E2E 夹具 |
+| **离线资产管线 & 技能** | `tools/asset-pipelines/`、`AGENTS.md`、`.agents/skills/` | 参数化 Python/Node 资产与像素管线（CC0 音频、索引图集、`pxl`/`pixelfx`、资产清单与像素可读性审计）；AI 架构红线与内置 `game-design` / `pixel-art` / `pixelfx` 技能 |
+| **模板工程** | `templates/starter-game`、`templates/douyin-game` | 桌面双渠道模板（纯核心 + 插件宿主 + Electron 壳 + Playwright 烟测）与抖音小游戏模板 |
 
 ## 快速验证
 
