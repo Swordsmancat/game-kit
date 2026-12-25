@@ -3,7 +3,7 @@ name: game-design
 description: >-
   Create, diagnose, critique or refine commercial-grade games across genres, platforms,
   and business models (游戏策划、爆款玩法原理、系统、关卡、战斗、数值、3Cs手感、叙事、多人、新手引导、商业化与小游戏变现、美术统筹与免费资源采购、UI、动画、特效与音效).
-  Covers core fun, playtesting, loops, feel, narrative, co-op/PvP, FTUE, balance, economy, monetization, holistic art direction, curated free asset sourcing (e.g. itch.io/Kenney) and unification, UI, VFX and sound. Use for design handoffs and reviewing playable builds for lost gameplay or visual quality. Not for coding finalized specs, routine bug fixes, batch asset export along an established pipeline, or engineering tooling.
+  Covers core fun, playtesting, loops, feel, narrative, co-op/PvP, FTUE, balance, economy, monetization, holistic art direction, curated free asset sourcing (e.g. itch.io/Kenney) and unification, UI, VFX and sound. Use for design handoffs, reviewing playable builds, Steam positioning, trailers, demos and release readiness (商店定位、试玩版、游戏 QA、存档升级、本地化与正式包体验验收). Not for coding finalized specs, routine bug fixes, batch asset export along an established pipeline, publishing operations or engineering tooling.
 ---
 
 # Game Design · 一位主笔，商业级作品
@@ -27,6 +27,8 @@ description: >-
 把入选理由落实到一次可复现的操作。交接时带上关键线索、动作、后果、不可丢的细节和会推翻判断的反例。区分**设计意图、确定规则、解释性示例、正式内容、品质底线**，避免把代称和候选清单直接做成正式内容。
 
 - **改版先分清删除、继承、升级。** 对照改前实机，查清旧规则与角色造型、动作、声音、反馈共用哪些能力。删掉旧操作仍须保住已认可的品质。主笔负责看整段体验。
+- **玩法转实机前必过 UI 与画面门禁。** 写任何 HUD、按钮、面板或 `style.css` 前，先读[整屏 UI](./references/art-ui.md)与[美术统筹](./references/art-direction.md)。分别确认玩法空间、镜头投影、画面媒介与 UI 工艺；不从插件、画布或品类猜画风。仅已定像素层用 [pixel-art](../pixel-art/SKILL.md) 与 [pixelfx](../pixelfx/SKILL.md)。不交付网页后台占位皮肤。
+- **设计与美术一起验证**。选中操作后，用[两种局面](./references/level-onboarding.md#从一处选择做出第二种局面)检验玩家为何换手；在目标镜头看决定前线索与决定后变化。场景有纵深但点错对象，查[镜头与选取](./references/combat-feel.md#镜头与选取)；经营里同一升级总是最优，查[产线瓶颈](./references/economy-monetization.md#用场景检验产线瓶颈)。
 - **先在正常游玩中兑现关键体验，再批量制作。** 同一起点换一次操作，复看玩法和视听差异。若只剩名称、数字或通用特效，先修再验。交付挑战型成品时[逐关验证通关、失误恢复与推进](./references/playtesting-critique.md#可玩版本验收)。无胜负作品验证不同意图与收尾。
 
 ## 专业路由（按问题选读）
@@ -35,19 +37,23 @@ description: >-
 
 | 真正要决定的事 | 读这份手册 |
 | --- | --- |
-| 核心乐趣、玩法原理、玩家能否主动利用机制、结构诊断与跨系统取舍 | [主策划与玩法原理](./references/design-core.md) |
+| 立项与题材差异化、核心乐趣、结构诊断、设计减法与跨系统取舍 | [主策划与玩法原理](./references/design-core.md)；核心未定仍先按日常创作排除默认答案 |
 | 为什么好玩或无聊、为什么让人回来或上瘾、留存与变现的越界判断、用心理学审设计卡 | [好玩与上瘾的心理学](./references/player-psychology.md)（含蒸馏库原理层） |
-| 系统规则、构筑组合／自走棋、随机路线取舍、精通重玩与体验节奏 | [系统与长线节奏](./references/systems-mechanics.md) |
-| 战斗交锋、自动战局势、Boss 招牌动作与整场验收、3Cs 操控与镜头 | [战斗与 3Cs 手感](./references/combat-feel.md) |
-| 关卡空间与遭遇编排、前五分钟零弹窗新手引导 | [关卡与新手引导](./references/level-onboarding.md) |
-| 成长结构与数值拐点、脚本复算、买断／内购／小游戏激励广告与运营 | [数值与商业化](./references/economy-monetization.md) |
-| 叙事线索与选择后果、多人合作防包办与 PvP 社交博弈 | [叙事与多人社交](./references/narrative-multiplayer.md) |
-| 真人试玩、失败与知识迁移、模拟取证、反向激励、玩法红队找反例 | [试玩与玩法审稿](./references/playtesting-critique.md)（按需选用[机制审稿八问](./references/playtesting-critique.md#机制审稿八问)） |
-| 整作美术统筹、用实体行为表达机制、视觉语言、免费资源采购与去缝合 | [美术统筹与采购](./references/art-direction.md) |
+| 规则组合与涌现、构筑／自走棋、随机路线取舍、旧素材新用与长线节奏 | [系统与长线节奏](./references/systems-mechanics.md) |
+| 战斗交锋、自动战局势、Boss 招牌动作、3Cs 操控、预输入与擦边容错 | [战斗与 3Cs 手感](./references/combat-feel.md) |
+| 关卡与遭遇、无提示复用、非线性探索与知识进度、程序生成的关卡到底变了什么 | [关卡与新手引导](./references/level-onboarding.md) |
+| 第一套参数、击杀与容错、同价换装、成长拐点、批量出表、概率保底、诊断与调参复验 | [数值设计](./references/numerical-design.md)：先定哪次选择应该改变，再反推区间，按条件比较同一个动作 |
+| 桌面陪伴与中断恢复、自动化异常、资源与再投资、瓶颈和转生、买断／内购／小游戏激励广告与运营 | [资源经济与商业化](./references/economy-monetization.md)；放置先分清放心离开与被迫等候 |
+| 叙事线索、动态事件与世界记忆、多人合作防包办与 PvP 社交博弈 | [叙事与多人社交](./references/narrative-multiplayer.md) |
+| 真人试玩与非诱导提问、失败与知识迁移、模拟取证、反向激励、玩法红队找反例 | [试玩与玩法审稿](./references/playtesting-critique.md)（按需选用[机制审稿八问](./references/playtesting-critique.md#机制审稿八问)） |
+| Steam 产品定位、商店素材、预告、试玩该截哪一段、承诺与实机不符 | [商店与试玩版](./references/store-demo.md)；产品定位不等于游戏内付费设计 |
+| 自动化 QA 要试哪些操作组合、如何复现错账 | [组合操作与独立核账](./references/playtesting-critique.md#组合操作与独立核账)；已有复现只需修代码时不启用设计 |
+| 旧档能否续玩、热机或长时退化是否影响玩法、正式包放行与回退判断 | [发行可靠性](./references/release-readiness.md)；验收不授权上传、发布或改写用户存档 |
+| 整作美术统筹、实体行为与视觉语言、同屏辨识、换装、免费资源采购与去缝合 | [美术统筹与采购](./references/art-direction.md) |
 | 概念视觉开发、角色姿态轮廓、场景取景与道具使用态 | [造型、角色与场景](./references/art-craft.md) |
-| UI 整屏构图、交互层级、组合技能说明、可渲染原型与结果页反馈 | [UI 视觉与交互](./references/art-ui.md) |
-| 动作重量、特效主次、声音混音反馈与跨通道视听编排 | [动效、声音与编排](./references/art-motion-audio.md) |
-| 技术美术失真排查、多图视觉证据、美术审稿与大型集成验收 | [技术美术与审查](./references/art-tech-review.md) |
+| UI 整屏构图、交互层级、组合技能说明、可渲染原型与结果页反馈 | [UI 视觉与交互](./references/art-ui.md)；跨语言看[本地化与文化](./references/art-ui.md#多语言与跨文化适配)，跨屏与换手看[分辨率与输入](./references/art-ui.md#分辨率与输入设备兼容) |
+| 动作重量、特效抢戏、同类声聚合、动态混音与静音时的关键线索 | [动效、声音与编排](./references/art-motion-audio.md) |
+| 技术美术失真排查、批量换件与重导、视觉证据、美术审稿与集成验收 | [技术美术与审查](./references/art-tech-review.md) |
 | 复现三卡、自动选案或历史对照实验（V3–V3.4） | [历史实验协议](./references/legacy-protocols.md) |
 
 ## 跨通道杠杆与交付边界

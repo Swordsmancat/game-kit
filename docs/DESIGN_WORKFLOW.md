@@ -13,6 +13,40 @@
 
 验收时用单键动作、无输赢创作、已定方案、跨品类创作和严格三卡复现分别检查。前四者可以直接选合适媒介，严格实验仍能抓住错误。证据要求不因流程变短而降低。
 
+### 从一次操作检验设计与美术
+
+[潮汐邮局](../.agents/skills/game-design/examples/tide-post.html)是可离线打开的教学例题，随 `game-design` 同步。两班开局已发运量相同。先不展开记录，看信堆在哪里，选一次增援；同班次改派或不增援，再换班复试。数字变化可用班次记录复算。原型用一套画面呈现两种库存，不是另一套正式游戏规则，也不是玩家是否喜欢的证据。
+
+制作时先用[两种局面](../.agents/skills/game-design/references/level-onboarding.md#从一处选择做出第二种局面)试选择，再用[同一镜头](../.agents/skills/game-design/references/art-direction.md#用一段操作定画面)验操作前后的可见线索。按[素材工艺](../tools/asset-pipelines/README.md)准备原画，UI、角色和特效可以分开选。已有游戏保留其明确选择。
+
+### 观察离开后仍在变化的世界
+
+离线打开[苇湾来信](../.agents/skills/game-design/examples/reed-bay.html)。先不看手册，试着把信送到自己选的一岸。换一次灯或风，再试一封；借线和不借线各走一遍。可以在交信后切到别处，回来只看巢、两埠与送达记录。页面不存档，重来或刷新会清空这次练习。已有练习[潮汐邮局](../.agents/skills/game-design/examples/tide-post.html)另负责上游和下游的产出对照。
+
+制作者按疑点复核[停收或撤埠](../.agents/skills/game-design/references/economy-monetization.md#自动化卡住时)、[能否分清猜想](../.agents/skills/game-design/references/level-onboarding.md#自主探索)与[关系回响](../.agents/skills/game-design/references/narrative-multiplayer.md#世界记忆)。这不是桌面宿主或离线收益测试；验证玩家理解时，另用[无提示试玩](../.agents/skills/game-design/references/playtesting-critique.md#无提示试玩)，不要把这里的操作给参与者当题面。
+
+### 分开看清、听出与做得到
+
+在[双炉夜班](../.agents/skills/game-design/examples/twin-foundry.html)点「开炉」。横闩抬起后点开裂的炉，或按 A / D；两炉都好就不要停。先试一炉再开「对照台」。只切出货范围，按「原样回放」用刚才的方向和时刻重新判定，再只换混音。关掉出货可单看故障。若刚才按早了，切换预输入再回放。「同炉再试」则保留炉况让你重新操作。页面只在内存保留最近一次手动操作，不录音，不存档。
+
+[视觉主次](../.agents/skills/game-design/references/art-direction.md#满屏时认得出谁还来得及做什么)看原速下的目标和边界，[声音调度](../.agents/skills/game-design/references/art-motion-audio.md#忙场里的声音调度)查有没有播出及是否被遮蔽，[输入容错](../.agents/skills/game-design/references/combat-feel.md#按了没反应还是替我做主了)看片刻之前的请求是否被接住。换右炉面盖还可练[批量返修](../.agents/skills/game-design/references/art-tech-review.md#用一次返修检验量产)。重试者知道裂在哪边，不能代替首次辨认。
+
+### 题材、删减和生成能否改变做法
+
+离线打开[借一湾风](../.agents/skills/game-design/examples/lantern-bend.html)。用方向键、滑动水面或点风钮，送两盏灯到图案相同的埠。四湾任选，不必先读两岸手记。玩家首见时不要给出风路；[制作者复验](plans/game-craft-distillation.md#河灯练习关卡取舍与反证)另列解法及边界。
+
+- 先在「石桥」留下一串风，只换夜景看位置和余风。再到「移石」重走；只动了左岸一块石头，哪里第一次和预期不同？
+- 打开「河图工坊」，看同一串风在每阵结束就收走靠岸灯时的结果。返回原局后可退一步试别的风。「查看本湾解法」另找最短路，区分旧解失效、风数不够和不可达。
+- 送达后，工坊会列出同一串风还能解的其他入选河图和到岸顺序。选编号查看是否入选，按「放灯」自己重走。分开看[题材承诺](../.agents/skills/game-design/references/design-core.md#立项题材替玩家带来了什么)、[旧物件新用](../.agents/skills/game-design/references/systems-mechanics.md#让旧物件彼此有用)、[非线性与内容生成](../.agents/skills/game-design/references/level-onboarding.md#程序生成先保能玩再看有效变化)。练习不联网、不存档，筛选分布不代表玩家实际体验。
+
+### 商店里看到的那一手，重开后还能接着做吗
+
+[雪线末班](../.agents/skills/game-design/examples/snowline.html)可离线打开。先尝试「一趟车能否同时让旅店亮灯、让天文台看星星？」再试只送信。操作台可以在中文、英语和阿拉伯语之间切换。货号和山上的位置不随书写方向改变。对比[短介和镜头](../.agents/skills/game-design/references/store-demo.md)与自己实际能做的事；给首次体验者时不要先交代取舍。
+
+1. 发车前、到站未签和签收后，展开「随身车票」生成票文。**每次自行复制留存**，页面不自动保存，生成另一张会替换框内文字。重开后贴回，核票、取消或替换本局。读旧式票后再生成新版，比较能做的下一步。车票只表示一次行程的快照，重读早先的票就是回到过去，没有跨局账户或累计奖励。
+2. 只改一个条件：把货号换成重复值、把版本改成未来版本，或在核票后改掉票文。确认原行程仍可继续。按[组合操作](../.agents/skills/game-design/references/playtesting-critique.md#组合操作与独立核账)核账。仓内有 Playwright 和系统 Edge 时，运行 `node .agents/skills/game-design/examples/snowline-qa.mjs` 看可复跑的界面用例，规则表独立于页面。
+3. 按[语言与设备](../.agents/skills/game-design/references/art-ui.md#多语言与跨文化适配)检查窄屏、换手、长译文和焦点。按[发行判断](../.agents/skills/game-design/references/release-readiness.md)区分票文转换、宿主落盘、在线同步与正式包升级。练习只做第一件事；[框架发行记录](RELEASE_DELIVERY_RECORD.md)也不能替目标游戏放行。
+
 ## P1　补足模型无法凭空推断的信息
 
 5. **设计记忆**。按项目记录确认、否决、观察、提议及验证结果。每项附来源、范围和原因，修改用后续记录取代旧判断，保留历史。查询时自动整理当前有效决定、未解决问题和可复核证据。项目偏好不自动升级为全局偏好，行为统计不自动升级为用户决定。无记录时显式返回空结果。
@@ -27,6 +61,8 @@
 | 解谜 | 可解路径、死局、换题能否迁移 | 重试代表喜欢 |
 | 经营 | 现金流、等待、策略与反向激励 | 余额增长代表决策有效 |
 | 叙事、创造 | 选择后果、表达差异、玩家描述和收尾 | 无胜负或不复玩代表失败 |
+
+**数值工作按阶段介入**。玩具只保住可选动作，不微调；做深时用[数值设计](../.agents/skills/game-design/references/numerical-design.md)反推一次交锋或购买，扩内容前复算[数值骨架](BALANCE_SKELETON_TEMPLATE.md)。章节成形后再[分策略设定约束](AI_GAME_TOOLS.md#按打法约束分位数和样本)，用正式规则和没参与调校的场景验证。没有该类设计目标的作品不补表，历史协议不变。
 
 验收覆盖跨项目隔离、替代记录、相同起点的不同输入、缺证据、单动作与严格审计。框架只能证明实际测过的事。
 

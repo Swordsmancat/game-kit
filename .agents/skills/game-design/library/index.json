@@ -996,6 +996,97 @@
       "path": "principles/cognitive-load.md"
     },
     {
+      "id": "cue-hierarchy",
+      "title": "同屏反馈的主次与遮蔽",
+      "originalTitle": "Cue Hierarchy and Masking",
+      "layer": "craft",
+      "evidence": "practitioner",
+      "related": [
+        "game-feel",
+        "cognitive-load",
+        "resumption-cues"
+      ],
+      "symptoms": [
+        "太花了",
+        "特效抢戏",
+        "特效挡住",
+        "找不到自己",
+        "看不清前摇",
+        "分不清敌我",
+        "看不见预警",
+        "听不清警报",
+        "警报被盖住",
+        "听不见提示音",
+        "静音就不会玩",
+        "换皮认不出",
+        "声音糊成一团",
+        "听久了烦",
+        "听久了想关掉"
+      ],
+      "aliases": [
+        "视觉可读性",
+        "视觉噪声",
+        "反馈层级",
+        "主识别轮廓",
+        "同屏辨识",
+        "特效主次",
+        "动态混音",
+        "声音遮蔽",
+        "同类声聚合",
+        "声音优先级",
+        "替代线索",
+        "视听编排",
+        "听觉疲劳",
+        "单声道"
+      ],
+      "definition": "反馈主次是让最影响眼下行动的信息在其他事件中仍可辨认、来得及用；遮蔽是相近信号妨碍发现或辨认彼此。",
+      "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "vampire-survivors",
+          "section": "反馈与美术签名",
+          "target": "vampire-survivors#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cue-hierarchy.md#在游戏里",
+          "line": 38,
+          "context": "- [拆解:vampire-survivors#反馈与美术签名] 与 [拆解:vampire-survivors#反例]：都可以满屏爆炸。先问玩家还能否找到自己、知道是否存活，再决定减什么，而非把拥挤本身判错 [推断]。"
+        },
+        {
+          "id": "vampire-survivors",
+          "section": "反例",
+          "target": "vampire-survivors#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/cue-hierarchy.md#在游戏里",
+          "line": 38,
+          "context": "- [拆解:vampire-survivors#反馈与美术签名] 与 [拆解:vampire-survivors#反例]：都可以满屏爆炸。先问玩家还能否找到自己、知道是否存活，再决定减什么，而非把拥挤本身判错 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "反馈与美术签名",
+          "target": "into-the-breach#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cue-hierarchy.md#在游戏里",
+          "line": 39,
+          "context": "- [拆解:into-the-breach#反馈与美术签名] 用不同线形区分弹道。若为了减噪把线合成同一种，玩家反而难判断挡在哪儿。这里缺的是区别，不是冲击力 [推断]。"
+        },
+        {
+          "id": "stardew-valley",
+          "section": "反馈与美术签名",
+          "target": "stardew-valley#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/cue-hierarchy.md#在游戏里",
+          "line": 40,
+          "context": "- [拆解:stardew-valley#反馈与美术签名] 工具动作伴随冒汗预警。试把收成动效移过头顶，再移开；即使同一条体力栏还在，也要核对临近下一挥时的局部线索 [推断]。"
+        }
+      ],
+      "patterns": [],
+      "path": "principles/cue-hierarchy.md"
+    },
+    {
       "id": "curiosity-gap",
       "title": "好奇心与信息缺口",
       "originalTitle": "Information-Gap Theory of Curiosity",
@@ -1008,6 +1099,21 @@
         "emergent-depth",
         "cognitive-load",
         "variable-reinforcement"
+      ],
+      "symptoms": [
+        "不想探索",
+        "没人探索",
+        "只跟箭头",
+        "只看任务",
+        "不知道去哪",
+        "日志剧透"
+      ],
+      "aliases": [
+        "自主探索",
+        "好奇心驱动",
+        "非线性探索",
+        "知识进度",
+        "环境线索"
       ],
       "definition": "好奇心是一种认知诱发的剥夺感：人察觉到自己的知识或理解存在缺口时产生，驱使他去填补这个缺口。",
       "teardowns": [
@@ -1024,7 +1130,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/curiosity-gap.md#在游戏里",
-          "line": 49,
+          "line": 51,
           "context": "- Baba Is You 第二关把 Baba 围在墙里，场上只有 BABA IS YOU 和 WALL IS STOP，没有现成的 WIN [拆解:baba-is-you#招牌时刻]；缺口明确，而答案的材料就摆在场上，正落在「有点头绪」的区间。"
         },
         {
@@ -1034,7 +1140,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/curiosity-gap.md#在游戏里",
-          "line": 50,
+          "line": 52,
           "context": "- 背包乱斗的配方书用黑色剪影记录还没合成过的道具 [拆解:backpack-battles#循环]：剪影就是「我知道有它、但不知道怎么来」的半个答案。"
         },
         {
@@ -1044,7 +1150,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/curiosity-gap.md#在游戏里",
-          "line": 51,
+          "line": 53,
           "context": "- 抓大鹅的遮挡堆每取走一件都改写哪些东西看得见，看不到第三件就摇手机换视角 [拆解:grab-goose#核心玩具]；每次点击都在买信息。"
         },
         {
@@ -1054,7 +1160,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/curiosity-gap.md#在游戏里",
-          "line": 52,
+          "line": 54,
           "context": "- 合成大西瓜看不到下一颗是什么，合成链终点只能靠合出来才见到 [拆解:merge-watermelon#决策结构]。"
         },
         {
@@ -1064,7 +1170,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/curiosity-gap.md#在游戏里",
-          "line": 53,
+          "line": 55,
           "context": "- 吸血鬼幸存者的宝箱先转老虎机转轴、放烟花再揭晓 [拆解:vampire-survivors#反馈与美术签名]，把一个已定的结果拖成一段等待答案的时间，和「提前知道结果也有价值」同源 [S4]。"
         }
       ],
@@ -1350,7 +1456,8 @@
         "meaningful-choice",
         "cognitive-load",
         "outcome-uncertainty",
-        "motivation-diversity"
+        "motivation-diversity",
+        "expressive-range"
       ],
       "symptoms": [
         "打法都一样",
@@ -1366,6 +1473,9 @@
       ],
       "aliases": [
         "涌现深度",
+        "涌现式玩法",
+        "系统涌现",
+        "机制组合",
         "构筑",
         "流派",
         "组件组合",
@@ -1380,7 +1490,9 @@
         "连锁",
         "骨牌",
         "碰撞顺序",
-        "传导路径"
+        "传导路径",
+        "素材复用",
+        "一物多用"
       ],
       "definition": "涌现指少量规则相互组合，产生大量规则里没有直接写出的局面与策略；深度指一个游戏能持续吸收钻研、让玩家一级级变强的能力。",
       "teardowns": [
@@ -1396,7 +1508,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/emergent-depth.md#在游戏里",
-          "line": 50,
+          "line": 52,
           "context": "- [拆解:baba-is-you#规则交互]：词块对所有物体一致生效，少数词能拼出改写墙、身份、胜利条件乃至规则本身的组合 [推断]。"
         },
         {
@@ -1406,7 +1518,7 @@
           "relation": "counterexample",
           "counterexample": true,
           "source": "principles/emergent-depth.md#在游戏里",
-          "line": 51,
+          "line": 53,
           "context": "- [拆解:baba-is-you#反例]：《Scribblenauts》词汇以千计、物体属性浅，内容多却解法廉价，说明深度来自交互而非数量 [推断]。"
         },
         {
@@ -1416,7 +1528,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/emergent-depth.md#在游戏里",
-          "line": 52,
+          "line": 54,
           "context": "- [拆解:slay-the-spire#规则交互]：Corruption、Dark Embrace 与 Dead Branch 互相改写「消耗」的含义，组合成规则里没写的永动引擎 [推断]。"
         },
         {
@@ -1426,7 +1538,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/emergent-depth.md#在游戏里",
-          "line": 53,
+          "line": 55,
           "context": "- [拆解:balatro#规则交互]：Pareidolia 改写人头牌判定，让重触发人头牌的小丑变成重触发整手；Blueprint 让小丑栏的左右顺序成为构筑变量 [推断]。"
         },
         {
@@ -1436,7 +1548,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/emergent-depth.md#在游戏里",
-          "line": 54,
+          "line": 56,
           "context": "- [拆解:into-the-breach#规则交互]：推挤、攻击顺序与直线弹道叠加，玩家把一只虫推进另一只的射线，让敌人互相消灭 [推断]。"
         }
       ],
@@ -1515,6 +1627,101 @@
       ],
       "patterns": [],
       "path": "principles/evolving-affordances.md"
+    },
+    {
+      "id": "expressive-range",
+      "title": "程序化内容的表达范围与有效变化",
+      "originalTitle": "Expressive Range of Content Generators",
+      "layer": "craft",
+      "evidence": "practitioner",
+      "related": [
+        "emergent-depth",
+        "mastery-transfer",
+        "meaningful-choice",
+        "rule-discovery"
+      ],
+      "symptoms": [
+        "每局都一样",
+        "换个种子",
+        "换了种子",
+        "千篇一律",
+        "随机得没区别",
+        "每关都差不多",
+        "全是重复关",
+        "后面越来越重复",
+        "关卡量不够"
+      ],
+      "aliases": [
+        "程序化生成",
+        "程序生成",
+        "程序化内容",
+        "随机地图",
+        "随机关卡",
+        "地图生成",
+        "关卡生成",
+        "种子分布",
+        "有效变化",
+        "生成器",
+        "内容复用",
+        "持续内容",
+        "重玩价值"
+      ],
+      "definition": "表达范围描述生成器能产出哪些类型的内容，以及产出怎样偏向某些类型。先选与目标相符的观察维度；种子总数、精选截图和一次通关都答不了这个问题。",
+      "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "dave-the-diver",
+          "section": "反馈与美术签名",
+          "target": "dave-the-diver#反馈与美术签名",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/expressive-range.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:dave-the-diver#反馈与美术签名] 蓝洞的可获取物变化，[拆解:dave-the-diver#决策结构] 氧气与负重约束上浮。若要查哪次生成真改变了打算，比较相同装备和菜单下最早值得丢弃什么、为何改潜水路线，而不是数鱼种 [推断]。"
+        },
+        {
+          "id": "dave-the-diver",
+          "section": "决策结构",
+          "target": "dave-the-diver#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/expressive-range.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:dave-the-diver#反馈与美术签名] 蓝洞的可获取物变化，[拆解:dave-the-diver#决策结构] 氧气与负重约束上浮。若要查哪次生成真改变了打算，比较相同装备和菜单下最早值得丢弃什么、为何改潜水路线，而不是数鱼种 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "决策结构",
+          "target": "slay-the-spire#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/expressive-range.md#在游戏里",
+          "line": 38,
+          "context": "- [拆解:slay-the-spire#决策结构] 精英奖励、失血和后续战斗构成选路理由。[拆解:slay-the-spire#规则交互] 前几场削弱敌人的效果会改变哪些精英值得追。比较不同图上带着该效果能否赶到，而非只看精英总数 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "规则交互",
+          "target": "slay-the-spire#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/expressive-range.md#在游戏里",
+          "line": 38,
+          "context": "- [拆解:slay-the-spire#决策结构] 精英奖励、失血和后续战斗构成选路理由。[拆解:slay-the-spire#规则交互] 前几场削弱敌人的效果会改变哪些精英值得追。比较不同图上带着该效果能否赶到，而非只看精英总数 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "反例",
+          "target": "into-the-breach#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/expressive-range.md#在游戏里",
+          "line": 39,
+          "context": "- 反例：[拆解:into-the-breach#反例] 若目标只盯着会走的角色，盘面再挤仍可能只考挪开。不把这个废案说成生成算法失效 [推断]。"
+        }
+      ],
+      "patterns": [],
+      "path": "principles/expressive-range.md"
     },
     {
       "id": "flow",
@@ -1706,6 +1913,8 @@
       "layer": "experience",
       "evidence": "contested",
       "related": [
+        "cue-hierarchy",
+        "direct-manipulation",
         "cognitive-load",
         "curiosity-gap",
         "self-determination",
@@ -1718,7 +1927,12 @@
         "不跟手",
         "按了没反应",
         "手感差",
-        "停不下来车"
+        "停不下来车",
+        "吞键",
+        "按不出起跳",
+        "跳不起来",
+        "吸错格子",
+        "总差一点点"
       ],
       "aliases": [
         "打击感",
@@ -1727,7 +1941,13 @@
         "镜头预判",
         "动量",
         "惯性",
-        "碰撞反馈"
+        "碰撞反馈",
+        "土狼时间",
+        "预输入",
+        "输入缓冲",
+        "操作容错",
+        "边角修正",
+        "擦边吸附"
       ],
       "definition": "手感是「在模拟空间里实时控制虚拟物体，并由润色强调交互」时玩家感到的体验；juiciness 指一次动作触发大量冗余的视听反馈。润色指不改变底层模拟、只人为强化交互的效果，如尘土粒子、碰撞声、镜头震动、挤压拉伸。",
       "teardowns": [
@@ -1744,7 +1964,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/game-feel.md#在游戏里",
-          "line": 48,
+          "line": 51,
           "context": "- [拆解:balatro#反馈与美术签名]：计分不直接出结果，一张牌一个小丑地滚动结算，分数够高计分板着火；被放大的正是「这手为什么这么大」的因果链 [推断]。"
         },
         {
@@ -1754,7 +1974,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/game-feel.md#在游戏里",
-          "line": 49,
+          "line": 52,
           "context": "- [拆解:merge-watermelon#反馈与美术签名]：每次合成「啪」地喷果汁，多重合并是一串连续爆破音，合成大西瓜时暗屏撒彩带：反馈强度随结果分级 [推断]。"
         },
         {
@@ -1764,7 +1984,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/game-feel.md#在游戏里",
-          "line": 50,
+          "line": 53,
           "context": "- [拆解:grab-goose#反馈与美术签名]：摇手机「颠锅」让整锅物件物理翻动，只换视角不换解法，是纯粹的身体手感 [推断]。"
         },
         {
@@ -1774,7 +1994,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/game-feel.md#在游戏里",
-          "line": 51,
+          "line": 54,
           "context": "- [拆解:stardew-valley#反馈与美术签名]：体力见底时每挥一次工具角色就抖动冒汗，手感反馈同时承担资源预警，不用弹框。"
         },
         {
@@ -1784,7 +2004,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/game-feel.md#在游戏里",
-          "line": 52,
+          "line": 55,
           "context": "- [拆解:vampire-survivors#反馈与美术签名]：满屏弹幕里玩家仍能一眼找到自己；放大的混乱没有盖住「我在哪」这条信息 [推断]。"
         },
         {
@@ -1794,7 +2014,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/game-feel.md#在游戏里",
-          "line": 53,
+          "line": 56,
           "context": "- [拆解:into-the-breach#反馈与美术签名]：回合制、没有实时控制，按 Swink 的定义不属于完整手感 [S1]；它的爽来自预演清楚的因果，说明「反馈好」不等于「手感好」[推断]。"
         }
       ],
@@ -2376,7 +2596,11 @@
         "有效决策",
         "主导策略",
         "选择后果",
-        "路线取舍"
+        "路线取舍",
+        "设计减法",
+        "做减法",
+        "砍系统",
+        "系统精简"
       ],
       "definition": "有意义的玩法指行动与结果之间的关系既可辨识（玩家知道刚才发生了什么），又被整合进整局（这个结果会影响之后的局面）。",
       "teardowns": [
@@ -2843,6 +3067,84 @@
       "path": "principles/peak-end.md"
     },
     {
+      "id": "playable-promise",
+      "title": "商店预期与试玩兑现",
+      "originalTitle": "From Storefront Expectations to Representative Play",
+      "layer": "craft",
+      "evidence": "practitioner",
+      "related": [
+        "motivation-diversity",
+        "thematic-stakes",
+        "meaningful-choice",
+        "earned-payoff"
+      ],
+      "symptoms": [
+        "买错游戏",
+        "看不出在玩什么",
+        "货不对板",
+        "跟宣传不一样",
+        "和宣传不一样",
+        "以为是另一种游戏",
+        "不知道卖点",
+        "玩不到核心玩法",
+        "演示和实机",
+        "误认品类"
+      ],
+      "aliases": [
+        "Steam 商店",
+        "Steam商店",
+        "商店页面",
+        "商店截图",
+        "商店标签",
+        "游戏定位",
+        "产品定位",
+        "预告片",
+        "宣传片",
+        "试玩版",
+        "试玩切片",
+        "愿望单",
+        "胶囊图",
+        "游戏卖点",
+        "商店短介"
+      ],
+      "definition": "玩家可能凭少数线索猜出自己将要做的事。把这份预期与从正常入口能亲手经历的一段相对照，区分看错类型、试玩选错内容和产品本身不符。",
+      "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "dave-the-diver",
+          "section": "招牌时刻",
+          "target": "dave-the-diver#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/playable-promise.md#在游戏里",
+          "line": 34,
+          "context": "- [拆解:dave-the-diver#招牌时刻] 同一条鱼从捕获到端上桌，把潜水和餐馆连起来。若素材只有潜水，难凭它推断当晚的经营；只拼两张互不相干的美图也可能像两个模式 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "核心玩具",
+          "target": "into-the-breach#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/playable-promise.md#在游戏里",
+          "line": 35,
+          "context": "- [拆解:into-the-breach#核心玩具] 敌方意图和预演是行动信息。[拆解:into-the-breach#招牌时刻] 保留攻击线被改写的过程，才有机会区分「利用敌方开火保楼」与「直接打爆敌人」。这是示范选镜，不是对两款作品实际商店页的评测 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "招牌时刻",
+          "target": "into-the-breach#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/playable-promise.md#在游戏里",
+          "line": 35,
+          "context": "- [拆解:into-the-breach#核心玩具] 敌方意图和预演是行动信息。[拆解:into-the-breach#招牌时刻] 保留攻击线被改写的过程，才有机会区分「利用敌方开火保楼」与「直接打爆敌人」。这是示范选镜，不是对两款作品实际商店页的评测 [推断]。"
+        }
+      ],
+      "patterns": [],
+      "path": "principles/playable-promise.md"
+    },
+    {
       "id": "productive-failure",
       "title": "失败的乐趣与归因",
       "originalTitle": "Paradox of Failure / Attribution Theory of Achievement",
@@ -2952,6 +3254,75 @@
       "path": "principles/productive-failure.md"
     },
     {
+      "id": "resumption-cues",
+      "title": "中断后找回目标与重读局面",
+      "originalTitle": "Task Resumption, Contextual Cues and Reconstruction",
+      "layer": "craft",
+      "evidence": "moderate",
+      "related": [
+        "open-loops",
+        "cognitive-load",
+        "self-set-goals"
+      ],
+      "symptoms": [
+        "回来就忘了",
+        "忘了刚才",
+        "接不上",
+        "一回来就",
+        "不知道刚才发生了什么",
+        "不敢离开",
+        "必须盯着",
+        "得一直盯着"
+      ],
+      "aliases": [
+        "桌面陪伴",
+        "低注意力",
+        "桌面伴侣",
+        "切回来",
+        "挂机回来",
+        "离线回来",
+        "失焦返回",
+        "中断恢复",
+        "恢复上下文"
+      ],
+      "definition": "中断后，情境线索能帮助提取被搁置的目标；任务仍在变化时，还要根据当前环境重建局面。",
+      "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "into-the-breach",
+          "section": "核心玩具",
+          "target": "into-the-breach#核心玩具",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/resumption-cues.md#在游戏里",
+          "line": 37,
+          "context": "- [拆解:into-the-breach#核心玩具] 推开威胁建筑的敌人后，弹道预览跟着变。若此刻暂停，回来可从当前射线核对那栋楼还需不需要救，不必重演刚才所有步骤 [推断]。"
+        },
+        {
+          "id": "dave-the-diver",
+          "section": "规则交互",
+          "target": "dave-the-diver#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/resumption-cues.md#在游戏里",
+          "line": 38,
+          "context": "- [拆解:dave-the-diver#规则交互] 芥末见底会断餐，受训员工能代补。若从别的工作转回厨房，旧的缺料警报不能代替此刻的存量和员工动作 [推断]。"
+        },
+        {
+          "id": "slay-the-spire",
+          "section": "规则交互",
+          "target": "slay-the-spire#规则交互",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/resumption-cues.md#在游戏里",
+          "line": 39,
+          "context": "- **反例**：[拆解:slay-the-spire#规则交互] 符文圆顶以失去意图信息换取能量。恢复时可以保留已公开的行动记录，不应补回玩家用来交换的隐藏信息 [推断]。"
+        }
+      ],
+      "patterns": [],
+      "path": "principles/resumption-cues.md"
+    },
+    {
       "id": "reward-prediction-error",
       "title": "奖励预测误差",
       "originalTitle": "Reward Prediction Error",
@@ -3052,7 +3423,12 @@
         "规律发现",
         "试探规则",
         "验证猜想",
-        "反例教学"
+        "反例教学",
+        "知识门槛",
+        "非线性关卡",
+        "知识驱动",
+        "线索顺序",
+        "乱序探索"
       ],
       "definition": "当几种解释都符合眼前现象时，能让它们预言不同结果的试探，才有助于区分这些解释。",
       "teardowns": [],
@@ -3357,6 +3733,145 @@
         "tutorial-cliff"
       ],
       "path": "principles/social-pressure.md"
+    },
+    {
+      "id": "storylets",
+      "title": "状态驱动的叙事片段与世界记忆",
+      "originalTitle": "Storylets, Quality-Based and Salience-Based Narrative",
+      "layer": "craft",
+      "evidence": "practitioner",
+      "related": [
+        "meaningful-choice",
+        "earned-payoff",
+        "curiosity-gap"
+      ],
+      "symptoms": [
+        "世界没反应",
+        "不记得我",
+        "不记得我做过",
+        "老说同一句",
+        "分支爆炸",
+        "像随机台词",
+        "事件刷不出"
+      ],
+      "aliases": [
+        "动态事件",
+        "系统化叙事",
+        "状态回响",
+        "角色记忆",
+        "NPC记忆",
+        "动态对白",
+        "事件池",
+        "叙事调度",
+        "剧情分支"
+      ],
+      "definition": "叙事片段把一段内容、它可出现的前提和发生后改变的世界状态放在一起；从合格片段中选哪个，是另一个决定。",
+      "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "stardew-valley",
+          "section": "规则交互",
+          "target": "stardew-valley#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/storylets.md#在游戏里",
+          "line": 35,
+          "context": "- [拆解:stardew-valley#规则交互] 茶水间收集包修好温室，锅炉房收集包修好矿车。可分别追踪各自的完成条件、修复和持续开放的能力，不必为所有完成次序各写一条线 [推断]。"
+        },
+        {
+          "id": "dave-the-diver",
+          "section": "规则交互",
+          "target": "dave-the-diver#规则交互",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/storylets.md#在游戏里",
+          "line": 36,
+          "context": "- [拆解:dave-the-diver#规则交互] VIP 订单改变下次找鱼目标，履约可以开放倒啤酒等新操作。把「接到订单」「完成交付」分开，能检验事件是不是在做完之前就兑现。两例都只借可见关系，不断言原作如何存储或选片段 [推断]。"
+        }
+      ],
+      "patterns": [],
+      "path": "principles/storylets.md"
+    },
+    {
+      "id": "thematic-stakes",
+      "title": "题材共鸣与亲手承担的后果",
+      "originalTitle": "Theme, Player Action and Consequence",
+      "layer": "craft",
+      "evidence": "practitioner",
+      "related": [
+        "meaningful-choice",
+        "motivation-diversity",
+        "storylets",
+        "self-set-goals"
+      ],
+      "symptoms": [
+        "只是换皮",
+        "只有换皮",
+        "换个名字也行",
+        "题材很特别",
+        "题材没用上",
+        "只有梗",
+        "没有特色",
+        "像别的游戏",
+        "玩法和题材两张皮"
+      ],
+      "aliases": [
+        "游戏立项",
+        "题材差异化",
+        "题材共鸣",
+        "题材创新",
+        "题材融合",
+        "文化共鸣",
+        "题材与玩法",
+        "现实题材",
+        "生活经验"
+      ],
+      "definition": "题材能让人想起一段经历，也能让人对亲手做的事生出预期。要声称题材改变了玩法，指出哪条来自这种处境的关系使某个选择有了新理由。",
+      "teardowns": [],
+      "teardownRefs": [
+        {
+          "id": "dave-the-diver",
+          "section": "招牌时刻",
+          "target": "dave-the-diver#招牌时刻",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/thematic-stakes.md#在游戏里",
+          "line": 34,
+          "context": "- [拆解:dave-the-diver#招牌时刻] 鱼的特征留在当晚上桌的菜里，白天的行动有了可以指认的去处。[拆解:dave-the-diver#决策结构] 遇到稀有食材还要决定今晚卖还是留给后续需要。辨认和取舍分别查 [推断]。"
+        },
+        {
+          "id": "dave-the-diver",
+          "section": "决策结构",
+          "target": "dave-the-diver#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/thematic-stakes.md#在游戏里",
+          "line": 34,
+          "context": "- [拆解:dave-the-diver#招牌时刻] 鱼的特征留在当晚上桌的菜里，白天的行动有了可以指认的去处。[拆解:dave-the-diver#决策结构] 遇到稀有食材还要决定今晚卖还是留给后续需要。辨认和取舍分别查 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "反例",
+          "target": "into-the-breach#反例",
+          "relation": "counterexample",
+          "counterexample": true,
+          "source": "principles/thematic-stakes.md#在游戏里",
+          "line": 35,
+          "context": "- [拆解:into-the-breach#反例] 只威胁机甲时走开即可。[拆解:into-the-breach#决策结构] 换成保住不会动的楼，挡在弹道里也能有价值。若机甲受损的跨局代价过大，这份动力又会被抵消 [推断]。"
+        },
+        {
+          "id": "into-the-breach",
+          "section": "决策结构",
+          "target": "into-the-breach#决策结构",
+          "relation": "example",
+          "counterexample": false,
+          "source": "principles/thematic-stakes.md#在游戏里",
+          "line": 35,
+          "context": "- [拆解:into-the-breach#反例] 只威胁机甲时走开即可。[拆解:into-the-breach#决策结构] 换成保住不会动的楼，挡在弹道里也能有价值。若机甲受损的跨局代价过大，这份动力又会被抵消 [推断]。"
+        }
+      ],
+      "patterns": [],
+      "path": "principles/thematic-stakes.md"
     },
     {
       "id": "variable-reinforcement",

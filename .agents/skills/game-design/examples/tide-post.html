@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮汐邮局 · 班次对照练习</title>
+<style>
+  :root { --gk-ui-surface:#efe6d1; --ink:#183e42; --seal:#a83823; --paper:#faf4e4; }
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; color:var(--ink); background:var(--gk-ui-surface); font:16px/1.6 Georgia,'Songti SC',SimSun,serif }
+  main { width:min(960px,94%); margin:clamp(14px,4vh,48px) auto; background:var(--paper); box-shadow:0 16px 48px #49381b24; padding:clamp(13px,3vw,36px); position:relative }
+  main::before { content:''; position:absolute; inset:0 0 auto; height:6px; background:repeating-linear-gradient(-45deg,#b74e38 0 14px,transparent 14px 23px,#21616a 23px 37px,transparent 37px 46px) }
+  header,.tools,.choices,footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+  h1 { font-size:clamp(30px,4.5vw,50px); letter-spacing:.09em; line-height:1.18; margin:6px 0 }
+  small { font: bold 12px/1.6 Georgia,serif; letter-spacing:.17em; color:var(--seal) }
+  p { margin:.5em 0 } button { appearance:none; font:inherit; font-weight:bold; color:inherit; background:none; border:0; cursor:pointer; padding:9px 15px; min-height:44px; touch-action:manipulation }
+  button:focus-visible,summary:focus-visible { outline:3px solid #15727d; outline-offset:3px }
+  button:hover,summary:hover { color:var(--seal) }
+  .tools { gap:0; border-block:1px solid #a59470 }
+  .tools [aria-pressed=true] { color:var(--seal); box-shadow:inset 0 -3px currentColor }
+  .scene { display:block; width:100%; background:#edd8ac }
+  .ledger { display:grid; grid-template-columns:repeat(3,1fr); padding:.4em 0; border-bottom:1px dashed #ac9670; text-align:center; font-weight:bold; font-size:clamp(14px,1.8vw,18px) }
+  .ledger b { font-size:1.4em; margin-left:.35em; color:var(--seal); font-variant-numeric:tabular-nums }
+  .choices { margin-top:18px; justify-content:center; gap:12px }
+  .choices button { background:var(--ink); color:var(--paper); min-width:23%; clip-path:polygon(0 0,100% 0,calc(100% - 7px) 50%,100% 100%,0 100%,7px 50%); padding-inline:22px }
+  .choices button:hover,.choices button[aria-pressed=true] { background:var(--seal) }
+  .choices button:focus-visible { box-shadow:inset 0 0 0 4px #ffbd58 }
+  .choices button:last-child { background:none; color:var(--ink); min-width:0; text-decoration:underline; text-underline-offset:5px }
+  .choices button:last-child[aria-pressed=true] { color:var(--seal) }
+  #outcome { display:block; text-align:center; font-weight:bold; padding-block:12px; min-height:50px }
+  footer { border-top:1px solid #cfc1a2; padding-top:6px; font-size:14px }
+  details { flex:1; min-width:190px } summary { cursor:pointer; color:#345d5d; font-weight:bold; padding-block:10px }
+  [hidden] { display:none!important }
+  .boat { animation:bob 4s ease-in-out infinite } @keyframes bob { 50% { transform:translateY(-3px) } }
+  @media(max-width:560px) { .choices { gap:6px } .choices button { padding:8px 14px; font-size:15px } header { gap:2px } .tools button { padding:5px 14px } .tools { margin-bottom:6px } p,#outcome { font-size:14px } .ledger b { display:block; margin:0 } }
+  @media(prefers-reduced-motion:reduce) { .boat { animation:none } }
+</style>
+<main>
+  <header>
+    <div><small>TIDE POST &nbsp; / &nbsp; 02</small><h1>潮汐邮局</h1></div>
+    <nav class="tools" aria-label="切换班次"><button id="early">早班</button><button id="late">晚班</button></nav>
+  </header>
+  <p>潮水退去前，最后一艘邮船还能带走几封信？你只有一名帮手。</p>
+  <svg class="scene" viewBox="0 0 900 326" role="img" aria-labelledby="scene-title">
+    <title id="scene-title">左边邮局分拣来信，中间码头等待装船，右边邮船载走信件。</title>
+    <defs>
+      <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#7fbdb6"/><stop offset="1" stop-color="#fce2ab"/></linearGradient>
+      <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#4e9e99"/><stop offset="1" stop-color="#1b626e"/></linearGradient>
+      <pattern id="ripples" width="135" height="38" patternUnits="userSpaceOnUse"><path d="M13 9h29m6 0h9m-4 19h34m23-12h19" fill="none" stroke="#e2f3d0" stroke-width="2" opacity=".36"/></pattern>
+      <pattern id="roof" width="16" height="10" patternUnits="userSpaceOnUse"><path d="M0 0q8 9 16 0" fill="none" stroke="#7b3728" stroke-width="2" opacity=".45"/></pattern>
+      <g id="fir"><path d="M-8 0h16L5-30h14L4-56h9L0-89l-14 33h10l-15 26h13z"/></g>
+      <g id="mail" stroke="#673421" stroke-width="1.6" stroke-linejoin="round"><rect x="-26" y="-17" width="52" height="34" rx="2" fill="#ffe7a8"/><path d="M-25 16L0-3l25 19" fill="#f5c67d"/><path d="M-26-17L0 3l26-20Z" fill="#fff7d8"/><circle r="4" cy="2" fill="#bd4229" stroke="none"/></g>
+      <g id="window"><rect width="32" height="45" fill="#244654"/><path d="M16 0v45M0 18h32" stroke="#f8e1ae" stroke-width="3"/><path d="M-4 45h40" stroke="#ad5134" stroke-width="5"/></g>
+      <g id="pile"><rect x="-7" y="0" width="14" height="67" fill="#563f36"/><path d="M-7 6h14v14H-7" fill="#d28556"/><path d="M-10 5h20M-10 11h20" stroke="#f5d39b" stroke-width="3"/></g>
+      <g id="bird" fill="none" stroke="#315360" stroke-width="3" stroke-linecap="round"><path d="M-15-5Q-5-6 0 2Q4-6 14-7"/></g>
+    </defs>
+    <path fill="url(#sky)" d="M0 0H900V191H0z"/>
+    <circle cx="644" cy="81" r="54" fill="#fff0bf"/>
+    <path d="M326 63h166m-126-9h71M572 95h115m-51 9h122M12 37h80" stroke="#ffefd0" stroke-width="5" opacity=".63" stroke-linecap="round"/>
+    <path fill="#83aaa0" d="M0 161L97 82l74 29 87-26 88 43 61-33 31 14 49-20 124 61 107-31 77 18 105-56v117H0z"/>
+    <path fill="#447c79" d="M0 113l142 35 58-38 81 10 112 51 75-29 63 14 29 16 103 8 71-24 56-5 110-32v83H0z"/>
+    <g fill="#447c79"><use href="#fir" transform="translate(877 161) scale(.9)"/><use href="#fir" transform="translate(856 170) scale(.7)"/><use href="#fir" transform="translate(825 173) scale(.54)"/></g>
+    <path d="M0 179H900V326H0z" fill="url(#sea)"/><path d="M0 181H900V326H0z" fill="url(#ripples)"/>
+    <path fill="#ffe59a" opacity=".65" d="M603 184h81l-35 5 53 5h-77l-20 5h63l-9 4h-46l-32-10 60-5z"/>
+    <use href="#bird" transform="translate(501 50) rotate(8)"/><use href="#bird" transform="translate(541 36) scale(.62)"/>
+    <g fill="#214f4e"><use href="#fir" transform="translate(34 230) scale(1.9)"/><use href="#fir" transform="translate(75 227) scale(1.4)"/><use href="#fir" transform="translate(7 235) scale(1.3)"/></g>
+    <path d="M0 222L146 196l215 46-48 42-234 21-79-10Z" fill="#244e46"/>
+    <path d="M85 119h165v110H85Z" fill="#f4cb88"/><path d="M250 119l67-6v108l-67 8Z" fill="#bc7947"/>
+    <path d="M56 125L153 40h91l93 78-88 9Z" fill="#a03e2b"/><path d="M155 46h89l90 72-88 7Z" fill="url(#roof)"/>
+    <path d="M67 123l87-73 87 73Z" fill="#f9dea4"/><path d="M51 130l103-90 99 88" fill="none" stroke="#6e3e2e" stroke-width="10"/>
+    <use href="#mail" transform="translate(154 94) scale(.78)"/>
+    <use href="#window" x="99" y="140"/><use href="#window" x="195" y="140"/>
+    <path d="M142 221v-64a21 21 0 0 1 42 0v64Z" fill="#344d48"/><path d="M77 129h171l77-9" fill="none" stroke="#de6b39" stroke-width="7"/>
+    <path d="M375 219V87m0 15Q485 158 572 106v117" stroke="#5c4b3a" stroke-width="4" fill="none"/>
+    <path d="M374 87l-45 11 45 11m18 1l5 20 11-14m38 10 7 19 10-17m38 1 11 17 7-20m24-7 15 15 4-24" fill="#c44a2f"/>
+    <path d="M0 241H601L570 263H0Z" fill="#975638"/><path d="M0 247H600M0 258h573" stroke="#5d3a28" stroke-width="3"/>
+    <path d="M12 244l45-31h524l28 31Z" fill="#e1a869"/><path d="M51 229h545M31 238h572M62 218h522" stroke="#b46c46" stroke-width="2"/>
+    <use href="#pile" x="67" y="228"/><use href="#pile" x="334" y="230"/><use href="#pile" x="566" y="230"/>
+    <g class="boat">
+      <path d="M743 210V51L839 180 749 176Z" fill="#fff0c2"/><path d="M733 92L650 179l83-6Z" fill="#edba75"/>
+      <path d="M743 213V42" stroke="#5c3931" stroke-width="6"/><path d="M746 43l54 10-54 14Z" fill="#bd442d"/>
+      <path d="M610 218l257-7-43 56H656Z" fill="#143e48"/><path d="M615 221l245-6-13 18-217 5Z" fill="#cd5231"/>
+      <path d="M612 218l255-7" stroke="#f8cb87" stroke-width="7"/><path d="M638 247l188-4" stroke="#f5dd9f" stroke-width="3"/>
+      <g id="sent" transform="translate(726 207)"/>
+    </g>
+    <path d="M631 269h215m-166 10h83m13 0h40M70 303h43m155-6h110m137 4h87" stroke="#b8d5b6" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g id="inbox" transform="translate(168 220)"/><g id="dock" transform="translate(462 220)"/>
+    <g id="transit"/>
+  </svg>
+  <div class="ledger"><span>待分拣<b id="raw"></b></span><span>待装船<b id="queued"></b></span><span>已发运<b id="shipped"></b></span></div>
+  <div class="choices" role="group" aria-label="从同一开局试调一人">
+    <button data-job="sort">帮忙分拣</button><button data-job="load">帮忙装船</button><button data-job="none">不增援</button>
+  </div>
+  <output id="outcome" aria-live="polite"></output>
+  <footer>
+    <details id="notes"><summary>查班次记录</summary><div id="log"></div></details>
+    <button id="reset">回到派工前</button>
+  </footer>
+</main>
+<script>
+  // One dispatch takes place after sorting. Capacity does not carry between rounds.
+  function dispatch(stock, capacity, job) {
+    const sorted = Math.min(stock.raw, capacity.sort + (job === 'sort' ? 2 : 0));
+    const loaded = Math.min(stock.queued + sorted, capacity.load + (job === 'load' ? 2 : 0));
+    return { raw: stock.raw - sorted, queued: stock.queued + sorted - loaded, shipped: stock.shipped + loaded };
+  }
+  const shifts = [{sort:1, load:3}, {sort:3, load:1}];
+  const buttons = document.querySelectorAll('[data-job]');
+  const byId = id => document.getElementById(id);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let capacity, start, playback;
+
+  function letters(id, count) {
+    const group = byId(id);
+    group.replaceChildren();
+    for (let i = 0; i < count; i++) {
+      const letter = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      letter.setAttribute('href', '#mail');
+      const x = (i % 2 ? 25 : -25) + (count === 1 ? 25 : 0);
+      letter.setAttribute('transform', `translate(${x} ${-Math.floor(i/2)*29 - 10}) rotate(${i%2 ? 6 : -6})`);
+      group.append(letter);
+    }
+  }
+
+  function draw(stock) {
+    letters('inbox', stock.raw);
+    letters('dock', stock.queued);
+    letters('sent', stock.shipped);
+    for (const key of ['raw', 'queued', 'shipped']) byId(key).textContent = stock[key];
+  }
+
+  function resetShift(index) {
+    capacity = shifts[index];
+    start = {raw:6, queued:0, shipped:0};
+    for (let i = 0; i < 2; i++) start = dispatch(start, capacity, 'none');
+    for (const [i, name] of ['early','late'].entries()) byId(name).setAttribute('aria-pressed', i === index);
+    byId('notes').open = false;
+    choose(null);
+  }
+
+  function choose(job) {
+    const transit = byId('transit');
+    if (playback) {
+      playback.onfinish = null;
+      playback.cancel();
+      playback = null;
+    }
+    transit.replaceChildren();
+    for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.job === job);
+    const result = job ? dispatch(start, capacity, job) : start;
+    const sorted = start.raw - result.raw, loaded = result.shipped - start.shipped;
+    const baseline = dispatch(start, capacity, 'none');
+    const extra = result.shipped - baseline.shipped;
+    byId('log').textContent = `共 6 封，不再来信。每轮先分拣、再装船。本班每轮最多分拣 ${capacity.sort} 封、装船 ${capacity.load} 封。前两轮无人增援，最后一轮帮手可让一处多处理 2 封。`;
+    function finish() {
+      draw(result);
+      if (job) byId('log').textContent += ` 本次分拣 ${sorted} 封，装船 ${loaded} 封。`;
+      byId('outcome').textContent = !job ? '已过两轮。看信件堆在哪儿，再决定去哪帮忙。' :
+        `末轮运走 ${loaded} 封。` + (job === 'none' ? '这是不增援的结果。' : extra ? `比不增援多 ${extra} 封。` : '与不增援相同。') + ' 可直接改派重试。';
+    }
+    if (!job || motion.matches) return finish();
+    // Show actual transferred counts. A new choice cancels the old playback, not the calculation.
+    const transfer = (count, x, y, to, endY, onFinish) => {
+      letters('transit', count);
+      playback = transit.animate([
+        { transform:`translate(${x}px,${y}px)` },
+        { transform:`translate(${(x+to)/2}px,${y-74}px)` },
+        { transform:`translate(${to}px,${endY}px)` }
+      ], {duration:440, easing:'ease-in-out'});
+      playback.onfinish = () => {
+        playback = null;
+        transit.replaceChildren();
+        onFinish();
+      };
+    };
+    function load() {
+      draw({...result, shipped:start.shipped});
+      byId('outcome').textContent = `正在装船：${loaded} 封在途`;
+      transfer(loaded, 462, 220, 726, 207, finish);
+    }
+    if (sorted) {
+      draw({...start, raw:result.raw});
+      byId('outcome').textContent = `正在分拣：${sorted} 封在途`;
+      transfer(sorted, 168, 220, 462, 220, load);
+    } else load();
+  }
+  byId('early').onclick = () => resetShift(0);
+  byId('late').onclick = () => resetShift(1);
+  byId('reset').onclick = () => choose(null);
+  for (const button of buttons) button.onclick = () => choose(button.dataset.job);
+  resetShift(0);
+</script>
+</html>

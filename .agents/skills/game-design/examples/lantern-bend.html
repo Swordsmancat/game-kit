@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>借一湾风 · 灯河小记</title>
+<style>
+  :root{--gk-ui-surface:#fff2d7;--ink:#173f41;--seal:#a23e2a;--ochre:#8c5b2f;--line:#cfb786}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 26% 48%,#446c67,#112f36 80%);color:var(--ink);min-height:100vh;display:grid;place-items:center;font:17px/1.55 Georgia,'Kaiti SC',KaiTi,'Songti SC',SimSun,serif}
+  main{width:min(990px,96vw);margin:3vh auto;padding:clamp(12px,2.2vw,25px);background:var(--gk-ui-surface);box-shadow:0 16px 60px #031c235e,0 5px #baa578}
+  article{display:grid;grid-template-columns:56% 1fr;gap:4%}
+  figure,p,h1,h2{margin:0}
+  h1{font-size:clamp(36px,4.3vw,50px);line-height:1.2;letter-spacing:.12em}
+  header,.line,nav,.tools,.facts,.picker{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  header{justify-content:center;margin:5px 0 14px}
+  .chop{writing-mode:vertical-rl;letter-spacing:3px;border:2px solid var(--seal);color:var(--seal);font:bold 13px/1.1 SimSun,serif;padding:4px 3px 2px;transform:rotate(5deg)}
+  .book{align-self:center;min-width:0;padding-right:3%}
+  .picture{align-self:center;min-width:0;position:relative}
+  #river{display:block;width:100%;background:#21545a;touch-action:none;--water:#286568;--deep:#103e49;--crest:#f6c480;--sky:#ef945b;--sun:#fff6bc;--far:#b8684b;--reed:#5e825e;--light:#f9ecaf}
+  #river.night{--water:#1c485c;--deep:#0e243b;--crest:#b5d8c6;--sky:#363b62;--sun:#fff3cf;--far:#645576;--reed:#39706c;--light:#aacdda}
+  .night .stars{opacity:1}.stars{opacity:0}
+  .lamp{transition:transform .31s cubic-bezier(.18,.5,.4,1)}
+  .lamp .knot{display:none}.lamp.tied .knot{display:inline}.tied .light{opacity:.32}
+  #ripples path{animation:fade .65s forwards;stroke:var(--light);stroke-dasharray:3 8;stroke-width:4;stroke-linecap:round}
+  @keyframes fade{from{opacity:.86}to{opacity:0}}
+  @media(prefers-reduced-motion:reduce){.lamp{transition:none}#ripples{display:none}}
+  button,summary,select{font:inherit;font-weight:bold;cursor:pointer;color:var(--ink);touch-action:manipulation}
+  button,summary{background:none;border:none;min-height:44px;padding:6px 9px}
+  select{background:transparent;min-height:42px;border:none;border-bottom:2px solid var(--ochre);padding:5px}
+  button:disabled{color:#796f58;cursor:default}button:hover:enabled,summary:hover{color:var(--seal)}
+  :focus-visible{outline:3px solid #b03d23;outline-offset:2px}
+  nav{border-block:1px solid var(--line);padding:3px 0;gap:2px}
+  nav button{position:relative;flex:1;padding:4px 0;letter-spacing:.09em}
+  nav .sent:after{content:'';position:absolute;width:7px;height:7px;border-radius:50%;right:7%;top:10%;background:var(--seal)}
+  nav button[aria-current=true],.stamp{color:var(--gk-ui-surface);background:var(--seal);clip-path:polygon(5% 0,97% 3%,100% 91%,3% 100%)}
+  nav button[aria-current=true]:hover,.stamp:hover:enabled{color:white;background:#742c1c}nav button[aria-current=true]:focus-visible,.stamp:focus-visible{box-shadow:inset 0 0 0 4px #ffbc58}
+  nav .sent[aria-current=true]:after{background:#ffe399}
+  .mission{text-align:center;margin:14px 0 8px;font-size:1.06em;font-weight:bold}.sub{text-align:center;font-size:.91em;line-height:1.6}
+  .line{margin-top:10px;border-bottom:1px dashed var(--line);padding:8px 0;font-weight:bold}
+  #place{font-size:1.24em;letter-spacing:.12em}#remaining{color:var(--seal);font-size:1.14em}
+  .wind{display:flex;justify-content:center;gap:clamp(5px,1.1vw,15px);margin:17px 0 11px}
+  .wind button{display:flex;align-items:center;justify-content:center;width:clamp(52px,6vw,67px);aspect-ratio:1;border-radius:50%;background:var(--ink);box-shadow:0 3px 0 #9c7846,inset 0 0 0 4px #143636,inset 0 0 0 5px #cbac6e;color:#fff2c9;padding:10px}
+  .wind button:hover:enabled{color:#ffe09f;background:#286562}.wind button:active:enabled{transform:translateY(2px)}.wind button:disabled{opacity:.5}
+  .wind svg{width:100%;height:auto}
+  #history{color:var(--ochre);font-size:.93em;text-align:center;height:1.7em}
+  #story{display:grid;align-items:center;min-height:3.3em;text-align:center;font-weight:bold;color:var(--seal);text-wrap:balance}
+  .tools{flex-wrap:wrap;justify-content:center;gap:0 6px}.tools button{padding-inline:10px}#next{padding-inline:18px}.tools button[aria-pressed=true]{color:var(--seal);text-decoration:underline;text-underline-offset:4px}
+  #berths .flag{fill:#193f3f;stroke:#eacf92;stroke-width:1.5}
+  .folds{border-top:1px solid var(--line);margin-top:15px;display:flex;align-items:flex-start;gap:4%}
+  details{flex:1;min-width:0}summary{padding-inline:0;color:var(--ochre);letter-spacing:.1em;width:fit-content}
+  .facts{align-items:flex-start;gap:15px}.facts summary{font-size:.96em;color:var(--seal);letter-spacing:.02em}
+  .picker{flex-wrap:wrap;justify-content:flex-start;gap:5px 12px}.picker label{font-weight:bold}.picker .stamp:disabled{background:#7b725e;color:#fff4df}
+  details p{font-size:.94em;margin:6px 0}.fine{font-size:.87em;color:#715538}#compareText{margin:8px 0;color:#703825}
+  #check{padding:0;text-decoration:underline;text-underline-offset:4px;color:var(--seal)}[hidden]{display:none!important}
+  @media(max-width:790px){
+    body{font-size:16px;align-items:start}main{margin:8px auto;width:min(510px,98vw);padding:10px 12px}
+    article{display:flex;flex-direction:column;gap:0}.book{display:contents}header{order:-2;margin:1px 0 6px}h1{font-size:30px}.chop{font-size:11px}
+    nav{order:-1;padding:0}.picture{width:min(100%,max(250px,40svh));margin:6px 0 0}.line{margin:2px 0 0;padding:2px 0}#place{font-size:1.1em}.mission{margin:5px 0 0;font-size:1em}.sub{font-size:.87em}
+    .wind{gap:13px;margin:9px 0 7px}.wind button{width:49px}.tools{gap:0}.tools button{padding:4px 8px}#story{min-height:2.9em;font-size:.98em;line-height:1.36}#history{height:auto;font-size:.87em}
+    .folds{margin-top:5px;display:block}.folds>details+details{border-top:1px solid var(--line)}
+  }
+</style>
+<main>
+  <article>
+    <figure class="picture">
+      <svg id="river" role="img" aria-label="灯河" viewBox="0 0 560 636">
+        <defs>
+          <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset="1" stop-color="var(--crest)"/></linearGradient>
+          <linearGradient id="tide" x2=".1" y2="1"><stop stop-color="var(--water)"/><stop offset="1" stop-color="var(--deep)"/></linearGradient>
+          <radialGradient id="glow"><stop stop-color="#ffed9a" stop-opacity=".86"/><stop offset=".56" stop-color="#f7af55" stop-opacity=".3"/><stop offset="1" stop-color="#fff598" stop-opacity="0"/></radialGradient>
+          <pattern id="current" width="139" height="91" patternUnits="userSpaceOnUse"><path d="M5 56q24-5 45 0m-17 6h30m43 16q10-3 28 0M70 18q22-5 53 0M89 24h15M7 8h17" fill="none" stroke="var(--light)" stroke-width="1.7" opacity=".29" stroke-linecap="round"/></pattern>
+          <pattern id="windows" width="13" height="18" patternUnits="userSpaceOnUse"><path d="M0 0H13V18H0Z" fill="#344947"/><path d="M3 4H9V14H3Z" fill="#ffbb67"/></pattern>
+          <g id="house"><path d="M-31 0V-36H31V0" fill="url(#windows)"/><path d="M-44-34Q-21-36 0-55Q21-36 44-34L29-28H-29Z" fill="#143b40"/><path d="M-43-34Q-12-32 0-53Q12-32 43-34" stroke="#ffe4a1" stroke-width="2" fill="none"/></g>
+          <g id="bouy"><path d="M0 0V10M0 32V44" stroke="#4f2920" stroke-width="2"/><path d="M-6 9H6V35H-6Z" fill="#c97841"/><ellipse cy="22" rx="10" ry="12" fill="#dc4c2c"/><ellipse cy="22" rx="5" ry="11" fill="#ffad4a"/><path d="M-8 21H8" stroke="#f5df88" stroke-width="2"/></g>
+          <g id="leaf"><path d="M0 0Q-3-24 17-38Q19-14 0 0Z" fill="var(--reed)"/><path d="M0 0L13-29" stroke="#a6ae6b" stroke-width="1.5"/></g>
+          <g id="rush"><use href="#leaf" transform="rotate(-55)"/><use href="#leaf" transform="rotate(14)"/><use href="#leaf" transform="rotate(-24) scale(1.25)"/></g>
+          <g id="rock">
+            <ellipse cy="15" rx="41" ry="22" fill="#102f38" opacity=".72"/><path d="M-36 24q40 12 74-5m-54 16 24-1" fill="none" stroke="#91b4a0" stroke-width="2"/>
+            <path d="M-37 10-29-16-12-32 14-26 35-5 38 12 22 24-18 25Z" fill="#3f534f" stroke="#102f36" stroke-width="3"/>
+            <path d="M-29-16-12-32 14-26 31-7 9-3-18-5-33 9Z" fill="#97a285"/><path d="M9-3 31-7 37 12 22 24Z" fill="#6d8070"/>
+            <path d="M-27-16-10-28 11-23M-23-11-10-18" stroke="#cfca99" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <use href="#rush" transform="translate(22 0) scale(.66)"/>
+          </g>
+          <g id="lotus" stroke-width="2.4" stroke-linejoin="round"><path d="M0 18Q-25 18-34-8Q-4-10 0 18M0 18Q25 18 34-8Q4-10 0 18Z"/><path d="M0 15Q-26 8-21-21Q-2-16 0 15M0 15Q26 8 21-21Q2-16 0 15Z"/><path d="M0 15Q-20-2 0-28Q20-2 0 15Z"/></g>
+          <g id="fish" stroke-width="2.4" stroke-linejoin="round"><path d="M-12-8Q-10-24 7-24L15-11M-12 8Q-10 24 7 24L15 11M15 0Q29-18 35-17L29 0 35 17Q29 18 15 0Z"/><path d="M-33 0Q-14-30 20 0Q-14 30-33 0Z"/><path d="M-12-14Q-3 0-12 14M0-8Q11 0 0 8" fill="none"/><circle cx="-21" r="3" fill="currentColor" stroke="none"/></g>
+          <g id="dock"><circle r="39" fill="#133c43" stroke="#eacf92" stroke-width="2.5" stroke-dasharray="6 5"/><path d="M-38-23V22Q0 41 38 22V-23" stroke="#845234" stroke-width="7" fill="none"/><path d="M-38-23V21Q0 38 38 21V-23" stroke="#e7b96c" stroke-width="3" fill="none"/><circle cx="-38" cy="-23" r="5" fill="#ffdb96"/><circle cx="38" cy="-23" r="5" fill="#ffdb96"/></g>
+          <g id="keel"><ellipse cy="17" rx="40" ry="14" fill="#113c41"/><path d="M-34 14H34L23 25H-23Z" fill="#993e26" stroke="#ffda7e" stroke-width="3"/><path d="M-30 35Q-2 29 32 35M-12 41H14" stroke="#fcce85" stroke-width="2" fill="none"/></g>
+          <g id="tied"><path d="M-39 13Q0 49 39 13" fill="none" stroke="#fff2bd" stroke-width="3"/><circle cx="30" cy="-27" r="15" fill="#f9f2c7"/><path d="M22-27 28-21 38-33" stroke="#116250" stroke-width="5" fill="none"/></g>
+          <path id="windSign" d="M2 13H24Q38 13 33 6Q29 1 23 7M6 24H47L36 15M47 24 36 33M0 34H21Q33 34 29 41Q25 46 19 40" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </defs>
+        <path d="M0 0H560V117H0Z" fill="url(#dusk)"/>
+        <circle cx="340" cy="53" r="38" fill="var(--sun)"/>
+        <path class="stars" d="M42 25h4m90 12h4M228 16h3M397 30h4M447 17h3M503 39h4M289 22h3" stroke="#fff4cf" stroke-width="3"/>
+        <path d="M0 55 67 28 113 55 202 21 268 65 309 50 347 66 426 39 470 54 548 26 560 39V120H0Z" fill="var(--far)"/>
+        <path d="M0 56Q83 79 114 67T230 58Q318 89 399 68T560 55V135H0Z" fill="#395953"/>
+        <use href="#house" x="78" y="98"/><use href="#house" transform="translate(156 95) scale(.75)"/><use href="#house" x="456" y="103"/><use href="#house" transform="translate(512 103) scale(1.37)"/>
+        <path d="M136 104Q258 14 390 104L355 112Q258 38 171 112Z" fill="#163e42"/><path d="M121 109Q259-2 407 107" fill="none" stroke="#743f30" stroke-width="6"/>
+        <path d="M154 86v13m38-36v19m37-31v19m36-23v17m38-12v17m36-5v17m37 5v12" stroke="#68392c" stroke-width="5"/>
+        <path d="M0 7Q89 83 218 0M372 0Q458 58 560 4" fill="none" stroke="#543726" stroke-width="2.5"/>
+        <use href="#bouy" x="40" y="29"/><use href="#bouy" x="102" y="40"/><use href="#bouy" x="169" y="25"/><use href="#bouy" x="419" y="21"/><use href="#bouy" x="481" y="29"/><use href="#bouy" x="535" y="15"/>
+        <path d="M0 88H165L205 103H322L370 88H560V636H0Z" fill="#122f38"/>
+        <rect x="16" y="102" width="528" height="525" rx="23" fill="url(#tide)"/>
+        <rect x="16" y="103" width="528" height="524" fill="url(#current)"/>
+        <rect x="30" y="112" width="500" height="500" rx="8" fill="none" stroke="#d9c07f" stroke-width="3"/>
+        <path d="M130 112V612M230 112V612M330 112V612M430 112V612M30 212H530M30 312H530M30 412H530M30 512H530" stroke="var(--light)" stroke-opacity=".36" stroke-width="1.8" stroke-dasharray="9 5"/>
+        <g id="stones"></g>
+        <g id="berths">
+          <g><use href="#dock"/><use href="#lotus" stroke="#ffcfcc" fill="none" transform="scale(.79)"/><circle class="flag" cx="-33" cy="-32" r="15"/><use href="#lotus" transform="translate(-33 -31) scale(.36)" fill="#ffbdc5" stroke="#ffe2bf"/></g>
+          <g><use href="#dock"/><use href="#fish" stroke="#ffdd85" color="#ffdd85" fill="none" transform="scale(.79)"/><circle class="flag" cx="-33" cy="-32" r="15"/><use href="#fish" transform="translate(-33 -32) scale(.36)" fill="#ffbf46" color="#5f4323" stroke="#ffe2bf"/></g>
+        </g>
+        <g id="ripples"></g>
+        <g class="lamp" id="flower"><circle class="light" r="54" fill="url(#glow)"/><use href="#keel"/><use href="#lotus" fill="#ff8990" stroke="#fff4cf"/><path d="M0 8Q-10-2 0-16Q10-2 0 8" fill="#fffaac"/><use class="knot" href="#tied"/></g>
+        <g class="lamp" id="carp"><circle class="light" r="54" fill="url(#glow)"/><use href="#keel"/><use href="#fish" fill="#ffae33" color="#653b23" stroke="#fff0b7"/><use class="knot" href="#tied"/></g>
+        <g transform="translate(9 202) rotate(24)"><use href="#rush"/></g><g transform="translate(552 551) scale(-1 1)"><use href="#rush"/></g>
+        <path d="M0 631H560" stroke="#846440" stroke-width="5"/>
+      </svg>
+    </figure>
+    <section class="book">
+      <header><h1>借一湾风</h1><span class="chop">灯河</span></header>
+      <nav aria-label="四湾任选">
+        <button data-bay="0">石桥</button><button data-bay="1">移石</button><button data-bay="2">双渡</button><button data-bay="3">回澜</button>
+      </nav>
+      <p class="mission">荷灯送阿婆，鱼灯送小满。</p>
+      <p class="sub">同纹靠岸。风吹双灯，遇岸、石、灯才停。</p>
+      <div class="line"><span id="place"></span><span id="remaining"></span></div>
+      <div class="wind" aria-label="往哪边吹">
+        <button data-dir="左" aria-label="向左吹"><svg viewBox="-2 0 52 48" aria-hidden="true"><use href="#windSign" transform="rotate(180 24 24)"/></svg></button>
+        <button data-dir="上" aria-label="向上吹"><svg viewBox="-2 0 52 48" aria-hidden="true"><use href="#windSign" transform="rotate(-90 24 24)"/></svg></button>
+        <button data-dir="下" aria-label="向下吹"><svg viewBox="-2 0 52 48" aria-hidden="true"><use href="#windSign" transform="rotate(90 24 24)"/></svg></button>
+        <button data-dir="右" aria-label="向右吹"><svg viewBox="-2 0 52 48" aria-hidden="true"><use href="#windSign"/></svg></button>
+      </div>
+      <p id="history"></p>
+      <p id="story" role="status"></p>
+      <div class="tools">
+        <button id="undo">退一阵</button><button id="reset">重来</button><button id="scene" aria-pressed="false">换夜景</button><button id="next" class="stamp" hidden>下一湾</button><button id="back" class="stamp" hidden>返回原局</button>
+      </div>
+    </section>
+  </article>
+  <section class="folds">
+    <details id="notes">
+      <summary>两岸手记</summary>
+      <div class="facts">
+        <details><summary id="rope">阿婆的灯绳</summary><p id="granny">“荷灯一碰荷花印，我就系上。鱼灯打这儿过，我不拉它。”</p></details>
+        <details><summary id="pole">小满的竹竿</summary><p id="child">“昨晚风往上吹，我的鱼灯停在阿婆的灯下边一格。”</p></details>
+      </div>
+      <p class="fine">手记随时能读，不必按顺序走。用方向键、划水面或点风钮。吹不动也花一阵风，退回不限次。</p>
+    </details>
+    <details id="workshop">
+      <summary>河图工坊</summary>
+      <p>先吹几阵，再看同一串风：如果每阵结束就收走靠岸的灯呢？</p>
+      <button id="compare" class="stamp" aria-pressed="false">看收灯对照</button>
+      <p id="compareText"></p>
+      <div class="picker">
+        <label>河图 <select id="seed" aria-label="河图编号"></select></label>
+        <button id="load" class="stamp">放灯</button><button id="draw">另抽一湾</button>
+      </div>
+      <p id="candidate" role="status"></p>
+      <p id="matches"></p>
+      <p id="spread" class="fine"></p>
+      <button id="check" aria-expanded="false" aria-controls="analysis">查看本湾解法</button>
+      <p id="analysis" hidden></p>
+    </details>
+  </section>
+</main>
+<script>
+'use strict'
+// The two cell numbers are the whole moving state. Reaching one's own berth is permanent.
+const winds = {上:-5,右:1,下:5,左:-1}
+const orderNames = ['同阵','荷先','鱼先']
+function generate(seed) {
+  const cells = Array.from({length:25},(_,i)=>i)
+  let n = seed * 13781
+  for (let i = 0; i < 8; i++) {
+    n = (Math.imul(1664525,n) + 1013904223) >>> 0
+    const j = i + Math.floor(n / 4294967296 * (25-i))
+    ;[cells[i],cells[j]] = [cells[j],cells[i]]
+  }
+  return {seed, start:cells.slice(0,2), docks:cells.slice(2,4), rocks:new Set(cells.slice(4,8))}
+}
+function gust(board, at, dir, collect) {
+  const delta = winds[dir]
+  const next = at.slice()
+  // Resolve the downwind lamp first. A newly tied lamp stays solid until the gust ends.
+  const front = (at[0]-at[1])*delta > 0 ? 0 : 1
+  for (let step = 0; step < 2; step++) {
+    const i = step === 0 ? front : 1-front
+    const other = 1-i
+    const block = collect && at[other] === board.docks[other] ? -1 : next[other]
+    let pos = at[i]
+    while (pos !== board.docks[i]) {
+      const to = pos + delta
+      if (to < 0 || to >= 25 || to === block || board.rocks.has(to)) break
+      if (Math.abs(delta) === 1 && Math.floor(to/5) !== Math.floor(pos/5)) break
+      pos = to
+    }
+    next[i] = pos
+  }
+  return next
+}
+function arrivals(board, at) {
+  return (at[0] === board.docks[0] ? 1 : 0) | (at[1] === board.docks[1] ? 2 : 0)
+}
+function solve(board, collect) {
+  // A first arrival persists until victory, so every shortest predecessor of the goal
+  // tells us which lamp docked first. Do not stop at the first winning edge.
+  const queue = [{at:board.start, path:''}]
+  const visited = new Set([board.start[0]*25 + board.start[1]])
+  const routes = new Map()
+  let cost = Infinity
+  for (let index = 0; index < queue.length; index++) {
+    const {at,path} = queue[index]
+    if (path.length >= cost) break
+    for (const dir in winds) {
+      const next = gust(board,at,dir,collect)
+      if (arrivals(board,next) === 3) {
+        cost = path.length + 1
+        const first = orderNames[arrivals(board,at)]
+        if (!routes.has(first)) routes.set(first,path + dir)
+        continue
+      }
+      const id = next[0]*25 + next[1]
+      if (visited.has(id)) continue
+      visited.add(id)
+      queue.push({at:next,path:path + dir})
+    }
+  }
+  return {cost,routes}
+}
+const atlas = new Map()
+function chart(seed) {
+  if (!atlas.has(seed)) {
+    const board = generate(seed)
+    board.normal = solve(board,false)
+    atlas.set(seed,board)
+  }
+  return atlas.get(seed)
+}
+const shifted = generate(47)
+shifted.rocks.delete(0)
+shifted.rocks.add(10)
+shifted.normal = solve(shifted,false)
+const coves = [chart(47),shifted,chart(4),chart(63)]
+const names = ['石桥','移石','双渡','回澜']
+const eligible = []
+function catalogue() {
+  const groups = {荷先:0,鱼先:0,同阵:0,多种:0}
+  let impossible = 0, short = 0, long = 0
+  for (let seed = 1; seed <= 128; seed++) {
+    const {cost,routes} = chart(seed).normal
+    if (!Number.isFinite(cost)) impossible++
+    else if (cost < 3) short++
+    else if (cost > 6) long++
+    else {
+      eligible.push(seed)
+      groups[routes.size > 1 ? '多种' : routes.keys().next().value]++
+    }
+    seedBox.add(new Option(String(seed),String(seed)))
+  }
+  $('#spread').textContent = `河图一版 · 128 张：不通 ${impossible}，少于三阵 ${short}，超过六阵 ${long}。入选 ${eligible.length} 张中，限风内只可荷先 ${groups.荷先}，只可鱼先 ${groups.鱼先}，只可同阵 ${groups.同阵}，先后有多种 ${groups.多种}。按先后分类，不代表不同玩法数。`
+  seedBox.value = String(board.seed)
+  inspect()
+  showMatches()
+}
+
+const $ = selector => document.querySelector(selector)
+const stages = document.querySelectorAll('[data-bay]'), buttons = document.querySelectorAll('[data-dir]')
+const lamps = [$('#flower'),$('#carp')], berths = $('#berths').children
+const river = $('#river'), story = $('#story'), seedBox = $('#seed'), comparison = $('#compare'), answer = $('#analysis')
+const lanterns = ['荷灯','鱼灯']
+const arrow = {ArrowUp:'上',ArrowRight:'右',ArrowDown:'下',ArrowLeft:'左'}
+const x = cell => 80 + cell%5*100
+const y = cell => 162 + Math.floor(cell/5)*100
+const cellName = cell => `第${Math.floor(cell/5)+1}行第${cell%5+1}列`
+let board, bayIndex, route, at, comparing = false
+function render(previous) {
+  const arrived = arrivals(board,at)
+  const won = arrived === 3, left = board.normal.cost - route.length
+  const done = won || left === 0
+  const label = bayIndex < 0 ? `河图 ${board.seed}` : names[bayIndex]
+  $('#place').textContent = label + (comparing ? ' · 收灯对照' : '')
+  $('#remaining').textContent = `余风 ${left} 阵`
+  $('#history').textContent = route ? `风路　${[...route].join('　')}` : '方向键 · 划水面 · 点风钮'
+  const position = []
+  $('#ripples').replaceChildren()
+  for (let i = 0; i < 2; i++) {
+    const cell = at[i], lamp = lamps[i], tied = cell === board.docks[i]
+    lamp.style.transitionDuration = previous ? '' : '0s'
+    lamp.style.transform = `translate(${x(cell)}px,${y(cell)}px)`
+    lamp.style.display = tied && comparing ? 'none' : ''
+    lamp.classList.toggle('tied',tied)
+    berths[i].style.opacity = tied && comparing ? '.42' : '1'
+    position.push(lanterns[i] + (tied ? (comparing ? '已收' : '已系') : '在' + cellName(cell)))
+    if (previous && previous[i] !== cell) {
+      // A ripple marks real displacement only, not the intended direction.
+      const trace = document.createElementNS(river.namespaceURI,'path')
+      trace.setAttribute('d',`M${x(previous[i])} ${y(previous[i])}L${x(cell)} ${y(cell)}`)
+      $('#ripples').append(trace)
+    }
+  }
+  river.setAttribute('aria-label',`${position.join('，')}。荷埠在${cellName(board.docks[0])}，鱼埠在${cellName(board.docks[1])}。石头在${[...board.rocks].map(cellName).join('、')}。`)
+  if (comparing) story.textContent = `${position.join('，')}。`
+  else if (won) {
+    const first = arrivals(board,previous || play(route.slice(0,-1),false))
+    const ending = ['两岸一同亮起。','阿婆先系上荷灯，小满也等到了鱼灯。','小满先捞到鱼灯，阿婆的荷灯也到了。'][first]
+    story.textContent = ending + (bayIndex === 3 ? ' 今夜收灯。' : '')
+    if (bayIndex >= 0) stages[bayIndex].classList.add('sent')
+  } else if (!left) story.textContent = '风歇了，' + (arrived ? lanterns[arrived === 1 ? 1 : 0] + '还在河里。' : '两盏灯都还在河里。') + '可以退一阵。'
+  else if (previous && at[0] === previous[0] && at[1] === previous[1]) story.textContent = '风被挡住了，灯没有挪窝。'
+  else if (arrived) story.textContent = (arrived === 1 ? '荷灯' : '鱼灯') + '系住了。另一盏会停在哪儿？'
+  else story.textContent = route ? '两盏灯都还在找自己的埠。' : ['风向你定，两盏灯一起走。','石桥那块角石，挪到了左岸中间。','今晚，谁会先收到灯？','埠前水急，哪里能停一停？'][bayIndex] || '没见过的水路，试试旧办法。'
+  for (const button of buttons) button.disabled = comparing || done
+  $('#back').hidden = !comparing
+  comparison.disabled = !route
+  $('#undo').disabled = !route || comparing
+  $('#reset').disabled = !route && !comparing
+  $('#next').hidden = !won || comparing || bayIndex === 3
+  $('#next').textContent = bayIndex < 0 ? '另抽一湾' : '下一湾'
+  comparison.textContent = comparing ? '返回原局' : '看收灯对照'
+  comparison.setAttribute('aria-pressed',String(comparing))
+  $('#compareText').textContent = comparing ? `仍用原来的${board.normal.cost}阵风。` + (won ? '同一风路仍能送达。' : done ? '同一风路没能送达。' : '只复演已吹过的风。') : ''
+  if (eligible.length) showMatches()
+}
+function play(path,collect,layout = board) {
+  let state = layout.start
+  for (const dir of path) state = gust(layout,state,dir,collect)
+  return state
+}
+function showMatches() {
+  const matches = $('#matches')
+  if (comparing || arrivals(board,at) !== 3) {
+    matches.textContent = '正常送达后，在这里查同一串风还能解哪些河图。'
+    return
+  }
+  const ids = []
+  const prefix = route.slice(0,-1)
+  for (const seed of eligible) {
+    const other = chart(seed)
+    if (other === board || other.normal.cost !== route.length) continue
+    const before = play(prefix,false,other)
+    const after = gust(other,before,route.at(-1),false)
+    if (arrivals(other,after) === 3) ids.push(`${seed} 号（${orderNames[arrivals(other,before)]}）`)
+  }
+  matches.textContent = `照吹「${route}」` + (ids.length ? `还能解 ${ids.join('、')}。同一串风，未必同一盏先到。` : '不能解其他入选河图。换个方向仍可能是同一招。')
+}
+function openBay(index, chosen = coves[index]) {
+  board = chosen
+  bayIndex = index
+  comparing = false
+  route = ''
+  at = board.start
+  $('#stones').replaceChildren()
+  for (const rock of board.rocks) {
+    const mark = document.createElementNS(river.namespaceURI,'use')
+    mark.setAttribute('href','#rock')
+    mark.setAttribute('transform',`translate(${x(rock)} ${y(rock)})`)
+    $('#stones').append(mark)
+  }
+  board.docks.forEach((cell,i)=>berths[i].setAttribute('transform',`translate(${x(cell)} ${y(cell)})`))
+  stages.forEach((button,i)=>button.setAttribute('aria-current',String(i === index)))
+  answer.hidden = true
+  $('#check').setAttribute('aria-expanded','false')
+  $('#check').textContent = '查看本湾解法'
+  if (seedBox.length) {
+    seedBox.value = String(board.seed)
+    inspect()
+  }
+  render()
+}
+function blow(dir) {
+  if (comparing || arrivals(board,at) === 3 || route.length >= board.normal.cost) return
+  const previous = at
+  at = gust(board,at,dir,false)
+  route += dir
+  render(previous)
+}
+function inspect() {
+  const seed = Number(seedBox.value)
+  const cost = chart(seed).normal.cost
+  $('#load').disabled = !eligible.includes(seed)
+  $('#candidate').textContent = !Number.isFinite(cost) ? `${seed} 号双灯无法同局到岸，不投放。` : `${seed} 号最少 ${cost} 阵。` + ($('#load').disabled ? '不在三至六阵的练习范围内。' : '可放灯。') + (board === shifted && seed === 47 ? '这是移石前的石桥。' : '')
+}
+function draw() {
+  if (!seedBox.length) catalogue()
+  // Pick a different chart without a retry loop.
+  const current = eligible.indexOf(board.seed)
+  const slot = Math.floor(Math.random() * (eligible.length - 1))
+  openBay(-1,chart(eligible[slot >= current ? slot+1 : slot]))
+  river.scrollIntoView({block:'nearest'})
+}
+for (const button of stages) button.onclick = () => openBay(Number(button.dataset.bay))
+for (const button of buttons) button.onclick = () => blow(button.dataset.dir)
+$('#undo').onclick = () => {
+  route = route.slice(0,-1)
+  at = play(route,false)
+  render()
+}
+$('#reset').onclick = () => openBay(bayIndex,board)
+$('#next').onclick = () => bayIndex < 0 ? draw() : openBay(bayIndex+1)
+$('#scene').onclick = event => {
+  const night = river.classList.toggle('night')
+  event.currentTarget.textContent = night ? '换暮景' : '换夜景'
+  event.currentTarget.setAttribute('aria-pressed',String(night))
+}
+$('#workshop').ontoggle = event => {
+  if (event.target.open && !seedBox.length) catalogue()
+}
+seedBox.onchange = inspect
+$('#draw').onclick = draw
+$('#load').onclick = () => {
+  openBay(-1,chart(Number(seedBox.value)))
+  river.scrollIntoView({block:'nearest'})
+}
+comparison.onclick = $('#back').onclick = () => {
+  comparing = !comparing
+  at = play(route,comparing)
+  render()
+  river.scrollIntoView({block:'nearest'})
+}
+$('#check').onclick = () => {
+  answer.hidden = !answer.hidden
+  $('#check').setAttribute('aria-expanded',String(!answer.hidden))
+  $('#check').textContent = answer.hidden ? '查看本湾解法' : '收起解法'
+  if (answer.hidden) return
+  board.collected ??= solve(board,true)
+  const describe = result => result.routes.size ? `最少 ${result.cost} 阵，` + [...result.routes].map(([order,path])=>`${order} ${path}`).join('；') : '没有可行风路'
+  answer.textContent = `当前河湾，按最短路的靠岸先后各举一例。留灯：${describe(board.normal)}。收灯：${describe(board.collected)}。`
+}
+window.addEventListener('keydown',event => {
+  if (event.target instanceof HTMLSelectElement || event.altKey || event.metaKey || event.ctrlKey) return
+  const dir = arrow[event.key]
+  if (!dir) return
+  event.preventDefault()
+  if (!event.repeat) blow(dir)
+})
+let swipe = null
+// A stroke on the water is a move, not the start of a scroll or a synthetic tap.
+river.addEventListener('touchstart',event => event.preventDefault(),{passive:false})
+river.onpointerdown = event => {
+  if (!event.isPrimary || event.button !== 0) return
+  river.setPointerCapture(event.pointerId)
+  swipe = {id:event.pointerId,x:event.clientX,y:event.clientY}
+}
+river.onpointerup = event => {
+  if (swipe?.id !== event.pointerId) return
+  const dx = event.clientX - swipe.x, dy = event.clientY - swipe.y
+  swipe = null
+  if (Math.max(Math.abs(dx),Math.abs(dy)) < 18) return
+  blow(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '右' : '左') : (dy > 0 ? '下' : '上'))
+}
+river.onlostpointercapture = event => {
+  if (event.pointerId === swipe?.id) swipe = null
+}
+window.addEventListener('blur',() => { swipe = null })
+openBay(0)
+</script>
+</html>

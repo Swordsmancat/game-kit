@@ -18,7 +18,7 @@
 |---|---|---|---|
 | 需求 `need` | 为什么愿意开始、愿意继续 | self-determination、intrinsic-motivation、curiosity-gap、motivation-diversity | 「不知道为什么要玩」「跟我没关系」 |
 | 体验 `experience` | 玩的那一刻在发生什么 | mastery-learning、flow、outcome-uncertainty、meaningful-choice、game-feel、productive-failure、fun-taxonomy | 「无聊」「太难」「选哪个都一样」「手感软」「输得莫名其妙」 |
-| 判据 `craft` | 看不看得懂、记不记得住、能不能越玩越深 | cognitive-load、peak-end、emergent-depth | 「看不懂」「玩完没印象」「几把就腻」 |
+| 判据 `craft` | 看不看得懂、能否接上、世界是否记得、能不能越玩越深 | cognitive-load、cue-hierarchy、peak-end、emergent-depth、resumption-cues、storylets | 「混战看不清」「回来就忘了」「它不记得我」「几把就腻」 |
 | 强化 `reinforce` | 为什么回来 | reward-prediction-error、variable-reinforcement、near-miss、open-loops、habit-cue、loss-aversion、social-pressure、machine-zone | 「明天还想看看」「再来一局」「停不下来」 |
 | 边界 `boundary` | 什么时候越界 | gaming-disorder、dark-patterns，以及强化层每条的「过量与误用」 | 「不想玩了还在玩」「被骗了」 |
 
@@ -32,7 +32,7 @@
 4. **选择改变结果**：玩家看得见选择的后果（可辨识），后果还会影响后面的局面（融入）[原理:meaningful-choice]。选项多不等于选择有意义，加入垃圾选项不增加深度。
 5. **结果未定**：悬念来自技能、对手、随机或隐藏信息 [原理:outcome-uncertainty]。「越随机越刺激」「先摇后选的随机一定比先选后摇好」都没有实证支持，「险胜更好玩」也有预注册实验没能重复。
 6. **想知道答案**：察觉自己差一块知识时产生好奇，好奇在「半懂」时最强，补上那块就是奖励 [原理:curiosity-gap]。
-7. **动作被确认**：随成功程度放大的视听反馈能提高动机；不分好坏一律放大反而降低动机，过量还会遮住信息 [原理:game-feel]。
+7. **动作被确认**：先分运动本身、操作辅助和结果放大 [原理:game-feel]。单独能认出、繁忙时却总认错，先查[同屏反馈的主次与遮蔽](../library/principles/cue-hierarchy.md)。没察觉、认错对象、认对却没赶上不能只靠一个失败数判断。
 
 ## 4. 为什么回来，为什么上瘾：强化链
 
@@ -76,6 +76,12 @@
 | 为谁做说得清 | 目标玩家的主要动机是什么，别的动机砍了什么 | 分人群的留存与评价 | motivation-diversity |
 
 † 是 `audit` 中经过校准的检测。`npm run calibrate:fun` 用 4 款爆款的极小版本（Balatro、Slay the Spire、合成大西瓜、Into the Breach）各配 5 个故意弄坏的版本（运气定胜负、一招通吃、不会输、赢不了、没有组合）跑 `audit`：20 个坏版本都被对应判据的 † 检测抓到，4 个原版无误报；Into the Breach 是阈值定完后才加入的留出样本。校准只证明这些检测认得出这 5 类结构缺陷，测不了手感、题材和新鲜感；`synergy` 依赖游戏自己报告的 `synergyTriggered`。`skill-gap` 和 `action-entropy` 在同一校准里没有分开任何坏版本，只作参考。
+
+**「都一样」先问在比什么。** 和别的作品相比，查[题材是否改变承担的后果](../library/principles/thematic-stakes.md)；同一作的物件不能相互利用，查[涌现](../library/principles/emergent-depth.md)；不同种子仍做同一件事，查[生成范围](../library/principles/expressive-range.md)。若新局面确实要换招，才追问[玩家能否迁移](../library/principles/mastery-transfer.md)。
+
+**还没玩就已经有预期。** 从商店来的玩家说「不是我以为的那种游戏」，先查[商店预期与试玩兑现](../library/principles/playable-promise.md)。没遇到那件事、遇到却做不了、做完了不喜欢，不能都算开场吸引力不足。
+
+**先区分谁在记。** 人想回来完成事情看 `open-loops`，回来找不到自己在做什么看 [resumption-cues](../library/principles/resumption-cues.md)，角色像没见过玩家看 [storylets](../library/principles/storylets.md)。`idleGaps` 用来找该复看的片段，不判无聊、心流或流失。陪伴作品尤其要保留「确认无需干预后放下」这个可能。
 
 ## 6. 证据纪律：哪些能当前提，哪些只是假设
 

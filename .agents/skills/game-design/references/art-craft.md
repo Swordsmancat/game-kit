@@ -26,4 +26,12 @@
 
 先定从哪拿、力传哪、哪里磨亮损坏，靠把手、开口、重心、支架与接缝说明用途，不靠刻字。工坊／仪轨器械先画物理说得通的收纳与展开使用态（顺手包浆木柄、绷紧卡爪、废料滑槽），不是菜单格子或零件采购表。纪念物靠人与物的关系叙事（伞柄上逐年升高的身高刻痕）；纯装饰不误画成可按按钮；若器物已有性格只差信息比较，交[UI 视觉与交互](./art-ui.md)。
 
+## 从原稿到可复用的非像素资产
+
+- **手绘逐帧**：按接触点对齐原稿，固定画布、原点与帧时长，再从 [Krita 导出帧序列](https://docs.krita.org/en/reference_manual/render_animation.html)。先看起步、着地、受力和收回四种姿态；把脚底与工具尖端前后帧叠看。伸出的手不应令整个人缩小或挪动。不要每帧独立紧裁后再铺满图集格。
+- **矢量与剪纸**：保留可编辑轮廓、遮罩与前后件。先做玩法尺寸最小的版本，缩不下的细线改成负形或删掉。分件旋转时在关节下留重叠，折叠、镜像、转向都要试；用场景统一的投影方向，脚底投影跟随支点，不跟随透明边界。可变语言文字不转曲烘入底图。
+- **交付检查**：同一张透明图放在浅底、暗底及真实背景上，区分原图残底、透明预乘和图集串色。若单体干净、缩放时才出邻图细线，查采样和图集留边；半透明笔触是内容，不是毛边。普通导出保留源色，角色与环境争抢视线时优先调整形体和大明暗。
+
+`game-kit`：在 `style_anchor.sprite_mode` 选 `smooth`，用 `npm run gk:prepare-sprite -- --bible art/visual-bible.json --input art/raw/post.png --out public/post.png`，再用 `npm run gk:audit-visual -- --mode sprite --bible art/visual-bible.json --image public/post.png`。混合项目两步给同样的 `--sprite-mode`。未装 SDK 不要求使用这些命令。动画锚点与实际命中另验。
+
 > **像素 / HD-Pixel 落地路由**：若本作已锁定像素或 HD-Pixel 画风，正式制作角色、生物、道具、地块、场景图集与法线贴图（`_n.png`）时，转用顶层技能 `.agents/skills/pixel-art/SKILL.md`（按资产类型自动路由至 `pxl` 声明式 DSL、`codixel` 参考图转像素/2D 骨骼或 `pixel_forge.py`，并经 `npm run pixel:audit` 定量验收）。非像素画风严禁强套。

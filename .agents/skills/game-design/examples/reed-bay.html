@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>苇湾来信 · 白鹭投递簿</title>
+<style>
+  :root { --gk-ui-surface:#fbf1d8; --pine:#173f41; --rust:#9b3924; --rule:#b9a57b }
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:#ded6b9; color:var(--pine); font:17px/1.5 Georgia, 'Songti SC', SimSun, serif }
+  main { width:min(970px,96vw); margin:3vh 0; padding:clamp(14px,3vw,34px); background:var(--gk-ui-surface); box-shadow:0 14px 40px #373c3026 }
+  header, .actions, .banks, footer, label { display:flex; align-items:center; justify-content:space-between; gap:10px }
+  header { margin-bottom:17px; flex-wrap:wrap }
+  h1 { margin:0; font-size:clamp(32px,5vw,46px); line-height:1.1; letter-spacing:.09em }
+  small { display:block; color:var(--rust); letter-spacing:.18em; font:bold 12px/2 Georgia,serif }
+  p { margin:0 }
+  #bay { display:block; width:100%; background:#ecc08a }
+  .banks { border-bottom:1px solid var(--rule); padding:6px 0; font-weight:bold }
+  label { gap:.5em }
+  button, select, summary { font:inherit; font-weight:bold; min-height:44px; cursor:pointer; color:inherit; background:none; border:0; padding:8px 10px }
+  button:hover:not(:disabled), summary:hover, select:hover { color:var(--rust) }
+  select { border-bottom:2px solid var(--pine); border-radius:0; padding:5px; background-color:var(--gk-ui-surface) }
+  :focus-visible { outline:3px solid #20696a; outline-offset:2px }
+  button:disabled { cursor:default; color:#675b49 }
+  #weather { font-size:16px; text-align:center }
+  .actions { justify-content:center; flex-wrap:wrap; gap:6px 14px }
+  .ticket { background:var(--pine); color:var(--gk-ui-surface); padding:9px 24px; clip-path:polygon(0 0,100% 0,calc(100% - 8px) 50%,100% 100%,0 100%,8px 50%) }
+  #send { background:var(--rust) }
+  .ticket:hover:not(:disabled), #send:hover:not(:disabled) { color:#fff7db; background:#582f23 }
+  .ticket:focus-visible { box-shadow:inset 0 0 0 4px #f4ad40 }
+  #send:disabled { background:#756552; color:white }
+  .caption { text-align:center; margin:12px auto; min-height:3.2em; display:grid; align-content:center; gap:3px }
+  #status { font-weight:bold; font-size:1.1em }
+  #trace { font-size:.94em; color:var(--rust) }
+  footer { margin-top:16px; border-top:1px solid var(--rule); align-items:flex-start; padding-top:4px; font-size:.95em }
+  #reset { flex:none; text-decoration:underline; text-underline-offset:4px }
+  ol { padding:0 0 0 10px; margin:0; list-style:none; font-size:.95em }
+  [hidden] { display:none!important }
+  #bird { transform:translate(480px,226px) }
+  #bird.flying { transform:translate(var(--mid),112px) }
+  .flying .wing { transform-origin:-22px -23px; animation:flap .7s alternate infinite ease-in-out }
+  @keyframes flap { from { transform:rotate(-32deg) } to { transform:rotate(38deg) } }
+  #spark { animation:glint 2.8s ease-in-out alternate infinite }
+  @keyframes glint { to { transform:translateX(14px); opacity:.45 } }
+  @media(prefers-reduced-motion:reduce) { .flying .wing, #spark { animation:none } }
+  @media(max-width:680px) {
+    body { font-size:15px }
+    header { margin-bottom:10px; gap:8px }
+    header p { width:100% }
+    .banks { display:grid; grid-template-columns:auto auto; gap:2px 4px }
+    label { gap:4px }
+    #weather { grid-column:1/-1; grid-row:2; font-size:14px }
+    label:last-child { justify-self:end }
+    .actions { gap:8px 3px }
+    .ticket { padding-inline:15px }
+    footer { margin-top:10px }
+    button,summary { padding-inline:6px }
+  }
+</style>
+<main>
+  <header>
+    <div><small>REED BAY &nbsp; / &nbsp; 01</small><h1>苇湾来信</h1></div>
+    <p>苇湾两岸，只有一只白鹭捎信。<br>下一封，想让它落在哪一岸？</p>
+  </header>
+  <svg id="bay" viewBox="0 0 960 338" role="img" aria-labelledby="description">
+    <title id="description"></title>
+    <defs>
+      <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#eaa078"/><stop offset="1" stop-color="#ffe4a3"/></linearGradient>
+      <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#e6c68a"/><stop offset=".38" stop-color="#7da596"/><stop offset="1" stop-color="#225c5e"/></linearGradient>
+      <radialGradient id="light"><stop stop-color="#ffefa7"/><stop offset="1" stop-color="#ffdc62" stop-opacity="0"/></radialGradient>
+      <g id="rush" stroke="#163f40" stroke-width="4" fill="#163f40">
+        <path d="M0 0Q0 -57 -14 -98M5 0Q9 -34 27 -71M-8 0Q-15 -33 -38 -57Q-18 -42 -8 0M10 0Q19 -32 48 -47Q23 -40 10 0"/>
+        <path d="M-13 -93l-6 -19M25 -66l7 -14" stroke-linecap="round" stroke-width="9"/>
+      </g>
+      <g id="pier">
+        <path fill="#123d41" d="M-78 8h156v11H-78zM-61 17h10v46h-10zM46 17h10v46H46zM-51 17l26 1 -26 23M45 17l-20 1 20 23"/>
+        <path fill="#205052" d="M-51 8v-56H51V8z"/><path fill="#e1a65c" d="M-42 -45h84V7h-84z"/>
+        <path fill="#163f40" d="M-74 -44L-46 -56 -6 -87 0 -99 6 -87 46 -56 74 -44 50 -41H-50z"/>
+        <path d="M-54 -52L0 -84 54 -52M-68 8H68" stroke="#b67643" stroke-width="5" fill="none"/>
+        <path d="M-35 -35h70v37h-70z" fill="#49706a"/><path d="M-28 -28h56v30h-56z" fill="#123838"/>
+        <path d="M-78 64H76M-55 71h95" stroke="#37655b" stroke-width="4"/>
+      </g>
+      <g id="shutter" fill="#633c32"><path d="M-32 -33h64v36h-64z"/><path d="M-29 -29L29 -2M-29 -2L29 -29" stroke="#f1bc71" stroke-width="7"/></g>
+      <g id="mail"><path d="M-17 -11h34v22h-34z" fill="#fff1cd" stroke="#743326" stroke-width="2"/><path d="M-17 -10L0 2 17 -10" fill="none" stroke="#b84124" stroke-width="3"/><circle r="4" fill="#a73320"/></g>
+      <g id="post"><path d="M0 0V-144h20" fill="none" stroke="#214545" stroke-width="6"/><path d="M-5 -119h10m-10 5h10" stroke="#ebcd87" stroke-width="3"/></g>
+    </defs>
+    <path fill="url(#sky)" d="M0 0h960v198H0z"/>
+    <circle cx="639" cy="100" r="69" fill="#ffebad"/>
+    <path d="M0 97l78 -13 74 26 36 -4 62 32 55 -14 40 -18 26 5 35 -13 56 17 77 25 87 -16 51 7 57 -26 50 8 62 -30 32 5 82 -29v143H0" fill="#c08e6f"/>
+    <path d="M0 117l84 -11 47 17 53 -2 113 31 67 -22 109 24 39 -3 56 13 54 -10 55 -1 41 -11 80 -28 43 3 73 -28 46 -2v111H0" fill="#7a8974"/>
+    <path d="M0 164l95 -30 83 8 68 32 40 -3 67 10 113 3 110 -9 57 7 85 -7 72 -20 68 4 38 -25 64 -3v68H0" fill="#47716a"/>
+    <path d="M46 40h112l-33 6 66 3H81zM502 77h85l-31 7h-102zM716 45h126l-29 5H695z" fill="#ffe2ac" opacity=".8"/>
+    <path d="M260 58q13 -1 17 8 2 -10 14 -14m-46 27q9 0 12 6 1 -7 11 -9m459 8q12 -2 17 5 4 -8 14 -9" fill="none" stroke="#6d6250" stroke-width="3"/>
+    <path fill="url(#lake)" d="M0 187h960v151H0z"/>
+    <path id="spark" d="M577 195h105m-69 9h70m-106 10h64m-18 13h56m-119 11h70m-7 7h75m-120 12h69m-21 18h41m-58 14h22M270 218h87m-60 48h54M27 249h79m67 40h86m545 -21h47" fill="none" stroke="#ffe3a1" stroke-width="4"/>
+    <path fill="#235452" d="M0 163l70 25 25 17 49 21H0zM960 163l-66 22 -75 41h141z"/>
+    <use href="#post" transform="translate(241 228)"/><use href="#post" transform="translate(719 228) scale(-1 1)"/>
+    <g id="lamp">
+      <circle r="59" fill="url(#light)"/><path d="M0 -36v75" stroke="#6e3627" stroke-width="4"/>
+      <path d="M-13 -23h26v46h-26z" fill="#762d21"/><rect x="-20" y="-19" width="40" height="38" rx="15" fill="#ffe879" stroke="#b9371f" stroke-width="6"/>
+      <path d="M0 22v16" stroke="#b9371f" stroke-width="8"/>
+    </g>
+    <g transform="translate(136 196)"><g id="pier0"><use href="#pier"/><use id="shut0" href="#shutter"/></g><use id="receipt0" href="#mail" y="-11"/></g>
+    <g transform="translate(824 196)"><g id="pier1"><use href="#pier"/><use id="shut1" href="#shutter"/></g><use id="receipt1" href="#mail" y="-11"/></g>
+    <path d="M390 242V31" stroke="#274544" stroke-width="7"/><path d="M390 32v11" stroke="#9c3a21" stroke-width="12"/>
+    <g id="flag"><path d="M0 0C39 9 65 -16 124 0L93 15 123 31C78 16 34 47 0 32z" fill="#ae3521"/><path d="M6 8q22 5 52 -5" stroke="#ffc982" stroke-width="4" fill="none"/></g>
+    <g fill="#194e4d">
+      <path d="M302 289l48 -12 34 -20 37 6 38 -19 70 10 44 20 53 18 -92 6 -78 -4z"/>
+      <path d="M430 231l96 1 -6 40h-86z"/>
+    </g>
+    <use href="#rush" transform="translate(380 280) scale(.65)"/><use href="#rush" transform="translate(568 284) scale(-.52 .52)"/>
+    <path d="M406 212q78 25 146 0l-24 36q-56 23 -103 -5z" fill="#885538"/>
+    <path d="M410 219q86 24 144 -3m-126 19q42 15 110 -6m-102 16l111 -22m-130 8l97 15" stroke="#d7a360" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <g id="shell" hidden>
+      <path d="M432 227q25 20 77 4l-16 17 -4 17m-1 -18l-15 -14" fill="none" stroke="#bd301d" stroke-width="7"/>
+      <path d="M491 281q-36 -20 -13 -25 8 -15 18 -4 21 -1 12 14z" fill="#fff3c9" stroke="#803925" stroke-width="3"/>
+      <path d="M491 280l-10 -20m10 19v-23m0 23l11 -19" stroke="#d07c49" stroke-width="2"/>
+    </g>
+    <g id="bird">
+      <g id="facing">
+        <path d="M-14 -24l-6 22h8m9 -24l5 22h9" stroke="#6c3926" stroke-width="4" fill="none"/>
+        <path fill="#fcf5d7" d="M-69 -8q23 -24 46 -39Q-8 -54 12 -42C46 -32 0 -67 5 -87Q4 -113 31 -109 47 -106 49 -94L29 -87Q17 -87 34 -61C58 -30 25 -11 -6 -14L-43 -21z"/>
+        <path class="wing" fill="#dce6cf" d="M7 -32Q-10 -71 -76 -54L-56 -45 -70 -45Q-20 -4 7 -32"/>
+        <path d="M6 -95q9 -22 36 -7l-17 1 -37 21z" fill="#264249"/><path fill="#d36927" d="M42 -98l47 9 -50 -1z"/>
+        <circle cx="33" cy="-98" r="5" fill="#142e2f"/><circle cx="34" cy="-99" r="1.7" fill="white"/>
+        <path id="thread" d="M26 -68q-10 7 -18 7m12 -3l-7 31" stroke="#c03821" stroke-width="6" fill="none" hidden/>
+        <use id="parcel" href="#mail" x="66" y="-78" hidden/>
+      </g>
+    </g>
+    <use id="waiting" href="#mail" x="435" y="206" hidden/>
+    <path fill="#153f40" d="M0 244l35 12 61 45 66 7 99 30H0zM960 261l-74 20 -47 24 -133 33h254z"/>
+    <use href="#rush" x="41" y="302"/><use href="#rush" x="102" y="335"/><use href="#rush" transform="translate(901 326) scale(-1 1.25)"/><use href="#rush" transform="translate(845 340) scale(-.85 .85)"/>
+    <path d="M171 308h76m17 13h125m230 -12h84m-173 17h147" stroke="#94b29b" stroke-width="4"/>
+  </svg>
+  <div class="banks">
+    <label>西埠 <span id="westCount"></span><select id="west" aria-label="西埠状态"><option value="open">收信</option><option value="closed">停收</option><option value="gone">撤埠</option></select></label>
+    <span id="weather"></span>
+    <label>东埠 <span id="eastCount"></span><select id="east" aria-label="东埠状态"><option value="open">收信</option><option value="closed">停收</option><option value="gone">撤埠</option></select></label>
+  </div>
+  <div class="caption" role="status"><p id="status"></p><p id="trace"></p></div>
+  <div class="actions">
+    <button id="move" class="ticket">换岸挂灯</button><button id="turn" class="ticket">等风转向</button>
+    <button id="send" class="ticket">交信</button><button id="take" class="ticket" hidden>取回原信</button>
+    <button id="lend">借出红线</button>
+  </div>
+  <footer>
+    <details id="notes"><summary>翻看投递簿 · 最近六封</summary><ol id="log"></ol></details>
+    <button id="reset">重来</button>
+  </footer>
+</main>
+<script>
+  const flightMs = 4000;
+  const shores = ['西', '东'];
+  const byId = id => document.getElementById(id);
+  const docks = [byId('west'), byId('east')];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function opening() {
+    return { wind:1, lamp:1, docks:['open','open'], thread:'spare', order:null,
+      totals:[0,1], receipts:[{wind:1, lamp:1, gift:false}] };
+  }
+
+  // A letter is addressed once. A closed dock honours a booking; a removed dock cannot.
+  function step(s, action, now, dockState) {
+    if (action === 'reset') return opening();
+    if (s.order?.due != null && now >= s.order.due) {
+      const {wind, lamp} = s.order;
+      const gift = s.thread === 'lent';
+      if (gift) s.thread = 'tied';
+      s.totals[wind]++;
+      s.receipts.unshift({wind, lamp, gift});
+      if (s.receipts.length > 6) s.receipts.pop();
+      s.order = null;
+    }
+    switch (action) {
+      case 'turn': s.wind = 1 - s.wind; break;
+      case 'move': s.lamp = 1 - s.lamp; break;
+      case 'lend': if (!s.order && s.thread === 'spare') s.thread = 'lent'; break;
+      case 'send': if (!s.order) s.order = {wind:s.wind, lamp:s.lamp, due:null}; break;
+      case 'take': if (s.order?.due == null) s.order = null; break;
+      case 'west': s.docks[0] = dockState; break;
+      case 'east': s.docks[1] = dockState; break;
+    }
+    if (s.order) {
+      const dock = s.docks[s.order.wind];
+      if (dock === 'gone') s.order.due = null;
+      if (dock === 'open' && s.order.due === null) s.order.due = now + flightMs;
+    }
+    return s;
+  }
+
+  const bird = byId('bird');
+  let flight, timer;
+  let state = opening();
+  function animateFlight(now) {
+    flight?.cancel();
+    const order = state.order;
+    const flying = order?.due != null;
+    bird.classList.toggle('flying', flying);
+    byId('parcel').toggleAttribute('hidden', !flying);
+    byId('facing').setAttribute('transform', `scale(${!flying || order.wind ? 1 : -1} 1)`);
+    if (!flying) return;
+    const dx = order.wind ? 1 : -1;
+    const middle = 480 + dx * 153;
+    bird.style.setProperty('--mid', middle + 'px');
+    if (reduced.matches) return;
+    flight = bird.animate([
+      {transform:'translate(480px,226px)'},
+      {transform:`translate(${middle}px,118px)`, offset:.55},
+      {transform:`translate(${480 + dx * 282}px,176px)`}
+    ], {duration:flightMs, fill:'forwards', easing:'ease-in-out'});
+    flight.currentTime = flightMs - (order.due - now);
+  }
+
+  function draw(s, newReceipt) {
+    const {order, receipts, thread} = s;
+    const flying = order?.due != null;
+    const awaiting = order && !flying;
+    const number = s.totals[0] + s.totals[1] + 1;
+    const weather = `幡尾向${shores[s.wind]} · 灯在${shores[s.lamp]}岸`;
+    byId('weather').textContent = weather;
+    byId('flag').setAttribute('transform', `translate(390 47) scale(${s.wind ? 1 : -1} 1)`);
+    byId('lamp').setAttribute('transform', `translate(${s.lamp ? 699 : 261} 120)`);
+    docks.forEach((dock, i) => {
+      dock.value = s.docks[i];
+      byId(dock.id + 'Count').textContent = s.totals[i] + ' 封';
+      byId('pier' + i).toggleAttribute('hidden', dock.value === 'gone');
+      byId('shut' + i).toggleAttribute('hidden', dock.value !== 'closed');
+      byId('receipt' + i).toggleAttribute('hidden', !s.totals[i] || dock.value !== 'open');
+    });
+    byId('waiting').toggleAttribute('hidden', !awaiting);
+    byId('shell').toggleAttribute('hidden', thread !== 'tied');
+    byId('thread').toggleAttribute('hidden', thread !== 'lent');
+    byId('lend').disabled = !!order || thread !== 'spare';
+    byId('lend').textContent = {spare:'借出红线', lent:'红线已借出', tied:'巢边有贝壳'}[thread];
+    byId('take').hidden = !awaiting;
+    byId('send').hidden = !!awaiting;
+    byId('send').disabled = flying;
+    byId('send').textContent = flying ? '飞行中' : `交第 ${number} 封信`;
+    let message;
+    if (!order) {
+      const last = receipts[0];
+      message = `第 ${number-1} 封已送到${shores[last.wind]}埠。` +
+        (last.gift ? '白鹭用你的红线把贝壳系在了巢边。' : '白鹭正在巢边歇脚。');
+    } else {
+      const target = shores[order.wind] + '埠';
+      const dock = s.docks[order.wind];
+      if (flying) message = `第 ${number} 封正在飞往${target}。` + (dock === 'closed' ? '已留位，这封仍能投递。' : '');
+      else message = `${target}${dock === 'gone' ? '已撤，等重建' : '停收，等开埠'}。第 ${number} 封留在巢里。`;
+    }
+    const snapshot = order ?? receipts[0];
+    byId('status').textContent = message;
+    byId('trace').textContent = `${order ? '本封' : '上封'}交信时，幡尾向${shores[snapshot.wind]}，灯在${shores[snapshot.lamp]}岸。`;
+    byId('description').textContent = `${weather}。${message}`;
+    if (newReceipt) {
+      byId('log').replaceChildren(...receipts.map(({wind,lamp,gift}, i) => {
+        const row = document.createElement('li');
+        row.textContent = `第 ${number-1-i} 封：幡向${shores[wind]}，灯在${shores[lamp]}，送达${shores[wind]}埠。${gift ? '巢边多了一枚贝壳。' : ''}`;
+        return row;
+      }));
+    }
+  }
+
+  function dispatch(action, dockState) {
+    const now = performance.now();
+    const due = state.order?.due;
+    const last = state.receipts[0];
+    state = step(state, action, now, dockState);
+    if (action === 'reset') byId('notes').open = false;
+    if (state.order?.due !== due || action === 'motion') animateFlight(now);
+    if (action === 'clock' || state.order?.due !== due) {
+      clearTimeout(timer);
+      if (state.order?.due != null) timer = setTimeout(() => dispatch('clock'), state.order.due - now);
+    }
+    draw(state, last !== state.receipts[0]);
+  }
+  for (const button of document.querySelectorAll('button')) button.onclick = () => dispatch(button.id);
+  for (const dock of docks) dock.onchange = () => dispatch(dock.id, dock.value);
+  document.addEventListener('visibilitychange', () => dispatch('clock'));
+  reduced.onchange = () => dispatch('motion');
+  draw(state, true);
+</script>
+</html>

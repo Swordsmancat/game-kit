@@ -2,6 +2,7 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
+| 商业独游框架 | [首作优先级与专业制作](plans/commercial-slice.md#已实现与验证边界) · [潮汐邮局](../.agents/skills/game-design/examples/tide-post.html) | **P0 去偏与 P1 专业方法、交互例题已落地**；双工艺回归与 Edge 对照通过 | P2 在获授权的 2D／2.5D 项目验证第二批内容与玩家选择。未改《灵境饲兽》；中体量 3D 后置。 |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
 | 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复已验证，HUD 建议已复核**。独立字体样张与实际控件接入分开验收 | 共享控件验收完成后，仍需项目从正常入口单独接入字库与主题。 |
 | 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准全部落地 | 通过 `sdk:init` 在框架外部独立仓库启动正式商业项目实战检验。 |
@@ -9,10 +10,14 @@
 
 ## 相关入口
 
+- [游戏资料蒸馏四批](plans/game-craft-distillation.md#第四批商业发行与工程可靠性)已完成。第四批接入商店与试玩、组合 QA、存档升级、本地化、设备与发布判断。[雪线末班](../.agents/skills/game-design/examples/snowline.html)与[复验方法](DESIGN_WORKFLOW.md#商店里看到的那一手重开后还能接着做吗)可离线使用。正式包、在线与真机验收随获授权的目标作品进行。
+
+- [数值设计二期：定价、再投资与正式复验](plans/numerical-design.md#二期验收)已完成框架验收。使用[数值设计手册](../.agents/skills/game-design/references/numerical-design.md)、[可执行例题](BALANCE_SKELETON_TEMPLATE.md#可执行例题)、[批量数表与产线推演](AI_GAME_TOOLS.md#数值表与产线推演)、[候选复验](AI_GAME_TOOLS.md#诊断并复验一份候选)和[分组实验与流水](AI_GAME_TOOLS.md#按打法约束分位数和样本)。
+
 - [框架与游戏项目解耦方案（外部多项目引用 + 双向反哺同步）](plans/external-game-consumption.md)已落地验收（`sdk:pack` / `sdk:init` / `sdk:upgrade` / `sdk:link` / `sdk:unlink` / `sdk:sync-skills` + 外部 `--project` CLI）；历史考题与原型游戏（`slapblade` M1、`maze-forge`、`vector-breach`、`inc-td`、`mag-storm`、`mysteamgame`）已于 git 提交 `a64e9c6` 归档并从 `games/` 清出，框架仓 `games/` 现仅保留两项内部集成回归夹具（见 [games/README.md](../games/README.md)）。
 - [框架精简与优化：实施与验收](plans/framework-simplification.md#实施与验收)已完成。保留独立包、资产和实验入口；Steam 在线与抖音真机验收随目标游戏进行。
 
-- [架构技术选型评估：当前是否引入 Rust 底层](plans/rust-runtime-architecture-decision.md)已定案（锁定 Steam 2D / 轻量 3D 主攻方向：维持纯 TS/Web/Electron 主干，不重构为 Rust 双层引擎；万人同屏战场按「GPU 实例化渲染 + SoA 布局 + 按需零拷贝 Rust→Wasm 热循环插件」分层应对）。
+- [是否引入 Rust 底层](plans/rust-runtime-architecture-decision.md)保留当时选型依据：继续 TS/Web/Electron 主干，不重构为 Rust 双层引擎。原「轻量 3D」不是现行上限，目标见[跨维度制作与选型](plans/commercial-slice.md#跨维度制作与选型)。中体量 3D 与万人同屏是不同负载，均需目标游戏实测。
 - [`codixel`、`claude-pxl` 与 `pixelcore` 蒸馏能力集成方案](plans/pixel-art-pipeline-codixel-pxl.md)已全量落地验收（`pxl` DSL + `codixel` 核心 + `pixel:audit` 精灵/场景/去重门禁 + `@game-kit/plugin-pixel-stage` Oklab LUT 色板吸附/有序切光/2D 法线受光滤镜 + `.agents/skills/pixel-art/`）。
 - [`patch-gg/pixelfx` 像素特效资产库与创作技能](plans/pixelfx-asset-library.md)已落地 M1+M2 并全量验收通过（MIT 净版 244 特效库 + 双通道导出 CLI + `@game-kit/plugin-pixelfx` + `.agents/skills/pixelfx/`）。
 - [六款游戏的对照结果](plans/game-design-judgment.md#六款游戏的正式结果)已揭盲结案。两版评价逐款相同，五款都不选、一款并列。本批不再征集试玩。

@@ -2,13 +2,13 @@
 {
   "formatVersion": 1,
   "id": "emergent-depth",
-  "aliases": ["涌现深度", "构筑", "流派", "组件组合", "连锁反应", "规则交互", "联动", "配装", "配队", "组合技", "同质化", "一套打法", "连锁", "骨牌", "碰撞顺序", "传导路径"],
+  "aliases": ["涌现深度", "涌现式玩法", "系统涌现", "机制组合", "构筑", "流派", "组件组合", "连锁反应", "规则交互", "联动", "配装", "配队", "组合技", "同质化", "一套打法", "连锁", "骨牌", "碰撞顺序", "传导路径", "素材复用", "一物多用"],
   "symptoms": ["打法都一样", "打法一样", "打法没变", "换装备", "换配件", "换卡", "只加数值", "一招通吃", "没有配合", "套路雷同"],
   "title": "简单规则生深度",
   "originalTitle": "Emergence and Strategic Depth",
   "layer": "craft",
   "evidence": "practitioner",
-  "related": ["mastery-learning", "meaningful-choice", "cognitive-load", "outcome-uncertainty", "motivation-diversity"],
+  "related": ["mastery-learning", "meaningful-choice", "cognitive-load", "outcome-uncertainty", "motivation-diversity", "expressive-range"],
   "sources": [
     {"id": "S1", "kind": "paper", "title": "Juul (2002) The Open and the Closed: Games of Emergence and Games of Progression. Computer Games and Digital Cultures Conference Proceedings", "url": "https://www.jesperjuul.net/text/openandtheclosed.html", "accessed": "2026-12-20"},
     {"id": "S2", "kind": "book", "title": "Juul (2005) Half-Real: A Dictionary of Video Game Theory（作者为该书编写的术语表）", "url": "https://half-real.net/dictionary/", "accessed": "2026-12-20"},
@@ -16,7 +16,8 @@
     {"id": "S4", "kind": "book", "title": "Elias, Garfield & Gutschera (2012) Characteristics of Games. MIT Press（出版社书页）", "url": "https://mitpress.mit.edu/9780262300445/characteristics-of-games/", "accessed": "2026-12-20"},
     {"id": "S5", "kind": "book", "title": "Salen & Zimmerman (2003) Rules of Play: Game Design Fundamentals, Chapter 14 Games as Emergent Systems. MIT Press（出版社书页）", "url": "https://mitpress.mit.edu/9780262240451/rules-of-play/", "accessed": "2026-12-20"},
     {"id": "S6", "kind": "essay", "title": "Bogost (2009) Persuasive Games: Familiarity, Habituation, and Catchiness. Game Developer", "url": "https://www.gamedeveloper.com/design/persuasive-games-familiarity-habituation-and-catchiness", "accessed": "2026-12-20"},
-    {"id": "S7", "kind": "wiki", "title": "Bushnell's Law - Wikipedia", "url": "https://en.wikipedia.org/wiki/Bushnell%27s_Law", "accessed": "2026-12-20"}
+    {"id": "S7", "kind": "wiki", "title": "Bushnell's Law - Wikipedia", "url": "https://en.wikipedia.org/wiki/Bushnell%27s_Law", "accessed": "2026-12-20"},
+    {"id":"S8","kind":"interview","title":"Nintendo · Ask the Developer, The Legend of Zelda: Tears of the Kingdom, Part 4 (2023)","url":"https://www.nintendo.com/my/interview/totk/04.html","accessed":"2026-12-25"}
   ]
 }
 ---
@@ -44,6 +45,7 @@
 - 规则多少不决定涌现：围棋规则比象棋简单，排列组合却更多 [S5]。
 - 游戏设计是二阶设计：设计者直接设计规则，只能间接设计玩家体验 [S5]。
 - 局限：以上全是理论与设计经验，深度的量化模型尚未在真实复杂游戏上完整实现 [S3]。
+- 任天堂开发者以同一批部件试不同组合，也提到逐件调整、连接状态和反复使用时的反馈。访谈不能推出连接任意对象都能降低制作成本 [S8]。
 
 ## 在游戏里
 
@@ -55,7 +57,7 @@
 
 ## 设计杠杆
 
-- **规则一致性**：一条规则对所有对象一律生效，组合数随对象数成倍增长；特例越多，组合越少 [推断]。
+- **规则一致性**：让同一种属性在不同物件上有可迁移的后果。换掉其中一件、反转顺序、移走中间件，再查下一件依赖的事实是否仍成立。例外可以保留，前提是能认出边界，不靠猜物件名单。见[让旧物件彼此有用](../../references/systems-mechanics.md#让旧物件彼此有用) [推断]。
 - **改写点**：让物件改写其他物件的规则而不只是加数值，见 [模式:rules-as-objects]。
 - **预测和修正**　把《陷阵之志》的推挤次序 [拆解:into-the-breach#规则交互] 借到分岔的骨牌阵。允许先挪动岔口的一块再推倒首块，观察哪一支先动、在哪里断掉、下一次改哪一块。若松手后两边都按固定时间表倒下，交换顺序也改不了走向，就只验证了演出。若微小扰动就能反转整条链，先检查接触点和速度是否可见，再判断能否迁移经验 [推断] [原理:evolving-affordances]。
 - **防一招通吃**：若一条简单诀窍就能稳赢，深度塌缩；反过来，若只能穷举硬算，也没有经验法则可学 [S3]。
@@ -72,11 +74,11 @@
 
 ## 观测信号
 
-- `skill-gap` 随局数持续拉开：高手稳定赢新手，台阶存在；很快抹平说明深度不足 [推断]。
-- `action-entropy` 跨局不收敛：玩家仍在尝试不同打法；早早收敛到一套说明出现主导策略 [推断]。
-- `synergy-lift` 与 `firstSynergyTiming`：组合能否带来可感知的提升、玩家多早第一次碰上 [推断]。
+- `skill-gap` 会受执行熟练度和起始条件影响。换局面后能否凭旧经验做出不同预测，比高手赢过新手更能定位学到了什么 [推断]。
+- `action-entropy` 不区分同样动作的不同意图或顺序。把最省心的做法带到另一处，查先后、代价与后续机会；能否生成、实际会不会遇到，另见 [原理:expressive-range] [推断]。
+- `synergy-lift` 与 `firstSynergyTiming` 用于挑出值得回看的组合及发生时机。可否事先预判和有意再造，需核对当时的可见信息和行动 [推断]。
 - 社区产出是「原则与诀窍」式的策略讨论，还是「第几步做什么」的流程攻略 [S1]。
-- 选取率高度集中在少数组合：涌现被一招通吃取代 [推断]。
+- 组合集中时，先看拿得到什么、教学示范过什么，再比较同等机会下不同策略能否互相克制 [推断]。
 
 ## 常见误读
 

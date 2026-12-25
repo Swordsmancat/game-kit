@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双炉夜班 · 星币铸造所</title>
+<style>
+  :root{--gk-ui-surface:#153538;--paper:#ffebbd;--brass:#e9ab65;--iron:#081c25;--mint:#9de2c6;--red:#ffa889}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 32%,#255457,#091c26 72%);color:var(--paper);font:17px/1.5 Georgia,'Songti SC',SimSun,serif}
+  main{max-width:950px;width:95%;margin:auto;padding:clamp(16px,4vh,44px) 0}
+  header,.controls,footer,.actions,.setting{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  header{justify-content:center;text-align:center;position:relative;margin-bottom:16px}
+  h1,p{margin:0}h1{font-size:clamp(28px,5vw,43px);letter-spacing:.16em;line-height:1.18;text-indent:.16em}
+  small{color:var(--brass);letter-spacing:.3em;font-size:13px;font-weight:bold}
+  .wing{width:20%;max-width:155px}.wing+div+.wing{transform:scaleX(-1)}
+  .case{background:var(--gk-ui-surface);box-shadow:0 6px 0 #0b2228,0 11px 0 #62442d,0 26px 36px #02121980;position:relative}
+  .view{position:relative}#floor{display:block;width:100%}
+  button,summary,label{font:inherit;font-weight:bold;cursor:pointer;touch-action:manipulation}
+  button,summary{color:inherit;border:0;background:none;padding:8px 12px;min-height:44px}
+  button:disabled{cursor:default}
+  :focus-visible,label:has(:focus-visible){outline:3px solid white;outline-offset:3px}
+  .hit{position:absolute;top:21.25%;width:24.21%;aspect-ratio:1;padding:0;border-radius:50%;min-height:0}
+  #left{left:14.21%}#right{right:14.21%}
+  .hit:enabled:hover,.hit:focus-visible{box-shadow:inset 0 0 0 4px #ffe9be}
+  .controls{position:relative;justify-content:center;padding:12px 3%;background:linear-gradient(#346260,#173a3b 6%,#133536 90%,#091f29);border-block:3px solid #98704b;gap:2%}
+  .key{color:#f9dbab;flex:1 1 0;background:linear-gradient(#38615d,#204448);box-shadow:inset 0 2px #719585,0 4px #07191d;letter-spacing:.05em}
+  kbd{display:inline-block;background:var(--iron);border-radius:50%;color:#efc086;margin-right:.5em;width:1.7em;line-height:1.7;font:bold .9em/1.7 Georgia,serif}
+  .key:disabled{color:#b3c5af}.key:enabled:hover,.key[aria-pressed=true]{background:#5d3729;color:#ffda8a;box-shadow:inset 0 0 0 2px #f7c57f,0 3px #111d22}
+  .key:active:enabled,.start:active{transform:translateY(2px)}
+  .actions{width:36%;justify-content:center;gap:8px}
+  .start{background:linear-gradient(#ffe3a4,#e4a657);color:#3e231c;letter-spacing:.12em;padding:10px 22px;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px);min-width:53%}
+  .start:focus-visible{box-shadow:inset 0 0 0 4px white}.start:hover:enabled{background:#ffedbf}
+  .start:disabled{background:#10292d;color:var(--paper)}
+  #again{color:#ffdc9b;padding-inline:4px;text-decoration:underline;text-underline-offset:4px}
+  .bar{height:6px;background:#061c23}#time{height:100%;background:var(--mint);transform-origin:left;transform:scaleX(0)}
+  #message{text-align:center;font-size:1.23em;letter-spacing:.05em;color:var(--mint);font-weight:bold}
+  #receipt{font-size:.92em;text-align:center;color:#e9c68f;min-height:1.5em;margin:3px 0}
+  .readout{margin:28px auto 10px;min-height:76px}
+  footer{gap:4px;flex-wrap:wrap;border-top:2px solid #51706b;align-items:baseline}
+  details{flex:1}summary{width:fit-content;padding-left:2px;color:#f3c281}
+  #sound,#replay{padding-inline:6px;color:#e0c692;position:absolute;right:0;top:0}
+  #replay{right:6em;color:var(--mint)}
+  #replay:hover,#sound:hover,#again:hover,summary:hover{color:white}
+  .rack{position:relative}fieldset{padding:0;border:0;margin:0;min-width:0}
+  .setting{justify-content:flex-start;flex-wrap:wrap;gap:4px 12px;margin-bottom:5px}
+  .setting b{color:#b2c7b9;min-width:5em;font-weight:normal}
+  label{position:relative;display:inline-flex;align-items:center;min-height:40px;gap:7px;padding:3px 5px;color:#d8d8bd}
+  input:not([type=range]){appearance:none;flex:none;margin:0;width:15px;height:15px;transform:rotate(45deg) scale(.78);background:#314b49;box-shadow:0 0 0 2px #8c9f8b;cursor:pointer}
+  input[type=range]{width:clamp(68px,14vw,140px);margin:0;accent-color:var(--brass);cursor:pointer}
+  input:checked{background:#ffcb77;box-shadow:inset 0 0 0 3px #243d3f,0 0 0 2px #ffcb77}
+  label:has(:checked){color:#ffcf89}fieldset:disabled label{cursor:default;opacity:.7}
+  .note{font-size:.9em;color:#bed3c7;line-height:1.65;margin-block:8px}
+  .sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .mono{filter:grayscale(1)}[hidden]{display:none!important}
+  .crack,.seal,.char{display:none}.alarm .crack,.burnt .char,.stopped .seal{display:inline}
+  .alarm .face{fill:#ad392a}.alarm .rim{stroke:#ffbf6f}.burnt .face{fill:#432723}
+  .stopped .face{fill:#0e403f}.stopped .rim{stroke:#82daba}
+  @media(max-width:640px){
+    main{width:96%;padding:18px 0}body{font-size:16px}header{margin-bottom:12px}.wing{width:17%}
+    .controls{padding:9px 2%;gap:3%}.key,.start{padding:6px 4px;letter-spacing:0}.actions{width:34%;flex-direction:column;gap:2px}.start{width:100%}kbd{margin-right:4px}
+    .readout{min-height:96px;padding:0 6px}#message{font-size:1.08em}#receipt{font-size:.9em}.setting{gap:2px 6px;margin-bottom:6px}.setting b{min-width:auto;width:100%;font-size:.9em}#again{min-height:34px;padding-block:3px}
+  }
+</style>
+<main>
+  <header>
+    <svg class="wing" viewBox="0 0 160 32" aria-hidden="true"><path id="filigree" fill="#e6ab66" d="M0 16L107 14 118 4 126 16 118 28 107 18ZM52 6H103L110 1 105 8ZM52 26H103L110 31 105 24ZM141 0L145 11 160 16 145 21 141 32 137 21 125 16 137 11Z"/></svg>
+    <div><small>星币铸造所</small><h1>双炉夜班</h1></div>
+    <svg class="wing" viewBox="0 0 160 32" aria-hidden="true"><use href="#filigree"/></svg>
+  </header>
+  <div class="case">
+    <div class="view">
+      <svg id="floor" viewBox="0 0 950 400" aria-hidden="true">
+        <defs>
+          <linearGradient id="brass" x2="0" y2="1"><stop stop-color="#ffe5a4"/><stop offset=".25" stop-color="#cc8650"/><stop offset=".62" stop-color="#8c4a30"/><stop offset=".9" stop-color="#e8aa5b"/><stop offset="1" stop-color="#562d27"/></linearGradient>
+          <linearGradient id="enamel" x2="0" y2="1"><stop stop-color="#57857b"/><stop offset=".22" stop-color="#34635c"/><stop offset="1" stop-color="#102e34"/></linearGradient>
+          <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#102739"/><stop offset=".62" stop-color="#476d71"/><stop offset="1" stop-color="#dd8555"/></linearGradient>
+          <radialGradient id="iron"><stop stop-color="#3f7068"/><stop offset=".78" stop-color="#244744"/><stop offset="1" stop-color="#0c2228"/></radialGradient>
+          <pattern id="ribs" width="16" height="25" patternUnits="userSpaceOnUse"><rect width="16" height="25" fill="#10282b"/><path d="M0 0V25" stroke="#33544e" stroke-width="6"/></pattern>
+          <pattern id="stars" width="172" height="113" patternUnits="userSpaceOnUse"><path d="M16 20h4m80 38h2m14 27h3m26-64h2M54 95h2" stroke="#ffe0aa" stroke-width="2"/><path d="M47 34l2 6 5 2-5 2-2 6-2-6-5-2 5-2Z" fill="#eac188"/></pattern>
+          <g id="stud"><circle r="6" fill="#092127"/><circle r="4" cy="-1" fill="#d39a56"/><path d="M-2 1l4-4" stroke="#774734" stroke-width="2"/></g>
+          <path id="ray" d="M-4-48 0-69 4-48 0-43Z"/>
+          <g id="quarter"><use href="#ray"/><use href="#ray" transform="rotate(22.5) scale(.88)"/><use href="#ray" transform="rotate(45)"/><use href="#ray" transform="rotate(67.5) scale(.88)"/></g>
+          <g id="sun" fill="#ffce7b"><use href="#quarter"/><use href="#quarter" transform="rotate(90)"/><use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/><circle r="38"/><circle r="31" fill="none" stroke="#af6135" stroke-width="3"/><path d="M-30 2Q0 29 30 2Q3 55-30 2" fill="#dc8a43"/></g>
+          <path id="spark" d="M0-16 4-4 16 0 4 4 0 16-4 4-16 0-4-4Z"/>
+          <g id="moon" fill="#ffce7b"><path d="M16-56A58 58 0 1 0 56 25Q-11 48-14-17Q-13-42 16-56Z"/><path d="M-29-42Q-77 40 18 50Q-57 55-51-10Q-47-30-29-42" fill="#dc8a43"/><use href="#spark" x="32" y="-29"/><use href="#spark" transform="translate(5 4) scale(.7)"/></g>
+          <g id="coin"><circle r="16" fill="#984826" cy="3"/><circle r="16" fill="#ffcf65" stroke="#fff2ab" stroke-width="2"/><circle r="12" fill="none" stroke="#c77d31" stroke-width="2"/><use href="#spark" transform="scale(.64)" fill="#aa5b2d"/></g>
+          <g id="works">
+            <path d="M-130 134V-40Q-130-144 0-144T130-40V134Z" fill="url(#enamel)" stroke="#081e24" stroke-width="9"/>
+            <path d="M-130 51H-148V128H148V51H130" fill="url(#ribs)" stroke="#0d1f24" stroke-width="6"/>
+            <path d="M-149 95H149V139H-149Z" fill="url(#brass)" stroke="#162125" stroke-width="5"/>
+            <circle r="129" stroke="#0d2427" fill="url(#brass)" stroke-width="6"/>
+            <circle r="118" stroke="#ffc272" fill="#21423d" stroke-width="2"/>
+            <circle r="110" stroke="#101d20" fill="none" stroke-width="15"/>
+            <circle r="110" stroke="#f1b56a" fill="none" stroke-width="10" stroke-dasharray="2 9.15"/>
+            <circle r="99" stroke="url(#brass)" fill="#081d22" stroke-width="9"/>
+            <path d="M-88 75Q0 152 88 75" fill="none" stroke="#663e2f" stroke-width="6"/>
+            <use href="#stud" x="-87" y="-87"/><use href="#stud" x="87" y="-87"/><use href="#stud" x="-87" y="87"/><use href="#stud" x="87" y="87"/>
+            <path d="M-68 118H68L58 160H-58Z" fill="#602e22" stroke="#0a1f22" stroke-width="5"/>
+            <path d="M-48 129H48" stroke="#0b2022" stroke-width="13" stroke-linecap="round"/>
+          </g>
+          <g id="bolt"><path d="M-121-14H121V14H-121Z" fill="url(#brass)" stroke="#211e1f" stroke-width="5"/><path d="M-116-4H116V5H-116Z" fill="#854830"/><path d="M-32-19H32L49 0 32 19H-32L-49 0Z" fill="#243d3b" stroke="#f2b467" stroke-width="3"/><path d="M-4 0A7 7 0 1 1 4 0L7 12H-7ZM-17-6-24 0-17 6-10 0ZM17-6 24 0 17 6 10 0Z" fill="#ecc082"/><use href="#stud" x="-88"/><use href="#stud" x="88"/></g>
+          <g id="crack"><path d="M-7-88 22-46 6-35 38-15 1 15 9 28-35 82-15 33-36 14 4-13-22-33-3-47Z"/><path d="M-14 3-60-14-48-37-72-46M21-28 62-39 72-26" stroke-width="6" fill="none"/></g>
+          <g id="pipes" fill="none">
+            <path id="flow" d="M-9 79H68Q106 79 106 118V171H160M-9 259H63Q96 259 96 295V385M-9 198H160M171-12V97M341-12V107M350 200H475"/>
+            <use href="#flow" stroke="#081e22" stroke-width="36"/><use href="#flow" stroke="#985136" stroke-width="25"/><use href="#flow" stroke="#dc9053" stroke-width="18"/><use href="#flow" stroke="#ffc979" stroke-width="4" transform="translate(-4 -4)"/>
+            <path d="M41 62V96M87 140H125M34 178V218M50 242V276M74 319H117M150 27H191M321 34H363M400 180V220" stroke="#192b2c" stroke-width="20"/>
+            <path d="M41 64V94M89 140H123M34 181V215M50 244V274M76 319H115M152 27H189M323 34H361M400 182V218" stroke="#668076" stroke-width="10"/>
+          </g>
+          <g id="unit">
+            <use href="#works"/>
+            <circle class="face" r="92" fill="url(#iron)"/>
+            <use class="lid" href="#sun"/>
+            <path d="M-74-38A83 83 0 0 1 42-71" fill="none" stroke="#ffebbd" opacity=".4" stroke-width="3"/>
+            <circle class="rim" r="88" stroke="#97744a" stroke-width="3" fill="none"/>
+            <g class="crack"><use href="#crack" fill="#ffe99d" stroke="#3e211b" stroke-width="12"/><use href="#crack" fill="#fff8dc" stroke="#fff8dc"/></g>
+            <path class="char" d="M-57-64 56 65M57-64-56 65" stroke="#ffb290" stroke-width="18"/>
+            <g class="latch"><use href="#bolt"/></g>
+            <g fill="url(#enamel)" stroke="#0e2327" stroke-width="4"><rect x="-139" y="-36" width="30" height="72" rx="5"/><rect x="109" y="-36" width="30" height="72" rx="5"/></g>
+            <use href="#stud" x="-124"/><use href="#stud" x="124"/>
+            <g class="seal"><circle r="34" fill="#183736" stroke="#a5e9c7" stroke-width="4"/><path d="M-17 0-3 14 21-15" stroke="#b7f6d4" stroke-width="8" fill="none"/></g>
+          </g>
+        </defs>
+        <rect width="950" height="400" fill="url(#sky)"/><rect width="950" height="300" fill="url(#stars)"/>
+        <path d="M0 324V242H51V224H110V254H380V153H403V137H423V187H527V117H543V148H597V223H950V400H0Z" fill="#153337"/>
+        <path d="M0 50H950M0 342H950M44 0V400M906 0V400M475 0V400" stroke="#132c30" stroke-width="13"/>
+        <use href="#pipes"/><use href="#pipes" transform="translate(950 0) scale(-1 1)"/>
+        <g transform="translate(475 87)">
+          <circle r="58" fill="url(#brass)" stroke="#102229" stroke-width="5"/><circle r="47" fill="#ffdf9b" stroke="#613d30" stroke-width="4"/>
+          <path d="M-36 0A36 36 0 1 1 36 0" fill="none" stroke="#563628" stroke-width="8" stroke-dasharray="3 7"/>
+          <path id="needle" d="M-4 9 0-35 4 9Z" fill="#af3d22" transform="rotate(-82)"/><circle r="6" fill="#482e24"/><use href="#spark" fill="#a66742" transform="translate(0 25) scale(.7)"/>
+        </g>
+        <g id="machines"></g>
+        <path d="M409 363V252L431 230H519L541 252V363Z" fill="url(#enamel)" stroke="#101f24" stroke-width="6"/>
+        <path d="M423 349V261L438 246H512L527 261V349Z" fill="url(#ribs)"/>
+        <use href="#spark" x="475" y="199" fill="#ffdd9a" transform="translate(475 199) scale(1.5) translate(-475 -199)"/>
+        <path d="M0 345H950V400H0Z" fill="#081f27"/>
+        <g id="fall"></g>
+        <path d="M0 363H950V400H0Z" fill="url(#enamel)" stroke="#bd7943" stroke-width="5"/>
+        <path d="M26 380H924" stroke="#10292e" stroke-width="6" stroke-dasharray="32 8"/>
+        <path d="M6 6H944V394H6Z" fill="none" stroke="#ca9256" stroke-width="8"/>
+        <path d="M10 66V10H67ZM883 10H940V66ZM10 334V390H67ZM883 390H940V334Z" fill="url(#brass)"/>
+        <use href="#stud" x="25" y="25"/><use href="#stud" x="925" y="25"/><use href="#stud" x="25" y="375"/><use href="#stud" x="925" y="375"/>
+      </svg>
+      <button class="hit" id="left" data-stop="L" aria-label="点炉面，停左炉" disabled></button>
+      <button class="hit" id="right" data-stop="R" aria-label="点炉面，停右炉" disabled></button>
+    </div>
+    <div class="bar"><div id="time"></div></div>
+    <div class="controls">
+      <button class="key" data-stop="L" disabled><kbd>A</kbd>停左炉</button>
+      <div class="actions"><button class="start" id="go">开炉</button><button id="again" hidden>同炉再试</button></div>
+      <button class="key" data-stop="R" disabled><kbd>D</kbd>停右炉</button>
+    </div>
+  </div>
+  <div class="readout">
+    <p id="message" role="status">横闩抬起后，点开裂的炉面。</p>
+    <p id="receipt">每炉只能停一边。两边都好就等它走完。</p>
+    <span id="call" class="sr" role="alert"></span>
+  </div>
+  <div class="rack">
+    <footer><details>
+      <summary>对照台</summary>
+      <fieldset id="setup" aria-label="下一炉设置">
+        <div class="setting"><b>炉况</b><label><input type="radio" name="fault" value="auto" checked>随机</label><label><input type="radio" name="fault" value="L">左裂</label><label><input type="radio" name="fault" value="R">右裂</label><label><input type="radio" name="fault" value="none">完好</label></div>
+        <div class="setting"><b>出货</b><label><input type="radio" name="spray" value="tray" checked>盘边</label><label><input type="radio" name="spray" value="wide">铺满炉面</label><label><input type="radio" name="spray" value="off">无飞币</label><label><input type="checkbox" id="empty">不出货（含声）</label></div>
+        <div class="setting"><b>混音</b><label><input type="radio" name="mix" value="all">逐枚叠放</label><label><input type="radio" name="mix" value="group">同批合并</label><label><input type="radio" name="mix" value="duck" checked>合并并让路</label></div>
+        <div class="setting"><b>音量</b><label>运转与出货<input type="range" id="work" value="100"></label><label>警报与操作<input type="range" id="cues" value="100"></label><label><input type="checkbox" id="single">单声道</label></div>
+        <div class="setting"><b>判定</b><label><input id="buffer" type="checkbox">接住开闩前 350 毫秒的点按</label></div>
+        <div class="setting"><b>外观</b><label><input id="cover" type="checkbox">右炉换月牙盖</label><label><input id="gray" type="checkbox">去色</label><label><input id="still" type="checkbox">减动态</label></div>
+      </fieldset>
+      <p class="note">开炉后 1 秒查裂，1.75 秒开闩，3.40 秒截止。预选可改边，开闩前点「撤回」或按 Esc 取消。切页或失焦撤回预选，计时继续。左炉低裂响，右炉高裂响。</p>
+      <p class="note">「新一炉」按设置取题。「同炉再试」保留炉况，重新操作。「原样回放」按新设置重放上次手动操作的方向与时刻，炉况不变。减动态下金币静置，横闩直接换位。</p>
+    </details></footer>
+    <button id="replay" hidden>原样回放</button>
+    <button id="sound" aria-pressed="true">声音：开</button>
+  </div>
+</main>
+<script>
+'use strict'
+const $ = selector => document.querySelector(selector)
+const setting = name => $(`input[name="${name}"]:checked`).value
+const sides = { L:'左炉', R:'右炉', none:'两炉完好' }
+const WARN = 1000, OPEN = 1750, CLOSE = 3400, EARLY = 350
+const go = $('#go'), again = $('#again'), message = $('#message'), receipt = $('#receipt')
+const stops = document.querySelectorAll('[data-stop]'), timeBar = $('#time'), needle = $('#needle')
+const machines = {}, coins = []
+for (const [side,x] of [['L',250],['R',700]]) {
+  const node = $('#unit').cloneNode(true)
+  node.id = 'furnace' + side
+  node.setAttribute('transform', `translate(${x} 200)`)
+  $('#machines').append(node)
+  machines[side] = {node, latch:node.querySelector('.latch')}
+  for (let i = 0; i < 18; i++) {
+    const coin = document.createElementNS('http://www.w3.org/2000/svg','use')
+    coin.setAttribute('href','#coin')
+    $('#fall').append(coin)
+    coins.push({coin, x, i})
+  }
+}
+$('#fall').style.display = 'none'
+$('#still').checked = matchMedia('(prefers-reduced-motion: reduce)').matches
+$('#cover').onchange = e => machines.R.node.querySelector('.lid').setAttribute('href',e.target.checked ? '#moon' : '#sun')
+$('#gray').onchange = e => $('.case').classList.toggle('mono',e.target.checked)
+$('#empty').onchange = e => {
+  for (const radio of document.querySelectorAll('[name=spray]')) radio.disabled = e.target.checked
+}
+
+// Each request belongs to this firing only. Time is measured from start, not in display frames.
+function decide(round, ms, input) {
+  if (ms >= OPEN && round.pending) return {at:OPEN, stop:round.pending}
+  if (ms >= CLOSE) return {at:CLOSE, stop:'none'}
+  if (!input) return null
+  if (input === 'cancel') return round.pending ? {pending:null, note:'撤回预选'} : null
+  if (ms >= OPEN) return {at:ms, stop:input}
+  if (round.buffer && ms >= OPEN - EARLY) return {pending:input, note:'预选' + sides[input]}
+  return {note:sides[input] + '按早了'}
+}
+
+// Short original mechanical effects. Alarm and latch never compete for a coin voice.
+let ctx, output, machinery, signals, bed, hiss, audible = Boolean(window.AudioContext)
+const soundButton = $('#sound')
+function soundLabel() {
+  soundButton.textContent = !soundButton.disabled ? '声音：' + (audible ? '开' : '关') : '声音不可用'
+  soundButton.setAttribute('aria-pressed',String(audible))
+}
+function unavailable() {
+  audible = false
+  soundButton.disabled = true
+  soundLabel()
+}
+if (!audible) unavailable()
+function enableAudio() {
+  if (!ctx) {
+    ctx = new AudioContext()
+    output = ctx.createGain()
+    output.channelCountMode = 'explicit'
+    output.connect(ctx.destination)
+    machinery = ctx.createGain()
+    signals = ctx.createGain()
+    machinery.connect(output)
+    signals.connect(output)
+    hiss = ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+    const data = hiss.getChannelData(0)
+    let seed = 73
+    for (let i = 0; i < data.length; i++) {
+      seed = seed * 16807 % 2147483647
+      data[i] = seed / 1073741824 - 1
+    }
+  }
+  output.channelCount = $('#single').checked ? 1 : 2
+  machinery.gain.value = $('#work').valueAsNumber / 100
+  signals.gain.value = $('#cues').valueAsNumber / 100
+  if (ctx.state === 'suspended') ctx.resume().catch(unavailable)
+}
+soundButton.onclick = () => {
+  audible = !audible
+  if (audible && round && !round.done && !bed) spinUp(performance.now() - round.start)
+  if (output) output.gain.setTargetAtTime(audible ? 1 : 0,ctx.currentTime,.004)
+  soundLabel()
+}
+function strike(hz, volume, duration, pan = 0, noise = false, bus = signals) {
+  const source = noise ? ctx.createBufferSource() : ctx.createOscillator()
+  const t = ctx.currentTime, amp = ctx.createGain(), position = ctx.createStereoPanner()
+  position.pan.value = pan
+  if (noise) {
+    source.buffer = hiss
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = hz
+    source.connect(filter).connect(amp)
+  } else {
+    source.frequency.value = hz
+    source.frequency.exponentialRampToValueAtTime(hz * .72,t + duration)
+    source.connect(amp)
+  }
+  amp.gain.setValueAtTime(0,t)
+  amp.gain.linearRampToValueAtTime(volume,t + .004)
+  amp.gain.exponentialRampToValueAtTime(.0001,t + duration)
+  amp.connect(position).connect(bus)
+  source.start(t)
+  source.stop(t + duration)
+}
+function spinUp(elapsed = 0) {
+  enableAudio()
+  const fan = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), motor = ctx.createGain()
+  bed = ctx.createGain()
+  bed.connect(machinery)
+  fan.buffer = hiss
+  fan.loop = true
+  filter.frequency.value = 370
+  motor.gain.value = .16
+  fan.connect(filter).connect(motor).connect(bed)
+  fan.start()
+  fan.stop(ctx.currentTime + Math.max(0,CLOSE-elapsed)/1000)
+  if (!elapsed) strike(175,.095,.24)
+}
+function payout(mix) {
+  const count = mix === 'all' ? 6 : 1
+  for (let i = 0; i < count; i++) strike(1410 + i * 113,.046,.19,0,false,bed)
+}
+function warning(side, mix) {
+  const left = side === 'L', pan = left ? -.83 : .83
+  if (mix === 'duck') {
+    const t = ctx.currentTime
+    bed.gain.setTargetAtTime(.16,t,.008)
+    bed.gain.setTargetAtTime(1,t+.82,.12)
+  }
+  strike(left ? 710 : 2160,.29,.48,pan,true)
+  strike(left ? 348 : 1080,.12,.43,pan)
+}
+
+let round = null, sample, animation
+const replay = $('#replay')
+const contacts = [WARN, WARN+320, WARN+640]
+function paint(ms) {
+  const lift = round.still ? Number(ms >= OPEN) : Math.max(0,Math.min(1,(ms - OPEN + 240)/240))
+  const y = round.done ? 0 : -102 * lift
+  if (y !== round.latchY) {
+    const position = `translate(0 ${y})`
+    machines.L.latch.setAttribute('transform',position)
+    machines.R.latch.setAttribute('transform',position)
+    round.latchY = y
+  }
+  needle.setAttribute('transform',`rotate(${round.still ? (ms >= WARN ? 60 : -82) : -82 + 164 * ms/CLOSE})`)
+  const left = ms < OPEN ? ms/OPEN : (CLOSE-ms)/(CLOSE-OPEN)
+  timeBar.style.transform = `scaleX(${round.done ? 0 : left})`
+  if (round.spray === 'off' || ms < WARN || round.coinsSettled) return
+  const wide = round.spray === 'wide'
+  for (const {coin,x,i} of coins) {
+    const age = ms - WARN - Math.floor(i/6)*320
+    if (age < 0) continue
+    const phase = round.still || round.done ? 1 : Math.min(1,age/1250)
+    const dx = ((i*7)%18 - 8.5) * (wide ? 21 : 15)
+    const arc = 4 * phase * (1-phase) * (wide ? 116+(i%6)*29 : 20+(i%6)*5)
+    const height = 332 + phase * (16 - i%3*7) - arc
+    coin.setAttribute('transform',`translate(${x+dx*phase} ${height}) rotate(${i*37+phase*210}) scale(${wide && phase<1 ? 1.36 : .83})`)
+    coin.style.visibility = 'visible'
+  }
+  round.coinsSettled = ms >= contacts.at(-1) + (round.still ? 0 : 1250)
+}
+function finish(result) {
+  round.done = true
+  cancelAnimationFrame(animation)
+  round.pending = null
+  const {stop,at} = result, fault = round.fault
+  const good = stop === fault
+  if (fault !== 'none') machines[fault].node.setAttribute('class',good ? '' : 'burnt')
+  if (stop !== 'none') machines[stop].node.setAttribute('class','stopped')
+  const report = stop === 'none' ? (good ? '两炉完好，顺利收工。' : `未停炉，${sides[fault]}烧损。`)
+    : good ? `${sides[stop]}停稳，保住了这一炉。` : fault === 'none' ? `两炉完好，误停${sides[stop]}。` : `停错了，${sides[fault]}烧损。`
+  message.textContent = (round.replay ? '回放 · ' : '') + report
+  message.style.color = good ? 'var(--mint)' : 'var(--red)'
+  const final = stop === 'none' ? '到时' : '停' + sides[stop]
+  receipt.textContent = [...round.notes,`${at} ms ${final}`].join(' · ')
+  if (bed) bed.gain.cancelScheduledValues(ctx.currentTime).setTargetAtTime(0,ctx.currentTime,.015)
+  if (audible) {
+    if (stop !== 'none') strike(154,.16,.34,stop === 'L' ? -.5 : .5)
+    if (!good) strike(410,.32,.65,0,true)
+    if (good && stop === 'none') strike(240,.08,.27)
+  }
+  paint(at)
+  for (const button of stops) {
+    button.disabled = true
+    button.removeAttribute('aria-pressed')
+  }
+  $('#setup').disabled = false
+  go.textContent = '新一炉'
+  go.disabled = false
+  again.hidden = false
+  replay.hidden = false
+}
+function update(ms, input) {
+  const result = decide(round,ms,input)
+  if (round.prev < WARN && ms >= WARN) {
+    if (round.spray !== 'off') $('#fall').style.display = ''
+    if (round.fault !== 'none') {
+      machines[round.fault].node.classList.add('alarm')
+      $('#call').textContent = sides[round.fault] + '开裂'
+      if (audible && ms < OPEN) warning(round.fault,round.mix)
+    }
+  }
+  if (audible && round.pays && ms < CLOSE) {
+    for (const contact of contacts) {
+      if (round.prev < contact && ms >= contact && ms < contact+200) payout(round.mix)
+    }
+  }
+  if (round.prev < OPEN && ms >= OPEN && ms < CLOSE) {
+    message.textContent = round.replay ? '回放中 · 横闩已开' : '横闩已开 · 只停开裂的一边'
+    if (!round.replay) go.textContent = '已开闩'
+    if (audible) strike(840,.17,.14,0,true)
+  }
+  round.prev = ms
+  if (result && 'stop' in result) {
+    finish(result)
+    return
+  }
+  if (result) {
+    if ('pending' in result) round.pending = result.pending
+    round.notes.push(`${ms} ms ${result.note}`)
+    if (round.notes.length > 3) round.notes.shift()
+    receipt.textContent = result.note + (round.pending ? '，开闩时执行' : '，等开闩再按')
+    if (!round.replay) {
+      go.disabled = !round.pending
+      go.textContent = round.pending ? '撤回' : '未开闩'
+    }
+    for (const button of stops) button.setAttribute('aria-pressed',String(round.pending === button.dataset.stop))
+  }
+  paint(ms)
+}
+function press(input) {
+  if (!round || round.done || round.replay) return
+  const ms = Math.floor(performance.now() - round.start)
+  sample.actions.push({ms,input})
+  update(ms,input)
+}
+function frame() {
+  const ms = Math.floor(performance.now() - round.start)
+  // Replay the input, not the old verdict. A newly legal action can end a replay early.
+  if (round.replay) {
+    while (!round.done && sample.actions[round.cursor]?.ms <= ms) {
+      const event = sample.actions[round.cursor++]
+      update(event.ms,event.input)
+    }
+  }
+  if (!round.done) update(ms)
+  if (!round.done) animation = requestAnimationFrame(frame)
+}
+function start(repeat, playback = false) {
+  const preset = setting('fault')
+  const fault = repeat ? sample.fault : preset === 'auto' ? ['L','R','none'][Math.floor(Math.random()*3)] : preset
+  if (!playback) sample = {fault,actions:[]}
+  const pays = !$('#empty').checked
+  bed = null
+  if (audible) spinUp()
+  round = {start:performance.now(),prev:-1,fault,pays,replay:playback,cursor:0,spray:pays ? setting('spray') : 'off',mix:setting('mix'),
+    still:$('#still').checked,buffer:$('#buffer').checked,pending:null,notes:[],done:false}
+  $('#fall').style.display = 'none'
+  for (const {coin} of coins) coin.style.visibility = 'hidden'
+  for (const {node} of Object.values(machines)) node.removeAttribute('class')
+  $('#call').textContent = ''
+  $('#setup').disabled = true
+  for (const button of stops) button.disabled = playback
+  replay.hidden = true
+  go.textContent = playback ? '回放中' : '未开闩'
+  go.disabled = true
+  again.hidden = true
+  message.style.color = ''
+  message.textContent = playback ? '回放中 · 按上次操作重新判定' : '等横闩抬起，留意炉面。'
+  receipt.textContent = round.buffer ? '允许预选 · 开闩前可撤回' : '严格判定 · 提前按不会执行'
+  frame()
+}
+go.onclick = () => round && !round.done ? press('cancel') : start(false)
+again.onclick = () => start(true)
+replay.onclick = () => start(true,true)
+for (const button of stops) button.onclick = () => press(button.dataset.stop)
+window.addEventListener('keydown',event => {
+  if (event.repeat && ['Enter','Space'].includes(event.code)) event.preventDefault()
+  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.code === 'KeyA') press('L')
+  if (event.code === 'KeyD') press('R')
+  if (event.code === 'Escape') press('cancel')
+})
+window.addEventListener('blur',() => press('cancel'))
+document.addEventListener('visibilitychange',() => {
+  if (document.hidden) press('cancel')
+})
+</script>
+</html>
