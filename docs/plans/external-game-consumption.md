@@ -76,7 +76,7 @@
 npm run sdk:pack -- --version 0.1.0
 
 # 2. 在框架外任意目录建商业游戏独立仓（可同时开多个）
-npm run sdk:init -- E:\games\my-balatro --title "My Balatro" --plugins audio,pixel-stage,pixelfx,feel --install
+npm run sdk:init -- E:\games\my-balatro --title "My Balatro" --plugins audio,feel --install
 
 # 3. 某项目发现需要增强框架：改完 E:\game-kit 后先在当前项目联调验证
 npm run sdk:link -- --project E:\games\my-balatro --pkgs plugin-runtime,plugin-pixel-stage --install
@@ -86,6 +86,8 @@ npm run sdk:pack -- --version 0.2.0
 npm run sdk:upgrade -- --project E:\games\my-balatro --version 0.2.0 --install
 npm run sdk:upgrade -- --project E:\games\my-diver --version 0.2.0 --install
 ```
+
+新项目按需选择 `ui-kit`、`pixel-stage`、`pixelfx`，不从插件猜画风。`gk:prepare-sprite` 和 `gk:audit-visual` 使用 [2D 资产管线](../../tools/asset-pipelines/README.md)。显式升级补齐缺失的这两个命令，保留项目同名脚本及自写规则。`sdk:sync-skills` 只刷新技能，不会重写既有项目的 UI 约定；如旧约定无条件要求 `--pixel`，先由项目确认 UI 工艺再调整。工具脚本直连本地框架，不随 `.tgz` 一起冻结。
 
 ## 已知边界与后续云端发布路径
 

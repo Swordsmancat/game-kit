@@ -6,7 +6,7 @@
  *
  * Usage:
  *   npm run sdk:pack [-- --version 0.2.0]
- *   npm run sdk:init -- <target-dir> [--slug my-game] [--title "My Game"] [--plugins runtime,audio,pixel-stage,pixelfx] [--install]
+ *   npm run sdk:init -- <target-dir> [--slug my-game] [--title "My Game"] [--plugins audio,feel] [--install]
  *   npm run sdk:upgrade -- --project <dir> [--version 0.2.0] [--install]
  *   npm run sdk:sync-skills -- --project <dir>
  *   npm run sdk:link -- --project <dir> --pkgs plugin-runtime,plugin-audio
@@ -126,6 +126,15 @@ export function syncSkillsToProject(repoRoot, projectDir) {
   return meta;
 }
 
+function visualTools(root) {
+  const pipeline = `${toPosix(root)}/tools/asset-pipelines`;
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  return {
+    'gk:prepare-sprite': `${python} "${pipeline}/unify_2d_assets.py"`,
+    'gk:audit-visual': `${python} "${pipeline}/audit_visual_readability.py"`,
+  };
+}
+
 export async function initExternalGame(options) {
   const repoRoot = resolve(options.repoRoot);
   const targetDir = resolve(options.targetDir);
@@ -186,6 +195,7 @@ export async function initExternalGame(options) {
       'gk:pxl': `node "${fwRootPosix}/tools/asset-pipelines/pxl_cli.mjs"`,
       'gk:pixelfx': `node "${fwRootPosix}/tools/asset-pipelines/pixelfx_cli.mjs"`,
       'gk:pixel-audit': `node "${fwRootPosix}/tools/asset-pipelines/audit_pixel_craft.mjs"`,
+      ...visualTools(repoRoot),
     },
     dependencies,
     devDependencies,
@@ -339,6 +349,7 @@ export async function upgradeExternalGame(options) {
     overrides[name] = fileSpecifier(manifest.packages[name].tarball);
   }
   pkg.overrides = overrides;
+  pkg.scripts = { ...visualTools(repoRoot), ...pkg.scripts };
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
 
   const skillsMeta = syncSkillsToProject(repoRoot, projectDir);
@@ -442,7 +453,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (command === 'init') {
     const targetDir = opts.positionals[0] ?? opts.projectDir;
     if (!targetDir) {
-      console.error('Usage: npm run sdk:init -- <target-dir> [--slug my-game] [--title "My Game"] [--plugins runtime,audio,pixel-stage,pixelfx] [--install]');
+      console.error('Usage: npm run sdk:init -- <target-dir> [--slug my-game] [--title "My Game"] [--plugins audio,feel] [--install]');
       process.exit(1);
     }
     const res = await initExternalGame({ repoRoot, targetDir, ...opts });

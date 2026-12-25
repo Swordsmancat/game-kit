@@ -3,6 +3,7 @@
   "preset": "tactical-high-contrast",
   "style_anchor": {
     "art_style": "crisp-tactical-high-contrast",
+    "sprite_mode": "smooth",
     "light_direction_deg": 320,
     "ppu": 32
   },

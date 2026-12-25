@@ -8,6 +8,8 @@
 | `tabletop-print-card/` | 印刷桌游/羊皮纸牌 + 绒面桌台 + 轻纸纹 | 卡牌构筑、自走棋、桌游策略、经营 | `paper-card` |
 | `tactical-high-contrast/` | 极简高对比战术网格 + 硬朗切角 + 强剪影 | 解谜战棋、轻量策略、即时战术 | `bevel-cut` |
 
+`style_anchor.sprite_mode` 仅决定精灵加工。暗夜琥珀使用 `pixel`；印刷桌游、战术网格使用 `smooth`。例如像素角色配纸质 UI 可以只改精灵工艺，不用改 `ui_chrome`。未选画风时先用目标镜头试一幅整屏，不必套用预设。
+
 ```bash
 python tools/asset-pipelines/compile_visual_bible.py \
   --bible tools/asset-pipelines/presets/tabletop-print-card/visual-bible.json \

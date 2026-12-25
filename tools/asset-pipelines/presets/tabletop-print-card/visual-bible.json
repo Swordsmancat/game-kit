@@ -3,6 +3,7 @@
   "preset": "tabletop-print-card",
   "style_anchor": {
     "art_style": "tactile-tabletop-print-card",
+    "sprite_mode": "smooth",
     "light_direction_deg": 300,
     "ppu": 48
   },

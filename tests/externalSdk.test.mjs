@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync, execSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,7 +83,20 @@ describe('external game SDK decoupling & multi-project sync', () => {
     const auditJson = JSON.parse(auditOut);
     expect(auditJson.ok).toBe(true);
 
+    const image = join(extGameDir, 'transparent.png');
+    const python = process.platform === 'win32' ? 'python' : 'python3';
+    execFileSync(python, ['-c', 'from PIL import Image; import sys; Image.new("RGBA",(4,4),(80,12,44,90)).save(sys.argv[1])', image]);
+    writeFileSync(join(extGameDir, 'paint.json'), JSON.stringify({ formatVersion: 2,
+      style_anchor: { sprite_mode: 'smooth' }, palette_tokens: { sky: { hex: ['#e2e3e2'] } } }));
+    execSync('npm run --silent gk:prepare-sprite -- --bible paint.json --input transparent.png --out finished.png', { cwd: extGameDir });
+
     // 4. Pack v0.9.1-test and upgrade external project cleanly
+    // Older projects may already use one command for their own asset processing.
+    const projectRules = join(extGameDir, 'AGENTS.md');
+    writeFileSync(projectRules, 'Project-specific paper cutouts.');
+    pkg.scripts['gk:prepare-sprite'] = 'node prepare-cutouts.mjs';
+    delete pkg.scripts['gk:audit-visual'];
+    writeFileSync(join(extGameDir, 'package.json'), JSON.stringify(pkg));
     await packLocalSdk({
       repoRoot,
       version: '0.9.1-test',
@@ -103,6 +116,11 @@ describe('external game SDK decoupling & multi-project sync', () => {
     const upgradedPkg = JSON.parse(readFileSync(join(extGameDir, 'package.json'), 'utf8'));
     expect(upgradedPkg.dependencies['@game-kit/core']).toContain('0.9.1-test');
     expect(upgradedPkg.overrides['@game-kit/sim-tools']).toContain('0.9.1-test');
+    expect(upgradedPkg.scripts['gk:prepare-sprite']).toBe('node prepare-cutouts.mjs');
+    expect(readFileSync(projectRules, 'utf8')).toBe('Project-specific paper cutouts.');
+    const report = execSync('npm run --silent gk:audit-visual -- --mode sprite --bible paint.json --image finished.png',
+      { cwd: extGameDir, encoding: 'utf8' });
+    expect(JSON.parse(report)).toMatchObject({ ok: true, visiblePixels: 16 });
 
     const meta = JSON.parse(readFileSync(join(extGameDir, '.game-kit.json'), 'utf8'));
     expect(meta.sdkVersion).toBe('0.9.1-test');

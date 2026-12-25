@@ -14,6 +14,7 @@
       "type": "object",
       "properties": {
         "art_style": { "type": "string" },
+        "sprite_mode": { "type": "string", "enum": ["smooth", "pixel"], "description": "PNG processing and sprite checks only. Independent of UI chrome and world projection." },
         "ref_image_uri": { "type": "string" },
         "light_direction_deg": { "type": "number", "minimum": 0, "maximum": 360 },
         "ppu": { "type": "integer", "minimum": 8, "maximum": 256 }

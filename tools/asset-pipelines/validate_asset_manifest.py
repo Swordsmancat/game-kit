@@ -81,6 +81,7 @@ def validate_manifest(
                                 anchor=anchor if isinstance(anchor, list) else None,
                                 hitbox_role=m.get("hitboxRole"),
                                 hitbox_area_ratio=m.get("hitboxAreaRatio"),
+                                mode=entry.get("importParams", {}).get("spriteMode"),
                             )
                         except OSError:
                             issues.append({"assetId": aid, "field": "outputPath", "message": f"Unreadable PNG: {out_path}"})

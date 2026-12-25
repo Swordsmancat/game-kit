@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
-"""Four-step 2D asset de-stitching & unification pipeline (Pillow only).
+"""Prepare PNGs according to the sprite medium in visual-bible.json (Pillow only).
 
-Takes heterogeneous CC0 / itch.io / Game-icons / AI-generated 2D PNGs and unifies them
-under a single `visual-bible.json`:
-  Step 1: Alpha fringe cleanup (hard alpha threshold) + tight crop & semantic anchor framing
-  Step 2: Crisp integer-scale / target-PPU nearest-neighbor sizing
-  Step 3: Role-aware OKLab palette remapping + 60-30-10 background saturation/luminance restraint
-  Step 4: Optional derived 1px outline, single-sprite white hit-flash silhouette, and ground shadow
+Smooth art keeps its full registration canvas, colors and opacity. Pixel art uses
+hard alpha, tight crop, nearest sizing, palette mapping and an optional outline.
 
 Usage (single image):
   python tools/asset-pipelines/unify_2d_assets.py \
@@ -29,9 +25,14 @@ from typing import Any
 from PIL import Image, ImageDraw
 
 from color_oklab import PaletteMatcher, Rgb, clamp_hsv, hex_to_rgb
+from sprite_mode import SPRITE_MODES, sprite_mode
 
 
 def collect_role_palette(bible: dict[str, Any], role: str) -> list[Rgb]:
+    if "allColors" in bible:
+        group = "bgColors" if role in ("bg", "tile") else "fgColors"
+        colors = bible.get(group, []) + ([] if group == "bgColors" else bible.get("accentColors", []))
+        return [hex_to_rgb(h) for h in (colors or bible["allColors"])]
     tokens: dict[str, Any] = bible.get("palette_tokens", {})
     layers: dict[str, Any] = bible.get("layers_60_30_10", {})
     bg_names = set(layers.get("background_60", []))
@@ -79,7 +80,7 @@ def clean_and_crop(im: Image.Image, alpha_threshold: int) -> Image.Image:
     return rgba.crop((min_x, min_y, max_x + 1, max_y + 1))
 
 
-def resize_crisp(im: Image.Image, target_size: int | None, anchor: str, pad_px: int = 0) -> Image.Image:
+def frame_sprite(im: Image.Image, target_size: int | None, anchor: str, pixel: bool, pad_px: int) -> Image.Image:
     if not target_size or target_size <= 0:
         if pad_px <= 0:
             return im
@@ -89,7 +90,7 @@ def resize_crisp(im: Image.Image, target_size: int | None, anchor: str, pad_px: 
 
     inner = max(1, target_size - pad_px * 2)
     scale = min(inner / max(1, im.width), inner / max(1, im.height))
-    if scale >= 1.0:
+    if pixel and scale >= 1.0:
         # Lock integer magnification when upscaling to prevent mixels.
         int_scale = max(1, int(scale))
         nw, nh = im.width * int_scale, im.height * int_scale
@@ -97,7 +98,11 @@ def resize_crisp(im: Image.Image, target_size: int | None, anchor: str, pad_px: 
         nw = max(1, int(round(im.width * scale)))
         nh = max(1, int(round(im.height * scale)))
 
-    resized = im.resize((nw, nh), Image.Resampling.NEAREST)
+    # Pillow resamples RGBA using premultiplied alpha, avoiding transparent-edge halos.
+    method = Image.Resampling.NEAREST if pixel else Image.Resampling.LANCZOS
+    resized = im if (nw, nh) == im.size else im.resize((nw, nh), method)
+    if (nw, nh) == (target_size, target_size):
+        return resized
     canvas = Image.new("RGBA", (target_size, target_size), (0, 0, 0, 0))
     ox = (target_size - nw) // 2
     if anchor == "bottom-center":
@@ -116,7 +121,7 @@ def remap_image_colors(
     dither: str,
 ) -> Image.Image:
     palette = collect_role_palette(bible, role)
-    gates = bible.get("readability_gates", {})
+    gates = bible.get("readability_gates", bible.get("readabilityGates", {}))
     max_bg_sat = float(gates.get("max_bg_saturation", 0.35))
 
     out = im.copy()
@@ -162,14 +167,8 @@ def add_1px_outline(im: Image.Image, outline_rgb: Rgb) -> Image.Image:
 
 
 def build_hitflash_silhouette(im: Image.Image, flash_rgb: Rgb = (255, 255, 255)) -> Image.Image:
-    w, h = im.size
-    src = im.load()
-    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    dst = out.load()
-    for y in range(h):
-        for x in range(w):
-            if src[x, y][3] > 0:
-                dst[x, y] = (flash_rgb[0], flash_rgb[1], flash_rgb[2], 255)
+    out = Image.new("RGBA", im.size, flash_rgb)
+    out.putalpha(im.getchannel("A"))
     return out
 
 
@@ -198,12 +197,15 @@ def process_single(
     outline_color: str | None,
     emit_hitflash: Path | None,
     emit_shadow: Path | None,
+    mode: str,
 ) -> dict[str, Any]:
-    raw = Image.open(input_path)
-    cleaned = clean_and_crop(raw, alpha_threshold=alpha_threshold)
-    pad_px = 1 if outline_color else 0
-    framed = resize_crisp(cleaned, target_size=target_size, anchor=anchor, pad_px=pad_px)
-    remapped = remap_image_colors(framed, bible=bible, role=role, color_space=color_space, dither=dither)
+    pixel = mode == "pixel"
+    if not pixel and (outline_color or dither != "none"):
+        raise ValueError("Outline and dithering require pixel sprite mode")
+    with Image.open(input_path) as raw:
+        cleaned = clean_and_crop(raw, alpha_threshold) if pixel else raw.convert("RGBA")
+    framed = frame_sprite(cleaned, target_size, anchor, pixel, 1 if outline_color else 0)
+    remapped = remap_image_colors(framed, bible, role, color_space, dither) if pixel else framed
     if outline_color:
         remapped = add_1px_outline(remapped, hex_to_rgb(outline_color))
 
@@ -227,6 +229,7 @@ def process_single(
         "input": str(input_path).replace("\\", "/"),
         "output": str(out_path).replace("\\", "/"),
         "role": role,
+        "spriteMode": mode,
         "size": {"width": remapped.width, "height": remapped.height},
         "anchor": anchor,
         "derived": derived,
@@ -234,13 +237,14 @@ def process_single(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Four-step 2D asset de-stitching and OKLab unification pipeline.")
+    parser = argparse.ArgumentParser(description="Prepare registered smooth sprites or palette-locked pixel sprites.")
+    parser.add_argument("--sprite-mode", choices=SPRITE_MODES, help="Override the Visual Bible for this asset")
     parser.add_argument("--bible", required=True, help="Path to visual-bible.json")
     parser.add_argument("--input", help="Single raw input PNG path")
     parser.add_argument("--out", help="Single unified output PNG path")
     parser.add_argument("--batch", help="Optional JSON batch spec path (list of jobs)")
     parser.add_argument("--role", choices=["bg", "tile", "actor", "item", "icon"], default="actor")
-    parser.add_argument("--target-size", type=int, default=0, help="Square target pixel size (0 = keep tight size)")
+    parser.add_argument("--target-size", type=int, default=0, help="Square target size (0 = keep smooth canvas or tight pixel crop)")
     parser.add_argument("--anchor", choices=["bottom-center", "center"], default="bottom-center")
     parser.add_argument("--alpha-threshold", type=int, default=160, help="Alpha cutoff to remove semi-transparent fringe")
     parser.add_argument("--color-space", choices=["oklab", "rgb"], default="oklab")
@@ -251,46 +255,28 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     bible = json.loads(Path(args.bible).read_text(encoding="utf-8"))
-    results: list[dict[str, Any]] = []
-
     if args.batch:
         jobs = json.loads(Path(args.batch).read_text(encoding="utf-8"))
-        for job in jobs:
-            results.append(
-                process_single(
-                    input_path=Path(job["input"]),
-                    out_path=Path(job["out"]),
-                    bible=bible,
-                    role=str(job.get("role", args.role)),
-                    target_size=int(job.get("targetSize", args.target_size)) or None,
-                    anchor=str(job.get("anchor", args.anchor)),
-                    alpha_threshold=int(job.get("alphaThreshold", args.alpha_threshold)),
-                    color_space=str(job.get("colorSpace", args.color_space)),
-                    dither=str(job.get("dither", args.dither)),
-                    outline_color=job.get("outlineColor", args.outline_color),
-                    emit_hitflash=Path(job["emitHitflash"]) if job.get("emitHitflash") else None,
-                    emit_shadow=Path(job["emitShadow"]) if job.get("emitShadow") else None,
-                )
-            )
     else:
         if not args.input or not args.out:
             parser.error("Specify either --batch or both --input and --out")
-        results.append(
-            process_single(
-                input_path=Path(args.input),
-                out_path=Path(args.out),
-                bible=bible,
-                role=args.role,
-                target_size=args.target_size or None,
-                anchor=args.anchor,
-                alpha_threshold=args.alpha_threshold,
-                color_space=args.color_space,
-                dither=args.dither,
-                outline_color=args.outline_color,
-                emit_hitflash=Path(args.emit_hitflash) if args.emit_hitflash else None,
-                emit_shadow=Path(args.emit_shadow) if args.emit_shadow else None,
-            )
-        )
+        jobs = [{"input": args.input, "out": args.out, "emitHitflash": args.emit_hitflash, "emitShadow": args.emit_shadow}]
+
+    results: list[dict[str, Any]] = []
+    for job in jobs:
+        try:
+            results.append(process_single(
+                input_path=Path(job["input"]), out_path=Path(job["out"]), bible=bible,
+                role=job.get("role", args.role), target_size=int(job.get("targetSize", args.target_size)) or None,
+                anchor=job.get("anchor", args.anchor), alpha_threshold=int(job.get("alphaThreshold", args.alpha_threshold)),
+                color_space=job.get("colorSpace", args.color_space), dither=job.get("dither", args.dither),
+                outline_color=job.get("outlineColor", args.outline_color),
+                emit_hitflash=Path(job["emitHitflash"]) if job.get("emitHitflash") else None,
+                emit_shadow=Path(job["emitShadow"]) if job.get("emitShadow") else None,
+                mode=sprite_mode(bible, job.get("spriteMode", args.sprite_mode)),
+            ))
+        except ValueError as exc:
+            parser.error(f"{job['input']}: {exc}")
 
     print(json.dumps({"ok": True, "count": len(results), "colorSpace": args.color_space, "items": results}, ensure_ascii=False, indent=2))
     return 0

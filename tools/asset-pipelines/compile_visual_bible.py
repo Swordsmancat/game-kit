@@ -23,6 +23,8 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+from sprite_mode import sprite_mode
+
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 CSS_SIDES = ("top", "right", "bottom", "left")
 
@@ -39,6 +41,10 @@ def hex_to_int(hex_str: str) -> int:
 
 def validate_bible(bible: dict[str, Any]) -> list[str]:
     issues: list[str] = []
+    try:
+        sprite_mode(bible)
+    except ValueError as exc:
+        issues.append(str(exc))
     ver = bible.get("formatVersion")
     if ver not in (1, 2):
         issues.append(f"formatVersion must be 1 or 2, got {ver!r}")
@@ -254,6 +260,8 @@ def build_ts(bible: dict[str, Any], export_name: str, frame: str | None = None) 
     }
     if frame:
         payload["uiChrome"].update(textureUri=frame, slicePx=chrome["slice_px"])
+    if "sprite_mode" in style_anchor:
+        payload["spriteMode"] = style_anchor["sprite_mode"]
     if "font_grid_px" in bible.get("typography", {}):
         payload["fontGridPx"] = bible["typography"]["font_grid_px"]
     return (
@@ -292,6 +300,7 @@ def build_compiled_palette(bible: dict[str, Any]) -> dict[str, Any]:
         "formatVersion": 1,
         "preset": bible.get("preset", "custom"),
         "ppu": int(bible.get("style_anchor", {}).get("ppu", 32)),
+        **({"spriteMode": sprite_mode(bible)} if "sprite_mode" in bible.get("style_anchor", {}) else {}),
         "allColors": all_colors,
         "bgColors": bg_colors or all_colors,
         "fgColors": fg_colors or all_colors,

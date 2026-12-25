@@ -23,9 +23,20 @@ python tools/asset-pipelines/compile_visual_bible.py \
   --out-palette art/compiled.palette.json
 ```
 
-## 2. 四步 2D 资产去缝合与统一管线 (`unify_2d_assets.py`)
+## 2. 按精灵工艺准备和检查 PNG
 
-对来自 Kenney / itch.io / Game-icons / AI 生图的异源 PNG 自动执行：① 透明毛边硬裁与紧裁；② 整数 PPU 最近邻缩放与锚点对齐；③ OKLab 感知色距重映射与 60-30-10 背景降饱和；④ 可选 1px 轮廓、单体白闪受击贴图与接触阴影生成：
+`style_anchor.sprite_mode` 与 UI 框、镜头、物理空间相互独立。每个预设已显式选择。单图用 `--sprite-mode smooth|pixel` 覆盖；`--batch` 列表单项 `spriteMode` 优先于命令行。混合项目在来源清单的 `importParams.spriteMode` 留下同一选择，供 `--check-pixels` 使用。编译后的调色盘用 `spriteMode` 传递显式选择。旧规范没有此字段但声明 `max_alpha_fringe_ratio` 或 `max_palette_drift_ratio` 时沿用像素工艺；两者都没有则保留画布和原色。单独审图且未提供规范时保留原来的硬边检查，审手绘图请明确指定 `--sprite-mode smooth`。
+
+**手绘、纸片和矢量导出**：`smooth` 不裁透明边、不锁色、不降背景饱和度。按原图保留画布与半透明度（白闪也保留）；指定 `--target-size` 才以完整画布等比缩放到正方形内，用 Lanczos 滤波。动画帧要共享原始画布和支点。原图尺寸不同先在创作工具对齐，不能指望批量缩放自行稳像。逐图检查空图、锚点及提供的碰撞面积比，未用的像素色偏与毛边指标为 `null`，不是测得零误差。再用深浅背景和连续实机复查轮廓。
+
+```bash
+python tools/asset-pipelines/unify_2d_assets.py --bible tools/asset-pipelines/presets/tabletop-print-card/visual-bible.json --input art/raw/courier.png --out src/assets/courier.png
+python tools/asset-pipelines/audit_visual_readability.py --mode sprite --image src/assets/courier.png --bible tools/asset-pipelines/presets/tabletop-print-card/visual-bible.json
+```
+
+外部 SDK 用 `npm run gk:prepare-sprite -- ...` 和 `npm run gk:audit-visual -- ...`，换成本项目规范路径。默认 DOM 巡检加 `--require-theme`，按项目字库要求加 `--forbid-system-fonts`；像素 UI 才用 `--pixel`。仅有 DOM 采样不代表游戏画布已验。
+
+**锁色像素精灵**：`pixel` 执行硬 Alpha 清理、紧裁、最近邻缩放（放大取整数倍）、锚点对齐和 OKLab 角色色板重映射；可选轮廓、白闪、接触阴影。索引图集是独立的像素专用步骤，不要接在手绘流程后面。
 
 ```bash
 python tools/asset-pipelines/unify_2d_assets.py \

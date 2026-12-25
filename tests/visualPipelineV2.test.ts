@@ -153,6 +153,80 @@ describe('V2-Stage 1 visual SSoT compiler, 3 presets, OKLab atlas, and 4-step de
     expect(res.json.ok).toBe(false);
   });
 
+  it('preserves painted edges, registration and color through preparation, palette compilation and selective audits', () => {
+    const dir = makeTempDir();
+    const bible = 'tools/asset-pipelines/presets/tabletop-print-card/visual-bible.json';
+    const palette = join(dir, 'palette.json');
+    const prepare = 'tools/asset-pipelines/unify_2d_assets.py';
+    const raw = join(dir, 'raw.png');
+    const smooth = join(dir, 'paint.png');
+    const flash = join(dir, 'flash.png');
+    const pixel = join(dir, 'pixel.png');
+    const batch = join(dir, 'batch.json');
+    execFileSync(pythonBin, ['-c', `
+from PIL import Image
+im = Image.new('RGBA', (8, 6))
+im.paste((12, 230, 114, 180), (2, 1, 6, 5))
+im.putpixel((1, 3), (87, 32, 160, 65))
+im.save(${JSON.stringify(raw)})`]);
+    expect(runPythonJson(['tools/asset-pipelines/compile_visual_bible.py', '--bible', bible, '--out-palette', palette]).status).toBe(0);
+    writeFileSync(batch, JSON.stringify([
+      { input: raw, out: smooth, role: 'bg', emitHitflash: flash },
+      { input: raw, out: pixel, spriteMode: 'pixel' },
+    ]));
+    expect(runPythonJson([prepare, '--batch', batch, '--bible', bible]).status).toBe(0);
+    const inspect = (path: string) => JSON.parse(execFileSync(pythonBin, ['-c', `
+from PIL import Image
+import json, sys
+im = Image.open(sys.argv[1]).convert('RGBA')
+print(json.dumps([im.size, im.getpixel((1,3)), im.getpixel((2,2)), im.getchannel('A').getextrema()]))`, path], { encoding: 'utf8' }));
+    expect(inspect(smooth)).toEqual([[8, 6], [87, 32, 160, 65], [12, 230, 114, 180], [0, 180]]);
+    expect(inspect(flash)).toEqual([[8, 6], [255, 255, 255, 65], [255, 255, 255, 180], [0, 180]]);
+    const [size, , , alpha] = inspect(pixel);
+    expect(size).toEqual([4, 4]);
+    expect(alpha).toEqual([255, 255]);
+    const audit = (source: string, ...opts: string[]) => runPythonJson(['tools/asset-pipelines/audit_visual_readability.py',
+      '--mode', 'sprite', '--image', smooth, '--bible', source, ...opts]);
+    for (const source of [bible, palette]) {
+      expect(audit(source).json).toMatchObject({ ok: true, alphaFringeRatio: null, paletteDriftRatio: null,
+        contentBBox: { x: 1, y: 1, width: 5, height: 4 } });
+      expect(audit(source, '--sprite-mode', 'pixel').json).toMatchObject({ ok: false, issues: [
+        { code: 'ALPHA_FRINGE' }, { code: 'PALETTE_DRIFT' },
+      ] });
+    }
+    expect(audit(bible, '--anchor', '0,0', '--hitbox-role', 'player_hurtbox', '--hitbox-ratio', '1.2').json)
+      .toMatchObject({ ok: false, issues: [{ code: 'ANCHOR_OUTSIDE_CONTENT' }, { code: 'HITBOX_RATIO_OUT_OF_RANGE' }] });
+    const manifest = join(dir, 'assets.json');
+    writeFileSync(manifest, JSON.stringify({ formatVersion: 1, assets: ['smooth', 'pixel'].map(spriteMode => ({
+      id: spriteMode, kind: '2d-sprite', source: 'test', license: 'local', rawFile: 'raw.png', outputPath: 'paint.png',
+      importParams: { spriteMode }, selectedInBuild: true, meta2d: { alphaEdgeClean: true, anchor: [0.5, 0.5], frameCount: 1, clips: ['idle'] },
+    })) }));
+    expect(runPythonJson(['tools/asset-pipelines/validate_asset_manifest.py', '--manifest', manifest,
+      '--check-pixels', '--visual-bible', palette]).json).toMatchObject({ issues: [
+      { assetId: 'pixel', field: 'pixels.ALPHA_FRINGE' }, { assetId: 'pixel', field: 'pixels.PALETTE_DRIFT' },
+    ] });
+  });
+
+  it('fits an unmarked canvas at fractional scale, rejects unknown media and still catches blank art', () => {
+    const dir = makeTempDir();
+    const bible = join(dir, 'bible.json');
+    const input = join(dir, 'wide.png');
+    const out = join(dir, 'fitted.png');
+    const base = { formatVersion: 2, palette_tokens: { sky: { hex: ['#eeeeee'] } } };
+    const prepare = ['tools/asset-pipelines/unify_2d_assets.py', '--bible', bible, '--input', input, '--out', out, '--target-size', '15'];
+    const audit = ['tools/asset-pipelines/audit_visual_readability.py', '--mode', 'sprite', '--image', out, '--bible', bible];
+    execFileSync(pythonBin, ['-c', `from PIL import Image; Image.new('RGBA',(10,4),(80,40,210,90)).save(${JSON.stringify(input)})`]);
+    writeFileSync(bible, JSON.stringify({ ...base, style_anchor: { sprite_mode: 'smoth' } }));
+    expect(runPythonJson(['tools/asset-pipelines/compile_visual_bible.py', '--bible', bible]).status).toBe(1);
+    expect(runPythonJson(prepare).status).toBe(2);
+    expect(existsSync(out)).toBe(false);
+    writeFileSync(bible, JSON.stringify(base));
+    expect(runPythonJson(prepare).status).toBe(0);
+    expect(runPythonJson(audit).json).toMatchObject({ ok: true, contentBBox: { x: 0, y: 9, width: 15, height: 6 } });
+    execFileSync(pythonBin, ['-c', `from PIL import Image; Image.new('RGBA',(10,4)).save(${JSON.stringify(out)})`]);
+    expect(runPythonJson(audit).json).toMatchObject({ ok: false, issues: [{ code: 'EMPTY_SPRITE' }] });
+  });
+
   it('unifies noisy heterogeneous sprites via OKLab so they pass audit_visual_readability.py', () => {
     const dir = makeTempDir();
     const biblePath = 'tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json';

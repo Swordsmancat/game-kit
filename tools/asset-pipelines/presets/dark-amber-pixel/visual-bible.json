@@ -3,6 +3,7 @@
   "preset": "dark-amber-pixel",
   "style_anchor": {
     "art_style": "hd-2d-dark-amber-pixel",
+    "sprite_mode": "pixel",
     "light_direction_deg": 315,
     "ppu": 32
   },

@@ -28,6 +28,8 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
+from sprite_mode import SPRITE_MODES, sprite_mode
+
 DEFAULT_HITBOX_RATIOS: dict[str, tuple[float, float]] = {
     "player_hurtbox": (0.40, 0.65),
     "player_attack_hitbox": (1.00, 1.25),
@@ -116,10 +118,19 @@ def audit_sprite(
     anchor: list[float] | None = None,
     hitbox_role: str | None = None,
     hitbox_area_ratio: float | None = None,
+    mode: str | None = None,
 ) -> dict[str, Any]:
+    try:
+        # Without a Bible, preserve the original standalone alpha-edge check.
+        mode = "pixel" if bible is None and mode is None else sprite_mode(bible or {}, mode)
+    except ValueError as exc:
+        return {"ok": False, "mode": "sprite", "image": str(image_path),
+                "issues": [{"code": "INVALID_SPRITE_MODE", "message": str(exc)}]}
     palette = extract_bible_palette(bible) if bible is not None else []
     if bible is not None and not palette:
         return {"ok": False, "mode": "sprite", "image": str(image_path), "issues": [_missing_palette()]}
+    if mode == "smooth":
+        palette = []  # Theme tokens are not a whitelist for painted pixels.
     bible = bible or {}
     gates = _gates(bible)
     max_fringe = float(gates.get("max_alpha_fringe_ratio", 0.08))
@@ -128,43 +139,28 @@ def audit_sprite(
 
     im = Image.open(image_path).convert("RGBA")
     w, h = im.size
-    px = im.load()
-
-    opaque = 0
-    semi = 0
-    drift = 0
-    min_x, min_y, max_x, max_y = w, h, -1, -1
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = px[x, y]
-            if a == 0:
-                continue
-            if 0 < a < 250:
-                semi += 1
-            else:
-                opaque += 1
-            if x < min_x:
-                min_x = x
-            if y < min_y:
-                min_y = y
-            if x > max_x:
-                max_x = x
-            if y > max_y:
-                max_y = y
-            if palette and a >= 128:
-                rgb = (r, g, b)
-                if rgb not in drift_by_color:
-                    drift_by_color[rgb] = _off_palette(rgb, palette)
-                drift += drift_by_color[rgb]
-
-    visible = opaque + semi
+    alpha = im.getchannel("A")
+    bounds = alpha.getbbox()
     issues: list[dict[str, Any]] = []
-    if visible == 0:
+    if bounds is None:
         issues.append({"code": "EMPTY_SPRITE", "message": "Sprite contains zero visible pixels"})
         return {"ok": False, "mode": "sprite", "image": str(image_path), "issues": issues}
-
-    fringe_ratio = semi / visible
-    if fringe_ratio > max_fringe:
+    min_x, min_y, right, bottom = bounds
+    histogram = alpha.histogram()
+    visible = w * h - histogram[0]
+    fringe_ratio = sum(histogram[1:250]) / visible
+    drift = 0
+    if palette:
+        px = im.load()
+        for y in range(min_y, bottom):
+            for x in range(min_x, right):
+                r, g, b, a = px[x, y]
+                if a >= 128:
+                    rgb = (r, g, b)
+                    if rgb not in drift_by_color:
+                        drift_by_color[rgb] = _off_palette(rgb, palette)
+                    drift += drift_by_color[rgb]
+    if mode == "pixel" and fringe_ratio > max_fringe:
         issues.append({
             "code": "ALPHA_FRINGE",
             "message": f"Semi-transparent fringe ratio {fringe_ratio:.3f} > max {max_fringe:.3f}",
@@ -181,11 +177,11 @@ def audit_sprite(
             "threshold": max_drift,
         })
 
-    bbox = {"x": min_x, "y": min_y, "width": max_x - min_x + 1, "height": max_y - min_y + 1}
+    bbox = {"x": min_x, "y": min_y, "width": right - min_x, "height": bottom - min_y}
     if anchor is not None and len(anchor) == 2:
         ax = anchor[0] * w
         ay = anchor[1] * h
-        if not (min_x <= ax <= max_x + 1 and min_y <= ay <= max_y + 1):
+        if not (min_x <= ax <= right and min_y <= ay <= bottom):
             issues.append({
                 "code": "ANCHOR_OUTSIDE_CONTENT",
                 "message": f"Normalized anchor {anchor} falls outside non-transparent bbox {bbox}",
@@ -209,8 +205,9 @@ def audit_sprite(
         "mode": "sprite",
         "image": str(image_path),
         "size": {"width": w, "height": h},
+        "spriteMode": mode,
         "visiblePixels": visible,
-        "alphaFringeRatio": round(fringe_ratio, 4),
+        "alphaFringeRatio": round(fringe_ratio, 4) if mode == "pixel" else None,
         "paletteDriftRatio": round(drift_ratio, 4) if palette else None,
         "contentBBox": bbox,
         "issues": issues,
@@ -622,6 +619,7 @@ def audit_pixel_frame(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Pixel-level visual readability and contact-sheet auditor.")
     parser.add_argument("--mode", required=True, choices=["sprite", "frame", "pixel-frame", "contact-sheet"])
+    parser.add_argument("--sprite-mode", choices=SPRITE_MODES, help="Override sprite processing for mixed-media assets")
     parser.add_argument("--image", help="Sprite or frame PNG path")
     parser.add_argument("--meta", help="frame-meta.json path for --mode frame")
     parser.add_argument("--bible", help="Source visual-bible.json or compiled.palette.json")
@@ -641,6 +639,8 @@ def main() -> int:
     parser.add_argument("--out", help="Output PNG path for --mode contact-sheet")
     args = parser.parse_args()
 
+    if args.sprite_mode and args.mode != "sprite":
+        parser.error("--sprite-mode requires --mode sprite")
     if (args.pixel_base or args.require_hud) and args.mode != "frame":
         parser.error("--pixel-base and --require-hud require --mode frame")
     if (args.mode == "pixel-frame" or args.pixel_base) and args.pixel_scale is None:
@@ -652,7 +652,7 @@ def main() -> int:
         if not args.image:
             parser.error("--mode sprite requires --image")
         anchor = [float(x) for x in args.anchor.split(",")] if args.anchor else None
-        report = audit_sprite(args.image, bible, anchor, args.hitbox_role, args.hitbox_ratio)
+        report = audit_sprite(args.image, bible, anchor, args.hitbox_role, args.hitbox_ratio, args.sprite_mode)
     elif args.mode in ("frame", "pixel-frame"):
         if not args.image or (args.mode == "frame" and not args.meta):
             parser.error("Frame audits need --image and --mode frame also needs --meta")
