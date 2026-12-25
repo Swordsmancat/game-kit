@@ -1,5 +1,6 @@
 /** The JSON Schema subset used for command arguments. Game-specific payloads are
  * validated by their owners after the transport-independent shape check. */
+import type { ExperimentConstraint } from '@game-kit/sim-tools';
 import type { ConsoleMode } from './protocol';
 
 type Property =
@@ -9,7 +10,14 @@ type Property =
   | { readonly type: 'boolean' }
   | { readonly type: readonly ['number', 'string', 'boolean'] }
   | { readonly type: 'array'; readonly items: Property; readonly minItems?: number; readonly uniqueItems?: boolean }
-  | { readonly type: 'object'; readonly minProperties?: number; readonly additionalProperties?: Property };
+  | {
+      readonly type: 'object';
+      readonly description?: string;
+      readonly minProperties?: number;
+      readonly required?: readonly string[];
+      readonly properties?: Readonly<Record<string, Property>>;
+      readonly additionalProperties?: Property | false;
+    };
 
 export type CommandSchema = {
   readonly type: 'object';
@@ -26,6 +34,16 @@ const nonnegative = { type: 'integer', minimum: 0 } as const;
 const positive = { type: 'integer', minimum: 1 } as const;
 const parameter = { type: ['number', 'string', 'boolean'] } as const;
 const payload = { type: 'object', minProperties: 1 } as const;
+const constraint = {
+  type: 'object', required: ['metric', 'op', 'value'], additionalProperties: false,
+  description: 'Defaults to the pooled mean. Optionally select one experiment policy and require a minimum count or fraction of applicable runs. invalidStateCount accepts no qualifiers.',
+  properties: {
+    metric: text, op: { type: 'string', enum: ['equals', 'notEquals', 'gte', 'lte', 'gt', 'lt'] }, value: { type: 'number' },
+    policy: text, stat: { type: 'string', enum: ['mean', 'p50', 'p95'] },
+    minCoverage: { type: 'number', minimum: 0, maximum: 1 }, minSamples: { ...positive, maximum: Number.MAX_SAFE_INTEGER },
+  } satisfies Record<keyof ExperimentConstraint, Property>,
+} as const;
+const experiment = { ...payload, properties: { constraints: { type: 'array', items: constraint } } } as const;
 const profiles = ['single-button', 'action', 'physics', 'rhythm', 'management', 'puzzle', 'deckbuilding', 'auto-battler', 'narrative', 'sandbox'] as const;
 export const AUDIT_GATES = ['actionEntropy', 'dominantOption', 'skillGap', 'tension', 'agency', 'challenge', 'synergy', 'expertPlay'] as const;
 export const AUDIT_ADVISORIES = ['pacingCurve', 'synergyLift', 'archetypeEnvelopes', 'firstSynergyTiming', 'burstConcentration', 'droughtTail'] as const;
@@ -47,7 +65,8 @@ const fields = {
   cursor: nonnegative, limit: positive, op: text, id: text, group: text, tag: text,
   overrides: { type: 'object', additionalProperties: parameter }, ids: { ...strings, minItems: 1 },
   boundary: { type: 'string', enum: ['immediate', 'nextTick', 'nextAction', 'nextBattle', 'nextRun', 'reload'] },
-  record: payload, allowVersionMismatch: flag, experiment: payload, split: text, param: text,
+  record: payload, allowVersionMismatch: flag, experiment, split: text, param: text,
+  table: payload, previous: payload, production: payload,
   values: { type: 'array', minItems: 1, items: parameter }, budget: positive,
   analyzer: text, field: text, metric: text,
   baselinePolicy: text, targetPolicy: text, lowThreshold: { type: 'number', minimum: 0, maximum: 1 },
@@ -121,9 +140,16 @@ function accepts(field: Property, value: unknown): boolean {
       return !field.uniqueItems || new Set(value).size === value.length;
     case 'object': {
       if (!isObject(value)) return false;
-      if (field.minProperties && Object.keys(value).length < field.minProperties) return false;
-      const item = field.additionalProperties;
-      return !item || Object.values(value).every((entry) => accepts(item, entry));
+      const keys = Object.keys(value);
+      if (field.minProperties && keys.length < field.minProperties) return false;
+      if (field.required?.some((key) => !Object.hasOwn(value, key))) return false;
+      if (field.properties || field.additionalProperties !== undefined) {
+        for (const key of keys) {
+          const item = field.properties && Object.hasOwn(field.properties, key) ? field.properties[key] : field.additionalProperties;
+          if (item === false || (item && !accepts(item, value[key]))) return false;
+        }
+      }
+      return true;
     }
     default:
       return typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);

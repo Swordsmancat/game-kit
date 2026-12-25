@@ -8,6 +8,7 @@ import type { ParameterBoundary, ParameterSchema, ParameterValue } from '@game-k
 import type {
   BuildDivergenceOptions,
   ClimaxBurstOptions,
+  EconomyMovement,
   EconomyObservation,
   EconomyTensionOptions,
   FeedbackPacingOptions,
@@ -258,11 +259,19 @@ export interface GameAdapter<
   readonly policies: readonly PolicyDefinition<TState, TAction>[];
   readonly metrics: readonly MetricDefinition<TState>[];
   readonly diagnostics?: readonly DiagnosticDefinition<TState>[];
+  /** Resource fields for which applyAction can report gross movements on demand. */
+  readonly economyResources?: readonly string[];
   readonly applyAction: (
     state: TState,
     action: TAction,
     params: Readonly<Record<string, ParameterValue>>,
-  ) => { readonly state: TState; readonly events: readonly TEvent[] };
+    economyResource?: string,
+  ) => {
+    readonly state: TState;
+    readonly events: readonly TEvent[];
+    /** Evidence from this transition only. [] certifies no movement; null or absent means unknown. */
+    readonly movements?: readonly EconomyMovement[] | null;
+  };
   readonly summarizeState: (state: TState) => Readonly<Record<string, unknown>>;
   readonly extractCheckpoint: (state: TState) => TCheckpoint;
   readonly isTerminal?: (state: TState) => boolean;

@@ -14,7 +14,7 @@ import {
   type SessionManager,
 } from '@game-kit/plugin-dev-console/pure';
 import type { ParameterBoundary, ParameterValue } from '@game-kit/plugin-tuning/pure';
-import type { BalanceParamValue, ReproRecord } from '@game-kit/sim-tools';
+import { studyGrowthTable, type BalanceParamValue, type ReproRecord } from '@game-kit/sim-tools';
 import { createUniqueRequestId, writeArtifactJson } from './artifactStore';
 import { runSimulationCommand, type ExperimentSpec } from './simulationCommands';
 import { runAuditCommand, type AuditCommandRequest } from './auditCommand';
@@ -53,6 +53,9 @@ export interface DispatchRequest extends Pick<AuditCommandRequest, 'profiles' | 
   readonly searchTimeoutMs?: number;
   readonly allowVersionMismatch?: boolean;
   readonly experiment?: ExperimentSpec;
+  readonly table?: unknown;
+  readonly previous?: unknown;
+  readonly production?: unknown;
   readonly split?: string;
   readonly param?: string;
   readonly values?: readonly BalanceParamValue[];
@@ -294,6 +297,16 @@ export function createGameCliDispatcher(options: {
           });
           return { ...response, artifacts: { playableReport } };
         }
+        case 'sim.table': {
+          try {
+            const data = studyGrowthTable(req.table, req.previous, req.production);
+            return { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId, ok: true, data };
+          } catch (error) {
+            if (!(error instanceof Error)) throw error;
+            return makeErr(requestId, 'INVALID_PLAN', error.message);
+          }
+        }
+        case 'sim.recommend':
         case 'sim.run':
         case 'sim.compare':
         case 'sim.sweep':

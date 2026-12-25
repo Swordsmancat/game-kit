@@ -1,0 +1,9 @@
+{
+  "horizonSec": 110,
+  "startingCash": 0,
+  "supplyPerSec": 8,
+  "haulPerSec": 1,
+  "processPerSec": 1,
+  "price": 2,
+  "prestige": { "atLevel": 4, "maxResets": 1, "bonusPercent": 50 }
+}

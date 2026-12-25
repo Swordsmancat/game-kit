@@ -10,7 +10,7 @@ import type {
   GameAdapter,
 } from '@game-kit/plugin-dev-console/pure';
 import type { ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
-import { createHumanizedPolicy, validateAssetManifest, validateContentPack } from '@game-kit/sim-tools';
+import { createHumanizedPolicy, validateAssetManifest, validateContentPack, type EconomyMovement } from '@game-kit/sim-tools';
 import {
   buildOutpostContentPack,
   EXISTING_OUTPOST_ASSETS,
@@ -353,6 +353,7 @@ export function createOutpostDevAdapter(): GameAdapter<
       },
     ],
     parameters: OUTPOST_PARAMETER_SCHEMA,
+    economyResources: ['gold'],
     observeEconomy(resource, state, action) {
       if (resource !== 'gold') return null;
       const item = action.kind === 'buy_item' ? action.itemId : undefined;
@@ -466,7 +467,38 @@ export function createOutpostDevAdapter(): GameAdapter<
         extract: (finalState) => finalState.gold,
       },
     ],
-    applyAction: (state, action, params) => applyOutpostAction(state, action, toRuleOverrides(params)),
+    applyAction(state, action, params, economyResource) {
+      const overrides = toRuleOverrides(params);
+      const outcome = applyOutpostAction(state, action, overrides);
+      if (economyResource !== 'gold') return outcome;
+      const movements: EconomyMovement[] = [];
+      const turn = state.turn;
+      for (const event of outcome.events) {
+        switch (event.kind) {
+          case 'opening_selected':
+            if (event.doctrine === 'merchant' && overrides.merchantBonusGold) {
+              movements.push({ kind: 'source', channel: event.doctrine, turn, amount: overrides.merchantBonusGold });
+            }
+            break;
+          case 'turn_resolved':
+            movements.push({ kind: 'source', channel: event.decision, turn: event.turn, amount: event.goldDelta });
+            break;
+          case 'item_bagged':
+            if (event.cost) movements.push({ kind: 'sink', channel: event.itemId, turn, amount: -event.cost });
+            break;
+          case 'event_resolved':
+            if (event.accepted && state.activeEvent?.rewardGold) {
+              movements.push({ kind: 'source', channel: event.eventId, turn, amount: state.activeEvent.rewardGold });
+            }
+            break;
+          case 'run_restarted':
+            if (state.gold) movements.push({ kind: 'reset', channel: 'restart', turn, amount: -state.gold });
+            if (outcome.state.gold) movements.push({ kind: 'reset', channel: 'restart', turn, amount: outcome.state.gold });
+            break;
+        }
+      }
+      return { ...outcome, movements };
+    },
     summarizeState: (state) => ({
       phase: state.phase,
       doctrine: state.doctrine,

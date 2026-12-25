@@ -231,6 +231,23 @@ const definitions: readonly Omit<CommandDefinition, 'modes'>[] = [
     example: { command: 'sim.sweep', experiment, param: price, values },
   },
   {
+    id: 'sim.table', group: 'simulation', access: 'read', mcp: { tool: 'game_table' },
+    description: 'Compile a growth table (version, levels, columns with unit, curve, anchors, rounding). Optionally compare a previous spec and project production under the same plan.',
+    inputSchema: input(['table'], ['previous', 'production']),
+    errorCodes: ['INVALID_PLAN'],
+    example: { command: 'sim.table', table: { version: '1', levels: 2, columns: {
+      cost: { unit: 'coin', curve: 'linear', anchors: [{ level: 1, value: 5 }, { level: 2, value: 9 }], rounding: 'round', cumulative: true },
+    } } },
+  },
+  {
+    id: 'sim.recommend', group: 'simulation', access: 'read', mcp: { tool: 'game_recommend' },
+    description: 'Diagnose gameplay constraint failures, search experiment.space on tuning seeds, undo each proposed change and retest one locked candidate on disjoint holdout seeds. Never applies it.',
+    inputSchema: input(['experiment'], ['game', 'budget', 'strategy']),
+    errorCodes: ['GAME_NOT_FOUND', 'SCENARIO_NOT_FOUND', 'INVALID_PLAN', 'PARAMETER_VALIDATION_FAILED'],
+    example: { command: 'sim.recommend', experiment: { ...experiment, seeds: { tuning: [101], holdout: [303] },
+      space: [{ param: price, values }], constraints: [{ metric: 'finalScore', op: 'gte', value: 1 }] } },
+  },
+  {
     id: 'sim.search', group: 'simulation', access: 'read', mcp: { tool: 'game_search' },
     description: 'Search a constrained parameter space with a budget (grid or adaptive) and return Pareto tradeoffs or infeasibility diagnosis.',
     inputSchema: input(['experiment'], ['game', 'split', 'budget', 'strategy']),

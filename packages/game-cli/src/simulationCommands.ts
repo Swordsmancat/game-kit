@@ -19,6 +19,7 @@ import {
   analyzeTension,
   isBalanceValueList,
   parseBalanceExperiment,
+  runBalanceRecommendation,
   runConstrainedSearch,
   runAdaptiveSearch,
   runPairedComparison,
@@ -69,7 +70,7 @@ function readStringArray(state: unknown, field: string): readonly string[] {
 
 export function runSimulationCommand(
   manager: SessionManager,
-  kind: 'sim.compare' | 'sim.sweep' | 'sim.search' | 'sim.run' | 'analyze.lab',
+  kind: 'sim.compare' | 'sim.sweep' | 'sim.search' | 'sim.recommend' | 'sim.run' | 'analyze.lab',
   req: SimCommandRequest,
   requestId: string,
 ): ConsoleResponse {
@@ -85,10 +86,11 @@ export function runSimulationCommand(
     return invalid(`Expected protocolVersion ${CONSOLE_PROTOCOL_VERSION}`);
   }
   if (req.game !== undefined && req.game !== exp.game) return invalid('game must match experiment.game');
-  if (req.budget !== undefined && (kind !== 'sim.search' || !Number.isSafeInteger(req.budget) || req.budget < 1)) {
-    return invalid('budget must be a positive safe integer for sim.search');
+  const searching = kind === 'sim.search' || kind === 'sim.recommend';
+  if (req.budget !== undefined && (!searching || !Number.isSafeInteger(req.budget) || req.budget < 1)) {
+    return invalid('budget must be a positive safe integer for sim.search or sim.recommend');
   }
-  if (kind === 'sim.search' && !exp.space) return invalid('sim.search requires experiment.space');
+  if (searching && !exp.space) return invalid(`${kind} requires experiment.space`);
   const analyzer = kind === 'analyze.lab' && req.analyzer === undefined ? 'dominant-strategy' : req.analyzer;
   if (analyzer !== undefined && (kind !== 'analyze.lab' ||
       !['dominant-strategy', 'sensitivity', 'dead-stat', 'economy-flow', 'action-entropy', 'skill-gap', 'tension', 'pacing-curve', 'synergy-lift', 'archetype-envelopes'].includes(analyzer))) {
@@ -212,8 +214,16 @@ export function runSimulationCommand(
   }
   if (analyzer === 'economy-flow') {
     const resource = req.field ?? 'gold';
-    return success(analyzeEconomyFlow({ ...common, resource, extractResource: (state) => readField(state, resource),
-      observe: adapter.observeEconomy }));
+    const options = { ...common, resource, extractResource: (state: unknown) => readField(state, resource),
+      observe: adapter.observeEconomy };
+    if (!adapter.economyResources?.includes(resource)) return success(analyzeEconomyFlow(options));
+    return success(analyzeEconomyFlow({
+      ...options,
+      applyActionWithEconomy(state, action, overrides) {
+        const outcome = adapter.applyAction(state, action, resolveParams(overrides), resource);
+        return { state: outcome.state, movements: outcome.movements ?? null };
+      },
+    }));
   }
   if (analyzer === 'action-entropy') {
     return success(analyzeActionEntropy(common));
@@ -277,19 +287,28 @@ export function runSimulationCommand(
       },
     }));
   }
-  if (kind === 'sim.search') {
-    const searchRunner = req.strategy === 'adaptive' ? runAdaptiveSearch : runConstrainedSearch;
-    return success(searchRunner({
+  if (searching) {
+    const search = {
       ...common,
       space: exp.space!,
       objectives: exp.objectives ?? [],
       budget: req.budget ?? exp.budget ?? 16,
       searchSeed: exp.searchSeed,
-      validateOverrides: (merged) => {
+      validateOverrides: (merged: Overrides) => {
         const check = validateParameterOverrides(adapter.parameters, defaults, merged);
         return check.ok ? [] : check.issues.map((issue) => issue.message);
       },
-    }));
+    };
+    if (kind === 'sim.recommend') {
+      if (req.split !== undefined || exp.candidates?.length) return invalid('sim.recommend selects from space, not split or candidates');
+      if (!exp.constraints?.some(c => c.metric !== 'invalidStateCount')) return invalid('A gameplay constraint is required');
+      const holdout = parseBalanceExperiment(exp, 'holdout', CONSOLE_PROTOCOL_VERSION);
+      if (!holdout.ok) return invalid(holdout.message);
+      return success(runBalanceRecommendation({ ...search, strategy: req.strategy, baseOverrides: base,
+        constraints: exp.constraints, holdoutSeeds: holdout.seeds }));
+    }
+    const searchRunner = req.strategy === 'adaptive' ? runAdaptiveSearch : runConstrainedSearch;
+    return success(searchRunner(search));
   }
   return success(runPairedComparison({ ...common, candidates: kind === 'sim.run' ? [] : exp.candidates ?? [] }));
 }

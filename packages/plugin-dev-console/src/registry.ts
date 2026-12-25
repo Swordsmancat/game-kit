@@ -52,6 +52,7 @@ export interface InspectGameData {
   readonly policies: readonly { readonly id: string; readonly description: string }[];
   readonly metrics: readonly { readonly id: string; readonly description: string; readonly unit?: string; readonly higherIsBetter?: boolean }[];
   readonly diagnostics: readonly { readonly id: string; readonly description: string }[];
+  readonly economyResources?: readonly string[];
   readonly commands: readonly CommandDefinition[];
 }
 
@@ -108,6 +109,7 @@ export function inspectGameAdapter(
         higherIsBetter: m.higherIsBetter,
       })),
       diagnostics: (adapter.diagnostics ?? []).map((d) => ({ id: d.id, description: d.description })),
+      ...(adapter.economyResources && { economyResources: adapter.economyResources }),
       commands: commandsForModes(adapter.modes),
     },
   };

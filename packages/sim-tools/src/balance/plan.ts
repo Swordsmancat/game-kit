@@ -26,6 +26,7 @@ const experimentKeys = [
   'constraints', 'maxStepsPerRun', 'space', 'objectives', 'budget', 'searchSeed', 'archetypeEnvelopes',
 ];
 const operators = ['equals', 'notEquals', 'gte', 'lte', 'gt', 'lt'];
+const constraintKeys = ['metric', 'op', 'value', 'policy', 'stat', 'minCoverage', 'minSamples'];
 
 function record(value: unknown, keys?: readonly string[]): value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -68,6 +69,22 @@ function validCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
+/** Shared by plan parsing and direct users of the pure evaluator. */
+export function constraintQualifierIssue(c: Partial<Record<keyof ExperimentConstraint, unknown>>): string | null {
+  const { policy, stat, minCoverage, minSamples } = c;
+  if (policy === undefined && stat === undefined && minCoverage === undefined && minSamples === undefined) return null;
+  if (c.metric === 'invalidStateCount') return 'invalidStateCount is a global count and accepts no qualifiers';
+  if (policy !== undefined && !name(policy)) return 'Constraint policy must be a non-empty identifier';
+  if (stat !== undefined && stat !== 'mean' && stat !== 'p50' && stat !== 'p95') {
+    return 'Constraint stat must be mean, p50 or p95';
+  }
+  if (minCoverage !== undefined && (typeof minCoverage !== 'number' || !Number.isFinite(minCoverage) || minCoverage < 0 || minCoverage > 1)) {
+    return 'Constraint minCoverage must be a fraction from 0 to 1';
+  }
+  if (minSamples !== undefined && !validCount(minSamples)) return 'Constraint minSamples must be a positive safe integer';
+  return null;
+}
+
 function validateEntries(input: ExperimentSpec): string | null {
   if (input.base !== undefined && input.base !== 'default' && !overrides(input.base)) {
     return 'base must be "default" or a parameter map';
@@ -107,12 +124,17 @@ function validateEntries(input: ExperimentSpec): string | null {
     if (!Array.isArray(input.constraints)) return 'constraints must be an array';
     const seen = new Set<string>();
     for (const c of input.constraints) {
-      if (!record(c, ['metric', 'op', 'value']) || !name(c.metric) ||
+      if (!record(c, constraintKeys) || !name(c.metric) ||
           (c.metric !== 'invalidStateCount' && !input.metrics.includes(c.metric)) ||
           typeof c.op !== 'string' || !operators.includes(c.op) || !Number.isFinite(c.value)) {
         return 'Each constraint needs a known metric, numeric comparison operator and finite value';
       }
-      const key = JSON.stringify([c.metric, c.op, c.value]);
+      const issue = constraintQualifierIssue(c);
+      if (issue) return issue;
+      if (typeof c.policy === 'string' && !input.policies.includes(c.policy)) {
+        return `Constraint policy "${c.policy}" must be in experiment.policies`;
+      }
+      const key = JSON.stringify([c.metric, c.op, c.value, c.policy, c.stat ?? 'mean', c.minCoverage ?? 0, c.minSamples ?? 1]);
       if (seen.has(key)) return `Duplicate constraint on "${c.metric}"`;
       seen.add(key);
     }

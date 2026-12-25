@@ -59,8 +59,14 @@ export interface InfeasibilityDiagnosis {
   readonly summary: string;
 }
 
-function formatConstraintKey(c: ExperimentConstraint): string {
-  return `${c.metric} ${c.op} ${c.value}`;
+/** Keep legacy keys readable while distinguishing policy, quantile and evidence requirements. */
+export function formatConstraintKey(c: ExperimentConstraint): string {
+  let key = `${c.metric} ${c.op} ${c.value}`;
+  if (c.policy !== undefined) key += ` policy=${JSON.stringify(c.policy)}`;
+  if (c.stat !== undefined && c.stat !== 'mean') key += ` stat=${c.stat}`;
+  if (c.minCoverage !== undefined && c.minCoverage !== 0) key += ` minCoverage=${c.minCoverage}`;
+  if (c.minSamples !== undefined && c.minSamples !== 1) key += ` minSamples=${c.minSamples}`;
+  return key;
 }
 
 /** Signed non-negative violation magnitude (0 when passed, null when uncovered). */

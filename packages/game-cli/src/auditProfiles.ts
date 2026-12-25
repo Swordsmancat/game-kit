@@ -1,9 +1,10 @@
 import {
   AUDIT_ADVISORIES, AUDIT_GATES, type AuditGoal, type AuditProfile, type DiagnosticCheckResult, type GameAdapter,
 } from '@game-kit/plugin-dev-console/pure';
-import type {
-  ArchetypeEnvelopeReport, BurstConcentrationReport, CandidateComparisonResult, DroughtTailReport,
-  FirstSynergyTimingReport, PacingCurveReport, SynergyLiftReport,
+import {
+  formatConstraintKey,
+  type ArchetypeEnvelopeReport, type BurstConcentrationReport, type CandidateComparisonResult, type DroughtTailReport,
+  type FirstSynergyTimingReport, type PacingCurveReport, type SynergyLiftReport,
 } from '@game-kit/sim-tools';
 import type { AuditCommandRequest } from './auditCommand';
 
@@ -124,7 +125,13 @@ export function diagnoseAudit(scope: AuditScope, adapter: GameAdapter,
       if (!metric.applicableRuns) gap(`metrics.${id}`, '核对指标提取与终局条件，提供有有效读数的对局。');
     }
     for (const result of simulation.base.constraints) {
-      if (result.status === 'uncovered') gap(`constraints.${result.constraint.metric}`, '补齐约束指标的有效样本后重新检查。');
+      if (result.status !== 'uncovered') continue;
+      const { constraint, coverage } = result;
+      if (coverage) {
+        gap(`constraints.${formatConstraintKey(constraint)}`, `有效样本 ${coverage.applicableRuns}/${coverage.totalRuns}，请核对适用条件和样本量。`);
+      } else {
+        gap(`constraints.${constraint.metric}`, '补齐约束指标的有效样本后重新检查。');
+      }
     }
     for (const run of Object.values(simulation.base.byPolicy)) {
       if (run.earlyStoppedRuns || run.timedOutRuns) {

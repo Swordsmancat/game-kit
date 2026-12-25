@@ -138,6 +138,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
   }
 
   try {
+    const tableInput = (field: string) => flags.has(field) ? readJsonInput(flags.get(field)!) : undefined;
     const planFlag = flags.get('plan');
     const plan = planFlag ? (readJsonInput(planFlag) as ExecutionPlan<Record<string, unknown>>) : undefined;
     const expFlag = flags.get('experiment');
@@ -193,6 +194,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       searchTimeoutMs: flags.has('search-timeout-ms') ? Number(flags.get('search-timeout-ms')) : undefined,
       allowVersionMismatch: boolFlags.has('allow-version-mismatch') || undefined,
       experiment,
+      table: tableInput('table'),
+      previous: tableInput('previous'),
+      production: tableInput('production'),
       split: flags.get('split'),
       param: cmd0 === 'tune' ? undefined : flags.get('param'),
       values,
@@ -251,7 +255,8 @@ export async function runCli(
 ): Promise<{ readonly exitCode: 0 | 1 | 2 | 3; readonly stdout: string; readonly response?: ConsoleResponse }> {
   const parsed = parseCliArgs(argv);
   const localDispatcher = () => dispatcher ?? createGameCliDispatcher({
-    adapters: loadBuiltinGameAdapters([], parsed.request?.game ?? parsed.request?.experiment?.game),
+    adapters: parsed.request?.command === 'sim.table' ? []
+      : loadBuiltinGameAdapters([], parsed.request?.game ?? parsed.request?.experiment?.game),
     defaultArtifactDir: 'test-results/game-kit',
   });
 

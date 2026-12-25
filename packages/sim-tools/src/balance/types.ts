@@ -13,6 +13,13 @@ export interface ExperimentConstraint {
   readonly metric: string;
   readonly op: ConstraintOp;
   readonly value: number;
+  /** Omit to pool all selected policies. invalidStateCount is global and accepts no qualifiers. */
+  readonly policy?: string;
+  readonly stat?: 'mean' | 'p50' | 'p95';
+  /** Minimum applicable runs divided by all runs in scope, inclusive (default 0). */
+  readonly minCoverage?: number;
+  /** Minimum applicable runs in scope, inclusive (default 1). */
+  readonly minSamples?: number;
 }
 
 export interface ExperimentCandidate {
@@ -136,6 +143,8 @@ export interface PairedMetricDelta {
 export interface ConstraintEvaluation {
   readonly constraint: ExperimentConstraint;
   readonly actual: number | null;
+  /** Evidence for a qualified constraint, including when the requested threshold was not met. */
+  readonly coverage?: { readonly applicableRuns: number; readonly totalRuns: number };
   readonly status: 'pass' | 'fail' | 'uncovered';
   readonly passed: boolean;
 }

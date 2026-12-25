@@ -1,0 +1,22 @@
+{
+  "game": "p1-2d-outpost",
+  "scenario": "outpost-opening",
+  "policies": ["merchant-first", "engineer-first"],
+  "seeds": { "tuning": [101, 202, 303, 404, 505], "holdout": [17, 39, 53, 71, 97] },
+  "metrics": ["flaskPurchaseByTurn2", "firstFlaskTurn", "finalGold"],
+  "base": {
+    "opening.baseGold": 20, "opening.merchant.bonusGold": 20,
+    "shop.relic-compass.cost": 15, "shop.ember-flask.cost": 20
+  },
+  "candidates": [
+    { "id": "discount-compass", "overrides": { "shop.relic-compass.cost": 10 } },
+    { "id": "discount-flask", "overrides": { "shop.ember-flask.cost": 15 } }
+  ],
+  "constraints": [
+    { "metric": "invalidStateCount", "op": "equals", "value": 0 },
+    { "metric": "firstFlaskTurn", "policy": "merchant-first", "stat": "p95", "minSamples": 5, "minCoverage": 1, "op": "lte", "value": 1 },
+    { "metric": "firstFlaskTurn", "policy": "engineer-first", "stat": "p50", "minCoverage": 1, "op": "equals", "value": 2 },
+    { "metric": "flaskPurchaseByTurn2", "policy": "engineer-first", "minCoverage": 1, "op": "equals", "value": 1 }
+  ],
+  "maxStepsPerRun": 32
+}

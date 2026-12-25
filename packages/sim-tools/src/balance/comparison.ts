@@ -199,7 +199,7 @@ export function evaluateCandidate<TState, TAction, TCheckpoint>(
   }
 
   const constraints = (options.constraints ?? []).map((c) =>
-    evaluateExperimentConstraint(c, overallMetrics, totalInvalid),
+    evaluateExperimentConstraint(c, overallMetrics, totalInvalid, byPolicy),
   );
 
   return {

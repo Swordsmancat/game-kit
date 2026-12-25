@@ -1,0 +1,16 @@
+{
+  "game": "p1-2d-outpost",
+  "scenario": "outpost-opening",
+  "policies": ["merchant-first", "engineer-first"],
+  "seeds": { "tuning": [101, 202, 303, 404, 505], "holdout": [127, 157, 197, 211, 251] },
+  "metrics": ["flaskPurchaseByTurn2", "firstFlaskTurn", "finalGold"],
+  "constraints": [
+    { "metric": "invalidStateCount", "op": "equals", "value": 0 },
+    { "metric": "firstFlaskTurn", "policy": "merchant-first", "op": "equals", "value": 1, "minCoverage": 1 },
+    { "metric": "firstFlaskTurn", "policy": "engineer-first", "op": "equals", "value": 2, "minCoverage": 1 },
+    { "metric": "flaskPurchaseByTurn2", "policy": "engineer-first", "op": "equals", "value": 1, "minCoverage": 1 }
+  ],
+  "space": [{ "param": "shop.ember-flask.cost", "values": [20, 19, 18, 17, 16, 15, 14] }],
+  "budget": 7,
+  "maxStepsPerRun": 32
+}

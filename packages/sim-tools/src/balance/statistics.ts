@@ -2,11 +2,13 @@
  * Pure statistical helpers for Balance Lab.
  * Empty/uncovered sample sets strictly return `null` stats (never `0`).
  */
+import { constraintQualifierIssue } from './plan';
 import type {
   BalanceMetricDistribution,
   BalanceMetricSummary,
   ConstraintEvaluation,
   ExperimentConstraint,
+  PolicyRunSummary,
 } from './types';
 
 export function summarizeBalanceValues(values: readonly number[]): BalanceMetricSummary {
@@ -46,28 +48,34 @@ export function evalNumericConstraint(c: ExperimentConstraint, actual: number): 
   }
 }
 
-/**
- * Evaluates an experiment constraint against overall metric distributions.
- * Unknown or uncovered metrics (`mean === null`) are explicitly marked `'uncovered'` (`passed: false`).
- */
+/** A missing policy or an insufficient sample never borrows evidence from the pooled distribution. */
 export function evaluateExperimentConstraint(
   constraint: ExperimentConstraint,
   overallMetrics: Readonly<Record<string, BalanceMetricDistribution>>,
   totalInvalid: number,
+  byPolicy?: Readonly<Record<string, Pick<PolicyRunSummary<unknown>, 'metrics'>>>,
 ): ConstraintEvaluation {
+  const issue = constraintQualifierIssue(constraint);
+  if (issue) throw new TypeError(issue);
   if (constraint.metric === 'invalidStateCount') {
     const passed = evalNumericConstraint(constraint, totalInvalid);
     return { constraint, actual: totalInvalid, status: passed ? 'pass' : 'fail', passed };
   }
-  const dist = overallMetrics[constraint.metric];
-  if (!dist || dist.uncovered || dist.stats.mean === null) {
-    return { constraint, actual: null, status: 'uncovered', passed: false };
-  }
-  const passed = evalNumericConstraint(constraint, dist.stats.mean);
+  const { metric, policy, stat, minSamples, minCoverage } = constraint;
+  const metrics = policy === undefined ? overallMetrics : byPolicy?.[policy]?.metrics;
+  const dist = metrics && Object.hasOwn(metrics, metric) ? metrics[metric] : undefined;
+  if (!dist) return { constraint, actual: null, status: 'uncovered', passed: false };
+  const { applicableRuns, totalRuns } = dist;
+  const actual = dist.stats[stat ?? 'mean'];
+  const uncovered = dist.uncovered || actual === null || !Number.isFinite(actual) || totalRuns === 0 ||
+    applicableRuns < (minSamples ?? 1) || (minCoverage !== undefined && applicableRuns / totalRuns < minCoverage);
+  const passed = !uncovered && evalNumericConstraint(constraint, actual);
   return {
     constraint,
-    actual: dist.stats.mean,
-    status: passed ? 'pass' : 'fail',
+    actual: uncovered ? null : actual,
+    status: uncovered ? 'uncovered' : passed ? 'pass' : 'fail',
     passed,
+    ...(policy !== undefined || stat !== undefined || minSamples !== undefined || minCoverage !== undefined
+      ? { coverage: { applicableRuns, totalRuns } } : {}),
   };
 }

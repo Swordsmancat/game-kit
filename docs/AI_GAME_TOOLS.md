@@ -144,9 +144,64 @@ node scripts/game-kit.mjs sim compare --experiment compass.json --split holdout
 | `dominant-strategy` | 只比较所有策略共同覆盖的种子。按指标方向排序，在共同种子上无败绩且均值领先第二名至少其绝对均值的 25% 才警告。检查 `pairedCount`，避免把少数样本外推 |
 | `sensitivity` | 固定策略和种子，每个候选从有效基准重新初始化，报告改善与退化数、原始差值和单位变化量。未观察到变化只适用于本次扫描范围 |
 | `dead-stat` | 仅筛查相关性，任一变量无方差时相关系数为 `null`。不能据此断定属性没有价值 |
-| `economy-flow` | 按完整轨迹统计每步余额差，收入和支出使用单步净变化，同一步内相互抵消的款项无法分开。远征金币另按回合、消费渠道、首次可买回合、每次决策中可买却未选的商品、因缺钱失败的购买尝试汇总。没有对应观测的游戏返回 `decisions=null` |
+| `economy-flow` | 对完整轨迹保留每步余额差。支持事件的资源另看 `gross` 毛流量；无消费决策观测时 `decisions=null`。见下文的对账与缺证说明 |
 
 多参数搜索在实验中增加 `space`（如 `[{"param":"shop.relic-compass.cost","values":[10,12,15]}]`）及 `objectives`（如 `[{"metric":"firstFlaskTurn","direction":"min"}]`），执行 `sim search --experiment compass.json --budget 3`。预算覆盖组合总数时枚举全部组合，否则按种子无放回抽样。组合完整后再检查跨参数约束。未覆盖的目标无法支持优劣判断。保留原参数，采用候选前还需实机复核商店、购买前置和交互反馈。
+
+### 按打法约束分位数和样本
+
+先用[数值骨架](BALANCE_SKELETON_TEMPLATE.md)明确哪一手应改变。可直接使用[首购实验](../games/p1-2d-outpost/balance/first-purchase.json)：同样减少 5 金的连购总价，比较降罗盘和降药瓶。命令只检验这两条购买脚本，不代表人群偏好。
+
+```bash
+node scripts/game-kit.mjs sim compare --experiment games/p1-2d-outpost/balance/first-purchase.json --split tuning
+node scripts/game-kit.mjs analyze --experiment games/p1-2d-outpost/balance/first-purchase.json --analyzer economy-flow --field gold
+npm test -- tests/numericalDesign.test.ts
+```
+
+旧 `constraints` 的 `metric/op/value` 比较所有策略的有效样本合并均值。可按需补充：
+
+| 字段 | 语义 |
+| --- | --- |
+| `policy` | 只看 `policies` 中指定的一条策略。要每条分别达标就分别声明。 |
+| `stat` | `mean`（默认）、`p50` 或 `p95`。沿用既有分位定义：排序后取从零开始的 `floor(q × (n−1))`。少量样本下不是最坏值；保证每局达成时可另用含失败的截止达成率。 |
+| `minSamples` | 范围内最少适用局数，正整数，默认 1。 |
+| `minCoverage` | 适用局数 ÷ 同范围内全部请求局数，含等号下限，0–1，默认 0。不能代替达成率。 |
+
+例如 `{"metric":"firstFlaskTurn","policy":"engineer-first","stat":"p50","minCoverage":1,"op":"equals","value":2}`。分位达标不保证所有人都买到，所以还要检查 `flaskPurchaseByTurn2`。`coverage` 保留适用数和总数。样本不够或没有读数时 `actual=null`、`status=uncovered`，不算通过；不知道的策略或无效字段是输入错误。`invalidStateCount` 只接受无修饰的全局计数；比较和搜索中显式声明它等于 0，`audit` 也独立拦截非法状态。扫描和搜索沿用同一约束，搜索目标仍按合并均值排序。约束不是人群比例估计，重复一条固定路线不能增加独立证据。
+
+### 诊断并复验一份候选
+
+```bash
+node scripts/game-kit.mjs sim recommend --experiment games/p1-2d-outpost/balance/recommend-purchase.json
+```
+
+`sim recommend`（MCP：`game_recommend`）只读。与 `sim search` 共用正式规则、`space`、`objectives`、`budget` 和 `--strategy grid|adaptive`。至少要有一个玩法约束；非法局数必须为零。输入必须有互不重叠的 `seeds.tuning` 和 `seeds.holdout`，不接收 `--split` 或预选 `candidates`。每一组种子都要满足同一 `minSamples`。缺数据不是数值失衡。
+
+1. 看 `data.problems` 的具体策略、指标、实测和覆盖。`invalid-baseline`、`insufficient-baseline`、`baseline-passed` 都不提改动，后者只说明原版在调校集达标。无合格方案看 `no-candidate`、`rejectedInvalid`、`infeasibilityDiagnosis`，结论只覆盖实际预算。`uncovered-objectives` 表示前沿没有目标样本齐全的候选。
+2. 在调校集的 `frontier` 中，只考虑目标有全量观测的方案。优先改动较少的参数，平手取搜索顺序在前者，不对不同单位加权求和。`proposal.overrides` 只有相对本次基线的改动，可放到**相同 base** 的 `sim compare` 里。`proposal.rollback` 每次恢复一项，`problems` 是重现的违约或缺证；`blocked` 非空表示组合本身不合法，不能作因果结论。预算约束搜索组合数，不包含每项撤销与最终留出复验。
+3. `holdout` 只跑原版和已锁定的一案。`verified` 表示该候选在所给留出集满足硬条件，不保证收益普遍更好；看 `pairedDeltasByPolicy` 中的损失。`holdout-failed`、`invalid-holdout`、`insufficient-holdout` 均不能通过，不会尝试第二名。用过留出结果再调就另留新样本。退出码 0 只代表完成分析。没有自动发布或写回。
+
+### 数值表与产线推演
+
+```bash
+node scripts/game-kit.mjs sim table --table .agents/skills/game-design/examples/harbor-v2.json --output harbor-table.json
+node scripts/game-kit.mjs sim table --table .agents/skills/game-design/examples/harbor-v2.json --previous .agents/skills/game-design/examples/harbor-v1.json --production .agents/skills/game-design/examples/harbor-plan.json
+```
+
+`sim table`（MCP：`game_table`）不要求游戏适配器。命令行传 JSON 文件，MCP 对应 `table`、`previous`、`production` 三个内联对象。保存的 JSON 是标准结果信封，生成表在 `data.table`；直接使用 `@game-kit/sim-tools` 可调用 `compileGrowthTable`、`diffGrowthTables`、`forecastProduction` 或 `studyGrowthTable`。不要把预测表当项目正式规则。旧版参数源和新版参数源分别保留，派生表按需再生成。
+
+- [源表](../.agents/skills/game-design/examples/harbor-v2.json)有 `version`、`levels` 和按列名组织的 `columns`。每列写 `unit`、`curve`（`linear`、`geometric` 或 `step`）、`rounding`（`round`、`floor`、`ceil` 或 `none`）和按级递增的 `anchors: [{level,value}]`。首个必须是 1 级；单锚点为常数，多锚点须覆盖末级，几何锚点全正。`overrides: {"3": 42}` 只替换当级的取整输入，不改两侧插值。`cumulative: true` 才把逐级取整后的值计入累计列。上限 10 万级、1024 列、100 万单元。通用数表采用 JS 数值，精确金额要选安全整数单位。
+- `--previous` 也读源表。`diff` 分出增删列、增删级、单位变化、变化区间和单元格。价格恢复原值后累计成本仍可能有差，单位不同不做数值比较。
+- 可选[生产计划](../.agents/skills/game-design/examples/harbor-plan.json)要求 `cost`（`coin`，正整数）和 `haulPerSec`、`processPerSec`（`items/s`，新档绝对容量）。计划量为非负安全整数。初始无积压，整秒按供货、搬运、加工、售卖顺序结算，不限仓容；第零秒和每次到账后依次买尽负担得起的档位，含截止秒。`prestige` 可省略；达到指定档位立即转生，最多 `maxResets` 次，清库存和现金、恢复初始现金与产能。每件售价为 `floor(price × (100 + 转生次数 × bonusPercent) / 100)`。最多 10 万次潜在购买和转生事件，金额、库存或总量超安全整数则拒绝。
+- 对照 `forecast` 和 `previousForecast` 的同一时限，`impact` 的差均为新减旧；某档只在一边到达时，`timing` 对应缺失时点为 `null`。`limitingStages` 是持续瓶颈，`nextLimitingStages` 看积压下的下一秒；同秒连买会经过未真正生产过的中间档。`firstThroughputChangeSec` 是购买改变持续吞吐的第一时刻，并不保证已经多交货。`ledger` 分开收入、再投资与转生清账。`remainingLevels` 不把重爬当新内容；`pending.reason` 区分截止未买和按当前生产条件已不可达。没有玩家择时、离线封顶、批次或随机性，正式游戏另用适配器验证。
+
+### 单步净额与真实流水
+
+`analyze --analyzer economy-flow --field gold` 使用实验的 **base**，不批量分析 `candidates`。要对比候选，分别把目标覆盖合并到 `base`，保持相同的策略和种子。总体和 `byPolicy` 都保留 `runs/totalRuns`。`income`、`spend`、`net` 和消费决策渠道沿用每步净变化；`decisions.firstAffordableTurnByItem` 与 `firstPurchaseTurnByItem` 分商品统计，某局重复机会只取第一次。无对应样本不生成该商品键，不能把没买当第零回合买了。
+
+- `mode=net-only`：没有对应资源事件，`gross=null`。同一步发薪再还贷，净额为零不说明零收入。
+- `mode=events`：适配器在 `economyResources` 声明支持的资源（`inspect` 可查）。`applyAction` 第四个参数指定该资源时，随同一次正式结算返回 `movements`，不改规则结果。每笔为 `{kind, amount, channel, turn}`；`source` 为正、`sink` 为负，`transfer`、`conversion`、`reset` 按选定账户边界分别记非零流入或流出。`turn` 为非负整数，`[]` 表示确认没有流水，`null` 或缺失表示缺证。参见[远征金币](../games/p1-2d-outpost/src/dev/adapter.ts)。直接使用 `analyzeEconomyFlow` 时可用 `applyActionWithEconomy` 返回 `{state, movements}` 代替 `applyAction`。
+- `gross` 列期初 `opening`、期末 `closing`、`inflow/outflow/net`，以及 `byKind/byChannel/byTurn/byStep`。只统计完整结算轨迹。逐步核对期初加净流量是否等于期末；缺记录、非法流水或不符时，受影响策略与总体不报毛额，`movementIssues` 给出策略、种子和从 1 开始的动作步。其他策略可单独查看。对账只能检出不一致，无法识别恰好互抵且同时漏报的两笔。
 
 ### 操作余量
 

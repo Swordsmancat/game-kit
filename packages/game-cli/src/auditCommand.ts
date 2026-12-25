@@ -37,6 +37,7 @@ import {
   analyzeSynergyPresence,
   analyzeTension,
   blindToHidden,
+  formatConstraintKey,
   parseBalanceExperiment,
   runPairedComparison,
   type BalanceParamValue,
@@ -442,7 +443,8 @@ export function runAuditCommand(
         reasons.push(`invalidStateCount=${vPaired.base.invalidStateCount}`);
       }
       if (!vPaired.base.constraintsPassed) {
-        const failed = vPaired.base.constraints.filter((c) => !c.passed).map((c) => `${c.constraint.metric} ${c.constraint.op} ${c.constraint.value}`);
+        const failed = vPaired.base.constraints.filter((c) => !c.passed).map((c) =>
+          `${formatConstraintKey(c.constraint)}${c.status === 'uncovered' ? ' (uncovered)' : ''}`);
         reasons.push(`constraints failed: ${failed.join(', ')}`);
       }
       if (vEntropy.status === 'warn') {
