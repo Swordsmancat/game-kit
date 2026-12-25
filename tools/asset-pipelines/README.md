@@ -150,7 +150,35 @@ npm run pixelfx:export -- --id ice/frost-nova \
 # 新建单游戏定制特效并执行自动质检门禁（越界 / 空尾帧 / 循环接缝 / 随机性 / <2ms 帧预算）
 npm run pixelfx:new -- ember-slash --game my-game
 npm run pixelfx:check -- games/my-game/art/pixelfx/ember-slash.js
+# 仅在核对本项目授权并设置 PROJECT_LICENSE 后导出
+npm run pixelfx:export -- --file games/my-game/art/pixelfx/ember-slash.js --license "$PROJECT_LICENSE" --out-dir games/my-game/src/assets/vfx
 ```
+
+内置 `--id` 沿用库许可。自制 `--file` 必须给出非空许可声明；工具只登记，不判定权属。旧版自制记录中的 MIT 可能由工具填入，应回查原件与授权，不自动迁改。
+
+### 仓外起稿、移仓与离线复验
+
+项目源件用 **Node ≥ 22.15**。从框架运行以下命令，把 `../my-game` 替换为已存在的项目目录。示例假设游戏已有 `art/visual-bible.json` 和 `fx_teal` 色带。`PROJECT_LICENSE` 必须由项目确认（以下为 Bash，PowerShell 使用 `$env:PROJECT_LICENSE`）。
+
+```bash
+npm run pixelfx:new -- ember-slash --project ../my-game
+npm run pixelfx:render -- --project ../my-game art/pixelfx/ember-slash.js --bible art/visual-bible.json --ramp fx_teal
+npm run pixelfx:check -- --project ../my-game art/pixelfx/ember-slash.js
+npm run pixelfx:export -- --project ../my-game --file art/pixelfx/ember-slash.js \
+  --license "$PROJECT_LICENSE" --out-dir src/assets/vfx --provenance assets/asset-provenance.json \
+  --bible art/visual-bible.json --ramp fx_teal --opts '{"light":0.7}' --fps 24 --seed 42
+# 移动项目后先只读检查。也可用 --asset pixelfx/ember-slash 只选一条。
+npm run pixelfx:verify -- --project ../moved-game --provenance assets/asset-provenance.json
+# 审查并信任源件和它的导入后，显式指定文件，才会执行并临时重导。
+npm run pixelfx:verify -- --project ../moved-game --provenance assets/asset-provenance.json --file art/pixelfx/ember-slash.js
+```
+
+在带 `gk:pixelfx` 的游戏根目录，将 `npm run pixelfx:<命令> -- --project ../my-game` 换成 `npm run gk:pixelfx -- <命令> --project .`，例如 `npm run gk:pixelfx -- verify --project . --provenance assets/asset-provenance.json`。仓外调用默认根是调用目录。不要混用 `--game` 和 `--project`。
+
+- 归档整个 `art/pixelfx/`，包括 ESM `package.json`、按上游提交固定的 `core-<sha>/`、许可和署名；它们随项目移动，不依赖框架相对位置，无需向运行时加包。还要带上色板、来源清单、图集和两个图集清单。预览在项目 `.local/pixelfx-records/`。改编旧源先核实原依赖版本及许可，手动把旧的框架引用改成对应本地核心，另存基线再导出，切勿原地追认。
+- `--project` 解析输入、产物和来源。新记录 `pathBase: "project"`，引用用项目内相对路径，不接受逃逸或链接；内置 `--id` 的 `rawFileBase: "library"` 特指固定库根。记录导出器版本、上游提交、源件和色板摘要、实际解析到的相对导入、`--opts`、有效种子与色带、帧率、图层、角色和合成开关。项目特效用相对静态 ESM 导入；不追踪任意文件读取、环境变量、联网或运行期动态加载。自定义 `opts.palette` 优先于色板，`opts.seed` 优先于 `--seed`。显式传 `--provenance` 才会留下重建配方。
+- `verify` 输出 JSON，`outputs: available` 只说明登记产物可读，不代表临时重建过或实机效果合格。`inputs: ready`、`rebuild: not-run` 是静态检查；缺源、依赖或色板列 `missing`，只有旧产物时不能宣称可重建。旧记录的 `rawFile`、色板相对框架，输出相对来源清单；按旧规则检查色光图，报 `legacy`，不猜配方、不改旧档。通用像素检查另用 `python tools/asset-pipelines/validate_asset_manifest.py --project ../moved-game --manifest assets/asset-provenance.json --check-pixels`，不代替重导。
+- 实际复验要求命令行给出可信 `--file`（内置效果用 `--id`），同一源件有多份配方时加 `--asset pixelfx/<导出名>`。仅将重导产物写入临时目录，逐通道比解码后的 RGBA8 像素、尺寸，核对锚点、帧序、时序、TS、许可、来源和配方，结束清理。`match` 才表示本次重建一致。缺件、旧配方、漂移、重导失败或不符均非零退出。摘要用于发现差异，不证明文件可信；显式加载 JS 不是沙箱，先审查再预览、质检、导出或重导。
 
 > 运行时若需实时动态角度/换色/前后夹层渲染，可挂载可选插件 `@game-kit/plugin-pixelfx`（配合 `@game-kit/plugin-pixel-stage` 与 `@game-kit/plugin-feel`）。详细制作方法见 `.agents/skills/pixelfx/SKILL.md`。
 

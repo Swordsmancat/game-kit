@@ -75,6 +75,7 @@ $r = node scripts/game-kit.mjs audit --game p1-2d-outpost --goals cashFlow,choic
 node scripts/play-evidence/acceptance.mjs --audit $r.artifacts.auditReport --seed 101 --intent '开局选择改变资源' --action '商人买罗盘，对照工程师加固' --expect '余额和道具分化' --counterexample '选择后结算完全相同' $a.dir $b.dir --out acceptance.json
 ```
 
+- 仓外项目在 `audit`、两次录制及 `acceptance.mjs` 都传 `--project DIR`。`--scenario` 指规则场景而非试玩页名。`--decision` 从该项目的 `docs/design-memory` 与 `.local/design-memory` 读取。`evidence.pair.diagnostics` 列出两侧实收事件、动作和检查点的首差。设备或呈现条件不符、只供观察的无桥材料和改版复查报告不能代替同版关联。
 - 已有[设计记忆](DESIGN_WORKFLOW.md#设计记忆的读写)时可用 `--decision ID` 代替 `--intent`，读取当前游戏未被替代的决定或开放问题，保留原来源与版本。这些交接参数都可省略。
 - 关联 `solvability` 时，传 `--playable` 和[逐关回放](AI_GAME_TOOLS.md#逐关回放)产出的 `artifacts.playableReport`。工具用当前适配器重新验证内含路线。每次关联一个种子，场景默认取审计记录。仅静态审计时需另给 `--scenario`。
 - `audit` 保存原报告及严格判定。`evidence.playable` 和 `evidence.pair` 分别列出重验结果和录制位置、设备、校验值、输入与终态是否相同。普通开局、参数、历史、版本、检查点或文件校验不匹配时，原因写入 `uncovered`。录制需保留从开局开始的历史。只截取分叉之后的状态不足以还原起点。
@@ -82,6 +83,8 @@ node scripts/play-evidence/acceptance.mjs --audit $r.artifacts.auditReport --see
 - `evidence.pair.delivery` 同时核对[两段录制与当前资源](PLAY_EVIDENCE.md#核对录制版本与当前资源)。资源不同、缺失或旧版未留摘要时可保留历史观察，`pair.delivery` 缺口阻止用它证明当前版本。重复录制、自动操作不完整或页面异常会拒绝关联该对。开发实机不能替正式交付背书。
 - `handoff.coverage` 将本次决定或意图涉及的逐关及实机目标指向 `evidence` 中的 `playable` 或 `pair`。`verified` 仅指重验成功的完整合法路线。`mismatch` 表示取证条件不符或运行失败，`uncovered` 表示仍缺材料，`needs-human` 表示要按 `limit` 提示复看。文字预期和反例始终保留原意，不自动推断玩家偏好。单段录制可供多个目标复看，只算一次运行。
 - `uncovered` 保留原诊断及分项缺口，包括其余种子和待评阅的体验。规则终态相同仍可能有视听差异。`linked` 只说明所需路线及同版实机材料能否关联。审计失败或 `linked` 为假时返回 1，输入错误返回 2。即便为 0，仍要核对设备、声音和待评阅项。`--out` 只写新文件，省略时只输出 JSON。
+
+`acceptance.mjs` 可重复传 [`--require speed` 等呈现条件](PLAY_EVIDENCE.md#只要求这次要控制的呈现条件)。必查项没有同名中间节点实值或两侧不同，就不能关联为条件一致。另可重复传 `--readability 原轨迹.json`、`--decision-samples 原样本.json`；`handoff.diagnostics` 重新计算[诊断摘要](PLAY_EVIDENCE.md#给下一位制作者的诊断交接)。只有与已验录制侧的测量回执匹配才标 `recorded-input`，其他情况见 `association.reason` 和 `uncovered`。它是可选附件：不能把 `linked` 从否改成是，亦不替代 `needs-human`；判断附件能否用作同次资料，须另看本项的 `association`，不要只读退出码。
 
 ## 证据边界
 

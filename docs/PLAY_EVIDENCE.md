@@ -14,11 +14,66 @@ $pair = node $tool compare $a.dir $b.dir | ConvertFrom-Json
 Start-Process $pair.file
 ```
 
-`record` 输出 JSON，`dir` 是本次目录。`compare` 接受两个录制目录，`file` 是离线对照页。也可用 Edge 直接打开该页。默认在 `test-results/play-evidence/` 下每次新建目录。用 `--out 路径` 改父目录。页面引用原视频，搬动目录后可重新生成。
+`record` 输出 JSON，`dir` 是本次目录。`compare` 接受两个录制目录，`file` 是离线对照页。也可用 Edge 直接打开该页。默认在所选项目的 `.local/play-evidence/` 下每次新建目录，不放在 Playwright 清理目录里。用 `--out 路径` 改父目录。页面引用原视频，搬动录制目录后可重新生成。保留原片和失败目录，转码件另存、注明来源，不替换清单中的原片。
 
 - 点击时间轴、音量图或一条输入、规则动作跳转。可听 A、听 B 或静音。速度支持原速、半速和四分之一速。
 - 上一帧、下一帧按两条 WebM 实际视频帧的时间并集移动。静态画面可能数百毫秒没有新帧。一侧停留在原画面很常见。
 - 画面下的音量图每 20 毫秒取解码后的各声道绝对峰值，纵向按平方根显示。先定位声音，再对照画面和规则。展开底部面板可看当前适配器按回放重建的终态。
+
+## 仓外试玩与改版复查
+
+仅选择可信本地项目；Vite 配置和适配器会作为代码运行。`--project` 从 `package.json#gameKit` 或 `src/dev/adapter.ts` 选单个适配器。录制、对照、复拍及[交接](AUDIT_PROFILES.md#关联交接与证据)都显式传同一目录，不会从证据文件指定的位置加载代码。仓外资源相对该目录，仓内仍相对框架根。录制绑定真实项目目录摘要，移动整个工程需重录。实测示例运行 `node tests/playEvidenceExternal.mjs`，临时建立一个独立小项目，成功后删除测试项目，保留对照页截图。
+
+```powershell
+$t = 'scripts/play-evidence/index.mjs'
+$p = 'E:/games/harbor'
+$a = node $t record --project $p --page trial.html --scene crossing --bridge readonly --auto "$p/row.json" | ConvertFrom-Json
+$b = node $t record --project $p --page trial.html --scene crossing --bridge readonly --auto "$p/sail.json" | ConvertFrom-Json
+node $t compare --project $p $a.dir $b.dir
+# 改动已加载的 theme.css 后，复拍 A；或直接复查两个已封存的目录
+$r = node $t retake --project $p $a.dir --allow theme.css | ConvertFrom-Json
+node $t review --project $p $a.dir $r.dirs[1] --allow theme.css
+```
+
+- `--page` 是项目内相对 HTML 路径，默认 `index.html`。`--scene` 是页面的 `?scene=` 名，不是适配器的 `--scenario`。游戏负责从可达进度挂载、隔离存储和刷新复位。独立试玩用普通页面，不录制，不向玩家展示脚本或预期。
+- `--bridge controlled`（默认）使用可暂停的 `createLiveBridge`。`readonly` 只读 `window.__GAME_KIT_DEV__` 的 `replayProgress()`（同步返回整数 `generation, steps`）及 `dispatch({command:'replay.record'})`（返回 `ok,data`），不写玩法状态。可选同步 `snapshot()` 只取 `scene, language, camera, speed, reducedMotion, rules` 标量。撤销、重开、替换历史时游戏须立即改变 `generation`；录制中历史倒退或重置将中止。`--scenario` 与 `--seed` 在此只断言起点，不能传 `--start`。无桥用 `--bridge observe`，没有适配器时另给 `--game ID`；只存视频、时间线和 `observation.json`，不能当规则证据。
+- 使用隔离的开发进度，完整回放可能包含开发存档，不要用正式档或上传原件。录制只取当前标签页。项目根、工具源码、规则 API 构建用摘要标识；`sdkVersion` 取项目声明，未声明为 `null`。未提供的呈现条件不能推定相同，项目须单独核对实际播放状态。
+
+自动操作文件也可写成对象。下例是测试项目的 `row.json`；改 `row` 为 `sail`、`coins` 为 3、`island 5` 为 `island 3` 即另一条路线。`mark` 用唯一名标记可见 `when` 条件首次被观察到的时间，**不发送输入**，不是动画精确首帧。对照页点共同节点分别定位两条原片，再按相对时间播放；缺侧保留空位。
+
+```json
+{
+  "script": [
+    {"waitMs":90,"click":"row"},
+    {"waitMs":0,"mark":"arrival","when":{"testId":"status","text":"island 5","timeoutMs":1500}}
+  ],
+  "expect":{"actions":["row"],"final":{"stop":"island","coins":5}}
+}
+```
+
+`expect.actions` 是起点之后的全部提交动作，字符串匹配 `kind`，对象精确匹配输入。`final` 选终态检查点的顶层字段，按值核对；两项可单独用。预览点击可以没有动作，多条输入可对应同一次提交。未声明时 `outcome: undeclared`，录制通过不代表业务目标达成。`comparison.json` 分列脚本、实收事件（不比时间戳和浏览器分配的指针号）、动作和检查点的共同前缀、首个不同位置、各侧声明结果和实际开销。缺手势、断录或断言不符不能作成功对照。
+
+`compare` 仍要求严格同版，不能加 `--allow`。`review`、`retake` 始终标 `review-only`，即使差异全在允许范围。复拍仅重跑完整自动脚本；若新版本不接受旧起点，请分别从各自版本录制再 `review`。保留旧工程时用 `--before-project 旧目录` 单独匹配 A；无匹配规则构建只展示旧记录，不用新规则代算。每个 `--allow` 只声明一条相对资源路径，不忽略依赖；有额外差异、加载范围不同或条件不全时仍出页并返回 1。输入错误、校验失败返回 2。换操作和换版本同时发生时不能单因素归因。
+
+### 只要求这次要控制的呈现条件
+
+`compare`、`review`、`retake` 和 [acceptance](AUDIT_PROFILES.md#关联交接与证据) 可重复传 `--require speed --require camera`，可选 `scene`、`language`、`camera`、`speed`、`reducedMotion`、`rules`。例如在 `row.json` 和 `sail.json` 都用同名 `arrival` 节点，桥在 `snapshot()` 提供实际生效的倍速，再运行：
+
+```powershell
+node $t compare --project $p $a.dir $b.dir --require speed
+```
+
+`conditions` 逐字段列出 `same / different / unknown`、两侧范围 `scope`、各自变化 `changed` 和时间点 `observations`。录制开始、`mark` 条件实际满足、结束分别观察；`mark` 不是一次输入，点击变速也不能证明变速生效。必查字段要求首尾及同序同名的中间节点都有实值可比；双方都没报也是未知。旧片仅首尾相同，不能追认途中已测。两边同时从 1× 变 4× 可以在对应点一致，但不是恒定 4×。节点之间未观测，不证明全程。同一问题不需要的字段不用全设必查。主动改动减动态等设置仍会报告差异，不提供忽略开关；改版始终只供评审。
+
+### 已有自动试玩路线的项目
+
+需要按实机控件位置拖放、等待动画或核对存档的项目，可以在**可信本机 Node 脚本**中调用 [capture](../scripts/play-evidence/capture.mjs)，显式传 `scope: projectScope(projectDir)`、`bridge: 'readonly'`、`page`、`scene` 与 `driver`，不同时传 `auto`。`driver.trial` 只存可公开的场景参数，`expect` 沿用上面的动作和终态断言。`play({page,dir,script,shots})` 通过 Playwright 真正操作，逐步向 `script` 追加操作、在页面用 `playEvidence.arm` 和 `complete` 标记前后；`shots` 每项为 `{name,ms,sha256}`，对应目录里的 `name.png`，取 `playEvidence.timestamp()` 作为同钟采样点。可用 `verify({page,initial,replay})` 独立核对游戏自己的事实，失败抛错，原片保留而不能作通过证据。复拍从项目驱动入口重新执行，框架不会加载证据里指定的脚本。通用 `compare`、`review` 和交接仍用 `--project`，并核实截图完整性。
+
+若路线已使用项目自己的 `@playwright/test`，把同一份 `chromium` 作为 `driver.chromium` 传入，避免同一进程再次加载框架的测试运行时。与自动脚本一样，`driver.play` 完成后再保留约 0.9 秒录制，终态断言以实际结束时为准。
+
+**同次测量回执（可选）。** 可信 `driver.play({page,measure,...})` 在观测开始时读取 `const generation = await page.evaluate(() => window.__GAME_KIT_DEV__.replayProgress().generation)`，完成采样后在本次 `play` 返回前调用 `const path = measure('readability', { build, tracks }, generation)` 或 `measure('decision', input, generation)`。返回新建的原始 JSON 路径。不要传已有报告、旧测量、真实存档或包含隐私的资料。代次变化、游戏 ID 不符、重用已封存输入都会被拒。见[独立项目的实际驱动](../tests/playEvidenceExternal.mjs)。
+
+把该文件**显式**传给 `acceptance.mjs --readability 文件` 或 `--decision-samples 文件`，照常提供两次录制与审计。工具按原始字节、项目、代次和独立回执核对 A/B，`recorded-input` 仅说明该侧驱动封存了这份输入，不能证明数据语义、对照的另一侧或真人理解。无绑定、错项目、错录制或改过文件时，分开保留离线诊断和关联缺口。不要移动工作区后沿用原片做新版本背书。
 
 ## 核对录制版本与当前资源
 
@@ -31,7 +86,7 @@ $again = node $tool compare $a.dir $b.dir | ConvertFrom-Json
 $again.delivery | ConvertTo-Json -Depth 6
 ```
 
-- `recorded` 比较两段录制。`same` 需要完整且相同的本地文件和响应摘要。两侧共同文件的摘要不同为 `changed`，查 `changed` 路径。仅加载范围不同、没有身份信息或取证不全为 `unverified`。
+- `recorded` 比较两段录制。`same` 需要完整且相同的本地文件和响应摘要。共同文件差异为 `changed`，细分 `sourceChanged` 与 `responseChanged`。仅一侧加载见 `onlyA`、`onlyB`，当前缺件见各侧 `current[].missing`。仅加载范围不同、没有身份信息或取证不全为 `unverified`。响应变化不一定是磁盘编辑，先核对 Vite 预打包、插件和环境，不删除依赖哈希。
 - `current` 按 A、B 给出与**当前工作区原文件**的比对。两份旧片可能仍然 `recorded: same`，但两侧都显示 `current: changed`，并列出变动文件。无法重新读取文件为 `unverified`。总项 `status` 只有在两次录制一致且两侧文件均未变化时才是 `same`。需要重新取证时，在当前版本从同一起点重录受影响的两路，再运行 `compare` 和[交接关联](AUDIT_PROFILES.md#关联交接与证据)。
 - `kind: vite-dev` 只指向本次开发实机。正式交付始终单列 `release: unverified`。不能由开发页推断 `dist`、安装包或线上版本的表现。当前文件复核不重新执行构建插件。插件、环境或生成方式变化时需重录。场景未加载的资源、本机系统字体、运行时随机绘制和最终像素需另行检查。
 - 外部请求、未完成请求、无法映射到本地文件或读取正文的响应会留下 `unresolved`，Vite 注入的热更新客户端不参与对照。旧版清单仍可读取和回看，不能证明当前交付。内容相同也不能证明玩家体验达标或已有用户认可。
@@ -49,6 +104,117 @@ node scripts/play-evidence/index.mjs verify-motion $m.packetPath review.json
 
 - `blind-motion` 自动剥离游戏名、场景名、规则动作名和 DOM `data-testid`，只保留 6–8 帧连续画面、中性物理输入时间点（`pointer-down`/`key-down` 等）和 20ms 音频包络，并计算 `packetSha256`。
 - `verify-motion` 校验指纹与隔离标记；**未提交盲审结果时返回 `status: "uncovered"` 且退出码为 1，绝不静默放行**。回答 `playerCauseVisible: "no"`、`mysterySymbols: "blocking"` 或 `motionClarity: "fail"` 时直接判定 `fail`。
+
+## 动态可读性与决策收益
+
+两项可选诊断只核对**项目提供的测量**，不启动游戏、不执行 JSON 中的代码或路径、不自动修改基线。输入可以在仓外，不要求 SDK 或开发桥。`build` 是本批资料的构建身份，不能只凭字符串证明同版；异版分文件。复用[原片与回放](#仓外试玩与改版复查)验证动作、起点和版本。不要将玩家身份、存档原文或未获许可的数据写进输入。
+
+```powershell
+# 从两个练习的正常页面采样；需要本仓依赖与系统 Edge。输出目录每次不同。
+node tests/diagnosticExercises.mjs
+# 将 $dir 设为上一步打印的 test-results/play-diagnostics/edge-* 目录
+$t = 'scripts/play-evidence/index.mjs'
+node $t readability "$dir/foundry.json"
+node $t decision "$dir/tide-3.json"
+node $t decision "$dir/tide-5.json" --out $dir
+```
+
+默认将完整报告输出到标准输出；`--out DIR` 在 DIR 下创建独立子目录，标准输出仅给 `{file}` 指向 `report.json`。退出码 0 只说明完成计算，可能有风险、不可比甚至未覆盖；格式错误退出 2。纯函数也可直接导入：[analyzeReadability](../scripts/play-evidence/readability.mjs)、[analyzeDecision](../scripts/play-evidence/decision.mjs)。
+
+### 给下一位制作者的诊断交接
+
+不接桥、不跑审计也能生成交接。传上一步**原始** JSON，可重复同一选项，每份都独立复算，不把不同目标、预算或版本拼成一个总分。
+
+```powershell
+node $t handoff --readability "$dir/foundry.json" --decision-samples "$dir/tide-3.json" --decision-samples "$dir/tide-5.json" --intent '查提示与改派收益' --action '停左炉；早晚两班派工' --expect '保住左炉，换班后换手' --counterexample '只看已发运量也能同样达标' --out $dir
+```
+
+`--out` 新建目录并返回 `{file,markdown}`，分别为 `handoff.json`、`handoff.md`；不传则标准输出为摘要 JSON。原始资料与完整报告仍由操作者保存，摘要不包含整份局面、规则终态或反馈原文。交接用的文件名、标识、未抵达原因和意图需提前去除敏感内容。按输入文件名、原文 SHA-256 和分析器版本定位，不从交接内的路径执行代码。
+
+- 动态部分给出各轨迹的预期数量、可见数、缺证和风险首例、遮挡峰值。`timeSource` 标明这是应显时刻 `due`、布局决定 `layout` 还是实采帧 `frame`；`visibleIn` 只在同场景战果和预期映射一致时列出另一条采到可见框的轨迹，并不表示其完全正常。
+- 决策部分按组保留分母、共同解、反转和补救例子。查 `firstSwitch` 对应局面的两种操作，未知线索不能由全知策略代填。不同组不得合并算频率。
+- 单独生成时 `association` 为 `unbound`。带审计的交接可选[同次测量回执](#已有自动试玩路线的项目)。两种方式都不能把复算改写成实机验收。`node tests/diagnosticExercises.mjs` 会用正常操作实测双炉与邮局并生成一份样例。
+
+### 目标、事件与逐帧几何
+
+**先从规则或演出约定列应显示的事件，再从实际画面采样。** 不能拿画出的标签反造事件清单。下面是单帧格式示例，不能据此判断连续性。
+
+```json
+{
+  "build": "exercise-5",
+  "tracks": [{
+    "id": "tray-1", "scene": "left-fracture", "mode": "normal",
+    "viewport": {"width": 950, "height": 400}, "complete": true,
+    "outcome": {"stopped": "L"},
+    "expected": [{"id": "fracture", "target": "L", "ms": 1000}],
+    "frames": [{
+      "ms": 1000,
+      "targets": [{"id": "L", "x": 250, "y": 200}],
+      "labels": [{"id": "crack-L", "target": "L", "events": ["fracture"], "x": 178, "y": 112, "width": 144, "height": 170}],
+      "blockers": [{"id": "latch", "x": 129, "y": 181, "width": 242, "height": 38}]
+    }]
+  }]
+}
+```
+
+- **轨迹**：同 `scene` 只放同起点、同输入的演出变体。`mode` 可写原速、变速、暂停、重看、减动态等；`id` 唯一。`ms` 是同一展示时钟下的非负毫秒，帧时间严格递增；变速和暂停时把事件的应显时刻也投到这条时钟上。`outcome` 填规则或收到的结算事实，不含演出设置；未知用 `null`。`scenes` 分别对照战果与应显事件 ID → 目标的映射，不要求各档同一毫秒出现。`same` **不代表每个事件都画出来**。
+- **选取**：目标给投影锚点，标签（也可以是裂口、图标）、声明在其前方的遮挡物给左上角和宽高。统一视口坐标，不混用舞台像素、截图物理像素与 CSS 像素。每帧各类 ID 唯一，跨帧标签 ID 跟随同一实例。合并时列出所有事件 ID；没绑定事件填 `events:[]`，不知道目标填 `target:null`，不能用最近者补认。
+- **采样**：可信 Playwright 路线可用 [sampleReadability(page, bindings, play)](../scripts/play-evidence/readability-sampler.mjs)，见[双炉实测](../tests/diagnosticExercises.mjs)。`bindings.targets`、`labels`、`blockers` 用上面对应字段，以 `selector` 替换坐标。目标取元素中心；每条标签、目标选择器至多匹配一个元素；遮挡组按选择器匹配序号区分。默认立即开始，设 `startOn` 则从指定控件点击开始，`play` 负责实际操作并等到观测段落结束。只读声明元素的可见外框，不截文本。返回 `viewport,frames,complete` 及中断原因 `interruption`。失去页面可见性、改尺寸、触发 `maxFrames`（默认 600）或没点到入口均不能当完整采样。动态复用标签、Canvas、Pixi 或自定义机位由项目在投影后逐帧提供实时绑定和外框。
+- **复核**：先查 `summary.expected`、`sampled`、`missed`、`uncovered` 和 `visibleAfterDue`。`missed` 是完整观测区间内未采到，非录像证明绝对漏画；缺帧、超出区间、截断及映射不明分列。`events[].first` 记录首个采样时所有对应标签及中心到应属目标的距离，可能提前、完全被挡或在屏外。`risks` 定位到时刻，区分错绑、几何上更近的其他目标、缺锚点、重复、合并、意外事件、裁切、标签交叠和前景阻挡。`blocked[].coveredRatio` 是屏内框被前景框并集盖住的面积占比，既不重复计算交叠处，也不等于实心像素比例。`motion` 同时看相邻样本的屏幕位移和扣除绑定目标移动后的位移，不能由峰值推断抖动原因或打击感。
+
+### 非 DOM 画面的开发期观察
+
+使用 [createProjectionSampler](../scripts/play-evidence/projection.mjs)，由游戏在绘制后主动提供视口 CSS 坐标，不遍历 Pixi/Canvas 场景树，也不更改规则或播放速度。只在本次获准的开发采样中启用。原始 `expected` 仍由规则或演出约定独立提供，不从能看到的标签反造。以下调用放在同一次观测里：
+
+```js
+const originMs = performance.now();
+const sampler = createProjectionSampler({
+  viewport: { width: innerWidth, height: innerHeight }, originMs, intervalMs: 0,
+  maxFrames: 1200, maxDecisions: 4096,
+});
+// 规则投影：应显时间用 sampler.time(nowMs)，与 sample、layout 共用同一时钟。
+// 确实发生布局拒绝或并入已有对象时才调用（两种情况二选一）：
+sampler.layout(nowMs, { event: eventId, kind: 'refused', reason: 'no-space' });
+// sampler.layout(nowMs, { event: eventId, kind: 'merged', label: labelId, generation });
+// 绘制后，只有采到这一帧才调用传入的函数。
+sampler.sample(nowMs, () => ({ targets, labels, blockers,
+  cursor: { event: activeId, elapsedMs, paused, speed, reducedMotion } }));
+// 确认覆盖结束才传 complete:true；异常中断则用 stop()。
+const track = { id, mode, scene, outcome, expected, ...sampler.stop({ complete: true }) };
+```
+
+每次从池中重新取出同名标签时递增 `generation`，延续同一实例不变。只为暂停时应定格的标签设 `freezeOnPause:true`，菜单不必跟随。`cursor.skipped` 可填本次显式跳过的事件 ID 数组。轨迹毫秒与录像时钟不同；只在录制中于 `originMs` 同时读取 `playEvidence.timestamp()` 并传 `anchorMs`，且交接匹配该侧回执时，才给范围内的 `recordingMs` 作为复看提示，不代表编码精确帧。
+
+`layout` 保留实际决定；已采到的事件仍归 `sampled`，无样本时区分明确拒绝 `refused`、明确并入 `merged`、完整范围未采到 `missed` 及证据不足 `uncovered`。截断轨迹的未采到项仍是 `uncovered`，即便记录过布局尝试。不要把同一笔合并与其后出现的数字加两遍。看 `sampling` 的跳采和间隔、`interruption`，以及静止游标下应定格实例的 `risks.pausedMotion`、`risks.pausedExit`，再与无观察点对照。用 `node tests/projectionCapture.mjs` 从 Canvas 夹具正常入口比较开关采样的结果、帧间隔与采集耗时；投影外框不证明最终像素或真人理解。
+
+### 固定打法与看局面换手
+
+每个 `sample` 是一次独立起点调查；在其每个局面内从相同选前状态重放所有候选操作。下面是格式示例。`visible` **不是**种子或幕后局面 ID，而是当时允许玩家区分局面的线索。
+
+```json
+{
+  "build": "patrol-5", "objective": {"metric": "stamina", "direction": "max", "threshold": 1},
+  "actions": ["left", "right"], "budget": 1,
+  "samples": [{"id": "passes", "cohort": "exercise", "situations": [
+    {"id": "north", "visible": "hawk/fox", "start": "north-7-after-scout", "results": [
+      {"action": "left", "start": "north-7-after-scout", "cost": 1, "value": 0},
+      {"action": "right", "start": "north-7-after-scout", "cost": 1, "value": 1}]},
+    {"id": "south", "visible": "fox/hawk", "start": "south-8-after-scout", "results": [
+      {"action": "left", "start": "south-8-after-scout", "cost": 1, "value": 1},
+      {"action": "right", "start": "south-8-after-scout", "cost": 1, "value": 0}]}
+  ]}]
+}
+```
+
+1. **定目标和投入。** `max` 为不小于阈值，`min` 为不大于阈值。每局面独立限额 `budget`，`cost` 为可比较的非负投入；不能把不继承的数值当下一局资源。各分支 `start` 从真实前缀、资源、规则及随机条件独立取得，不能把声明机械抄给每格。超支列出但不参选；缺格、起点不符、预算内候选不足等保留原因，不能拿不完整矩阵报换手增益。
+2. **查同成本通解。** `common` 列所有局面都达标的预算内固定操作及最大、合计成本；`cheapestCost` 是其中最低的最大单次成本。逐项与原两招核价。`reversals` 是两招在不同局面里优劣互换的证据；`threshold` 另标是否连达标结果也反转。第三招可能两处都赢。没找到共同解只限已测范围。
+3. **比较三种信息条件。** `fixed` 所有局面同招，`visible` 同一条可见线索只能用同一招，`oracle` 事后每局面单选。已知无法区分填相同字符串，没采到线索用 `null`，此时不给可见策略。三种都按等权局面先最多达标、再优化合计值、再最少总耗，完全平手按动作声明顺序。看 `choices` 逐项复查。`gain.met` 是相对固定多达标几次，`gain.value` 为按目标方向计算的原值改善（可为负）。这是样本内能达到的上限，不是已学习的策略、发现率或偏好。
+4. **保留分母。** 未抵达填 `situations:[]` 和非空 `reason`。`cohorts` 按 `cohort` 分列开局、抵达、不可比、可比、共同解、反转、线索已知可比和有换手收益的次数。精选和新开局、不同查找范围或观察条件分别标组；不同动作集、预算、指标或版本分文件。不要跨样本把同名队伍当同一策略。
+5. **补救另算。** 可选 `sample.recovery` 包含 `keep`、`switch`、可选 `bypass`。每支都给字符串 `failure,loss,aid,usage,action`（同一次失败、损失、援助和用法各自的身份）、实际 `cost`，以及 `won,advanced`（布尔或 `null`）。只对照前两支，条件要一致、动作要不同。原手再败而换手赢并推进才是 `recovered:true`；绕行 `won:null`，抵达不算再战获胜。控制不全不归因。
+
+**结果不变时是否更省？** 全部 `cost` 和 `budget` 必须是同一单位，可在顶层标 `costUnit`（如 `moves`），单格若也声明，必须与顶层一致。没有显式名称时仍按本次预算单位比较。`visible.gain.cost`、`oracle.gain.cost` 是固定总耗减该策略总耗，正为节省、负为多花。`gain.kind` 按优先级区分 `met` 多达标、`value` 同达标数但改善总值、`cost` 前两项相同而省投入、`none` 无差。两路都过、由两次换位省到一次，算 `cost` 而不是多胜。`cohorts[].withVisibleCostSaving` 只计这种同目标省投入，分母看 `visibleComparable`。不改变原择优顺序，也不把局部节省推成全局资源收益。没有公平基准时增益为 `null`。
+
+《潮汐邮局》实操给出早晚两班、三种操作的发运量。`tide-3.json` 和 `tide-5.json` 只变交信目标；`control` 是仅给已发运量的信息对照，不是第二次试玩。另用 `npx vitest run tests/diagnosticPlayback.test.mjs` 从《北坡巡线》规则复算侦察前后的信息差，并查暂停、加速时的提示覆盖。练习录像、投影模拟和[盲视复核](#盲视动态多模态体检blind-motion-strip-critic)三者分开。
 
 ## 手动试玩
 
@@ -81,7 +247,7 @@ node scripts/play-evidence/index.mjs record --auto actions.json
 
 重跑自动操作可用 `--start 上次目录/start.json --auto 上次目录/timeline.json`。每次都会真实操作，实际事件时间可能不同。重建确定性规则时用 `node scripts/game-kit.mjs replay run --game p1-2d-outpost --record 本次目录/replay.json`。
 
-其他项目可指定 `--game 目录名`。项目需位于 `games/` 或 `experiments/`，能用 Vite 启动，开发页 `?gameKitDev=1` 已接入 `createLiveBridge` 且初始暂停，并注册同名回放适配器。可先用 `node scripts/game-kit.mjs inspect --game p1-2d-outpost` 查看场景。自定义脚本请使用目标项目的控件。内置两条脚本针对远征开局和种子 101。
+仓内其他项目可指定 `--game 目录名`，从 `games/` 或 `experiments/` 里的 Vite 项目启动。默认开发页 `?gameKitDev=1` 已接入 `createLiveBridge` 且初始暂停，并注册同名回放适配器。仓外项目见[仓外试玩与改版复查](#仓外试玩与改版复查)。可先用 `node scripts/game-kit.mjs inspect --game p1-2d-outpost` 查看场景。内置两条脚本针对远征开局和种子 101。
 
 ## 连续输入与条件触发
 

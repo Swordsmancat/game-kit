@@ -16,7 +16,7 @@ export function audioStatus(audioPackets, peak) {
   return peak > 0.0001 ? 'signal' : 'near-silent';
 }
 
-export function checkPair(a, b) {
+export function checkPair(a, b, root) {
   if (a.game !== b.game || a.start.gameVersion !== b.start.gameVersion || a.start.contentVersion !== b.start.contentVersion) {
     throw new Error('VERSION_MISMATCH 游戏或内容版本不同');
   }
@@ -27,7 +27,70 @@ export function checkPair(a, b) {
   }
   if (a.failure || b.failure) throw new Error(a.failure || b.failure);
   if (a.checksums && isDeepStrictEqual(a.checksums, b.checksums)) throw new Error('同一份录制不能作对照');
-  return compareDelivery(a.delivery, b.delivery);
+  // Presentation deltas are reported by diagnose. Every capture identity field must still match.
+  const setup = run => {
+    const capture = run.timeline?.capture;
+    if (!capture) return capture;
+    const { settings, ...identity } = capture;
+    return identity;
+  };
+  if (!isDeepStrictEqual(setup(a), setup(b))) throw new Error('CAPTURE_MISMATCH 录制项目、工具、运行版本或场景设置不同');
+  return compareDelivery(a.delivery, b.delivery, root);
+}
+
+// A gesture can commit zero or many actions. Check physical receipts separately
+// from the project's optional assertions on the committed suffix and final checkpoint.
+function receipt(step, events) {
+  const has = type => events.some(e => e.type === type);
+  if (step.mark || step.reset) return true;
+  if (step.click) return events.some(e => e.type === 'click' && e.target === step.click);
+  if (step.move) return events.some(e => e.type === 'pointermove' && Math.abs(e.x - step.move.x) < 1 && Math.abs(e.y - step.move.y) < 1);
+  if (step.mouseDown || step.mouseUp) return events.some(e => e.type === (step.mouseDown ? 'pointerdown' : 'pointerup') &&
+    e.button === ['left', 'middle', 'right'].indexOf(step.mouseDown ?? step.mouseUp));
+  if (step.press) return has('keydown') && has('keyup');
+  if (step.down || step.up) return has(step.down ? 'keydown' : 'keyup');
+  if (step.focus || step.blur) return events.some(e => e.window && e.type === (step.focus ? 'focus' : 'blur'));
+  const type = step.touchStart ? 'pointerdown' : step.touchMove ? 'pointermove' : step.touchCancel ? 'pointercancel' : 'pointerup';
+  return events.some(e => e.pointerType === 'touch' && e.type === type);
+}
+
+export function checkIntent({ timeline, replay, start }) {
+  const { script, inputs, expect } = timeline;
+  const missingInputs = [];
+  if (script) {
+    const received = new Map();
+    for (const event of inputs) {
+      if (!event.step) continue;
+      if (!received.has(event.step)) received.set(event.step, []);
+      received.get(event.step).push(event);
+    }
+    for (const [i, step] of script.entries()) {
+      const mark = step.mark && !Number.isFinite(timeline.schedule?.[i]?.matchedMs);
+      if (mark || !receipt(step, received.get(i + 1) ?? [])) missingInputs.push(i + 1);
+    }
+  }
+  const result = { missingInputs, actions: replay.steps.length - start.steps.length, outcome: 'undeclared' };
+  if (expect === undefined) return result;
+  const { actions, final } = expect ?? {};
+  if ((!actions && !final) || Object.keys(expect).some(k => !['actions', 'final'].includes(k)) ||
+      (actions !== undefined && !Array.isArray(actions)) ||
+      (final !== undefined && (!final || typeof final !== 'object' || Array.isArray(final) || !Object.keys(final).length))) {
+    throw new Error('expect 需要 actions 数组或 final 检查点字段');
+  }
+  if (actions) {
+    let i = 0;
+    while (i < actions.length && i < result.actions) {
+      const actual = replay.steps[start.steps.length + i].input;
+      const matches = typeof actions[i] === 'string' ? actions[i] === actual.kind : isDeepStrictEqual(actions[i], actual);
+      if (!matches) break;
+      i++;
+    }
+    if (i !== actions.length || i !== result.actions) result.firstWrongAction = start.steps.length + i + 1;
+  }
+  const last = replay.checkpoints.find(cp => cp.stepIndex === replay.steps.length)?.value;
+  result.wrongFields = Object.keys(final ?? {}).filter(key => !isDeepStrictEqual(last?.[key], final[key]));
+  result.outcome = result.firstWrongAction || result.wrongFields.length ? 'mismatch' : 'matched';
+  return result;
 }
 
 function recordingFailure({ source, errors, timeline, delivery }) {
@@ -37,7 +100,8 @@ function recordingFailure({ source, errors, timeline, delivery }) {
   if (!script.length || !Array.isArray(schedule) || schedule.length !== script.length || schedule.some((entry, i) =>
     !entry || entry.step !== i + 1 || entry.error !== undefined || !Number.isFinite(entry.startedMs) ||
     !Number.isFinite(entry.armedMs) || !Number.isFinite(entry.finishedMs) || entry.startedMs < (schedule[i - 1]?.finishedMs ?? 0) ||
-    entry.armedMs < entry.startedMs || entry.finishedMs < entry.armedMs || entry.finishedMs > durationMs)) {
+    entry.armedMs < entry.startedMs || entry.finishedMs < entry.armedMs || entry.finishedMs > durationMs ||
+    (script[i].mark && !(entry.matchedMs >= entry.startedMs && entry.matchedMs <= entry.armedMs)))) {
     return 'RUN_INCOMPLETE 自动操作未完整执行';
   }
 }
@@ -95,6 +159,12 @@ function inspectFiles(dir, metadata) {
     else run[file.slice(0, -5)] = JSON.parse(data.toString('utf8'));
   }
   inspect(run);
+  const seen = new Set();
+  for (const { name, ms, sha256 } of run.timeline.shots ?? []) {
+    if (!/^[\w-]+$/.test(name) || seen.has(name) || !Number.isFinite(ms) || ms < 0 || ms > run.timeline.durationMs ||
+        hash(readFileSync(join(dir, name + '.png'))) !== sha256) throw new Error('命名截图缺失、损坏或时间异常');
+    seen.add(name);
+  }
   if (format === 2) {
     run.delivery = run.timeline.delivery;
     if (!run.delivery || !isDeepStrictEqual(run.timeline.errors, errors) ||
@@ -105,6 +175,11 @@ function inspectFiles(dir, metadata) {
   const audio = audioStatus(run.audioPackets, run.timeline.peak);
   const warnings = [...errors];
   run.failure = recordingFailure(run);
+  if (run.timeline.capture || run.timeline.expect !== undefined) {
+    run.intent = checkIntent(run);
+    if (!run.failure && run.intent.missingInputs.length) run.failure = `RUN_INCOMPLETE 缺失或误投手势 #${run.intent.missingInputs.join(',')}`;
+    if (!run.failure && run.intent.outcome === 'mismatch') run.failure = `OUTCOME_MISMATCH 动作或终态不符 ${JSON.stringify(run.intent)}`;
+  }
   if (run.failure) warnings.push(run.failure);
   if (!run.delivery?.resources.length || run.delivery.unresolved) warnings.push('实机资源未完整核实');
   if (audio !== 'signal') warnings.push(`录音 ${audio}`);

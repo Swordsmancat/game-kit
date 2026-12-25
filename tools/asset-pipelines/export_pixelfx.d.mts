@@ -1,8 +1,12 @@
 import type { DualPlaneSheetManifest, VisualBibleLike } from '../../packages/plugin-pixelfx/src/types';
 
 export interface ExportPixelfxConfig {
+  /** Resolve project assets relative to this directory; record portable rebuild evidence. */
+  readonly project?: string;
   readonly id?: string;
   readonly file?: string;
+  /** Required for project-authored files; not an authorization check. */
+  readonly license?: string;
   readonly outDir: string;
   readonly name?: string;
   readonly biblePath?: string;

@@ -3,13 +3,15 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, isDeepStrictEqual } from 'node:util';
 import { readMemory } from '../design-memory.mjs';
-import { prepareGameKitBundle } from '../gameKitBuild.mjs';
+import { assertProject, projectScope, runtimeIdentity } from './project.mjs';
+import { diagnose, validateRequired } from './comparison.mjs';
+import { diagnosticOptions, diagnosticHandoff } from './handoff.mjs';
 import { checkPair, readJson, readRun, saveJson } from './evidence.mjs';
 
-const root = resolve(import.meta.dirname, '../..');
-const usage = `node scripts/play-evidence/acceptance.mjs --audit FILE --seed N [--scenario ID]
+const usage = `node scripts/play-evidence/acceptance.mjs --audit FILE --seed N [--scenario ID] [--project DIR]
   [--decision ID | --intent TEXT] [--action TEXT] [--expect TEXT] [--counterexample TEXT]
-  [--playable FILE] [DIR_A DIR_B] [--feedback-consented] [--out FILE]`;
+  [--playable FILE] [DIR_A DIR_B] [--require FIELD ...] [--feedback-consented] [--out FILE]
+  [--readability TRACKS.json ...] [--decision-samples SAMPLES.json ...]`;
 const review = {
   inputTiming: '逐帧核对按下、松开与实际响应。动作首次被读到的时间不能代替输入延迟。',
   collisionControl: '对照连续轨迹、接触时刻和落点，检查能否补救。',
@@ -35,11 +37,18 @@ function checkStart(scope, record) {
   }
 }
 
-function readPair(dirs, scope, audit, runCommand, dispatcherActionCheck) {
+function readPair(dirs, scope, audit, runCommand, dispatcherActionCheck, project, runtime, required) {
   const paths = dirs.map(dir => realpathSync(dir));
   if (paths[0] === paths[1]) throw new Error('需要两次独立录制');
   const runs = paths.map(readRun);
-  const delivery = checkPair(...runs);
+  for (const run of runs) {
+    assertProject(run, project);
+    const captured = run.timeline.capture;
+    if (captured && runtime && (captured.apiSha256 !== runtime.apiSha256 || captured.sdkVersion !== runtime.sdkVersion)) {
+      throw new Error('VERSION_MISMATCH 录制时的适配器或 SDK 不匹配');
+    }
+  }
+  const delivery = checkPair(runs[0], runs[1], project?.root);
   const { start } = runs[0];
   checkStart(scope, start);
   const fresh = runCommand('execute', { includeRepro: true, plan: {
@@ -63,34 +72,40 @@ function readPair(dirs, scope, audit, runCommand, dispatcherActionCheck) {
     states.push(result.finalState);
     return { dir: paths[i], source, recordedAt, origin: start.origin, configHash: start.configHash,
       device: timeline.device, timing: timeline.timing, prefix: start.steps.length, inputs: timeline.inputs.length,
-      actions: replay.steps.length - start.steps.length, durationMs: timeline.durationMs, audio, warnings, checksums };
+      actions: replay.steps.length - start.steps.length, durationMs: timeline.durationMs, audio, warnings, checksums,
+      measurements: timeline.measurements };
   });
   const [a, b] = runs;
-  return { captures, delivery, sameFinalState: isDeepStrictEqual(...states),
+  return { captures, delivery, diagnostics: diagnose(a, b, required), sameFinalState: isDeepStrictEqual(...states),
     sameRuleInputs: isDeepStrictEqual(a.replay.steps, b.replay.steps),
     sameDevice: Boolean(a.timeline.device && isDeepStrictEqual(a.timeline.device, b.timeline.device)) };
 }
 
 async function main() {
-  const options = { 'feedback-consented': { type: 'boolean' }, help: { type: 'boolean' } };
-  for (const key of ['audit', 'scenario', 'seed', 'decision', 'intent', 'action', 'expect', 'counterexample', 'playable', 'out']) {
+  const options = { ...diagnosticOptions, require: { type: 'string', multiple: true },
+    'feedback-consented': { type: 'boolean' }, help: { type: 'boolean' } };
+  for (const key of ['audit', 'scenario', 'seed', 'decision', 'intent', 'action', 'expect', 'counterexample', 'playable', 'out', 'project']) {
     options[key] = { type: 'string' };
   }
   const { values: args, positionals: dirs } = parseArgs({ options, allowPositionals: true });
   if (args.help) return console.log(usage);
   if (!args.audit || !/^\d+$/.test(args.seed) || Number(args.seed) > 0xffffffff ||
       (args.decision && args.intent) || (dirs.length && dirs.length !== 2)) throw new Error(usage);
-  const bundle = await prepareGameKitBundle(root, 'api');
-  const { createGameCliDispatcher, loadBuiltinGameAdapters } = await import(pathToFileURL(bundle).href);
+  const game = readJson(args.audit).game;
+  const project = projectScope(args.project, game);
+  const runtime = await runtimeIdentity(project, game);
+  const { createGameCliDispatcher, loadBuiltinGameAdapters } = await import(pathToFileURL(runtime.bundle).href);
   const dispatcher = createGameCliDispatcher({ adapters: loadBuiltinGameAdapters() });
-  const report = linkEvidence(dispatcher, args, dirs);
+  const report = linkEvidence(dispatcher, args, dirs, runtime);
   if (args.out) saveJson(args.out, report);
   console.log(JSON.stringify(report, null, 2));
   if (!report.audit.ok || !report.linked) process.exitCode = 1;
 }
 
-export function linkEvidence(dispatcher, args, dirs) {
+export function linkEvidence(dispatcher, args, dirs, runtime) {
+  const required = validateRequired(args.require);
   const audit = readJson(args.audit);
+  const project = projectScope(args.project, audit.game);
   const goals = audit.diagnosis?.goals;
   if (audit.source !== 'sim' || typeof audit.ok !== 'boolean' || !audit.gateStatuses || !Array.isArray(goals) || !goals.length) {
     throw new Error('请先用 audit --profiles 或 --goals 声明目标，传入 artifacts.auditReport');
@@ -100,7 +115,7 @@ export function linkEvidence(dispatcher, args, dirs) {
   const { action, expect, counterexample, intent } = args;
   const handoff = { intent, action, expect, counterexample };
   if (args.decision) {
-    const memory = readMemory(audit.game);
+    const memory = readMemory(audit.game, project?.root);
     const activeContracts = [
       ...(memory.contracts?.lockedInvariants ?? []),
       ...(memory.contracts?.hardBans ?? []),
@@ -160,7 +175,7 @@ export function linkEvidence(dispatcher, args, dirs) {
       limit: '仅限本次种子与所列关卡的合法路线，不证明其他路线不会卡死。' });
   }
   const pairedGoals = goals.filter(goal => Object.hasOwn(review, goal));
-  if (dirs.length && !pairedGoals.length) throw new Error('请先声明实机对照的诊断目标');
+  if ((dirs.length || required.length) && !pairedGoals.length) throw new Error('请先声明实机对照的诊断目标');
   if (pairedGoals.length) {
     let reason = mismatch;
     if (!dirs.length) reason ??= '缺少同起点的两次录制';
@@ -168,10 +183,13 @@ export function linkEvidence(dispatcher, args, dirs) {
       try {
         const adapter = dispatcher.manager.getAdapter(audit.game);
         evidence.pair = readPair(dirs, scope, audit, runCommand, replay =>
-          replay.origin === 'synthetic' || replay.steps.some(s => adapter.isSyntheticAction?.(s.input)));
+          replay.origin === 'synthetic' || replay.steps.some(s => adapter.isSyntheticAction?.(s.input)), project, runtime, required);
       } catch (error) { reason = error.message; }
     }
     const pair = evidence.pair;
+    for (const item of pair?.diagnostics.conditions ?? []) {
+      if (item.required && item.status !== 'same') gap(`pair.${item.field}`, `呈现条件 ${item.status}，检查同名节点实测值`);
+    }
     if (pair && pair.delivery.status !== 'same') {
       gap('pair.delivery', pair.delivery.status === 'changed' ? '两次实机资源不同或当前文件已变，请按当前版本重录。' :
         '无法核实同版实机资源，请检查两次加载范围及本机文件。旧录制只供历史复查。');
@@ -180,12 +198,12 @@ export function linkEvidence(dispatcher, args, dirs) {
       const missingAudio = goal === 'beatSync' && pair?.captures.some(c => c.audio !== 'signal');
       if (reason) gap(`${goal}.pair`, reason);
       else {
-        if (!pair.sameDevice) gap(`${goal}.device`, '设备条件不同或未记录');
+        if (!pair.diagnostics.sameSetup) gap(`${goal}.device`, '设备或呈现条件不同或未记录');
         if (missingAudio) gap('beatSync.audio', '未核实两段声轨信号');
         gap(`${goal}.review`, review[goal]);
       }
       const status = pair?.delivery.status === 'changed' || (reason && dirs.length) ? 'mismatch' :
-        pair?.delivery.status !== 'same' || !pair.sameDevice || missingAudio ? 'uncovered' : 'needs-human';
+        pair?.delivery.status !== 'same' || !pair.diagnostics.sameSetup || missingAudio ? 'uncovered' : 'needs-human';
       coverage.push({ goal, evidence: 'pair', status, limit: reason ?? review[goal] });
     }
     if (args['feedback-consented']) {
@@ -203,7 +221,14 @@ export function linkEvidence(dispatcher, args, dirs) {
     }
   }
   const linked = !mismatch && (!goals.includes('solvability') || verifiedRoute) &&
-    (!pairedGoals.length || evidence.pair?.delivery.status === 'same');
+    (!pairedGoals.length || (evidence.pair?.delivery.status === 'same' && evidence.pair.diagnostics.sameSetup));
+  if (args.readability || args['decision-samples']) {
+    const { diagnostics } = diagnosticHandoff(args, { game: audit.game, project: project?.identity, pair: evidence.pair });
+    handoff.diagnostics = diagnostics;
+    for (const [i, item] of diagnostics.entries()) {
+      if (item.association.status !== 'recorded-input') gap(`diagnostic.${i}`, item.association.reason);
+    }
+  }
   return { auditPath: resolve(args.audit), audit, scope, handoff: { ...handoff, coverage }, linked, evidence, uncovered };
 }
 

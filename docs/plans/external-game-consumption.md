@@ -69,6 +69,42 @@
    - `sdk:pack --version 0.1.1` → `sdk:upgrade --version 0.1.1 --install`（1s）→ `typecheck` 通过。
 2. **框架全仓回归门禁**：`npm run check`、`npm test`（含 `tests/externalSdk.test.mjs`）、`npm run calibrate:fun`、`npm run calibrate:experience`（16/16 拦截，0/5 误报）、`npm run build:starter`、`npm run build:starter:standalone`、`npm run test:e2e` 全部执行验证（以本次验收记录为准）。
 
+## 已有项目接入与回退
+
+**已有 `package.json` 用 `sdk:adopt`，不再初始化。** 准备可信的本机 npm 项目和已打包制品。`--version` 取 `.local/sdk-releases/<版本>/manifest.json`，可另传 `--release-root` 指定本地制品根。若缺清单、选中包、传递包或 tarball 摘要不符则中止，不因预览或升级隐式打包。下例假定游戏已有 `src/dev/adapter.ts`，其工厂返回 `id: 'harbor'`：
+
+```powershell
+$p = 'E:/games/harbor'
+$a = @('--project', $p, '--version', '0.2.0', '--pkgs', 'dev-console', '--slug', 'harbor', '--adapter', 'src/dev/adapter.ts', '--scripts', 'inspect,audit,execute,replay')
+npm run sdk:adopt -- @a
+# 审核 changes、conflicts、peers。确认后才应用，并按需安装。
+npm run sdk:adopt -- @a --apply --install
+npm --prefix $p run gk:inspect
+```
+
+- `--pkgs` 选择开发依赖，`--plugins` 选择运行依赖，逗号分隔；`core`、`sim-tools` 和 `dev-console` 等短名均可用。只声明选定的直接包，现有直接包及依赖闭包一并锁定 `overrides`。预览的 `peers` 提示需由项目满足的非 SDK 同伴依赖，不擅改 Pixi、Vite 等版本。只接包时可省去 `--adapter`、`--scripts`；不会生成替代规则或假适配器。
+- `--scripts` 仅添加点名的命令（如 `inspect,audit,execute,replay,pixelfx`，可带 `gk:`）。规则命令需要项目内的适配器文件，已有配置优先于默认入口。预览只核实文件位置，不执行项目代码，应用后仍要 `gk:inspect` 及实际操作复验。原有同名脚本内容不符、ID、路径、依赖组、覆盖项或版本不符时整批停止；删除冲突选项或在项目内处理后重试，不提供强行覆盖。预览冲突返回 1，应用失败返回 2。
+- `--apply` 才写 `package.json` 和 `.game-kit.json`。若只改声明，锁文件及安装目录维持原状；明确加 `--install` 才运行 npm 并更新锁。已有项目的安装禁用生命周期脚本，游戏依赖的原生构建或补丁须按项目流程单独执行。复跑同一接入不再改写已匹配的配置；不要在 npm workspace 子包或其他包管理器的项目中用该命令代管根锁文件。
+- 应用前在目标 `.local/sdk-backups/before-*/` 留存原始清单、已有 npm 锁文件、关联文件和 `absent.json`。保留原 `.tgz`，不要用新内容重打同一版本。失败时恢复原文件；安装目录不是事务的一部分。手动回退时先核对后续本地修改，按备份恢复原有文件并撤销本次新增的声明，按游戏原流程从锁文件重装。不要将备份或项目私有数据提交到框架。
+
+### 升级、联调与技能分开决定
+
+```powershell
+npm run sdk:upgrade -- --project $p --version 0.2.1 --dry-run
+npm run sdk:upgrade -- --project $p --version 0.2.1 --install
+npm run sdk:link -- --project $p --pkgs core --install
+npm run sdk:unlink -- --project $p --version 0.2.1 --install
+npm run sdk:sync-skills -- --project $p --dry-run
+npm run sdk:sync-skills -- --project $p
+```
+
+- `upgrade` 与 `unlink` 不读取或同步技能。只有 `adopt` 默认预览；其余变更命令按示例显式 `--dry-run` 预览，`link` 会立即打开发包。`upgrade` 不传版本时选本地 `latest`，正式使用建议点名版本。联调中不能用升级代替退出；`unlink` 必须指定版本，按目标版本重锁现有 SDK 依赖，不承诺恢复用户后来改过的文件。`link` 是本次构建快照，不是源码热链接。
+- `sync-skills` 单独比较 `.agents/skills/.game-kit-skills.json` 的上次文件摘要。增改或移除只作用于框架文件，不删除本地增补；已修改或主动删除的受管文件出现冲突时停止整批同步。旧项目没有摘要时，不把同名不同内容的文件当成可覆盖的框架副本。先备份和逐项合并，再显式同步；也可继续保留本地版本。技能来源与 SDK 版本分别追踪。
+
+### 第二批验收边界
+
+[外部 SDK 回归](../../tests/externalSdk.test.mjs)使用临时制品与独立目录，覆盖首次预览零写入、直接与传递依赖锁定、重复应用不重装、升级和指定版本退出联调。冲突和不完整制品不触碰项目，npm 安装失败可恢复原始清单与锁文件。新旧技能来源分开，项目自改的同名文件阻断整批同步，项目额外文件保留。另用 `0.2.0` 制品在临时工程串联 `sdk:adopt`、`gk:inspect` 和[移仓重建](commercial-slice.md#第二批已有项目接入与返修)。未操作在用商业游戏。
+
 ## 日常多项目协同命令速查
 
 ```bash
@@ -87,7 +123,7 @@ npm run sdk:upgrade -- --project E:\games\my-balatro --version 0.2.0 --install
 npm run sdk:upgrade -- --project E:\games\my-diver --version 0.2.0 --install
 ```
 
-新项目按需选择 `ui-kit`、`pixel-stage`、`pixelfx`，不从插件猜画风。`gk:prepare-sprite` 和 `gk:audit-visual` 使用 [2D 资产管线](../../tools/asset-pipelines/README.md)。显式升级补齐缺失的这两个命令，保留项目同名脚本及自写规则。`sdk:sync-skills` 只刷新技能，不会重写既有项目的 UI 约定；如旧约定无条件要求 `--pixel`，先由项目确认 UI 工艺再调整。工具脚本直连本地框架，不随 `.tgz` 一起冻结。
+新项目按需选择 `ui-kit`、`pixel-stage`、`pixelfx`，不从插件猜画风。`gk:prepare-sprite` 和 `gk:audit-visual` 使用 [2D 资产管线](../../tools/asset-pipelines/README.md)。框架脚手架生成的项目显式升级补齐缺失的这两个命令，保留项目同名脚本及自写规则；通过 `adopt` 接入的项目显式选脚本。`sdk:sync-skills` 不会重写项目的 UI 约定；如旧约定无条件要求 `--pixel`，先由项目确认 UI 工艺再调整。工具脚本直连本地框架，不随 `.tgz` 一起冻结。
 
 ## 已知边界与后续云端发布路径
 

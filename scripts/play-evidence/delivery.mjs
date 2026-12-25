@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
 
 const workspace = realpathSync(resolve(import.meta.dirname, '../..'));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -22,18 +23,31 @@ function localFile(root, file) {
   return { path, sourceSha256: hash(readFileSync(resolved)) };
 }
 
+// Vite 8 loads its own env helper via /@fs/ even for a project on a different
+// drive. Bind only this exact transport file, not arbitrary cross-root imports.
+function viteEnv() {
+  const pkg = createRequire(import.meta.url).resolve('vite/package.json');
+  const file = resolve(pkg, '../dist/client/env.mjs');
+  return { path: '@vite/env', sourceSha256: hash(readFileSync(file)), file };
+}
+
 function sourceFile(root, config, pathname) {
   const name = decodeURIComponent(pathname.slice(config.base.length)) || 'index.html';
   if (name.startsWith('@fs/')) {
-    const file = name.slice(4);
-    return localFile(root, isAbsolute(file) ? file : `/${file}`);
+    const raw = name.slice(4);
+    const file = isAbsolute(raw) ? raw : `/${raw}`;
+    if (raw.endsWith('/dist/client/env.mjs')) {
+      const env = viteEnv();
+      if (!relative(env.file, file)) return { path: env.path, sourceSha256: env.sourceSha256 };
+    }
+    return localFile(root, file);
   }
   const publicFile = config.publicDir && join(config.publicDir, name);
   return localFile(root, publicFile && existsSync(publicFile) ? publicFile : join(config.root, name));
 }
 
 // Start before navigation. Read completed responses from this context only, without issuing a second GET.
-export function observeDelivery(context, server) {
+export function observeDelivery(context, server, root = workspace) {
   const { origin } = new URL(server.resolvedUrls.local[0]);
   const { config } = server;
   const pending = new Map();
@@ -54,7 +68,7 @@ export function observeDelivery(context, server) {
   async function collect(request, pathname) {
     const response = await request.response();
     if (response.status() !== 200 || response.fromServiceWorker()) { unresolved++; return; }
-    const file = sourceFile(workspace, config, pathname);
+    const file = sourceFile(root, config, pathname);
     if (!file) { unresolved++; return; }
     const sha256 = hash(await response.body());
     const previous = files.get(file.path);
@@ -91,35 +105,42 @@ export function summarizeDelivery(delivery) {
   return { kind, sha256: hash(JSON.stringify(delivery)), files: resources.length, unresolved };
 }
 
-export function checkDelivery(delivery, summary = summarizeDelivery(delivery)) {
+export function checkDelivery(delivery, root = workspace, summary = summarizeDelivery(delivery)) {
   if (!delivery) return summary;
-  const changed = [];
-  let unknown = Boolean(summary.unresolved || !summary.files);
+  const changed = [], missing = [];
   for (const { path, sourceSha256 } of delivery.resources) {
     try {
-      const current = localFile(workspace, resolve(workspace, path));
-      if (!current || current.path !== path) unknown = true;
+      const current = path === '@vite/env' ? viteEnv() : localFile(root, resolve(root, path));
+      if (!current || current.path !== path) missing.push(path);
       else if (current.sourceSha256 !== sourceSha256) changed.push(path);
-    } catch { unknown = true; } // Unreadable local sources cannot attest to today's build.
+    } catch { missing.push(path); }
   }
-  return { ...summary, current: changed.length ? 'changed' : unknown ? 'unverified' : 'unchanged', changed };
+  const unknown = missing.length || summary.unresolved || !summary.files;
+  return { ...summary, current: changed.length ? 'changed' : unknown ? 'unverified' : 'unchanged', changed, missing };
 }
 
-export function compareDelivery(a, b) {
-  const left = checkDelivery(a);
+export function compareDelivery(a, b, rootA = workspace, rootB = rootA) {
+  const left = checkDelivery(a, rootA);
   const right = summarizeDelivery(b);
   const same = left.sha256 && left.sha256 === right.sha256;
-  const current = [left, same ? left : checkDelivery(b, right)];
-  const changed = [];
-  if (!same && a && b) {
-    const before = new Map(a.resources.map(file => [file.path, file]));
-    for (const file of b.resources) {
+  const current = [left, same && rootA === rootB ? left : checkDelivery(b, rootB, right)];
+  const changed = [], sourceChanged = [], responseChanged = [], onlyA = [], onlyB = [];
+  if (!same) {
+    const before = new Map(a?.resources.map(file => [file.path, file]));
+    for (const file of b?.resources ?? []) {
       const other = before.get(file.path);
-      if (other && (other.sourceSha256 !== file.sourceSha256 || other.responses.join() !== file.responses.join())) changed.push(file.path);
+      if (!other) { onlyB.push(file.path); continue; }
+      before.delete(file.path);
+      const disk = other.sourceSha256 !== file.sourceSha256;
+      const response = other.responses.join() !== file.responses.join();
+      if (disk) sourceChanged.push(file.path);
+      if (response) responseChanged.push(file.path);
+      if (disk || response) changed.push(file.path);
     }
+    for (const path of before.keys()) onlyA.push(path);
   }
   const recorded = changed.length ? 'changed' : same && left.files && !left.unresolved ? 'same' : 'unverified';
   const status = changed.length || current.some(item => item.current === 'changed') ? 'changed' :
     recorded === 'same' && current.every(item => item.current === 'unchanged') ? 'same' : 'unverified';
-  return { status, recorded, changed, current, release: 'unverified' };
+  return { status, recorded, changed, sourceChanged, responseChanged, onlyA, onlyB, current, release: 'unverified' };
 }

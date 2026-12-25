@@ -42,14 +42,13 @@ export function discoverWorkspaceAdapterManifests(repoRoot) {
 }
 
 /** Discover a single adapter manifest from an external standalone game directory outside the framework repo. */
-export function discoverExternalAdapterManifest(projectDir) {
+export function discoverExternalAdapterManifest(projectDir, gameKit) {
   const packageDir = resolve(projectDir);
   if (!existsSync(packageDir)) {
     throw new Error(`External game directory not found: ${packageDir}`);
   }
   const packageJson = join(packageDir, 'package.json');
-  const pkg = existsSync(packageJson) ? JSON.parse(readFileSync(packageJson, 'utf8')) : {};
-  const config = pkg.gameKit;
+  const config = gameKit ?? (existsSync(packageJson) ? JSON.parse(readFileSync(packageJson, 'utf8')).gameKit : undefined);
   const fallbackName = packageDir.replaceAll('\\', '/').split('/').filter(Boolean).pop() ?? 'external-game';
   const id = config?.id ?? fallbackName;
   const entry = config?.devAdapter ?? 'src/dev/adapter.ts';

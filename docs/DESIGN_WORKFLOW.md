@@ -19,6 +19,10 @@
 
 制作时先用[两种局面](../.agents/skills/game-design/references/level-onboarding.md#从一处选择做出第二种局面)试选择，再用[同一镜头](../.agents/skills/game-design/references/art-direction.md#用一段操作定画面)验操作前后的可见线索。按[素材工艺](../tools/asset-pipelines/README.md)准备原画，UI、角色和特效可以分开选。已有游戏保留其明确选择。
 
+再用同一班次记录练[共同解与败后恢复](../.agents/skills/game-design/references/playtesting-critique.md#换手能赢还是值得看局面换手)：只改达标目标，看原先的换手是否仍有必要。实际演练与纸面重试题分列，不把没到场的局删掉。
+
+在仓内用 `node tests/diagnosticExercises.mjs` 从 Edge 实点早晚两班和下方的双炉练习。先查[固定打法与看局面换手](PLAY_EVIDENCE.md#固定打法与看局面换手)：只看已发运量时，有没有把事后知道的班次信息偷带入选择？再按[逐帧几何](PLAY_EVIDENCE.md#目标事件与逐帧几何)对照盘边与满屏出货：同一输入能保住炉子，不代表裂口同样好认。帧外框与实拍录像留在 `test-results/play-diagnostics/edge-*`。
+
 ### 观察离开后仍在变化的世界
 
 离线打开[苇湾来信](../.agents/skills/game-design/examples/reed-bay.html)。先不看手册，试着把信送到自己选的一岸。换一次灯或风，再试一封；借线和不借线各走一遍。可以在交信后切到别处，回来只看巢、两埠与送达记录。页面不存档，重来或刷新会清空这次练习。已有练习[潮汐邮局](../.agents/skills/game-design/examples/tide-post.html)另负责上游和下游的产出对照。
@@ -46,6 +50,13 @@
 1. 发车前、到站未签和签收后，展开「随身车票」生成票文。**每次自行复制留存**，页面不自动保存，生成另一张会替换框内文字。重开后贴回，核票、取消或替换本局。读旧式票后再生成新版，比较能做的下一步。车票只表示一次行程的快照，重读早先的票就是回到过去，没有跨局账户或累计奖励。
 2. 只改一个条件：把货号换成重复值、把版本改成未来版本，或在核票后改掉票文。确认原行程仍可继续。按[组合操作](../.agents/skills/game-design/references/playtesting-critique.md#组合操作与独立核账)核账。仓内有 Playwright 和系统 Edge 时，运行 `node .agents/skills/game-design/examples/snowline-qa.mjs` 看可复跑的界面用例，规则表独立于页面。
 3. 按[语言与设备](../.agents/skills/game-design/references/art-ui.md#多语言与跨文化适配)检查窄屏、换手、长译文和焦点。按[发行判断](../.agents/skills/game-design/references/release-readiness.md)区分票文转换、宿主落盘、在线同步与正式包升级。练习只做第一件事；[框架发行记录](RELEASE_DELIVERY_RECORD.md)也不能替目标游戏放行。
+
+### 预选的是哪一件，续玩的又是哪一局
+
+以下两题沿用《雪线末班》的货号，分别演练，不读写车票或正式存档。仓内安装依赖后从根目录执行：
+
+- **[北坡领物簿](../.agents/skills/game-design/examples/snowline-supply.html)** 可直接离线玩。预选灯油，查看镜片，点「盖章」或拖票落印；重开后改成明确预选镜片。换批会重开，依次试 2、3、4、6 件与英语长名。看[同屏与翻页](../.agents/skills/game-design/references/art-ui.md#拿走常驻说明还能不能查清再领)、[中断与核账](../.agents/skills/game-design/references/playtesting-critique.md#一张票从查看到兑现)。Node 22.18+、Playwright 和可录当前标签的系统 Edge 下运行 `node tests/snowlineSupply.mjs`。脚本只录隔离练习页的自动手势，在 `test-results/snowline-supply/edge-*` 输出窄屏截图及桌面手势的 `gestures.webm`、`gestures.json`。输入与可见账本不是游戏规则回放，触摸模拟不替代真机。
+- **[北坡巡线](../.agents/skills/game-design/examples/snowline-patrol.ts)** 用 `npx vitest run tests/snowlineHistory.test.ts` 跑[旧票和历史战果](../tests/snowlineHistory.test.ts)。先问旧票能否读，再查当时看见的补给与守路者，最后从侦察前复算。对照同种子新局、单换掉落或阵位、只改战果、缺终点和错代际。见[三项结论的边界](../.agents/skills/game-design/references/release-readiness.md#读得进接得上算得回是三题)和[判断题 E124–128](../.agents/skills/game-design/evals/execution.md#操作与旧局回归题非真人证据)。
 
 ## P1　补足模型无法凭空推断的信息
 

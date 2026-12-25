@@ -10,9 +10,11 @@ game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏
 | --- | --- | --- |
 | 验证玩法 | 规则放在游戏的 `src/core/`。固定步进直接用 `@game-kit/plugin-runtime/pure` 的 `createFixedStepClock`；短促合成音用 `@game-kit/plugin-audio` 的 `TonePlayer` | 不需要先装配宿主。[轻量用法](docs/ARCHITECTURE.md#轻量原型) |
 | 调试一款游戏 | `node scripts/game-kit.mjs inspect --game p1-2d-outpost`。先看支持的动作、场景和模式，再选 [execute、回放](docs/AI_GAME_TOOLS.md) 或 [audit](docs/AUDIT_PROFILES.md) | 省略游戏名列出全部游戏与实验；常驻多项目用 MCP / daemon |
+| 排查动态遮挡或选择价值 | `node scripts/play-evidence/index.mjs readability 轨迹.json` 或 `decision 样本.json` | [采样、输入示例与复验](docs/PLAY_EVIDENCE.md#动态可读性与决策收益)。只分析已采数据，不给游戏打分 |
 | 外部独立建商业游戏（推荐） | 先 `npm run sdk:pack` 打本地版本包，再 `npm run sdk:init -- E:\games\my-game --install` 在仓外建独立项目 | 已选像素舞台与特效才追加 `--plugins audio,pixel-stage,pixelfx,feel`。锁版本、联调和显式同步见[解耦方案](docs/plans/external-game-consumption.md) |
+| 已有游戏接入，不重建工程 | `npm run sdk:adopt -- --project E:\games\my-game --version 0.2.0 --pkgs dev-console` 默认只预览 | 选择已打包版本。确认差异后追加 `--apply`，安装另加 `--install`。[适配器、脚本、回退与技能同步](docs/plans/external-game-consumption.md#已有项目接入与回退) |
 | 建框架内实验/模板项目 | `npm run new:game -- ember-tactics --dev-tools`；不需要开发桥时省略末项 | 共享音轨、手感、界面等按需[组合插件](docs/ARCHITECTURE.md)；抖音另用 [douyin-game](templates/douyin-game/package.json) |
-| 做资产 | [离线管线](tools/asset-pipelines/README.md) | 查手写源码时限定 `packages/*/src`、排除 `generated/`；特效创作再查 `plugin-pixelfx/vendor/` |
+| 做资产 | [离线管线](tools/asset-pipelines/README.md) · [自制特效移仓与重建](tools/asset-pipelines/README.md#仓外起稿移仓与离线复验) | `pixelfx:verify -- --project ... --provenance ...` 默认只读。查手写源码时限定 `packages/*/src`、排除 `generated/`；特效创作再查 `plugin-pixelfx/vendor/` |
 | 验证渠道 | `npm run verify:p3`，按 [交付记录](docs/RELEASE_DELIVERY_RECORD.md) 查看各渠道目录、摘要与限制 | 正式发行另验签名、升级和在线能力 |
 
 历史盲测与 `playoffs` 脚本按[研究入口](docs/DESIGN_WORKFLOW.md)查找。改审计门槛时保留 `npm run calibrate:fun` 和 `npm run calibrate:experience`，不把历史样本当作每款新游戏的必读材料。

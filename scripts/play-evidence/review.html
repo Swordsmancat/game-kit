@@ -26,6 +26,13 @@
   @media(max-width:750px) {main {grid-template-columns:1fr}}
 </style>
 <header><h1>实机对照</h1><p id="scene"></p></header>
+<div id="comparison" hidden>
+  <p class="alert" id="verdict"></p>
+  <p id="divergence"></p>
+  <p id="conditions"></p>
+  <div id="marks"></div>
+  <details><summary>版本、实收输入、终态与资源差异</summary><pre></pre></details>
+</div>
 <nav>
   <button id="play" disabled>播放</button>
   <button id="prev" disabled>上一帧</button><button id="next" disabled>下一帧</button>
@@ -45,12 +52,33 @@
   </section>
 </template>
 <script>
-const panels = /*PANELS*/;
+const { panels, report } = /*PANELS*/;
 const $ = selector => document.querySelector(selector);
 const controls = ['#play', '#prev', '#next', '#seek'].map($);
-const frames = [...new Set(panels.flatMap(p => p.frames))].sort((a,b) => a-b);
+let frames;
+for (const p of panels) p.offset = 0;
 const summary = panels[0];
 $('#scene').textContent = `${summary.game} · ${summary.scene} · 种子 ${summary.seed} · ${summary.version} · 起点已有 ${summary.prefix} 步`;
+if (report) {
+  $('#comparison').hidden = false;
+  const label = { 'review-only':'改版复查 · 不能用于同版验收', verified:'同版实机与回放已核对 · 不代替体验评审', unverified:'条件未核实' };
+  $('#verdict').textContent = [label[report.status], ...report.reasons].join(' · ');
+  const first = key => report[key].same ? '一致' : `第 ${report[key].first} 项`;
+  $('#divergence').textContent = `首处分歧：脚本 ${first('script')}，实收 ${first('inputs')}，规则 ${first('actions')}。最后共同检查点：${report.checkpoints.lastCommonStep ?? '无'}。资源：${report.delivery.recorded}，仅 A ${report.delivery.onlyA.length}，仅 B ${report.delivery.onlyB.length}。`;
+  const states = { same: '相同', different: '不同', unknown: '未知' };
+  $('#conditions').textContent = '呈现条件（仅采样点，* 为本次必查）：' + report.conditions.map(item =>
+    `${item.field}${item.required ? '*' : ''} ${states[item.status]}${item.changed.some(Boolean) ? '（途中有变化）' : ''}`).join('，');
+  $('#comparison pre').textContent = JSON.stringify(report, null, 2);
+  if (report.aligned.length) {
+    for (const { name, ms } of [{ name: '按原片时间', ms: [0,0] }, ...report.aligned]) {
+      const button = document.createElement('button');
+      button.textContent = `${name} · ${ms.map(t => t === null ? '缺失' : t + 'ms').join(' / ')}`;
+      button.disabled = ms.includes(null);
+      button.onclick = () => { if (end) align(ms); };
+      $('#marks').append(button);
+    }
+  }
+}
 const sound = {signal:'录音有信号', 'near-silent':'录音接近静音', missing:'缺声轨或音频包', unverified:'音频解码未验证'};
 let clock = 0, end = 0, playing = false, raf;
 const videos = panels.map((p,i) => {
@@ -58,7 +86,7 @@ const videos = panels.map((p,i) => {
   $('main').append(section);
   const tag = i ? 'B' : 'A';
   section.querySelector('span').textContent = `${tag} · ${p.source === 'manual' ? '手动模式' : '自动操作'}`;
-  section.querySelector('small').textContent = `${p.recordedAt} · ${p.origin}`;
+  section.querySelector('small').textContent = `${p.recordedAt} · ${p.scene} · ${p.version} · ${p.origin}`;
   if (p.device) {
     const { viewport, devicePixelRatio, touchEmulated } = p.device;
     section.querySelector('small').append(` · ${viewport.width}×${viewport.height} DPR ${devicePixelRatio}${touchEmulated ? ' · 模拟触控' : ''}`);
@@ -70,7 +98,7 @@ const videos = panels.map((p,i) => {
   p.levels = section.querySelector('.levels');
   p.cursor = p.levels.querySelector('i');
   p.levels.hidden = !p.audioPeaks?.length;
-  p.levels.onclick = event => seek((event.clientX-p.levels.getBoundingClientRect().left)/p.levels.clientWidth*end);
+  p.levels.onclick = event => seek((event.clientX-p.levels.getBoundingClientRect().left)*v.duration*1000/p.levels.clientWidth - p.offset);
   p.trace = section.querySelector('.trace');
   for (const event of p.events) {
     const button = document.createElement('button');
@@ -78,7 +106,7 @@ const videos = panels.map((p,i) => {
     time.textContent = `${event.ms}ms`;
     if (event.step) button.className = 'action';
     button.append(time, `${event.step ? `规则 #${event.step}` : '输入'}  ${event.text}`);
-    button.onclick = () => seek(event.ms);
+    button.onclick = () => seek(event.ms - p.offset);
     p.trace.append(button);
   }
   const v = section.querySelector('video');
@@ -93,10 +121,11 @@ function update() {
   $('#seek').value = clock;
   $('output').textContent = `${Math.round(clock)} / ${Math.round(end)} ms`;
   for (const p of panels) {
-    const frame = p.frames.findLastIndex(t => t <= clock);
-    p.cursor.style.left = `${100*clock/end}%`;
+    const local = clock + p.offset;
+    const frame = p.frames.findLastIndex(t => t <= local);
+    p.cursor.style.left = `${Math.min(100, 100*local/p.duration)}%`;
     p.position.textContent = `第 ${Math.max(1, frame+1)} / ${p.frames.length} 帧 · ${p.frames[Math.max(0,frame)]} ms`;
-    const active = p.events.findLastIndex(e => e.ms <= clock);
+    const active = p.events.findLastIndex(e => e.ms <= local);
     if (active === p.active) continue;
     p.trace.children[p.active]?.classList.remove('active');
     p.active = active;
@@ -113,17 +142,26 @@ function pause() {
   videos.forEach(v => v.pause());
   $('#play').textContent = '播放';
 }
+function align(ms) {
+  const origin = Math.min(...ms);
+  panels.forEach((p,i) => p.offset = ms[i] - origin);
+  frames = [...new Set(panels.flatMap(p => p.frames.map(t => t-p.offset).filter(t => t >= 0)))].sort((a,b) => a-b);
+  end = Math.max(...panels.map(p => p.duration - p.offset));
+  $('#seek').max = Math.ceil(end);
+  seek(origin);
+}
 function seek(ms) {
   if (!end) return;
   pause();
-  clock = Math.min(ms, end);
-  videos.forEach(v => v.currentTime = Math.min(v.duration, clock / 1000));
+  clock = Math.max(0, Math.min(ms, end));
+  videos.forEach((v,i) => v.currentTime = Math.min(v.duration, (clock + panels[i].offset) / 1000));
   update();
 }
 function tick() {
-  clock = Math.max(...videos.map(v => v.currentTime)) * 1000;
-  for (const v of videos) {
-    if (!v.ended && clock - v.currentTime*1000 > 80) v.currentTime = Math.min(v.duration, clock/1000);
+  clock = Math.max(...videos.map((v,i) => v.currentTime*1000 - panels[i].offset));
+  for (const [i,v] of videos.entries()) {
+    const local = clock + panels[i].offset;
+    if (!v.ended && local - v.currentTime*1000 > 80) v.currentTime = Math.min(v.duration, local/1000);
   }
   update();
   if (videos.every(v => v.ended || v.currentTime >= v.duration)) pause();
@@ -135,7 +173,7 @@ $('#play').onclick = async () => {
   playing = true;
   $('#play').textContent = '暂停';
   try {
-    await Promise.all(videos.filter(v => clock < v.duration*1000).map(v => v.play()));
+    await Promise.all(videos.filter((v,i) => clock + panels[i].offset < v.duration*1000).map(v => v.play()));
     if (playing) tick();
   } catch (error) {
     if (error.name !== 'AbortError') { pause(); $('[role=alert]').textContent = error.message; }
@@ -150,11 +188,11 @@ $('#seek').oninput = event => seek(Number(event.target.value));
 Promise.all(videos.map(v => new Promise(resolve => v.onloadeddata = resolve))).then(() => {
   end = Math.max(...videos.map(v => v.duration*1000));
   if (!Number.isFinite(end)) { $('[role=alert]').textContent = '视频缺失可寻址的时长。'; return; }
-  $('#seek').max = Math.ceil(end);
-  for (const p of panels) {
+  for (const [i,p] of panels.entries()) {
+    p.duration = videos[i].duration * 1000;
     if (p.levels.hidden) continue;
     const canvas = p.levels.querySelector('canvas');
-    canvas.width = Math.ceil(end/20);
+    canvas.width = Math.ceil(p.duration/20);
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('--accent');
     p.audioPeaks.forEach((peak,i) => {
@@ -163,7 +201,7 @@ Promise.all(videos.map(v => new Promise(resolve => v.onloadeddata = resolve))).t
     });
   }
   controls.forEach(c => c.disabled = false);
-  update();
+  align([0,0]);
 });
 </script>
 </html>

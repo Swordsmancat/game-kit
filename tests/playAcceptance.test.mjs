@@ -106,6 +106,20 @@ it('rechecks the files behind two old recordings even when their rules and both 
   expect(current.evidence.pair.delivery).toMatchObject({ status: 'same', release: 'unverified' });
   expect(current.handoff).toMatchObject({ intent: args.intent, expect: args.expect,
     coverage: [{ goal: 'choiceConsequences', status: 'needs-human' }] });
+  const samples = join(dir, 'measurements.json');
+  saveJson(samples, { build: 'not-an-identity', actions: ['wait', 'ram'], budget: 1,
+    objective: { metric: 'success', direction: 'max', threshold: 1 },
+    samples: [{ id: 'failed', cohort: 'first', situations: [], reason: 'lost early' }] });
+  const optional = linkEvidence(cli, { ...args, 'decision-samples': [samples] }, dirs);
+  expect(optional.linked).toBe(true);
+  expect(optional.handoff.diagnostics[0]).toMatchObject({ association: { status: 'unbound' },
+    cohorts: [{ counts: { unreached: 1, comparable: 0 } }] });
+  expect(optional.uncovered.map(gap => gap.id)).toContain('diagnostic.0');
+  const unknown = linkEvidence(cli, { ...args, require: ['speed'] }, dirs);
+  expect(unknown.linked).toBe(false);
+  expect(unknown.uncovered.map(gap => gap.id)).toContain('pair.speed');
+  expect(unknown.handoff.coverage[0].status).toBe('uncovered');
+  expect(() => linkEvidence(cli, { ...args, require: ['anything'] }, dirs)).toThrow(/require/);
   writeFileSync(file, 'body{color:tan}');
   const stale = linkEvidence(cli, args, dirs);
   expect(stale.audit).toEqual(current.audit);

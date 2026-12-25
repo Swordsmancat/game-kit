@@ -70,6 +70,25 @@ npm run pixelfx:export -- \
   --provenance games/<game>/assets/asset-provenance.json
 ```
 
+上例 `--id` 只用于内置库。用 `--file` 导出项目源件时，另传 `--license` 和经项目确认的许可声明；没有依据先核实，不能从工具许可推定。旧版自制清单中的 MIT 也要复核原始授权。
+
+### 仓外自制特效：先定项目根，再起稿和复验
+
+在具备 `gk:pixelfx` 的游戏根目录执行（Node ≥ 22.15）。从框架执行时改为 `npm run pixelfx:<命令> -- --project <游戏目录> ...`。后续路径一律从项目根算，预览也在项目内。只执行已审查并信任的 JS 和依赖；下例为 Bash，先按授权设置 `PROJECT_LICENSE`，并确认色板中存在指定色带。
+
+```bash
+npm run gk:pixelfx -- new --project . ember-slash
+npm run gk:pixelfx -- render --project . art/pixelfx/ember-slash.js --bible art/visual-bible.json --ramp fx_teal
+npm run gk:pixelfx -- check --project . art/pixelfx/ember-slash.js
+npm run gk:pixelfx -- export --project . --file art/pixelfx/ember-slash.js --license "$PROJECT_LICENSE" \
+  --bible art/visual-bible.json --ramp fx_teal --seed 42 --out-dir src/assets/vfx --provenance assets/asset-provenance.json
+# 移仓后先静态检查；再单独指定自己认可的源件重导比对。
+npm run gk:pixelfx -- verify --project . --provenance assets/asset-provenance.json
+npm run gk:pixelfx -- verify --project . --provenance assets/asset-provenance.json --file art/pixelfx/ember-slash.js
+```
+
+带走整个 `art/pixelfx/`（含 ESM 声明、按提交固定的本地核心、许可与署名），连同色板、图集、JSON/TS 与来源清单。自制模块用项目内相对 ESM 导入，不绑框架目录。缺源、依赖或色板时只能用经检查的现有产物；旧清单不能倒推授权或重建参数。`outputs: available` 或静态 `rebuild: not-run` **不是**重建一致。临时重导核对色光像素、锚点、帧序、时序、参数与来源；仅 `rebuild: match` 通过，不改基线。多份配方加 `--asset pixelfx/<导出名>`。这仍不能代替正常入口的实际画面验收。
+
 产物说明：
 - `<slug>.color.png`：纯主体像素，挂到 `PixelStage` 的 `units` / `fx` 像素层。
 - `<slug>.light.png`：纯叠加发光缓冲（仅当特效实际有发光像素时生成），直挂 `@game-kit/plugin-pixel-stage` 的 `emissiveOverlay.glowRoot` / `bloomRoot`，彻底避免 multiply 光照层压暗发光或在亮地面发灰。
@@ -137,7 +156,7 @@ const handle = pixelfx.play(frostNova, {
 
 1. **一句话定美术方向**：写清是什么、怎么动、用什么色带、节奏多长（如：“琥珀弧光反斩：0.08s 蓄力收光，2 帧白热弯月闪出，拖出 12 颗受重力下坠的火星，0.45s 干净收尾”）。
 2. **先看 2~3 个同类型参考**：用 `npm run pixelfx:list` 找最接近的现有特效，读它在 `packages/plugin-pixelfx/vendor/src/fx/` 的实现，复用成熟技法（`Particles`/`Bits`/`Lights`、`p.disc` 半透明烟雾、`cycle` 无缝循环、`tileFbm` 流动纹理）。
-3. **起草到单游戏目录**：
+3. **起草到单游戏目录**：仓外按上文 `--project`；以下 `--game` 示例只用于框架内已有游戏。
    ```bash
    npm run pixelfx:new -- ember-slash --game <game-slug>          # 一次性特效
    npm run pixelfx:new -- ember-aura --game <game-slug> --loop    # 无缝循环特效
@@ -178,5 +197,5 @@ const handle = pixelfx.play(frostNova, {
 
 ## 4. 沉淀回框架库与上游同步
 
-- 默认将单款游戏定制特效保留在 `games/<game>/art/pixelfx/`。
+- 单款游戏定制特效留在项目的 `art/pixelfx/`，不要为返修在框架内恢复归档的游戏目录。
 - 若某个新特效具备跨游戏通用价值且已通过 `pixelfx:check`，才考虑迁入通用库；更新上游 `patch-gg/pixelfx` 时始终走 `npm run pixelfx:sync -- --sha <commit>`（该脚本内置法务白名单，自动拦截 `gallery/` 及非 MIT 字体，并重新生成类型目录与 `UPSTREAM_PIN.json`）。

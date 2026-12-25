@@ -14,13 +14,15 @@
  *   - `--provenance <assets/asset-provenance.json>` to upsert a `validate_asset_manifest.py`-compliant entry
  *   - Both built-in library IDs (`--id ice/frost-nova`) and custom game effect files (`--file games/.../fx.js`)
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join, parse, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import {
+  fileHash, importEffect, pin, posixRelative, projectPath, projectRoot, REPO_ROOT, sha256, VENDOR_DIR,
+} from './pixelfx_project.mjs';
 
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const VENDOR_DIR = join(REPO_ROOT, 'packages', 'plugin-pixelfx', 'vendor');
-const PIN_PATH = join(VENDOR_DIR, 'UPSTREAM_PIN.json');
+export const exporter = { name: 'game-kit/export_pixelfx', version: 2, upstream: pin.repo, versionPin: pin.version, commit: pin.commitSha };
 
 const coreMod = await import(pathToFileURL(join(VENDOR_DIR, 'src', 'core', 'index.js')).href);
 const pngMod = await import(pathToFileURL(join(VENDOR_DIR, 'tools', 'lib', 'png.mjs')).href);
@@ -158,11 +160,15 @@ function kebabToCamel(str) {
   return str.replace(/[^a-zA-Z0-9]+([a-zA-Z0-9])/g, (_, ch) => ch.toUpperCase()).replace(/^[^a-zA-Z_$]/, '_');
 }
 
-function toPosix(p) {
-  return p.replace(/\\/g, '/');
+export function recipeDigest(entry) {
+  const { source, license, rawFile, outputPath, importParams, rebuild } = entry;
+  return sha256(JSON.stringify({ source, license, rawFile, outputPath, importParams, rebuild }, (_, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item));
 }
 
-export async function exportPixelfxDualPlane(config) {
+// Verification uses the same writer, with a private empty destination tree.
+export async function exportPixelfxDualPlane(config, destination) {
   const {
     id,
     file,
@@ -179,35 +185,60 @@ export async function exportPixelfxDualPlane(config) {
     layer = 'both',
   } = config;
 
-  if (!id && !file) {
-    throw new Error('Provide either --id <category/name> or --file <path/to/effect.js>.');
+  if (Boolean(id) === Boolean(file)) {
+    throw new Error('Provide exactly one of --id <category/name> or --file <path/to/effect.js>.');
+  }
+  const license = file ? (typeof config.license === 'string' && config.license.trim()) : 'MIT';
+  if (!license || license.startsWith('--')) throw new Error('Custom --file requires an explicit project --license declaration.');
+  if (id && (!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(id) || config.license !== undefined)) {
+    throw new Error('Use --id category/name for built-in effects only; --license is for --file.');
   }
   if (!outDir) {
     throw new Error('Missing required --out-dir <directory>.');
   }
 
-  const effectFile = file
-    ? resolve(file)
-    : join(VENDOR_DIR, 'src', 'fx', `${id}.js`);
+  const root = config.project != null ? projectRoot(config.project) : null;
+  const outputRoot = destination ?? root;
+  const effectFile = file ? projectPath(root, file) : join(VENDOR_DIR, 'src', 'fx', `${id}.js`);
+  const absOutDir = projectPath(outputRoot, outDir);
+  const absProv = provenancePath ? projectPath(outputRoot, provenancePath) : null;
+  const absBible = biblePath ? projectPath(root, biblePath) : null;
+  const slug = customName ?? parse(effectFile).name;
+  if (!/^[a-z0-9_]+(?:[-._][a-z0-9_]+)*$/i.test(slug)) throw new Error(`Invalid effect name: ${slug}`);
+  if (!['both', 'back', 'front'].includes(layer) || !Number.isFinite(seed) || (customFps != null && !(Number.isFinite(customFps) && customFps > 0))) {
+    throw new Error('Expected a finite --seed, positive --fps and --layer both|front|back.');
+  }
+  if (ramp && !absBible) throw new Error('--ramp requires --bible');
+  for (const suffix of ['color.png', 'light.png', 'composite.png', 'manifest.ts', 'manifest.json']) {
+    const path = projectPath(outputRoot, join(absOutDir, `${slug}.${suffix}`));
+    if ([absProv, effectFile, absBible].includes(path)) throw new Error(`Conflicting output: ${path}`);
+  }
+  if (absProv && [effectFile, absBible].includes(absProv)) throw new Error('Provenance must not overwrite an input');
+  const existing = absProv && existsSync(absProv)
+    ? JSON.parse(readFileSync(absProv, 'utf8')) : { formatVersion: 1, assets: [] };
+  if (existing.formatVersion !== 1 || !Array.isArray(existing.assets)) throw new Error('Expected asset-provenance formatVersion 1 and assets[]');
   if (!existsSync(effectFile)) {
     throw new Error(`Effect module not found: ${effectFile}`);
   }
 
-  const mod = await import(`${pathToFileURL(effectFile).href}?t=${Date.now()}`);
+  if (id && realpathSync(effectFile) !== join(realpathSync(VENDOR_DIR), 'src', 'fx', `${id}.js`)) {
+    throw new Error('Built-in effect must resolve inside the pinned library.');
+  }
+  const dependencies = Object.create(null);
+  const mod = await importEffect(effectFile, file && root, absProv && dependencies);
   const meta = mod.meta;
   if (!meta || !Array.isArray(meta.size) || !Array.isArray(meta.origin)) {
     throw new Error(`Invalid pixelfx module (missing meta.size/origin): ${effectFile}`);
   }
 
-  const pin = existsSync(PIN_PATH) ? JSON.parse(readFileSync(PIN_PATH, 'utf8')) : null;
-  const effectId = id ?? `custom/${basename(effectFile, '.js')}`;
-  const slug = customName ?? basename(effectFile, '.js');
-
+  const effectId = id ?? `custom/${parse(effectFile).name}`;
   const userOpts = optsJson ? JSON.parse(optsJson) : {};
+  if (!userOpts || typeof userOpts !== 'object' || Array.isArray(userOpts)) throw new Error('--opts must be a JSON object');
+  const bible = absBible ? readFileSync(absBible) : null;
   let biblePalette = null;
-  if (biblePath && !userOpts.palette) {
-    const bible = JSON.parse(readFileSync(resolve(biblePath), 'utf8'));
-    biblePalette = extractBibleRamp(bible, ramp);
+  if (bible && !userOpts.palette) {
+    biblePalette = extractBibleRamp(JSON.parse(bible), ramp);
+    if (!biblePalette) throw new Error(`Missing palette ramp: ${ramp ?? 'accent'}`);
   }
 
   const [w, h] = meta.size;
@@ -216,6 +247,9 @@ export async function exportPixelfxDualPlane(config) {
   const duration = Number(meta.duration ?? 1);
   const frameCount = Math.max(1, Math.round(duration * fps));
 
+  if (![w, h, frameCount].every((n) => Number.isSafeInteger(n) && n > 0) || frameCount > 100000 || w * h * frameCount > 64 * 1024 * 1024) {
+    throw new Error('Invalid or oversized pixelfx sheet');
+  }
   const playOpts = {
     x: ox,
     y: oy,
@@ -225,6 +259,7 @@ export async function exportPixelfxDualPlane(config) {
     ...(noActor ? { actor: null } : {}),
   };
 
+  if (!Number.isFinite(playOpts.seed)) throw new Error('Expected finite seed in --opts');
   const inst = createFx(mod, playOpts);
   const frame = createFrame(w, h);
   const dt = 1 / fps;
@@ -256,7 +291,6 @@ export async function exportPixelfxDualPlane(config) {
   const cols = Math.min(frameCount, Math.max(1, Math.ceil(Math.sqrt((frameCount * h) / w))));
   const rows = Math.ceil(frameCount / cols);
 
-  const absOutDir = resolve(outDir);
   mkdirSync(absOutDir, { recursive: true });
 
   const colorFileName = `${slug}.color.png`;
@@ -295,16 +329,15 @@ export async function exportPixelfxDualPlane(config) {
       }
     : null;
 
-  const sourceUri = file
-    ? `local:${toPosix(relative(REPO_ROOT, effectFile))}`
-    : `github:${pin?.repo ?? 'patch-gg/pixelfx'}@${pin?.commitSha?.slice(0, 12) ?? 'main'}#${effectId}`;
+  const rawFile = posixRelative(root && id ? VENDOR_DIR : root ?? REPO_ROOT, effectFile);
+  const sourceUri = file ? `local:${rawFile}` : `github:${pin.repo}@${pin.commitSha.slice(0, 12)}#${effectId}`;
 
   const manifest = {
     formatVersion: 1,
     id: effectId,
     name: String(meta.name ?? slug),
     source: sourceUri,
-    license: 'MIT',
+    license,
     frameSize: [w, h],
     pivot: [ox, oy],
     fps,
@@ -330,6 +363,53 @@ export async function exportPixelfxDualPlane(config) {
   }));
 
   const manifestJsonPath = join(absOutDir, `${slug}.manifest.json`);
+  const manifestTsPath = join(absOutDir, `${slug}.manifest.ts`);
+  const outputPath = (path) => path && posixRelative(outputRoot ?? dirname(absProv), path);
+  const entry = absProv && {
+    id: `pixelfx/${slug}`,
+    kind: '2d-sprite',
+    source: sourceUri,
+    license,
+    rawFile,
+    outputPath: outputPath(colorPath),
+    selectedInBuild: true,
+    ...(root && {
+      pathBase: 'project',
+      rebuild: {
+        version: 1,
+        exporter,
+        rawFileBase: id ? 'library' : 'project',
+        sourceSha256: fileHash(effectFile),
+        bibleSha256: bible ? sha256(bible) : null,
+        dependencies,
+      },
+    }),
+    importParams: {
+      id: effectId, fps, seed: playOpts.seed, layer, noActor,
+      bible: absBible ? posixRelative(root ?? REPO_ROOT, absBible) : null,
+      ramp: ramp ?? null,
+      hasLight,
+      lightOutputPath: outputPath(lightPath),
+      ...(root && {
+        name: slug,
+        opts: userOpts,
+        palette: inst.options.palette ?? null,
+        includeComposite,
+        compositeOutputPath: outputPath(compositePath),
+        manifestJsonPath: outputPath(manifestJsonPath),
+        manifestTsPath: outputPath(manifestTsPath),
+      }),
+    },
+    meta2d: {
+      alphaEdgeClean: true,
+      anchor: [ox / w, oy / h].map((v) => Number(Math.max(0, Math.min(1, v)).toFixed(4))),
+      frameCount,
+      clips: [slug],
+      frameSize: [w, h],
+      fps,
+      loop: Boolean(meta.loop),
+    },
+  };
   writeFileSync(
     manifestJsonPath,
     `${JSON.stringify(
@@ -337,8 +417,9 @@ export async function exportPixelfxDualPlane(config) {
         ...manifest,
         frames: asepriteFrames,
         meta: {
-          app: 'game-kit/export_pixelfx',
-          version: '1',
+          app: exporter.name,
+          version: String(exporter.version),
+          ...(entry?.rebuild && { recipeSha256: recipeDigest(entry) }),
           image: colorFileName,
           format: 'RGBA8888',
           size: { w: cols * w, h: rows * h },
@@ -353,61 +434,18 @@ export async function exportPixelfxDualPlane(config) {
   );
 
   const varName = `${kebabToCamel(slug)}PixelfxManifest`;
-  const manifestTsPath = join(absOutDir, `${slug}.manifest.ts`);
   writeFileSync(
     manifestTsPath,
     `// AUTO-GENERATED by tools/asset-pipelines/export_pixelfx.mjs. Do not edit by hand.\nimport type { DualPlaneSheetManifest } from '@game-kit/plugin-pixelfx/pure';\n\nexport const ${varName}: DualPlaneSheetManifest = ${JSON.stringify(manifest, null, 2)} as const;\n`,
     'utf8',
   );
 
-  let provenanceUpdated = null;
-  if (provenancePath) {
-    const absProv = resolve(provenancePath);
-    const provDir = dirname(absProv);
-    mkdirSync(provDir, { recursive: true });
-    const existing = existsSync(absProv)
-      ? JSON.parse(readFileSync(absProv, 'utf8'))
-      : { formatVersion: 1, assets: [] };
-    if (!Array.isArray(existing.assets)) existing.assets = [];
-
-    const entryId = `pixelfx/${slug}`;
-    const anchorX = Number(Math.max(0, Math.min(1, ox / w)).toFixed(4));
-    const anchorY = Number(Math.max(0, Math.min(1, oy / h)).toFixed(4));
-    const provEntry = {
-      id: entryId,
-      kind: '2d-sprite',
-      source: sourceUri,
-      license: 'MIT',
-      rawFile: toPosix(relative(REPO_ROOT, effectFile)),
-      outputPath: toPosix(relative(provDir, colorPath)),
-      selectedInBuild: true,
-      importParams: {
-        id: effectId,
-        fps,
-        seed,
-        layer,
-        noActor,
-        bible: biblePath ? toPosix(relative(REPO_ROOT, resolve(biblePath))) : null,
-        ramp: ramp ?? null,
-        hasLight,
-        lightOutputPath: lightPath ? toPosix(relative(provDir, lightPath)) : null,
-      },
-      meta2d: {
-        alphaEdgeClean: true,
-        anchor: [anchorX, anchorY],
-        frameCount,
-        clips: [slug],
-        frameSize: [w, h],
-        fps,
-        loop: Boolean(meta.loop),
-      },
-    };
-
-    const idx = existing.assets.findIndex((a) => a.id === entryId);
-    if (idx >= 0) existing.assets[idx] = provEntry;
-    else existing.assets.push(provEntry);
+  if (entry) {
+    mkdirSync(dirname(absProv), { recursive: true });
+    const idx = existing.assets.findIndex((a) => a.id === entry.id);
+    if (idx >= 0) existing.assets[idx] = entry;
+    else existing.assets.push(entry);
     writeFileSync(absProv, `${JSON.stringify(existing, null, 2)}\n`, 'utf8');
-    provenanceUpdated = absProv;
   }
 
   return {
@@ -418,59 +456,38 @@ export async function exportPixelfxDualPlane(config) {
       compositePath,
       manifestJsonPath,
       manifestTsPath,
-      provenancePath: provenanceUpdated,
+      provenancePath: absProv,
     },
   };
 }
 
-function parseCliArgs(argv) {
-  const cfg = {
-    noActor: true,
-    includeComposite: false,
-    seed: 1,
-    layer: 'both',
-  };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === '--id') cfg.id = argv[++i];
-    else if (a === '--file') cfg.file = argv[++i];
-    else if (a === '--out-dir') cfg.outDir = argv[++i];
-    else if (a === '--name') cfg.name = argv[++i];
-    else if (a === '--bible') cfg.biblePath = argv[++i];
-    else if (a === '--ramp') cfg.ramp = argv[++i];
-    else if (a === '--opts') cfg.optsJson = argv[++i];
-    else if (a === '--fps') cfg.fps = Number(argv[++i]);
-    else if (a === '--seed') cfg.seed = Number(argv[++i]);
-    else if (a === '--layer') cfg.layer = argv[++i];
-    else if (a === '--provenance') cfg.provenancePath = argv[++i];
-    else if (a === '--with-actor') cfg.noActor = false;
-    else if (a === '--no-actor') cfg.noActor = true;
-    else if (a === '--composite') cfg.includeComposite = true;
-    else if (!a.startsWith('--') && !cfg.id && !cfg.file) {
-      if (a.endsWith('.js') || existsSync(resolve(a))) cfg.file = a;
-      else cfg.id = a;
-    }
+export async function runExportCli(args, project) {
+  const strings = ['project', 'id', 'file', 'license', 'out-dir', 'name', 'bible', 'ramp', 'opts', 'fps', 'seed', 'layer', 'provenance'];
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: {
+    ...Object.fromEntries(strings.map((key) => [key, { type: 'string' }])),
+    'with-actor': { type: 'boolean' }, 'no-actor': { type: 'boolean' }, composite: { type: 'boolean' },
+  } });
+  if (positionals.length) {
+    if (v.file || v.id || positionals.length > 1) throw new Error('Expected one effect file or library id');
+    const [target] = positionals;
+    if (/\.m?js$/.test(target) || existsSync(projectPath(project ?? v.project, target))) v.file = target;
+    else v.id = target;
   }
-  return cfg;
+  const { manifest: m, files } = await exportPixelfxDualPlane({
+    project: project ?? v.project, id: v.id, file: v.file, license: v.license, outDir: v['out-dir'], name: v.name,
+    biblePath: v.bible, ramp: v.ramp, optsJson: v.opts, fps: v.fps === undefined ? undefined : Number(v.fps),
+    seed: v.seed === undefined ? undefined : Number(v.seed), layer: v.layer, provenancePath: v.provenance,
+    noActor: !v['with-actor'] || !!v['no-actor'], includeComposite: !!v.composite,
+  });
+  console.log(`[pixelfx:export] ${m.id} (${m.frameCount}f ${m.frameSize[0]}x${m.frameSize[1]} @${m.fps}fps, light=${m.hasLight}) -> ${files.colorPath}`);
+  if (files.lightPath) console.log(`  light:      ${files.lightPath}`);
+  console.log(`  manifest:   ${files.manifestTsPath}`);
+  if (files.provenancePath) console.log(`  provenance: ${files.provenancePath}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const cfg = parseCliArgs(process.argv.slice(2));
-  exportPixelfxDualPlane(cfg)
-    .then((res) => {
-      const m = res.manifest;
-      console.log(
-        `[pixelfx:export] ${m.id} (${m.frameCount}f ${m.frameSize[0]}x${m.frameSize[1]} @${m.fps}fps, light=${m.hasLight}) -> ${res.files.colorPath}`,
-      );
-      if (res.files.lightPath) console.log(`  light:      ${res.files.lightPath}`);
-      console.log(`  manifest:   ${res.files.manifestTsPath}`);
-      if (res.files.provenancePath) console.log(`  provenance: ${res.files.provenancePath}`);
-    })
-    .catch((err) => {
-      console.error(`[pixelfx:export] FAILED: ${err instanceof Error ? err.message : String(err)}`);
-      console.error(
-        'Usage: node tools/asset-pipelines/export_pixelfx.mjs --id <cat/name> --out-dir <dir> [--bible <path>] [--ramp <token>] [--provenance <path>]',
-      );
-      process.exit(1);
-    });
+  runExportCli(process.argv.slice(2)).catch((err) => {
+    console.error(`[pixelfx:export] FAILED: ${err.message}`);
+    process.exitCode = 1;
+  });
 }

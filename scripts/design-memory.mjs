@@ -13,10 +13,10 @@ function load(path) {
   return entries;
 }
 
-export function readMemory(project) {
+export function readMemory(project, projectRoot) {
   const name = `${checkId(project)}.json`;
-  const shared = load(join(root, 'docs/design-memory', name));
-  const personal = load(join(local, name));
+  const shared = load(join(projectRoot ?? root, 'docs/design-memory', name));
+  const personal = load(join(projectRoot ? join(projectRoot, '.local/design-memory') : local, name));
   return summarizeMemory(project, [...shared, ...personal]);
 }
 
@@ -57,7 +57,7 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
       if (!result.ok) process.exitCode = 1;
     } else if (command === 'add' && args.length === 2) result = add(...args);
     else if (command === 'recurring' && args.length >= 2) {
-      result = { candidates: recurringDecisions([...new Set(args)].map(readMemory)) };
+      result = { candidates: recurringDecisions([...new Set(args)].map(project => readMemory(project))) };
     } else throw new Error('Use show <project>, contracts <project>, check-contracts <project> <report|->, add <project> <file|-> or recurring <project> <project> ...');
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {

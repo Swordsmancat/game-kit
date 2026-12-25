@@ -7,20 +7,18 @@
  * Usage:
  *   npm run sdk:pack [-- --version 0.2.0]
  *   npm run sdk:init -- <target-dir> [--slug my-game] [--title "My Game"] [--plugins audio,feel] [--install]
- *   npm run sdk:upgrade -- --project <dir> [--version 0.2.0] [--install]
- *   npm run sdk:sync-skills -- --project <dir>
+ *   npm run sdk:adopt -- --project <dir> --version 0.2.0 --pkgs dev-console --adapter src/dev/adapter.ts --scripts inspect,audit [--apply] [--install]
+ *   npm run sdk:upgrade -- --project <dir> [--version 0.2.0] [--dry-run] [--install]
+ *   npm run sdk:sync-skills -- --project <dir> [--dry-run]
  *   npm run sdk:link -- --project <dir> --pkgs plugin-runtime,plugin-audio
- *   npm run sdk:unlink -- --project <dir>
+ *   npm run sdk:unlink -- --project <dir> --version 0.2.0 [--dry-run]
  */
 import { execFileSync } from 'node:child_process';
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { applyProject, digest, externalDirectory, readProject } from './sdkProject.mjs';
+import { syncSkillFiles } from './sdkSkills.mjs';
+import { discoverExternalAdapterManifest } from './workspaceAdapters.mjs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packLocalSdk } from './pack-local-sdk.mjs';
@@ -56,13 +54,16 @@ function normalizePkgName(token) {
   return `@game-kit/plugin-${clean}`;
 }
 
-async function loadReleaseManifest(repoRoot, version, releaseRoot) {
+function loadReleaseManifest(repoRoot, version, releaseRoot) {
+  if (version !== undefined && !/^[0-9][\w.+-]*$/.test(version)) throw new Error('Invalid --version');
   const root = resolve(releaseRoot ?? join(repoRoot, '.local', 'sdk-releases'));
-  const manifestPath = version ? join(root, version, 'manifest.json') : join(root, 'latest.json');
-  if (!existsSync(manifestPath)) {
-    return packLocalSdk({ repoRoot, version, outRoot: root });
+  const path = version ? join(root, version, 'manifest.json') : join(root, 'latest.json');
+  if (!existsSync(path)) throw new Error(`Missing SDK release: ${path}. Use sdk:pack explicitly.`);
+  const manifest = JSON.parse(readFileSync(path, 'utf8'));
+  if (manifest.schemaVersion !== 1 || !manifest.packages || !manifest.version || (version && manifest.version !== version)) {
+    throw new Error(`Invalid SDK release: ${path}`);
   }
-  return JSON.parse(readFileSync(manifestPath, 'utf8'));
+  return manifest;
 }
 
 function resolveTransitiveGameKitPackages(manifest, requestedNames) {
@@ -75,6 +76,8 @@ function resolveTransitiveGameKitPackages(manifest, requestedNames) {
     if (!entry) {
       throw new Error(`Unknown @game-kit SDK package "${name}". Available: ${Object.keys(manifest.packages).join(', ')}`);
     }
+    if (entry.name !== name || entry.version !== manifest.version || !existsSync(entry.tarball) ||
+        digest(readFileSync(entry.tarball)) !== entry.sha256) throw new Error(`Missing or invalid SDK tarball: ${name}`);
     resolved.add(name);
     for (const dep of Object.keys(entry.dependencies ?? {})) {
       if (dep.startsWith('@game-kit/')) queue.push(dep);
@@ -96,43 +99,13 @@ function cleanNpmEnv() {
   return env;
 }
 
-export function syncSkillsToProject(repoRoot, projectDir) {
-  const targetProject = resolve(projectDir);
-  const srcRoot = join(repoRoot, '.agents', 'skills');
-  const dstRoot = join(targetProject, '.agents', 'skills');
-  mkdirSync(dstRoot, { recursive: true });
-
-  const synced = [];
-  for (const name of SKILL_NAMES) {
-    const src = join(srcRoot, name);
-    if (!existsSync(src)) continue;
-    const dst = join(dstRoot, name);
-    rmSync(dst, { recursive: true, force: true });
-    cpSync(src, dst, {
-      recursive: true,
-      filter: (item) => {
-        const posix = toPosix(item);
-        return !posix.includes('/.local') && !posix.includes('/__pycache__') && !posix.endsWith('.pyc');
-      },
-    });
-    synced.push(name);
+export function syncSkillsToProject(repoRoot, projectDir, { dryRun = false } = {}) {
+  const target = externalDirectory(repoRoot, projectDir);
+  let frameworkCommit = null;
+  if (!dryRun && existsSync(join(repoRoot, '.git'))) {
+    frameworkCommit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
   }
-
-  let gitCommit = null;
-  try {
-    gitCommit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
-  } catch {
-    gitCommit = null;
-  }
-
-  const meta = {
-    syncedAt: new Date().toISOString(),
-    frameworkRoot: toPosix(repoRoot),
-    frameworkCommit: gitCommit,
-    skills: synced,
-  };
-  writeFileSync(join(dstRoot, '.game-kit-skills.json'), `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
-  return meta;
+  return syncSkillFiles(repoRoot, target, SKILL_NAMES, dryRun, { frameworkRoot: toPosix(resolve(repoRoot)), frameworkCommit });
 }
 
 function visualTools(root) {
@@ -144,6 +117,33 @@ function visualTools(root) {
   };
 }
 
+function gameScripts(repoRoot, slug) {
+  const root = toPosix(repoRoot);
+  const cli = `node "${root}/scripts/game-kit.mjs" --project .`;
+  return {
+    'gk:inspect': `${cli} inspect`,
+    'gk:execute': `${cli} execute --game ${slug}`,
+    'gk:replay': `${cli} replay run --game ${slug}`,
+    'gk:audit': `${cli} audit --game ${slug}`,
+    'gk:upgrade': `node "${root}/scripts/game-kit-sdk.mjs" upgrade --project .`,
+    'gk:sync-skills': `node "${root}/scripts/game-kit-sdk.mjs" sync-skills --project .`,
+    'gk:pxl': `node "${root}/tools/asset-pipelines/pxl_cli.mjs"`,
+    'gk:pixelfx': `node "${root}/tools/asset-pipelines/pixelfx_cli.mjs"`,
+    'gk:pixel-audit': `node "${root}/tools/asset-pipelines/audit_pixel_craft.mjs"`,
+    'gk:forge-pixel': `python "${root}/tools/asset-pipelines/forge_hd_pixel.py"`,
+    'gk:compile-bible': `python "${root}/tools/asset-pipelines/compile_visual_bible.py"`,
+    ...visualTools(repoRoot),
+    'gk:audit-ui': `node --experimental-strip-types "${root}/scripts/audit-ui.mjs"`,
+  };
+}
+
+function installDependencies(projectDir) {
+  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  execFileSync(npmBin, ['install', '--prefer-offline', '--no-audit', '--no-fund', '--ignore-scripts', '--package-lock=true'], {
+    cwd: projectDir, stdio: ['ignore', 2, 2], shell: process.platform === 'win32', env: cleanNpmEnv(),
+  });
+}
+
 export async function initExternalGame(options) {
   const repoRoot = resolve(options.repoRoot);
   const targetDir = resolve(options.targetDir);
@@ -153,7 +153,7 @@ export async function initExternalGame(options) {
 
   const slug = toSlug(options.slug ?? basename(targetDir));
   const title = options.title?.trim() || toTitleCase(slug);
-  const manifest = await loadReleaseManifest(repoRoot, options.version, options.releaseRoot);
+  const manifest = loadReleaseManifest(repoRoot, options.version, options.releaseRoot);
 
   const requestedRuntime = [
     '@game-kit/core',
@@ -204,17 +204,7 @@ export async function initExternalGame(options) {
       dev: 'vite',
       build: 'vite build',
       typecheck: 'tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.json',
-      'gk:inspect': `node "${fwRootPosix}/scripts/game-kit.mjs" --project . inspect`,
-      'gk:audit': `node "${fwRootPosix}/scripts/game-kit.mjs" --project . audit --game ${slug}`,
-      'gk:upgrade': `node "${fwRootPosix}/scripts/game-kit-sdk.mjs" upgrade --project .`,
-      'gk:sync-skills': `node "${fwRootPosix}/scripts/game-kit-sdk.mjs" sync-skills --project .`,
-      'gk:pxl': `node "${fwRootPosix}/tools/asset-pipelines/pxl_cli.mjs"`,
-      'gk:pixelfx': `node "${fwRootPosix}/tools/asset-pipelines/pixelfx_cli.mjs"`,
-      'gk:pixel-audit': `node "${fwRootPosix}/tools/asset-pipelines/audit_pixel_craft.mjs"`,
-      'gk:forge-pixel': `python "${fwRootPosix}/tools/asset-pipelines/forge_hd_pixel.py"`,
-      'gk:compile-bible': `python "${fwRootPosix}/tools/asset-pipelines/compile_visual_bible.py"`,
-      ...visualTools(repoRoot),
-      'gk:audit-ui': `node --experimental-strip-types "${fwRootPosix}/scripts/audit-ui.mjs"`,
+      ...gameScripts(repoRoot, slug),
     },
     dependencies,
     devDependencies,
@@ -348,160 +338,203 @@ export async function initExternalGame(options) {
   return { targetDir, slug, sdkVersion: manifest.version, packages: allPackages, skills: skillsMeta.skills };
 }
 
-export async function upgradeExternalGame(options) {
+const kitNames = group => Object.keys(group ?? {}).filter(name => name.startsWith('@game-kit/'));
+const packageNames = tokens => [...new Set((tokens ?? []).map(normalizePkgName).filter(Boolean))];
+
+function installedAtRelease(project, packages, version) {
+  const { projectDir, pkg } = project;
+  const lock = ['npm-shrinkwrap.json', 'package-lock.json'].map(name => join(projectDir, name)).find(existsSync);
+  if (!lock) return false;
+  const locked = JSON.parse(readFileSync(lock, 'utf8')).packages;
+  return packages.every(name => {
+    const entry = locked?.[`node_modules/${name}`];
+    const path = join(projectDir, 'node_modules', name, 'package.json');
+    return entry?.version === version && entry.resolved?.startsWith('file:') &&
+      resolve(projectDir, entry.resolved.slice(5)) === resolve(pkg.overrides[name].slice(5)) && existsSync(path) &&
+      JSON.parse(readFileSync(path, 'utf8')).version === version;
+  });
+}
+
+function projectUpdate(project, operation, options) {
+  const { pkg, meta, projectDir } = project;
+  const changes = [], conflicts = [];
+  const dryRun = Boolean(options.dryRun || (operation === 'adopt' && !options.apply));
+  let packageChanged = false, metaChanged = false;
+  function set(group, key, value, replace = false) {
+    const target = group === 'meta' ? meta : (pkg[group] ??= {});
+    const field = group === 'meta' ? `.game-kit.json#${key}` : `package.json#${group}.${key}`;
+    if (isDeepStrictEqual(target[key], value)) return;
+    const present = Object.hasOwn(target, key);
+    if (present && !replace) {
+      conflicts.push(field);
+      return;
+    }
+    changes.push({ field, action: present ? 'update' : 'add', value });
+    target[key] = value;
+    if (group === 'meta') metaChanged = true;
+    else packageChanged = true;
+  }
+  function finish(details) {
+    const willInstall = Boolean(options.install && !conflicts.length && (packageChanged || operation === 'link' ||
+      !installedAtRelease(project, details.updatedPackages, details.toVersion)));
+    const result = { operation, projectDir, dryRun, changes, conflicts, willInstall, ...details };
+    if (dryRun) return result;
+    if (conflicts.length) throw new Error(`Project conflicts; no changes written: ${conflicts.join(', ')}`);
+    const backup = applyProject(project, { packageChanged, metaChanged, install: willInstall ? installDependencies : undefined });
+    return { ...result, backup, installed: willInstall };
+  }
+  return { set, finish, conflicts };
+}
+
+function selectAdoption(project, options, update) {
+  const { pkg, meta, projectDir } = project;
+  const slug = options.slug ?? pkg.gameKit?.id ?? meta.slug ?? toSlug(basename(projectDir));
+  if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/.test(slug)) throw new Error('Invalid game ID (--slug)');
+  const choices = gameScripts(resolve(options.repoRoot), slug);
+  const scripts = (options.scripts ?? []).map(name => name.startsWith('gk:') ? name : `gk:${name}`);
+  for (const key of scripts) {
+    if (!Object.hasOwn(choices, key)) throw new Error(`Unknown --scripts entry: ${key}`);
+    update.set('scripts', key, choices[key]);
+  }
+  if (options.adapter !== undefined || pkg.gameKit?.devAdapter || scripts.some(s => ['gk:audit', 'gk:inspect', 'gk:execute', 'gk:replay'].includes(s))) {
+    const devAdapter = options.adapter ?? pkg.gameKit?.devAdapter ?? 'src/dev/adapter.ts';
+    if (!discoverExternalAdapterManifest(projectDir, { id: slug, devAdapter }).length) {
+      throw new Error(`Missing project adapter: ${devAdapter}. Supply --adapter or omit inspect/audit.`);
+    }
+    update.set('gameKit', 'devAdapter', devAdapter);
+  }
+  update.set('gameKit', 'id', slug);
+  update.set('meta', 'slug', slug);
+  update.set('meta', 'adopted', true);
+}
+
+function updatePackages(options, operation) {
   const repoRoot = resolve(options.repoRoot);
-  const projectDir = resolve(options.projectDir);
-  const pkgPath = join(projectDir, 'package.json');
-  if (!existsSync(pkgPath)) throw new Error(`Missing package.json in ${projectDir}`);
-
-  const manifest = await loadReleaseManifest(repoRoot, options.version, options.releaseRoot);
-  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-  const directGameKit = [
-    ...Object.keys(pkg.dependencies ?? {}).filter((k) => k.startsWith('@game-kit/')),
-    ...Object.keys(pkg.devDependencies ?? {}).filter((k) => k.startsWith('@game-kit/')),
-  ];
-  const allPackages = resolveTransitiveGameKitPackages(manifest, directGameKit);
-
-  const overrides = { ...(pkg.overrides ?? {}) };
-  for (const name of Object.keys(pkg.dependencies ?? {})) {
-    if (name.startsWith('@game-kit/') && manifest.packages[name]) {
-      pkg.dependencies[name] = fileSpecifier(manifest.packages[name].tarball);
-    }
-  }
-  for (const name of Object.keys(pkg.devDependencies ?? {})) {
-    if (name.startsWith('@game-kit/') && manifest.packages[name]) {
-      pkg.devDependencies[name] = fileSpecifier(manifest.packages[name].tarball);
-    }
-  }
+  const project = readProject(repoRoot, options.projectDir);
+  const { pkg, meta } = project;
+  const adopt = operation === 'adopt';
+  if ((adopt || operation === 'unlink') && !options.version) throw new Error(`${operation} requires an explicit --version`);
+  if (meta.linkedPackages?.length && operation !== 'unlink') throw new Error('Linked SDK packages: use unlink --version first');
+  const manifest = loadReleaseManifest(repoRoot, options.version, options.releaseRoot);
+  const fromVersion = meta.sdkVersion ?? 'unknown';
+  const update = projectUpdate(project, operation, options);
+  const runtime = packageNames(options.plugins);
+  const dev = packageNames(options.pkgs);
+  const direct = new Set([...kitNames(pkg.dependencies), ...kitNames(pkg.devDependencies)]);
+  if (adopt) {
+    if (!runtime.length && !dev.length && !direct.size) throw new Error('Select --pkgs for development or --plugins for runtime');
+    selectAdoption(project, options, update);
+    for (const name of [...runtime, ...dev]) direct.add(name);
+  } else if (!direct.size) throw new Error('No SDK dependencies. Use sdk:adopt for an existing game.');
+  const allPackages = resolveTransitiveGameKitPackages(manifest, [...direct]);
+  const peers = {};
   for (const name of allPackages) {
-    overrides[name] = fileSpecifier(manifest.packages[name].tarball);
+    const artifact = manifest.packages[name];
+    const spec = fileSpecifier(artifact.tarball);
+    const prod = runtime.includes(name) || Object.hasOwn(pkg.dependencies ?? {}, name);
+    const development = dev.includes(name) || Object.hasOwn(pkg.devDependencies ?? {}, name);
+    if ((prod && development) || Object.hasOwn(pkg.optionalDependencies ?? {}, name) || Object.hasOwn(pkg.peerDependencies ?? {}, name)) {
+      update.conflicts.push(`Conflicting dependency groups: ${name}`);
+    }
+    if (prod || development) update.set(prod ? 'dependencies' : 'devDependencies', name, spec, !adopt);
+    update.set('overrides', name, spec, !adopt);
+    Object.assign(peers, artifact.peerDependencies);
   }
-  pkg.overrides = overrides;
-  pkg.scripts = { ...visualTools(repoRoot), ...pkg.scripts };
-  writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
-
-  const skillsMeta = syncSkillsToProject(repoRoot, projectDir);
-  const metaPath = join(projectDir, '.game-kit.json');
-  const prevMeta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : {};
-  const nextMeta = {
-    ...prevMeta,
-    frameworkRoot: toPosix(repoRoot),
-    sdkVersion: manifest.version,
-    releaseDir: manifest.releaseDir,
-    frameworkCommit: manifest.gitCommit,
-    linkedPackages: [],
-    skillsSyncedAt: skillsMeta.syncedAt,
-  };
-  writeFileSync(metaPath, `${JSON.stringify(nextMeta, null, 2)}\n`, 'utf8');
-
-  if (options.install) {
-    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    execFileSync(npmBin, ['install', '--prefer-offline', '--no-audit', '--no-fund'], {
-      cwd: projectDir,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-      env: cleanNpmEnv(),
-    });
+  for (const name of meta.linkedPackages ?? []) {
+    if (!allPackages.includes(name)) update.conflicts.push(`Cannot restore undeclared linked package: ${name}`);
   }
-  return {
-    projectDir,
-    fromVersion: prevMeta.sdkVersion ?? 'unknown',
-    toVersion: manifest.version,
-    updatedPackages: allPackages,
-    skills: skillsMeta.skills,
-  };
+  // Older scaffold projects get missing visual tools; adoption never installs unselected scripts.
+  if (!adopt && !meta.adopted) {
+    for (const [key, value] of Object.entries(visualTools(repoRoot))) {
+      if (!Object.hasOwn(pkg.scripts ?? {}, key)) update.set('scripts', key, value);
+    }
+  }
+  for (const [key, value] of Object.entries({ schemaVersion: 1, frameworkRoot: toPosix(repoRoot), sdkVersion: manifest.version,
+    releaseDir: manifest.releaseDir, frameworkCommit: manifest.gitCommit, linkedPackages: [] })) {
+    update.set('meta', key, value, !adopt && key !== 'schemaVersion');
+  }
+  return update.finish({ fromVersion, toVersion: manifest.version, updatedPackages: allPackages, peers });
+}
+
+export function adoptExternalGame(options) {
+  return updatePackages(options, 'adopt');
+}
+
+export async function upgradeExternalGame(options) {
+  return updatePackages(options, 'upgrade');
+}
+
+export function unlinkExternalGame(options) {
+  return updatePackages(options, 'unlink');
 }
 
 export async function linkExternalGamePackages(options) {
   const repoRoot = resolve(options.repoRoot);
-  const projectDir = resolve(options.projectDir);
-  const pkgPath = join(projectDir, 'package.json');
-  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-  const normalized = options.pkgs.map(normalizePkgName).filter(Boolean);
-  if (normalized.length === 0) throw new Error('Specify --pkgs core,plugin-runtime,... to link');
-
-  // Rebuild staged dist/ for only the requested packages so local edits are immediately consumable
-  const manifest = await packLocalSdk({
-    repoRoot,
-    only: normalized.map((n) => n.replace(/^@game-kit\//, '')),
-    version: '0.0.0-dev',
-    outRoot: join(repoRoot, '.local', 'sdk-dev-links'),
-  });
-
-  const overrides = { ...(pkg.overrides ?? {}) };
+  const project = readProject(repoRoot, options.projectDir);
+  const { pkg, meta } = project;
+  const normalized = packageNames(options.pkgs);
+  if (!normalized.length) throw new Error('Specify --pkgs core,plugin-runtime,... to link');
+  for (const name of normalized) {
+    if (!pkg.dependencies?.[name] && !pkg.devDependencies?.[name] && !pkg.overrides?.[name]) {
+      throw new Error(`Cannot link an undeclared package: ${name}`);
+    }
+  }
+  // A new development build must not overwrite another project's pin or a rollback artifact.
+  const links = join(repoRoot, '.local', 'sdk-dev-links');
+  mkdirSync(links, { recursive: true });
+  const manifest = await packLocalSdk({ repoRoot, only: normalized, version: '0.0.0-dev',
+    outRoot: mkdtempSync(join(links, 'build-')) });
+  const update = projectUpdate(project, 'link', options);
   for (const name of normalized) {
     const entry = manifest.packages[name];
-    if (!entry) throw new Error(`Package "${name}" was not built`);
+    if (!entry) throw new Error(`Package ${name} was not built`);
     const spec = fileSpecifier(entry.tarball);
-    overrides[name] = spec;
-    if (pkg.dependencies?.[name]) pkg.dependencies[name] = spec;
-    if (pkg.devDependencies?.[name]) pkg.devDependencies[name] = spec;
+    for (const group of ['overrides', 'dependencies', 'devDependencies']) {
+      if (group === 'overrides' || pkg[group]?.[name]) update.set(group, name, spec, true);
+    }
   }
-  pkg.overrides = overrides;
-  writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
-
-  const metaPath = join(projectDir, '.game-kit.json');
-  const prevMeta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : {};
-  writeFileSync(
-    metaPath,
-    `${JSON.stringify({ ...prevMeta, linkedPackages: normalized }, null, 2)}\n`,
-    'utf8',
-  );
-  if (options.install) {
-    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    execFileSync(npmBin, ['install', '--prefer-offline', '--no-audit', '--no-fund'], {
-      cwd: projectDir,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-      env: cleanNpmEnv(),
-    });
-  }
-  return { projectDir, linked: normalized };
+  const linked = [...new Set([...(meta.linkedPackages ?? []), ...normalized])];
+  update.set('meta', 'linkedPackages', linked, true);
+  return update.finish({ linked });
 }
 
 function parseCli(argv) {
-  const [command, ...rest] = argv;
-  const opts = { positionals: [] };
-  for (let i = 0; i < rest.length; i += 1) {
-    const a = rest[i];
-    if (a === '--project') opts.projectDir = rest[++i];
-    else if (a === '--slug') opts.slug = rest[++i];
-    else if (a === '--title') opts.title = rest[++i];
-    else if (a === '--version') opts.version = rest[++i];
-    else if (a === '--plugins') opts.plugins = (rest[++i] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-    else if (a === '--pkgs') opts.pkgs = (rest[++i] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-    else if (a === '--install') opts.install = true;
-    else opts.positionals.push(a);
+  const [command, ...args] = argv;
+  const flags = {
+    init: ['slug', 'title', 'plugins', 'version', 'install', 'release-root'],
+    adopt: ['slug', 'adapter', 'scripts', 'pkgs', 'plugins', 'version', 'apply', 'dry-run', 'install', 'release-root'],
+    upgrade: ['version', 'dry-run', 'install', 'release-root'],
+    unlink: ['version', 'dry-run', 'install', 'release-root'],
+    link: ['pkgs', 'install'],
+    'sync-skills': ['dry-run'],
+  };
+  if (!Object.hasOwn(flags, command)) throw new Error(`Expected one of: ${Object.keys(flags).join(', ')}`);
+  const options = { project: { type: 'string' } };
+  for (const name of flags[command]) options[name] = { type: ['apply', 'dry-run', 'install'].includes(name) ? 'boolean' : 'string' };
+  const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
+  if (positionals.length > 1 || (values.project && positionals.length) || (values.apply && values['dry-run'])) throw new Error('Conflicting arguments');
+  const projectDir = values.project ?? positionals[0];
+  if (!projectDir) throw new Error('Specify --project <dir>');
+  const opts = { projectDir, targetDir: projectDir, dryRun: values['dry-run'], releaseRoot: values['release-root'],
+    apply: values.apply, install: values.install, version: values.version, slug: values.slug, title: values.title, adapter: values.adapter };
+  for (const name of ['pkgs', 'plugins', 'scripts']) {
+    if (values[name] !== undefined) opts[name] = values[name].split(',').map(value => value.trim()).filter(Boolean);
   }
   return { command, opts };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const { command, opts } = parseCli(process.argv.slice(2));
-
-  if (command === 'init') {
-    const targetDir = opts.positionals[0] ?? opts.projectDir;
-    if (!targetDir) {
-      console.error('Usage: npm run sdk:init -- <target-dir> [--slug my-game] [--title "My Game"] [--plugins audio,feel] [--install]');
-      process.exit(1);
-    }
-    const res = await initExternalGame({ repoRoot, targetDir, ...opts });
-    console.log('[sdk:init]', JSON.stringify(res, null, 2));
-  } else if (command === 'upgrade' || command === 'unlink') {
-    const projectDir = opts.projectDir ?? opts.positionals[0] ?? process.cwd();
-    const res = await upgradeExternalGame({ repoRoot, projectDir, ...opts });
-    console.log(`[sdk:${command}]`, JSON.stringify(res, null, 2));
-  } else if (command === 'sync-skills') {
-    const projectDir = opts.projectDir ?? opts.positionals[0] ?? process.cwd();
-    const res = syncSkillsToProject(repoRoot, projectDir);
-    console.log('[sdk:sync-skills]', JSON.stringify(res, null, 2));
-  } else if (command === 'link') {
-    const projectDir = opts.projectDir ?? opts.positionals[0] ?? process.cwd();
-    const res = await linkExternalGamePackages({ repoRoot, projectDir, pkgs: opts.pkgs ?? [], install: opts.install });
-    console.log('[sdk:link]', JSON.stringify(res, null, 2));
-  } else {
-    console.error('Usage: node scripts/game-kit-sdk.mjs <init|upgrade|sync-skills|link|unlink> [options]');
-    process.exit(1);
+  try {
+    const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    const { command, opts } = parseCli(process.argv.slice(2));
+    const commands = { init: initExternalGame, adopt: adoptExternalGame, upgrade: upgradeExternalGame,
+      link: linkExternalGamePackages, unlink: unlinkExternalGame };
+    const result = command === 'sync-skills' ? syncSkillsToProject(repoRoot, opts.projectDir, opts)
+      : await commands[command]({ repoRoot, ...opts });
+    console.log(JSON.stringify(result, null, 2));
+    if (result.conflicts?.length) process.exitCode = 1;
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 2;
   }
 }

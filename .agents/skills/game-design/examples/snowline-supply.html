@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雪线末班 · 北坡领物簿</title>
+<style>
+ :root{--gk-ui-surface:#fff2d6;--ink:#173346;--red:#a53623;--sea:#216563;--fold:#cabb96}
+ *{box-sizing:border-box}
+ body{margin:0;background:radial-gradient(ellipse at 28% 24%,#516275,#172538 78%);min-height:100vh;display:grid;place-items:center;color:var(--ink);font:18px/1.35 Georgia,'Kaiti SC',KaiTi,SimSun,serif}
+ main{background:var(--gk-ui-surface);width:min(96vw,690px);margin:10px auto;box-shadow:0 5px #ceac7b,0 18px 64px #08182a91;padding:0 clamp(10px,3vw,24px) 12px}
+ h1,p{margin:0}h1{font-size:clamp(26px,5vw,38px);letter-spacing:.03em}
+ header,footer,nav,.line,.claim,.row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+ header{padding:10px 0 6px}header svg{width:29%;max-height:78px;align-self:flex-start}
+ button,select{font:inherit;font-weight:bold;min-height:44px;color:var(--sea);background:transparent;border:0;cursor:pointer;touch-action:manipulation}
+ button:enabled:hover{text-decoration:underline;text-underline-offset:4px}
+ button:enabled:hover,select:hover{background-color:#fae2b7}
+ button:focus-visible,select:focus-visible{outline:3px solid var(--sea);outline-offset:1px}
+ button:disabled{color:#766b5b;cursor:default}
+ .row{border-bottom:1px dashed var(--fold);padding:6px 0}
+ .row strong{flex:1;overflow-wrap:anywhere}
+ .row b{color:#783524;min-width:45px}
+ .row button{min-width:44px}
+ .row [aria-pressed]{border-block:3px double var(--fold);padding-inline:8px}
+ .row [aria-pressed=true]{color:var(--red);border-color:var(--red);background:#fae2b7;transform:rotate(-3deg)}
+ .line{border-block:3px double #a4805b;padding:5px 0;font-weight:bold;color:#773121}
+ nav{justify-content:center}nav button{padding-inline:16px}
+ aside{border-left:5px solid var(--sea);background:#e8e7c9;padding:6px 8px;margin-top:4px;display:flex;align-items:center;gap:6px}
+ aside p{flex:1;overflow-wrap:anywhere}
+ .claim{padding-block:8px}.claim button{min-width:20%}
+ #slip{background:#ffdda4;border-inline:3px dashed #b88052;min-width:34%;padding:13px 6px;text-align:center;font-weight:bold;color:#763720;touch-action:none;user-select:none}
+ #slip.ready{cursor:grab}#slip.held{cursor:grabbing;background:#ffc46b;transform:rotate(-3deg)}
+ #stamp:enabled{color:#fff6dc;background:var(--red);text-decoration:none;box-shadow:0 3px #682d21}
+ #stamp{padding:12px;border-radius:35px/6px;background:#dfd3ba}#stamp:enabled:hover,#slip.held~#stamp{background:#802517}
+ #receipt{font-weight:bold;color:var(--red);padding-block:5px}
+ footer{border-top:2px dashed var(--fold);margin-top:6px;font-size:.92em;flex-wrap:wrap}select{border-bottom:2px solid var(--sea)}
+ [hidden]{display:none!important}
+ @media(max-width:500px){body{font-size:16px}header svg{width:22%}.row{padding:3px 0;gap:5px}.row button{padding:3px 5px}footer{gap:2px}.claim{gap:4px}}
+</style>
+<main>
+ <header>
+  <div><h1 id="title"></h1><p id="how"></p></div>
+  <svg viewBox="0 0 190 88" aria-hidden="true">
+   <path fill="#ebaa7a" d="M0 88V0H190V88Z"/><circle fill="#fff2d6" cx="51" cy="36" r="25"/>
+   <path fill="#628697" d="M0 70 49 39 85 64 142 11 190 41V88H0Z"/>
+   <path fill="#fff2d6" d="m113 38 29-27 26 16-17-2-6 9-8-8Zm-82 13 18-12 14 10-12-3-6 6-3-4Z"/>
+   <path fill="#173346" d="m0 82 15-4 7-20 6 17 7-27 9 25 16-3 9-15 6 12 88-14 7-22 6 20 8-13 6 11v39H0Z"/>
+   <path d="M0 35 190 3M91 20v12" stroke="#173346" stroke-width="3"/>
+   <path fill="#a53623" d="M72 32h38l3 24-6 6H75l-6-6Z"/><path fill="#fff2d6" d="M74 36h15v14H72Zm19 0h14l2 14H93Z"/>
+  </svg>
+ </header>
+ <div class="line"><span id="balance"></span><span id="shelf"></span></div>
+ <section id="stock"></section>
+ <nav hidden><button id="prev"></button><b id="page"></b><button id="next"></button></nav>
+ <aside id="detail" hidden><p id="description"></p><button id="close"></button></aside>
+ <div class="claim">
+  <span id="slip"></span><button id="cancel"></button><button id="stamp"></button>
+ </div>
+ <p id="receipt" role="status"></p>
+ <footer>
+  <label><span id="restart"></span> <select id="size"><option>2</option><option>3</option><option>4</option><option>6</option></select></label>
+  <button id="reset"></button>
+  <select id="locale" aria-label="语言 / Language"><option value="zh-CN">中文</option><option value="en">English</option></select>
+ </footer>
+</main>
+<script>
+'use strict';
+const items = ['A-17','B-04','C-09','D-23','E-15','F-08'];
+const words = {
+ 'zh-CN': {
+  title:'北坡领物簿', how:'预选后点「盖章」或把票拖到印章。每件一券。',
+  balance:'余券', shelf:'库存', prev:'上页', next:'下页', pick:'预选', picked:'待领', view:'查看', close:'收起',
+  drag:'拖票', held:'松手盖章', empty:'未预选', stamp:'盖章', cancel:'取消', receipt:'已领取', none:'无',
+  restart:'换批重开', reset:'重开本批', taken:'已领',
+  names:['旅店的灯油','天文台的镜片','山里的家书','路标的铜铃','巡线员的雪鞋','雪崩救援队的长索'],
+  notes:['给夜归客留一盏灯。','让山顶的孩子看见月坑。','邮旗升起，记得查信。','在雾里听见回站的方向。','沿着结冰的索道查线。','用来横渡断桥下的冰河。'],
+ },
+ en: {
+  title:'North Slope', how:'Reserve first. Press Seal or drag the ticket onto it. One coupon per item.',
+  balance:'Coupons', shelf:'Stock', prev:'Back', next:'Next', pick:'Reserve', picked:'Held', view:'Read', close:'Close',
+  drag:'Drag', held:'Release', empty:'No ticket', stamp:'Seal', cancel:'Cancel', receipt:'Collected', none:'None',
+  restart:'New batch', reset:'Restart', taken:'Taken',
+  names:['Lantern oil for the mountain inn','Replacement lens for the observatory','Letters from the valley','Brass bell for the trail marker','Snowshoes for the cable inspector','Emergency crossing rope for the mountain avalanche rescue team'],
+  notes:['Leave a light on for late arrivals.','Show the children at the summit the craters on the moon.','Look for the mail flag.','Find the station in the fog.','Check the frozen cables.','Cross the river below the broken bridge before the ice begins to melt.'],
+ },
+};
+const el = id => document.getElementById(id);
+const size = el('size'), locale = el('locale'), stock = el('stock'), slip = el('slip'), stamp = el('stamp');
+for (const node of document.querySelectorAll('[id]')) node.dataset.testid = node.id;
+const pageSize = 3;
+let page = 0, viewed = null, reserved = null, drag = null, claimed = [], coupons = 2;
+const copy = () => words[locale.value];
+function reset() {
+ page = 0; viewed = reserved = drag = null; claimed = []; coupons = 2;
+ render();
+}
+function claim() {
+ if (reserved === null || !coupons || claimed.includes(reserved)) return;
+ claimed.push(reserved);
+ coupons--;
+ reserved = viewed = drag = null;
+ render();
+}
+function drawSlip() {
+ const t = copy();
+ slip.textContent = reserved === null ? t.empty : `${drag === null ? t.drag : t.held} ${reserved}`;
+ slip.classList.toggle('ready', reserved !== null);
+ slip.classList.toggle('held', drag !== null);
+ stamp.disabled = el('cancel').disabled = reserved === null;
+}
+function render() {
+ const t = copy(), count = Number(size.value), pages = Math.ceil(count / pageSize);
+ document.documentElement.lang = locale.value;
+ document.title = t.title;
+ for (const key of ['title','how','prev','next','close','stamp','cancel','restart','reset']) el(key).textContent = t[key];
+ el('balance').textContent = `${t.balance} ${coupons}`;
+ el('shelf').textContent = `${t.shelf} ${count - claimed.length} / ${count}`;
+ el('receipt').textContent = `${t.receipt}: ${claimed.join(' + ') || t.none}`;
+ el('page').textContent = `${page + 1} / ${pages}`;
+ el('page').parentElement.hidden = pages === 1;
+ el('prev').disabled = page === 0;
+ el('next').disabled = page + 1 === pages;
+ el('detail').hidden = viewed === null;
+ el('description').textContent = viewed === null ? '' : `${viewed} — ${t.notes[items.indexOf(viewed)]}`;
+ drawSlip();
+ const start = page * pageSize;
+ const length = Math.min(pageSize, count - start);
+ while (stock.childElementCount > length) stock.lastChild.remove();
+ for (let i = 0; i < length; i++) {
+  let row = stock.children[i];
+  if (!row) {
+   row = document.createElement('div');
+   row.className = 'row';
+   row.innerHTML = '<b></b><strong></strong><button></button><button></button>';
+   stock.append(row);
+  }
+  const id = items[start + i], taken = claimed.includes(id);
+  const [code, name, view, pick] = row.children;
+  code.textContent = id;
+  name.textContent = t.names[start + i];
+  view.textContent = t.view;
+  pick.textContent = taken ? t.taken : reserved === id ? t.picked : t.pick;
+  view.dataset.testid = `view-${id}`;
+  pick.dataset.testid = `pick-${id}`;
+  view.setAttribute('aria-label', `${t.view} ${id}`);
+  pick.setAttribute('aria-label', `${pick.textContent} ${id}`);
+  pick.setAttribute('aria-pressed', String(reserved === id));
+  pick.disabled = taken || !coupons;
+  view.onclick = () => { viewed = id; render() };
+  pick.onclick = () => { reserved = id; drag = null; render() };
+ }
+}
+function turn(delta) { page += delta; viewed = drag = null; render() }
+el('prev').onclick = () => turn(-1);
+el('next').onclick = () => turn(1);
+el('close').onclick = () => { viewed = null; render() };
+el('cancel').onclick = () => { reserved = drag = null; render() };
+el('reset').onclick = size.onchange = reset;
+locale.onchange = () => { drag = null; render() };
+stamp.onclick = claim;
+slip.onpointerdown = event => {
+ if (event.button !== 0 || reserved === null || drag !== null) return;
+ slip.setPointerCapture(event.pointerId);
+ drag = event.pointerId;
+ drawSlip();
+};
+slip.onpointerup = event => {
+ if (event.pointerId !== drag) return;
+ drag = null;
+ if (document.elementFromPoint(event.clientX, event.clientY) === stamp) claim();
+ else drawSlip();
+};
+function interrupt() { drag = null; drawSlip() }
+slip.onpointercancel = slip.onlostpointercapture = event => { if (event.pointerId === drag) interrupt() };
+window.onblur = interrupt;
+document.onkeydown = event => {
+ if (event.key !== 'Escape') return;
+ if (drag !== null) interrupt();
+ else if (viewed !== null) el('close').click();
+ else el('cancel').click();
+};
+reset();
+</script>
+</html>

@@ -26,13 +26,14 @@ export function recordingOptions({ auto, game, viewport, dpr, touch }) {
   }
   const pageOptions = { viewport: { width, height }, deviceScaleFactor, hasTouch: touch ?? saved?.touchEmulated ?? false };
   if (script) validateScript(script, pageOptions);
-  return { script, pageOptions };
+  return { script, pageOptions, expect: data?.expect };
 }
 
 function validateScript(script, options) {
   const { width, height } = options.viewport;
   const inside = ({ x, y }) => Number.isFinite(x) && x >= 0 && x < width && Number.isFinite(y) && y >= 0 && y < height;
   let total = 0, button, contacts, blurred = false;
+  const marks = new Set();
   for (const [i, step] of script.entries()) {
     const fail = message => { throw new Error(`自动操作 #${i + 1} ${message}`); };
     if (!object(step)) fail('需要操作对象');
@@ -51,6 +52,10 @@ function validateScript(script, options) {
     if (total > 60_000) fail('累计等待与条件超时不超过 60 秒');
     if (blurred && (key !== 'focus' || when)) fail('失焦后需要先 focus');
     switch (key) {
+      case 'mark':
+        if (!when || !text(value) || marks.has(value)) fail('mark 需要唯一名称与可见条件 when');
+        marks.add(value);
+        break;
       case 'click': case 'press': case 'down': case 'up':
         if (!text(value)) fail(`${key} 需要非空字符串`);
         if (key === 'click' && button) fail('拖动时不能 click');
@@ -109,8 +114,9 @@ export async function runScript(page, session, script, errors) {
     const value = commands[key];
     const number = index + 1;
     try {
-      await page.evaluate(args => window.playEvidence.arm(args), { number, waitMs, offsetMs, when });
+      await page.evaluate(args => window.playEvidence.arm(args), { number, waitMs, offsetMs, when, mark: step.mark });
       switch (key) {
+        case 'mark': break;
         case 'click': await page.getByTestId(value).click(); break;
         case 'press': await page.keyboard.press(value); keys.delete(value); break;
         case 'down': await page.keyboard.down(value); keys.add(value); break;

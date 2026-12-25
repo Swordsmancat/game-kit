@@ -6,19 +6,18 @@
  *   list   [words...]                           Search the 244-effect MIT library
  *   render <id|file> [--bible ...] [--gif ...]  Render contact.png into `.local/pixelfx-records/`
  *   act    <id> [--gif] [--mp4] [--sheet]       Render consecutive 12fps character act frames
- *   new    <cat/name> [--game <slug>] [--loop]  Scaffold a custom effect (defaults to game-local when --game is set)
+ *   new    <name> [--project <dir>] [--loop]    Scaffold a portable custom effect
+ *   verify --provenance <path> [--file <path>]  Inspect or explicitly re-export a trusted effect
  *   check  <id|file...>                         Run quality gates (overflow, empty end, loop seam, seeded RNG, <2ms)
  *   export ...                                  Dual-plane offline sprite sheet + manifest + provenance exporter
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join, parse } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { exportPixelfxDualPlane, extractBibleRamp } from './export_pixelfx.mjs';
-
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const VENDOR_DIR = join(REPO_ROOT, 'packages', 'plugin-pixelfx', 'vendor');
-const DEFAULT_RECORDS_DIR = join(REPO_ROOT, '.local', 'pixelfx-records');
+import { parseArgs } from 'node:util';
+import { extractBibleRamp, runExportCli } from './export_pixelfx.mjs';
+import { importEffect, installAuthoringCore, projectPath, projectRoot, REPO_ROOT, VENDOR_DIR } from './pixelfx_project.mjs';
 
 function runVendorTool(toolName, args) {
   const toolPath = join(VENDOR_DIR, 'tools', `${toolName}.mjs`);
@@ -29,24 +28,15 @@ function runVendorTool(toolName, args) {
   process.exit(res.status ?? 1);
 }
 
-function toPosix(p) {
-  return p.replace(/\\/g, '/');
-}
-
-async function renderCustomFile(filePath, flags) {
+async function renderCustomFile(filePath, flags, root) {
   const fxlib = await import(pathToFileURL(join(VENDOR_DIR, 'tools', 'lib', 'fxlib.mjs')).href);
-  const absFile = resolve(filePath);
+  const absFile = projectPath(root, filePath);
   if (!existsSync(absFile)) throw new Error(`Custom effect file not found: ${absFile}`);
-  const mod = await import(`${pathToFileURL(absFile).href}?t=${Date.now()}`);
-  const slug = basename(absFile, '.js');
+  const mod = await importEffect(absFile, root);
+  const slug = parse(absFile).name;
   const fx = { id: `custom/${slug}`, file: absFile, mod, meta: mod.meta };
 
-  const userOpts = flags.opts ? JSON.parse(flags.opts) : {};
-  if (flags.bible && !userOpts.palette) {
-    const bible = JSON.parse(readFileSync(resolve(flags.bible), 'utf8'));
-    const palette = extractBibleRamp(bible, flags.ramp);
-    if (palette) userOpts.palette = palette;
-  }
+  const userOpts = flags.options;
 
   const r = fxlib.renderFrames(fx, {
     fps: flags.fps ? Number(flags.fps) : undefined,
@@ -56,8 +46,8 @@ async function renderCustomFile(filePath, flags) {
     options: Object.keys(userOpts).length ? userOpts : undefined,
   });
 
-  const outRoot = flags.out ? resolve(flags.out) : DEFAULT_RECORDS_DIR;
-  const dir = join(outRoot, 'custom', slug);
+  const dir = projectPath(root, join(flags.out, 'custom', slug));
+  for (const name of ['contact.png', 'anim.gif', 'anim.mp4']) projectPath(root, join(dir, name));
   const made = [];
   made.push(
     fxlib.save(
@@ -79,12 +69,12 @@ async function renderCustomFile(filePath, flags) {
   console.log(`custom/${slug}  ${r.n} frames  ->  ${made.join('  ')}`);
 }
 
-async function checkCustomFile(filePath) {
+async function checkCustomFile(filePath, root) {
   const core = await import(pathToFileURL(join(VENDOR_DIR, 'src', 'core', 'index.js')).href);
-  const absFile = resolve(filePath);
+  const absFile = projectPath(root, filePath);
   if (!existsSync(absFile)) throw new Error(`Custom effect file not found: ${absFile}`);
   const src = readFileSync(absFile, 'utf8');
-  const mod = await import(`${pathToFileURL(absFile).href}?t=${Date.now()}`);
+  const mod = await importEffect(absFile, root);
   const meta = mod.meta;
   const errs = [];
   const warns = [];
@@ -154,27 +144,27 @@ async function checkCustomFile(filePath) {
   return true;
 }
 
-function scaffoldGameEffect(targetName, gameName, isLoop) {
+function scaffoldGameEffect(targetName, root, isLoop) {
   const cleanSlug = targetName.includes('/') ? targetName.split('/').pop() : targetName;
   if (!cleanSlug || !/^[a-z][a-z0-9-]*$/.test(cleanSlug)) {
     throw new Error(`Invalid effect slug "${targetName}". Use kebab-case (e.g. ember-slash).`);
   }
-  const outDir = join(REPO_ROOT, 'games', gameName, 'art', 'pixelfx');
-  const outFile = join(outDir, `${cleanSlug}.js`);
+  const gameName = basename(root).replace(/[^a-z0-9-]+/gi, '-') || 'project';
+  const outDir = projectPath(root, 'art/pixelfx');
+  const outFile = projectPath(root, join(outDir, `${cleanSlug}.js`));
   if (existsSync(outFile)) {
     throw new Error(`Effect file already exists: ${outFile}`);
   }
-  mkdirSync(outDir, { recursive: true });
-  const coreRel = toPosix(relative(outDir, join(VENDOR_DIR, 'src', 'core', 'index.js')));
+  const coreRel = installAuthoringCore(root, outDir);
   const title = cleanSlug
     .split('-')
     .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
     .join(' ');
 
-  const template = `// Custom game-local pixelfx effect for games/${gameName}
-// Preview: npm run pixelfx:render -- ${toPosix(relative(REPO_ROOT, outFile))}
-// Check:   npm run pixelfx:check -- ${toPosix(relative(REPO_ROOT, outFile))}
-// Export:  npm run pixelfx:export -- --file ${toPosix(relative(REPO_ROOT, outFile))} --out-dir games/${gameName}/src/assets/vfx
+  const template = `// Project-local pixelfx effect. Keep the adjacent pinned core and license notices with this file.
+// Preview: npm run gk:pixelfx -- render --project . art/pixelfx/${cleanSlug}.js
+// Check:   npm run gk:pixelfx -- check --project . art/pixelfx/${cleanSlug}.js
+// Export:  npm run gk:pixelfx -- export --project . --file art/pixelfx/${cleanSlug}.js --license "$PROJECT_LICENSE" --out-dir src/assets/vfx --provenance assets/asset-provenance.json
 
 import { PAL, Rng, at, ease, seg, hex, clamp } from '${coreRel}';
 
@@ -209,9 +199,9 @@ export function draw(p, t, o) {
   }
 
   for (let i = 0; i < 10; i += 1) {
-    const ang = rng.float(0, Math.PI * 2);
-    const spd = rng.float(14, 34) * scale;
-    const dist = spd * ${isLoop ? '((u + rng.float(0, 1)) % 1)' : 'ease.outQuart(u)'};
+    const ang = rng.range(0, Math.PI * 2);
+    const spd = rng.range(14, 34) * scale;
+    const dist = spd * ${isLoop ? '((u + rng.next()) % 1)' : 'ease.outQuart(u)'};
     const alpha = clamp(1 - dist / (36 * scale));
     if (alpha > 0.08) {
       p.dot(Math.cos(ang) * dist, Math.sin(ang) * dist, at(ramp, alpha), alpha);
@@ -220,21 +210,30 @@ export function draw(p, t, o) {
   }
 }
 `;
-  writeFileSync(outFile, template, 'utf8');
-  console.log(`[pixelfx:new] Created game-local effect: ${toPosix(relative(REPO_ROOT, outFile))}`);
+  writeFileSync(outFile, template, { flag: 'wx' });
+  console.log(`[pixelfx:new] Created game-local effect: ${outFile}`);
 }
 
 async function main() {
-  const [cmd, ...rest] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const index = args.indexOf('--project');
+  const project = index >= 0 ? args.splice(index, 2)[1] : undefined;
+  if (index >= 0 && (!project || project.startsWith('--') || args.includes('--project'))) throw new Error('Expected one --project <directory>');
+  const [cmd, ...rest] = args;
+  const external = process.cwd() !== REPO_ROOT && !rest.includes('--game');
+  const root = project || external ? projectRoot(project ?? '.') : null;
+  const records = join(root ?? REPO_ROOT, '.local/pixelfx-records');
   if (!cmd || cmd === '--help' || cmd === '-h') {
     console.log(`Usage: node tools/asset-pipelines/pixelfx_cli.mjs <command> [args...]
 Commands:
   list   [words...]
   render <id|file> [--bible <path>] [--ramp <token>] [--gif] [--mp4] [--all] [--out <dir>]
   act    <id> [--gif] [--mp4] [--sheet] [--out <dir>]
-  new    <cat/name> [--game <game-slug>] [--loop]
+  new    <name> [--project <directory> | --game <game-slug>] [--loop]
   check  <id|file...>
-  export --id <id> | --file <path> --out-dir <dir> [--bible <path>] [--ramp <token>] [--provenance <path>]`);
+  export (--id <id> | --file <path> --license <declaration>) --out-dir <dir> [--bible <path>] [--ramp <token>] [--provenance <path>]
+  verify --provenance <path> [--asset pixelfx/<slug>] [--file <trusted-source> | --id <library-id>]
+Use --project <directory> for project-relative inputs, previews, outputs and provenance.`);
     process.exit(0);
   }
 
@@ -244,8 +243,10 @@ Commands:
   }
 
   if (cmd === 'act') {
-    const hasOut = rest.includes('--out');
-    runVendorTool('act', hasOut ? rest : [...rest, '--out', DEFAULT_RECORDS_DIR]);
+    const out = rest.indexOf('--out');
+    if (out >= 0) rest[out + 1] = projectPath(root, rest[out + 1]);
+    else rest.push('--out', projectPath(root, records));
+    runVendorTool('act', rest);
     return;
   }
 
@@ -263,21 +264,20 @@ Commands:
       process.exit(1);
     }
 
-    const customTargets = targets.filter((t) => t.endsWith('.js') || existsSync(resolve(t)));
+    const customTargets = targets.filter((t) => /\.m?js$/.test(t) || existsSync(projectPath(root, t)));
     const vendorTargets = targets.filter((t) => !customTargets.includes(t));
-
-    for (const fileTarget of customTargets) {
-      await renderCustomFile(fileTarget, flags);
+    flags.out = projectPath(root, flags.out ?? records);
+    const mergedOpts = flags.opts ? JSON.parse(flags.opts) : {};
+    if (flags.bible && !mergedOpts.palette) {
+      const bible = JSON.parse(readFileSync(projectPath(root, flags.bible), 'utf8'));
+      mergedOpts.palette = extractBibleRamp(bible, flags.ramp);
+      if (!mergedOpts.palette) throw new Error(`Missing palette ramp: ${flags.ramp ?? 'accent'}`);
     }
+    flags.options = mergedOpts;
+    for (const fileTarget of customTargets) await renderCustomFile(fileTarget, flags, root);
 
     if (vendorTargets.length > 0) {
       const forwarded = [...vendorTargets];
-      const mergedOpts = flags.opts ? JSON.parse(flags.opts) : {};
-      if (flags.bible && !mergedOpts.palette) {
-        const bible = JSON.parse(readFileSync(resolve(flags.bible), 'utf8'));
-        const palette = extractBibleRamp(bible, flags.ramp);
-        if (palette) mergedOpts.palette = palette;
-      }
       if (Object.keys(mergedOpts).length > 0) {
         forwarded.push('--opts', JSON.stringify(mergedOpts));
       }
@@ -287,40 +287,30 @@ Commands:
       for (const kv of ['max', 'zoom', 'scale', 'bg', 'seed', 'fps', 'loops']) {
         if (flags[kv] !== undefined) forwarded.push(`--${kv}`, String(flags[kv]));
       }
-      forwarded.push('--out', flags.out ? resolve(flags.out) : DEFAULT_RECORDS_DIR);
+      forwarded.push('--out', flags.out);
       runVendorTool('render', forwarded);
     }
     return;
   }
 
   if (cmd === 'new') {
-    let gameName = null;
-    let isLoop = false;
-    let target = null;
-    for (let i = 0; i < rest.length; i += 1) {
-      const a = rest[i];
-      if (a === '--game') gameName = rest[++i] ?? null;
-      else if (a === '--loop') isLoop = true;
-      else if (!a.startsWith('--') && !target) target = a;
-    }
-    if (!target) {
-      console.error('Usage: npm run pixelfx:new -- <name> --game <game-slug> [--loop]');
-      process.exit(1);
-    }
-    if (gameName) {
-      scaffoldGameEffect(target, gameName, isLoop);
-    } else {
-      runVendorTool('new', isLoop ? [target, '--loop'] : [target]);
-    }
+    const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { game: { type: 'string' }, loop: { type: 'boolean' } } });
+    const [target] = positionals;
+    if (!target || positionals.length !== 1 || (root && values.game)) throw new Error('Usage: new <name> [--project <directory> | --game <game-slug>] [--loop]');
+    if (values.game !== undefined) {
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(values.game)) throw new Error('Invalid --game slug');
+      scaffoldGameEffect(target, projectPath(REPO_ROOT, `games/${values.game}`), values.loop);
+    } else if (root) scaffoldGameEffect(target, root, values.loop);
+    else runVendorTool('new', values.loop ? [target, '--loop'] : [target]);
     return;
   }
 
   if (cmd === 'check') {
-    const customTargets = rest.filter((t) => !t.startsWith('--') && (t.endsWith('.js') || existsSync(resolve(t))));
+    const customTargets = rest.filter((t) => !t.startsWith('--') && (/\.m?js$/.test(t) || existsSync(projectPath(root, t))));
     const vendorTargets = rest.filter((t) => !customTargets.includes(t));
     let failed = false;
     for (const fileTarget of customTargets) {
-      const ok = await checkCustomFile(fileTarget);
+      const ok = await checkCustomFile(fileTarget, root);
       if (!ok) failed = true;
     }
     if (vendorTargets.length > 0 || customTargets.length === 0) {
@@ -333,13 +323,10 @@ Commands:
     process.exit(failed ? 1 : 0);
   }
 
-  if (cmd === 'export') {
-    const res = spawnSync(
-      process.execPath,
-      [join(REPO_ROOT, 'tools', 'asset-pipelines', 'export_pixelfx.mjs'), ...rest],
-      { cwd: REPO_ROOT, stdio: 'inherit' },
-    );
-    process.exit(res.status ?? 1);
+  if (cmd === 'export') return runExportCli(rest, root);
+  if (cmd === 'verify') {
+    const { verifyCli } = await import('./verify_pixelfx.mjs');
+    return verifyCli(rest, root ?? projectRoot('.'));
   }
 
   console.error(`Unknown pixelfx command: ${cmd}`);

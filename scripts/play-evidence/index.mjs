@@ -1,26 +1,54 @@
 import { parseArgs } from 'node:util';
-import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { join, resolve } from 'node:path';
 import { capture } from './capture.mjs';
 import { checkDelivery } from './delivery.mjs';
-import { checkPair, readRun, saveJson } from './evidence.mjs';
+import { readJson, readRun, saveJson } from './evidence.mjs';
 import { buildBlindMotionPacket, loadAndVerifyBlindMotion } from './motionCritic.mjs';
-import { spawnSync } from 'node:child_process';
+import { assertProject, framework, projectScope } from './project.mjs';
+import { compareRuns, reconstruct, validateRequired } from './comparison.mjs';
+import { diagnosticOptions, diagnosticHandoff, handoffMarkdown } from './handoff.mjs';
 
-const root = resolve(import.meta.dirname, '../..');
-const usage = `node scripts/play-evidence/index.mjs record [--game ID] [--scenario ID --seed N | --start FILE]
+const usage = `node scripts/play-evidence/index.mjs record [--project DIR] [--game ID] [--scenario ID --seed N | --start FILE]
+  [--page trial.html --scene NAME --bridge controlled|readonly|observe]
   [--auto merchant|engineer|FILE | --seconds 30 --feedback] [--viewport 1280x720] [--dpr 1] [--touch] [--out DIR]
-node scripts/play-evidence/index.mjs compare DIR_A DIR_B [--out DIR]
+node scripts/play-evidence/index.mjs compare DIR_A DIR_B [--project DIR] [--require FIELD ...] [--out DIR]
+node scripts/play-evidence/index.mjs review DIR_A DIR_B [--project DIR] [--before-project DIR] [--allow PATH ...] [--require FIELD ...] [--out DIR]
+node scripts/play-evidence/index.mjs retake DIR_A [--project DIR] [--before-project DIR] [--allow PATH ...] [--require FIELD ...] [--out DIR]
+  --require: scene, language, camera, speed, reducedMotion, rules (repeat per field)
 node scripts/play-evidence/index.mjs blind-motion RUN_DIR [--frames 6..8] [--start-ms N] [--end-ms N] [--label NAME] [--out DIR]
-node scripts/play-evidence/index.mjs verify-motion PACKET_JSON [REVIEW_JSON]`;
+node scripts/play-evidence/index.mjs verify-motion PACKET_JSON [REVIEW_JSON]
+node scripts/play-evidence/index.mjs readability TRACKS.json [--out DIR]
+node scripts/play-evidence/index.mjs decision SAMPLES.json [--out DIR]
+node scripts/play-evidence/index.mjs handoff [--readability TRACKS.json ...] [--decision-samples SAMPLES.json ...]
+  [--intent TEXT] [--action TEXT] [--expect TEXT] [--counterexample TEXT] [--out DIR]`;
+
+async function feedback(dir) {
+  const terminal = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    const text = await terminal.question('玩家自述，输入即单独保存到本机，回车跳过。\n');
+    if (text.trim()) saveJson(join(dir, 'feedback.json'), { source: 'self-report', at: new Date().toISOString(), text });
+  } finally { terminal.close(); }
+}
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === '--help') return console.log(usage);
+  const review = command === 'review' || command === 'retake';
   const options = { out: { type: 'string' } };
+  if (review || ['record', 'compare'].includes(command)) options.project = { type: 'string' };
+  if (review || command === 'compare') options.require = { type: 'string', multiple: true };
+  if (command === 'handoff') {
+    Object.assign(options, diagnosticOptions);
+    for (const key of ['intent', 'action', 'expect', 'counterexample']) options[key] = { type: 'string' };
+  }
+  if (review) {
+    options.allow = { type: 'string', multiple: true };
+    options['before-project'] = { type: 'string' };
+  }
   if (command === 'record') {
-    for (const key of ['game', 'auto', 'scenario', 'seed', 'start', 'seconds', 'viewport', 'dpr']) options[key] = { type: 'string' };
+    for (const key of ['game', 'auto', 'scenario', 'seed', 'start', 'seconds', 'viewport', 'dpr', 'page', 'scene', 'bridge']) options[key] = { type: 'string' };
     options.touch = { type: 'boolean' };
     options.feedback = { type: 'boolean' };
   } else if (command === 'blind-motion') {
@@ -29,75 +57,95 @@ async function main() {
   const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
   if (Object.values(values).includes('') || (values.auto && (values.seconds || values.feedback))) throw new Error(usage);
   if (values.feedback && !process.stdin.isTTY) throw new Error('请在交互终端采集玩家自述');
-  const out = resolve(values.out ?? join(root, 'test-results', 'play-evidence'));
+  const required = validateRequired(values.require);
+  const scope = projectScope(values.project, values.game, values.bridge === 'observe');
+  const out = resolve(values.out ?? join(scope?.root ?? framework, '.local', 'play-evidence'));
   const createDir = prefix => {
     mkdirSync(out, { recursive: true });
     return mkdtempSync(join(out, prefix));
   };
+  // Project measurements, not verified replays or blind reviews. Never load code named by the data.
+  if (command === 'handoff') {
+    if (positionals.length) throw new Error(usage);
+    const handoff = diagnosticHandoff(values);
+    if (!values.out) return console.log(JSON.stringify(handoff, null, 2));
+    const dir = createDir('handoff-');
+    const file = join(dir, 'handoff.json'), markdown = join(dir, 'handoff.md');
+    saveJson(file, handoff);
+    writeFileSync(markdown, handoffMarkdown(handoff), { flag: 'wx' });
+    return console.log(JSON.stringify({ file, markdown }));
+  }
+  if (command === 'readability' || command === 'decision') {
+    if (positionals.length !== 1) throw new Error(usage);
+    const analyze = command === 'readability'
+      ? (await import('./readability.mjs')).analyzeReadability
+      : (await import('./decision.mjs')).analyzeDecision;
+    const report = analyze(readJson(positionals[0]));
+    if (values.out) {
+      const file = join(createDir(`${command}-`), 'report.json');
+      saveJson(file, report);
+      console.log(JSON.stringify({ file }));
+    } else console.log(JSON.stringify(report, null, 2));
+    return;
+  }
+  async function record(opts) {
+    if (!opts.auto) console.error('请先取得玩家同意。仅录当前游戏标签页的画面、声音、按键代码和指针输入。');
+    const dir = createDir(opts.retakeOf ? 'retake-' : opts.auto ? 'auto-' : 'manual-');
+    try {
+      const run = await capture(framework, dir, { ...opts, scope });
+      if (opts.feedback) await feedback(dir);
+      if (scope && run.start && !run.failure && !opts.retakeOf) {
+        run.verifiedCheckpoints = reconstruct([run], [scope])[0].verified;
+      }
+      return { run, dir };
+    } catch (error) {
+      saveJson(join(dir, 'failure.json'), { status: 'RUN_FAILED', phase: 'capture' });
+      console.error(`已保留未完成录制：${dir}`);
+      throw error;
+    }
+  }
   if (command === 'record' && !positionals.length) {
-    if (!values.auto) console.error('请先取得玩家同意。仅录当前游戏标签页的画面、声音、按键代码和指针输入。');
-    const dir = createDir(values.auto ? 'auto-' : 'manual-');
-    const run = await capture(root, dir, values);
-    if (values.feedback) {
-      const terminal = createInterface({ input: process.stdin, output: process.stderr });
-      try {
-        const text = await terminal.question('玩家自述，输入即单独保存到本机，回车可跳过。\n');
-        if (text.trim()) saveJson(join(dir, 'feedback.json'), { source: 'self-report', at: new Date().toISOString(), text });
-      } finally { terminal.close(); }
+    const { run, dir } = await record(values);
+    if (run.status === 'observation-only') {
+      console.log(JSON.stringify({ dir, ...run }));
+      if (run.errors.length) process.exitCode = 1;
+      return;
     }
     console.log(JSON.stringify({ dir, source: run.source, game: run.game, scenario: run.start.sceneId, seed: run.start.seed,
-      frames: run.frames.length, audio: run.audio, peak: run.timeline.peak, inputs: run.timeline.inputs.length,
-      actions: run.replay.steps.length - run.start.steps.length, delivery: checkDelivery(run.delivery), warnings: run.warnings }));
-    if (run.failure) process.exitCode = 1;
-  } else if (command === 'compare' && positionals.length === 2) {
+      verifiedCheckpoints: run.verifiedCheckpoints,
+      frames: run.frames.length, audio: run.audio, peak: run.timeline.peak, inputs: run.timeline.inputs.length, intent: run.intent,
+      actions: run.replay.steps.length - run.start.steps.length, delivery: checkDelivery(run.delivery, scope?.root), warnings: run.warnings }));
+    if (run.failure || run.verifiedCheckpoints === false) process.exitCode = 1;
+  } else if ((review || command === 'compare') && positionals.length === (command === 'retake' ? 1 : 2)) {
+    const before = values['before-project'] ? projectScope(values['before-project'], scope?.game) : scope;
     const dirs = positionals.map(dir => realpathSync(dir));
-    if (dirs[0] === dirs[1]) throw new Error('需要两次独立的录制');
-    const runs = dirs.map(dir => readRun(dir));
-    const delivery = checkPair(...runs);
-    if (delivery.status !== 'same') {
-      for (const run of runs) run.warnings.push(`实机资源 ${delivery.status}，仅供历史复查`);
-      process.exitCode = 1;
+    if (dirs[0] === dirs[1]) throw new Error('需要两次独立录制');
+    const runs = dirs.map(readRun);
+    if (command === 'retake') {
+      const [baseline] = runs;
+      assertProject(baseline, before);
+      const settings = baseline.timeline.capture;
+      if (baseline.failure || !settings || baseline.source !== 'auto') throw new Error('复拍需要完整的新格式自动录制');
+      if (baseline.timeline.shots) throw new Error('这份录制使用项目操作驱动，须从原项目入口复拍');
+      const { page, scene, bridge } = settings;
+      const { run, dir } = await record({ game: baseline.game, page, scene, bridge, auto: join(dirs[0], 'timeline.json'),
+        retakeOf: baseline.checksums['play.webm'], ...(bridge === 'controlled' && { start: join(dirs[0], 'start.json') }) });
+      dirs.push(dir);
+      runs.push(run);
+      if (run.failure) console.error(`已保留失败复拍：${dir}`);
     }
-    const worker = spawnSync(process.execPath, [join(import.meta.dirname, 'replay.mjs')], {
-      cwd: root, timeout: 15000, maxBuffer: 16 << 20, encoding: 'utf8',
-      input: JSON.stringify({ game: runs[0].game, records: runs.map(run => run.replay) }),
-    });
-    if (worker.error) throw worker.error;
-    if (worker.status !== 0) throw new Error(worker.stderr.trim() || '回放验证中断');
-    const results = JSON.parse(worker.stdout);
-    for (const [i, run] of runs.entries()) {
-      const { verified, finalState } = results[i];
-      run.reconstructed = finalState;
-      if (!verified) {
-        run.warnings.push('缺少已核实的终态检查点，仅供历史复查');
-        process.exitCode = 1;
-      }
-    }
-    const { render } = await import('./review.mjs');
-    const file = render(createDir('compare-'), dirs, runs);
-    console.log(JSON.stringify({ file, delivery, warnings: runs.map(run => run.warnings) }));
+    const report = compareRuns(createDir(review ? 'review-' : 'compare-'), dirs, runs, [before, scope], { review, allowed: values.allow, required });
+    console.log(JSON.stringify({ dirs, ...report }));
+    if (report.reasons.length) process.exitCode = 1;
   } else if (command === 'blind-motion' && positionals.length === 1) {
     const runDir = realpathSync(positionals[0]);
     const outDir = createDir('blind-motion-');
     const frameCount = values.frames === undefined ? 6 : Number(values.frames);
-    const { packet, packetPath, htmlPath } = buildBlindMotionPacket({
-      runDir,
-      outDir,
-      clipLabel: values.label ?? 'clip',
-      frameCount,
-      startMs: values['start-ms'] === undefined ? undefined : Number(values['start-ms']),
-      endMs: values['end-ms'] === undefined ? undefined : Number(values['end-ms']),
-    });
-    console.log(JSON.stringify({
-      dir: outDir,
-      packetPath,
-      htmlPath,
-      packetSha256: packet.packetSha256,
-      frameCount: packet.frameCount,
-      sampleTimestampsMs: packet.sampleTimestampsMs,
-      warnings: packet.warnings,
-      status: 'uncovered',
-    }));
+    const { packet, packetPath, htmlPath } = buildBlindMotionPacket({ runDir, outDir, clipLabel: values.label ?? 'clip',
+      frameCount, startMs: values['start-ms'] === undefined ? undefined : Number(values['start-ms']),
+      endMs: values['end-ms'] === undefined ? undefined : Number(values['end-ms']) });
+    console.log(JSON.stringify({ dir: outDir, packetPath, htmlPath, packetSha256: packet.packetSha256, frameCount: packet.frameCount,
+      sampleTimestampsMs: packet.sampleTimestampsMs, warnings: packet.warnings, status: 'uncovered' }));
   } else if (command === 'verify-motion' && (positionals.length === 1 || positionals.length === 2)) {
     const verdict = loadAndVerifyBlindMotion(resolve(positionals[0]), positionals[1] ? resolve(positionals[1]) : null);
     console.log(JSON.stringify(verdict, null, 2));

@@ -1,7 +1,20 @@
+export const presentationFields = Object.freeze(['speed', 'reducedMotion', 'camera', 'language', 'rules', 'scene']);
+
 // Runs in an isolated Playwright page with the game's opt-in live bridge.
-export async function beginCapture({ automated, prefix, browser }) {
-  const bridge = window.__GAME_KIT_DEV__;
-  const { generation } = bridge.replayProgress();
+export async function beginCapture({ automated, prefix, browser, observationOnly = false, initialGeneration, fields }) {
+  const bridge = observationOnly ? null : window.__GAME_KIT_DEV__;
+  function presentation() {
+    const state = bridge?.snapshot?.();
+    const settings = {};
+    // Export only game-reported scalars. Browser locale is not the game's language.
+    if (state) for (const key of fields) {
+      const value = state[key];
+      if (typeof value === 'boolean' || Number.isFinite(value) || (typeof value === 'string' && value.trim())) settings[key] = value;
+    }
+    return settings;
+  }
+  const generation = bridge?.replayProgress().generation;
+  if (initialGeneration !== undefined && initialGeneration !== generation) throw new Error('起点导出后规则历史已重置');
   const stream = await navigator.mediaDevices.getDisplayMedia({
     preferCurrentTab: true,
     video: { displaySurface: 'browser', frameRate: { ideal: 30 } },
@@ -34,9 +47,13 @@ export async function beginCapture({ automated, prefix, browser }) {
   const epoch = performance.now();
   recorder.start();
   const now = () => Math.round(performance.now() - epoch);
+  if (bridge) timing.settingsSource = 'bridge.snapshot';
+  timing.startSettingsMs = now();
+  const startSettings = presentation();
   function observe() {
+    if (!bridge) return;
     const { steps: length, generation: current } = bridge.replayProgress();
-    if (bridge !== window.__GAME_KIT_DEV__ || current !== generation || length < count) throw new Error('录制时规则历史已重置');
+    if (!Number.isSafeInteger(length) || bridge !== window.__GAME_KIT_DEV__ || current !== generation || length < count) throw new Error('录制时规则历史已重置');
     if (length > count) {
       observations.push({ ms: now(), throughStep: length });
       count = length;
@@ -78,8 +95,9 @@ export async function beginCapture({ automated, prefix, browser }) {
     }, { capture: true, passive: type === 'wheel', signal: events.signal });
   }
   window.playEvidence = {
+    timestamp: now,
     get stopped() { return stopped || recorder.state === 'inactive' || Boolean(failure); },
-    async arm({ number, when, waitMs, offsetMs = 0 }) {
+    async arm({ number, when, mark, waitMs, offsetMs = 0 }) {
       const entry = { step: number, startedMs: now() };
       schedule.push(entry);
       const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -95,6 +113,7 @@ export async function beginCapture({ automated, prefix, browser }) {
           if (ms >= deadline) throw new Error(`when 超时 ${JSON.stringify(when)}`);
           if (visible && (when.text === undefined || target.innerText?.trim() === when.text)) {
             entry.matchedMs = ms;
+            if (mark) entry.settings = presentation();
             break;
           }
           await sleep(Math.min(16, deadline - ms));
@@ -115,15 +134,21 @@ export async function beginCapture({ automated, prefix, browser }) {
     async finish() {
       clearInterval(poll);
       events.abort();
-      if (failure) throw failure;
-      if (recorder.state !== 'recording' || video.readyState !== 'live') throw new Error('标签页录制提前中断');
-      const response = await bridge.dispatch({ command: 'replay.record' });
-      if (!response.ok) throw new Error(response.error.message);
-      observe();
-      const replay = response.data;
-      if (count !== replay.steps.length) throw new Error('录制结束时动作数量不一致');
+      let replay;
+      if (recorder.state !== 'recording' || video.readyState !== 'live') failure = new Error('标签页录制提前中断');
+      if (bridge && !failure) {
+        try {
+          const response = await bridge.dispatch({ command: 'replay.record' });
+          if (!response.ok) throw new Error('回放导出失败');
+          observe();
+          replay = response.data;
+          if (count !== replay.steps.length) throw new Error('录制结束时动作数量不一致');
+        } catch { failure = new Error('录制历史重置或回放导出不一致'); }
+      }
+      timing.endSettingsMs = now();
+      const endSettings = presentation();
       const durationMs = now();
-      recorder.stop();
+      if (recorder.state === 'recording') recorder.stop();
       const blob = await recorded;
       stream.getTracks().forEach(track => track.stop());
       const download = document.createElement('a');
@@ -150,8 +175,9 @@ export async function beginCapture({ automated, prefix, browser }) {
           }
         } catch (error) { decodeError = error.message; }
       }
-      return { replay, inputs, observations, durationMs, peak, audioPeaks, decodeError, device, timing,
-        schedule: automated ? schedule : undefined };
+      return { replay, interrupted: failure?.message, inputs, observations, durationMs, peak, audioPeaks, decodeError, device, timing,
+        endSettings, schedule: automated ? schedule : undefined };
     },
   };
+  return startSettings;
 }

@@ -167,6 +167,8 @@ describe('@game-kit/plugin-pixelfx: compliance, pure dual-plane core, exporter, 
       provenancePath: provPath,
     });
 
+    expect(res.manifest.license).toBe('MIT');
+    expect(JSON.parse(readFileSync(provPath, 'utf8')).assets[0].license).toBe('MIT');
     expect(res.manifest.hasLight).toBe(true);
     expect(res.manifest.frameCount).toBeGreaterThan(10);
     expect(existsSync(res.files.colorPath)).toBe(true);
@@ -187,6 +189,23 @@ describe('@game-kit/plugin-pixelfx: compliance, pure dual-plane core, exporter, 
       { cwd: REPO_ROOT, encoding: 'utf8' },
     );
     expect(pyCheck.status).toBe(0);
+  });
+
+  it('does not infer permission from the exporter or let a file masquerade as a library effect', async () => {
+    const outDir = await mkdtemp(join(tmpdir(), 'gamekit-pixelfx-file-'));
+    tempDirs.push(outDir);
+    const file = join(VENDOR_DIR, 'src/fx/ice/frost-nova.js');
+    const provenancePath = join(outDir, 'asset-provenance.json');
+    for (const license of [undefined, '  ']) {
+      await expect(exportPixelfxDualPlane({ file, outDir, license })).rejects.toThrow(/--license/);
+    }
+    await expect(exportPixelfxDualPlane({ file, outDir, id: 'ice/frost-nova' })).rejects.toThrow(/exactly one/);
+    await expect(exportPixelfxDualPlane({ id: 'ice/../ice/frost-nova', outDir })).rejects.toThrow(/built-in/);
+    expect(readdirSync(outDir)).toEqual([]);
+    const license = 'LicenseRef-Project';
+    const result = await exportPixelfxDualPlane({ file, outDir, license, provenancePath });
+    expect(JSON.parse(readFileSync(result.files.manifestJsonPath, 'utf8'))).toMatchObject({ license, source: expect.stringMatching(/^local:/) });
+    expect(JSON.parse(readFileSync(provenancePath, 'utf8')).assets[0].license).toBe(license);
   });
 
   it('declares PIXEL_STAGE_SERVICE dependency and registers/disposes cleanly via GameHost', async () => {

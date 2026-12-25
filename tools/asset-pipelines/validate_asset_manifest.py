@@ -20,6 +20,7 @@ def validate_manifest(
     check_pixels: bool = False,
     asset_root: Path | None = None,
     bible: dict | None = None,
+    project: Path | None = None,
 ) -> list[dict]:
     issues: list[dict] = []
     if manifest.get("formatVersion") != expected_version:
@@ -67,7 +68,16 @@ def validate_manifest(
                 if not m.get("clips"):
                     issues.append({"assetId": aid, "field": "meta2d.clips", "message": "Missing animation clips"})
                 if check_pixels and out_path:
-                    candidate_path = (asset_root / out_path) if asset_root else Path(out_path)
+                    if entry.get("pathBase") == "project":
+                        if project is None:
+                            issues.append({"assetId": aid, "field": "pathBase", "message": "Project-relative output requires --project"})
+                            continue
+                        candidate_path = (project / out_path).resolve()
+                    else:
+                        candidate_path = (asset_root / out_path).resolve() if asset_root else Path(out_path).resolve()
+                    if project and not candidate_path.is_relative_to(project):
+                        issues.append({"assetId": aid, "field": "outputPath", "message": f"Outside project: {out_path}"})
+                        continue
                     if candidate_path.suffix.lower() == ".png":
                         if not candidate_path.is_file():
                             if entry.get("selectedInBuild"):
@@ -126,6 +136,7 @@ def validate_manifest(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate asset provenance manifest and 2D/3D quality gates.")
     parser.add_argument("--manifest", required=True, help="Path to asset-provenance.json")
+    parser.add_argument("--project", type=Path, help="Resolve project paths from this directory; legacy outputs stay manifest-relative")
     parser.add_argument("--expected-version", type=int, default=1)
     parser.add_argument("--dist-dir", help="Optional packaged assets dir to verify only selected assets are shipped")
     parser.add_argument("--check-pixels", action="store_true", help="Inspect 2D sprite PNGs and require selected PNGs to exist")
@@ -133,18 +144,26 @@ def main() -> int:
     parser.add_argument("--visual-bible", help="Optional visual-bible.json for palette and hitbox ratio checks")
     args = parser.parse_args()
 
-    manifest_path = Path(args.manifest)
+    project = args.project.resolve(strict=True) if args.project else None
+
+    def location(name: str) -> Path:
+        path = (project / name).resolve() if project else Path(name)
+        if project and not path.is_relative_to(project):
+            parser.error(f"Outside project: {name}")
+        return path
+
+    manifest_path = location(args.manifest)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     packaged: list[str] | None = None
     if args.dist_dir:
-        root = Path(args.dist_dir)
+        root = location(args.dist_dir)
         if root.exists():
             packaged = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()]
         else:
             packaged = []
 
-    bible = json.loads(Path(args.visual_bible).read_text(encoding="utf-8")) if args.visual_bible else None
-    asset_root = Path(args.asset_root) if args.asset_root else manifest_path.parent
+    bible = json.loads(location(args.visual_bible).read_text(encoding="utf-8")) if args.visual_bible else None
+    asset_root = location(args.asset_root) if args.asset_root else manifest_path.parent
     issues = validate_manifest(
         manifest,
         args.expected_version,
@@ -152,6 +171,7 @@ def main() -> int:
         check_pixels=args.check_pixels,
         asset_root=asset_root,
         bible=bible,
+        project=project,
     )
     report = {
         "ok": len(issues) == 0,

@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export function render(out, dirs, runs) {
+export function render(out, dirs, runs, report) {
   const panels = runs.map(({ game, source, recordedAt, start, replay, timeline, audio, warnings, frames, reconstructed }, i) => {
     const path = join(dirs[i], 'play.webm');
     const local = relative(out, path);
@@ -32,6 +32,7 @@ export function render(out, dirs, runs) {
   });
   const template = readFileSync(join(import.meta.dirname, 'review.html'), 'utf8');
   const file = join(out, 'index.html');
-  writeFileSync(file, template.replace('/*PANELS*/', () => JSON.stringify(panels).replaceAll('<', '\\u003c')), { flag: 'wx' });
+  const data = JSON.stringify({ panels, report }).replaceAll('<', '\\u003c');
+  writeFileSync(file, template.replace('/*PANELS*/', () => data), { flag: 'wx' });
   return file;
 }

@@ -170,6 +170,10 @@ Upstream: github.com/patch-gg/pixelfx (pinned commit SHA, MIT subset only)
 - 独立创作技能与路由：`.agents/skills/pixelfx/SKILL.md`、`.agents/skills/pixelfx/references/authoring-api.md`，及 `game-design` 两处路由更新
 - 自动化测试：`tests/pixelfxPlugin.test.ts`（7 项测试覆盖 MIT 合规与禁字体门禁、目录搜索、定种子双缓冲分离、Visual Bible 改色、`actTiming` 调度、离线双通道导出 + `validate_asset_manifest.py` 联检、插件依赖与释放）
 
+### 外部项目返修
+
+[仓外起稿、移仓与离线复验](../../tools/asset-pipelines/README.md#仓外起稿移仓与离线复验)补齐外部项目的创作核心、来源与重建配方。内置库和自制 `--file` 许可分列。`npm run pixelfx:verify` 默认只读，显式指定可信源才在临时目录重导，逐项核对旧产物。旧记录缺少授权依据或配方时保留未知，不回填。框架中的历史商业资产目录不恢复。
+
 ### 实测验证结果（2026-12-22）
 - `npm run typecheck`：46/46 自动发现 TS 工程通过
 - `npm run check:boundaries`：65/65 纯模块/边界入口通过（含 `@game-kit/plugin-pixelfx/pure` 传递扫描全部 15 个 `vendor/src/core/*.js`）
