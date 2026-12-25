@@ -115,6 +115,156 @@ node scripts/play-evidence/index.mjs record --auto actions.json
 
 运行 `node tests/playEvidenceCapture.mjs`。测试场地使用真实 Canvas 控件和开发桥，视口为 800 × 450。拖动圆盘绕墙，松手后按蓄力时间向右滑行。命令在 `test-results/play-evidence/gestures-*` 保存同一起点的早松与晚松、直线与弧线、失焦恢复与模拟双指取消恢复，以及预期失败的条件超时。对照页在对应的成对子目录中。每次用场地自己的规则检查回放，`verified.json` 留存重建结果。此场地只用于录制工具验收，未注册为产品游戏。场地没有音效，声音警告照常保留。
 
+## 多画像试玩、评审与版本比较
+
+使用 `node scripts/play-evidence/persona-panel.mjs --help` 查看参数。下例中的 `PANEL` 取 `init` 返回的 `panelDir`。`--build`、`--platform`、`--scenario`、`--seed`、`--model`、`--prompt` 是本次实验的条件声明。先核实游戏按这些条件启动。`live` 不向游戏注入种子、改存档或检查源码，无法确认的条件留为 `unknown`，此类报告不能进入跨轮研究。`--exclude` 可指向「域 ID → 不适用理由」JSON。未排除但暂时没看到的系统记 `uncovered`。
+
+```sh
+node scripts/play-evidence/persona-panel.mjs init --genre cozy-companion --preset standard --build v1 --platform Edge --scenario opening --seed 101 --model local-agent-v1 --prompt explore-v1
+node scripts/play-evidence/persona-panel.mjs live PANEL --url http://127.0.0.1:5173/ --round 1 --budget 40 --guide guide.json
+```
+
+### 选择日常复测或里程碑
+
+`--mode` 在初始化时锁定任务规模，不等于过去按阵容抽样的 `--preset`。旧批次仍可按原协议操作。独立模式需要 `--model`，不与共享素材混用。改动前后使用不同批次，保留旧结果。
+
+| 入口 | 默认规模 | 适合回答 |
+| --- | --- | --- |
+| `init --mode quick` | 3 位，每位最多 8 步，仅初见 | 入口、首屏、第一次尝试；不传引导 |
+| `init --mode focused --focus "首购"` | 默认 3 位，可选 2–4 位，默认每阶段 20 步 | 指定体验路径；`--focus` 不下发给试玩者 |
+| `init --mode full` | 标准 6 位，默认每阶段 30 步 | 里程碑；需要补测时给 `live` 传 `--guide` |
+| `regress --plan FILE` | 无画像、无模型 | 确定性界面回归，用实际可见结果核对，不评体验 |
+
+独立模式在 `init` 用 `--personas id1,id2,...` 精确选人，`--budget` 限定每阶段输入，`--concurrency` 限并发（默认最多 3 个），`--view raw|grid|zoom` 选择原图、50 像素网格或网格加两倍显示。后两者只处理截图副本，输入始终按原视口坐标，报告和评审保留原图。各模式均可主动结束；专项达到目标后核对结果再停。只要看几个动作就不用跑到用完预算。局部报告不展示整作推荐分布。
+
+```powershell
+$t = 'scripts/play-evidence/persona-panel.mjs'
+$model = 'magpie/shiyue-7/gpt-6.3-astra-oneai'
+$p = node $t init --mode quick --genre cozy-companion --personas first-time-novice,gardener-cozy-wanderer,architect-optimizer --build v1 --platform Edge --scenario opening --seed 101 --model $model --prompt neutral-1 | ConvertFrom-Json
+$p.panelDir
+```
+
+**分档宿主**。只选本机已获许可且支持相应档位的模型。`init` 本身不会唤起模型。独立模式默认请求 `play:low`、`review:medium`、`analysis:high`。可在 `init` 用 `--roles FILE` 覆盖指定角色，例如 `{"play":{"model":"magpie/shiyue-7/gpt-6.3-astra-oneai","effort":"medium"}}`；试玩模型 ID 必须与 `--model` 相同。策略专项可把试玩升至中档。不要在同一对照中途换档。
+
+在具有 `agent` 的 omp JavaScript Eval 中，用上一步目录、真实本机地址及允许的模型运行。每个阶段可以单独调用；不要再为同一轮重复执行 CLI。首次看操作只跑 `play`，需要量化反馈再跑 `review` 和 `analysis`。
+
+```js
+const {runHostedStage} = await import(new URL('./scripts/play-evidence/persona-host.mjs', Bun.pathToFileURL(process.cwd() + '/')).href);
+const batch = {launch: agent, models: ['magpie/shiyue-7/gpt-6.3-astra-oneai'], panelDir: panelPath};
+const play = await runHostedStage({...batch, role:'play', url:'http://127.0.0.1:5173/'});
+const reviews = await runHostedStage({...batch, role:'review', phase:'blind'});
+const analysis = await runHostedStage({...batch, role:'analysis', phase:'blind'});
+```
+
+`panelPath` 是这里事先设定的**目录**字符串（用初始化结果的 `panelDir`，不是 `panel.json`）。`guide`、`fork` 为可选文件路径，`round` 默认为 1。宿主按每个独立邮箱单独调用 `launch(prompt,{model:'模型ID:档位'})`，不允许静默替换。若工作区不允许某档，应另开批次。控制器报告档位不等于服务商证明：内置桥记录成功请求的选择器，不能检测上游隐式限档，不能推断计费。比速度先固定并发、画面转述链路及场景，比较同版本的整轮时间、动作机会和误判，不把不同档位当版本收益。
+
+**自带控制器**。不使用内置宿主时，下列命令分别接收可信本机 Node 控制器（不指定控制器时等待独立目录交接）。`?gameKitDev=1` 只用于显式启用开发桥、初始暂停的游戏：工具会检查状态并恢复运行，不注入进度或试玩输入。普通游戏使用正常入口。
+
+```powershell
+node $t live $p.panelDir --url http://127.0.0.1:5173/ --controller host.mjs
+node $t review $p.panelDir --phase blind --controller host.mjs
+node $t analyze $p.panelDir --phase blind --controller host.mjs
+```
+
+- 每条分档请求有 `role` 和 `requested:{model,effort}`。控制器回复同一 `requestId` 和 `runtime:{model,effort}`，缺失或不符即拒绝。可选 `usage:{inputTokens,outputTokens,costUsd}` 只报本次增量，不报累计；未上报的字段留空。工具不要求密钥，不自行请求外部服务。
+- 试玩和旧式交接的逐帧格式见下节。新 `persona-client.mjs` 的 `mailbox(dir,actual)` 提供 `next()` 读请求、`step(body,usage)` 交一个动作并等待下一帧、`send(body,usage)` 提交末帧或评审。收到下一手超时只重读 `next()`，不要重发。滚轮只传 `dx,dy`，定位先另发 `move`。
+- `review` 只交自己的封存轨迹、前后帧、画像和量表，`result` 只填 `domains`、`facts`、`verdict` 和可选否决项，未填域保留缺证。分项可填一致的 `rootCause`，没有把握就不填。支持 `--persona ID` 补交，拒绝覆盖。手工交评语在顶层 `execution` 内记录 `runtime` 和可选 `usage`。
+- `analyze` 先校验全员评语，再把汇总交给独立分析者。`result` 包含 `summary`、`adjudications`、`recommendations`。每个复核项为 `{personaId,sessionId,stepIndex,kind,reason}`，仅指向实际主动操作。`kind` 为 `correct`、`misclick`、`misread`、`unknown`；误差分母只含已判项。每条建议为 `{id,action,acceptance,counterexample}`，引用报告中已有任务。数组可空。分析结果与输入摘要一起保存，原证据改变须重做而非复用旧结论。
+- `aggregate` 也能独立生成规则初筛，`feedback` 分为 `tasks`、`protect`、`preferences`、`collection`、`gaps`。按根因或归一化后的事实归并，不按关键词猜同义。命中争议步骤的整项反馈不进改版清单，原评分仍可回查。任务不是修改授权。`report.html` 可筛选并跳回原帧；没有分析的分档批次不能作为正式比较材料。
+
+### 预登记专项判据和问题历史
+
+优先从上一批报告选择稳定问题 ID，将以下格式的计划保存到本机。**在旧版和候选版各自初始化时都传 `--plan checks.json`**。不把检查目标、参考路线或旧评语发给试玩者。即使两个画像的自由描述不同，仍能以同一行为结果比较。
+
+```json
+{"issues":[
+  {"id":"open-menu","kind":"fix","personaIds":["first-time-novice"],"criterion":"首次尝试建造后自行打开可操作面板，只出现入口菜单不算"},
+  {"id":"pet-response","kind":"protect","personaIds":["gardener-cozy-wanderer"],"criterion":"首次主动摸宠后出现可辨认的回应，未展开全屏界面"}
+]}
+```
+
+只有分析者收到 `checks`，逐条逐画像在 `result.assessments` 写 `{id,personaId,sessionId,stepIndex,passed,reason}`。按第一次符合条件的机会判断，`true/false` 需有同一步的实际观察和 `correct` 复核。没机会或无法归因时 `stepIndex`、`passed` 填 `null`，不删画像。程序检查引用与条件，不能自动证明语义或先后顺序，需回看原始输入。未预登记的精确脚本对照可把 `criterion` 换成 `stage,target,expectation,matchedExpectation` 四字段，按前三者首次完全一致的主动输入比较；无匹配视为未覆盖。
+
+```sh
+node scripts/play-evidence/persona-panel.mjs retest --before PANEL_A/trials/1-blind --after PANEL_B/trials/1-blind --plan checks.json --history issues.jsonl --out retest.json
+```
+
+同一问题历史只追加、重复记录去重。分别看 `resolved`（原失败已消失）、`persistent`（仍未达标）、`retained`（保持）、`regressed`（退步）、`recurred`（曾修复后复发）、`unverified`（不可判）。`comparable` 只表示条件匹配，不代表通过。`excluded` 单列预算、种子、视图、并发、模型、阶段、控制器、采集复用等冲突。阶段内走得更远可成为结果，不强制两边都完成同样的后续路径。看到修复也要复核 `protect`，确认没有破坏原有优点。
+
+### 无模型脚本回归
+
+`regress` 只访问本机，逐例新开隔离上下文。例：在 `tests/playEvidenceFixture/games/gesture-track` 启动仓内 Vite，以下 JSON 存为 `regression.json`，执行 `node scripts/play-evidence/persona-panel.mjs regress --url "http://127.0.0.1:5318/?gameKitDev=1" --plan regression.json --out test-results/gesture-check.json`。
+
+```json
+{"cases":[{"id":"落点","steps":[{"kind":"check","testId":"status","text":"ready"},{"kind":"click","x":100,"y":100},{"kind":"check","testId":"status","text":"landed"}]}]}
+```
+
+每例先检查可见 `data-testid` 的 `text`，再做物理输入，末步必须 `check`。`click` 可用坐标或可见控件的 `testId`。同一控件已检查且发生过主动输入后，可改用 `delta:-15`（同标签单整数）、`unchanged:true` 或 `hidden:true`。异步结算可显式 `wait`。报告与 `.frames/` 拒绝覆盖；任一失败退出码 1，保留实拍及后续用例。仅证明观测时的界面，不替代规则账本或无提示体验。
+
+### 计时、误判与放置经济
+
+`live` 输出 `durationMs` 是整次运行墙钟，包含浏览器启动、控制器交接和末帧确认，不含之后的评审与分析。`timing.captureSpanMs` 是本阶段最早开始到最晚采集结束的跨度，不累加并发轨迹。`response` 为应答间隔（不含用尽预算后的末帧），`inputGap` 只统计相邻主动输入，均非纯推理时长。`timing.usage` 分角色报告覆盖数和已知小计，缺失不等于零。
+
+选用开发桥时，`init --clock clock.json` 可指定 `{"time":"elapsedMs","resource":"coins"}`，换成本作实际可读的游戏毫秒与资源字段。仅在控制器请求前后读两个数，不暂停、不发给试玩者。同一进度且时钟未倒退才统计，未知保留空。该观察窗口含读数开销，期间净变动不等于本人赚取。用 `--fork` 绑定同起点规则分叉，比较可买时点、扣款与等待。正式包没有开发桥时只报墙钟和可验证的独立规则结论，不用墙钟推算灵石。
+
+### 控制器如何逐帧试玩
+
+每个画像、每轮都有新的浏览器上下文和控制器进程。请给不同画像分配独立的代理上下文。初见只发当前截图、画像 ID、动机、动作条件、视口、剩余预算、轮次、阶段和计时。控制器按自己的偏好做决定。驱动限制最低反应时间、操作间隔和指针速度。阅读量、失误率、准度由控制器解释。参数属于实验设定。初见结束后封存，再在同一页面、同一控制器中发出 `guide.json` 的提示，例如 `{"星盘":"右键打开玩法界面，检查星盘。"}`。不传 `--guide` 就只跑初见。
+
+默认在标准错误输出当前控制器目录 `PANEL/controllers/<画像>-<轮次>-<随机串>`。代理只读该目录的 `request.json` 和 `current.png`，把一条答复写到临时文件，完成后原子改名为 `response.json`。每步使用新的 `requestId`。也可以通过 `--controller 本地脚本.mjs` 运行可信 Node 程序，逐行读取标准输入的 JSON，请求内含 `pngBase64`。每帧向标准输出写一行 JSON，日志走标准错误。控制器有本机文件访问权，隔离协议不提供程序沙箱。默认单步超时 300 秒。
+
+以下为同一次操作前后两次请求的答复示例。把示例 ID 换成各自当前请求的 ID。
+
+```jsonl
+{"requestId":"a","stage":"opening","action":{"kind":"click","x":400,"y":196},"target":"执行回合","expectation":"回合数增加"}
+{"requestId":"b","previous":{"observation":"第 1 回合变为第 2 回合","matchedExpectation":true},"stopReason":"satisfied","reason":"已看懂首回合结算"}
+```
+
+- 每次输入前记录 `target`、`expectation` 与 `stage`。按实际经历使用 `opening`、`reward`、`choice`、`growth`、`repetition`、`return` 或 `unknown`。`return` 是代理报告的阶段，需另核对真实离开、返回和存档恢复。轮次重新开局。
+- 从第二帧开始，可用 `previous` 描述上一步结果。无法归因时省略 `matchedExpectation`。等待、移动与主动操作分列。动画和规则步数变化不能直接当作有效输入。等待和移动也消耗输入预算。
+- 可选择 `voluntary`（主动放弃）、`satisfied`、`prompted`、`unknown` 并给出 `reason`。预算耗尽时末帧只能回复 `requestId` 和可选的 `previous`。超时、无效答复或采集中断保留故障，禁止作为主动弃玩入分。
+
+### 复核、评分与共享录像
+
+独立试玩的材料分在 `PANEL/trials/1-blind/` 和 `PANEL/trials/1-guided/`。只有该阶段封存后才给评审员看自己的 `briefs/<画像>.md`、完整时间线和 `packets/<画像>.json`。将包内 `reviewTemplate` 填写后保存至本阶段的 `reviews/<画像>.json`。保留系统填入的时长、会话、阶段、封存摘要和停止信息。录制时长包括代理等待和决策耗时，不能视为真人反应时长。
+
+- 分开写 `fact`、`summary`、`preference`。同一问题跨域可填相同 `rootCause`。`observed` 表示看到，`operated` 需直接引用 `steps[n].evidence` 中的主动操作，`verified` 还需同一步的预期、观察和是否吻合。可在 `uncovered` 下保留已看到或操作的证据与未评分原因。否决须按画像条款提交操作、反例与复核理由。
+- `evidence[].sessionId` 标识采集，取 `reviewTemplate.captureSessionId`。录像引用使用 `timestamp` 或 `audio-envelope` 和 `t:1200ms` 等时间点。听感分要求已核验的音频信号，仍需实际听过对应录音。独立截图本身没有声轨。引用校验不能判断文字是否准确描述了画面。
+- 只看已有素材时，另建批次使用 `attach-run PANEL --persona ID --playtest-record FILE` 或 `--run-dir DIR` 挂载有清单的录制。也可在 `init` 传 `--run-dir DIR` 给整个阵容。共享素材的 `packets/` 和 `reviews/` 位于批次根目录，评审会话与采集会话分开。旧批次只能 `validate`，重新评审请新建批次挂载原件。
+
+```sh
+node scripts/play-evidence/persona-panel.mjs validate PANEL --phase blind --round 1
+node scripts/play-evidence/persona-panel.mjs aggregate PANEL --phase blind --round 1
+node scripts/play-evidence/persona-panel.mjs aggregate PANEL --phase guided --round 1
+```
+
+共享评审省略 `--phase`。打开对应目录的 `report.html`，点击分档查看操作前、操作后与下一帧。报告依赖原始素材，请保留相对路径。`valid` 表示有可用评语且没有校验错误，缺席看 `rosterMissing`，完整度看 `complete`。轨迹按采集内容去重。不同采集出现相同主动输入序列时另作提示。
+
+### 检查关键选择
+
+从可信本地项目读取实际规则，输出到新文件。适配器协议可参考 [myupgame-fork.mjs](../scripts/play-evidence/myupgame-fork.mjs)。
+
+```sh
+node scripts/play-evidence/persona-panel.mjs fork --adapter scripts/play-evidence/myupgame-fork.mjs --project-dir E:/myupgame --build 0.1.0-c2 --platform rules --scenario opening_realm --seed 101 --out test-results/persona-panels/fork-101.json
+```
+
+默认搜索 180 秒内第一次两项都可买的进度，再从未消费的路线推进 120 秒。每个起点分别只买其一或等待 60 秒，另测一有钱就补买另一项的顺序差。`netYield` 含成本，`vsIdle` 是相对等待的余额差。未成交的分支无收益结论。`verified` 要求两个可达起点的购买回执、扣款、等级与对照均可核对。
+
+上述命令只做规则对照。要用于经济评分，`--build`、`--platform`、`--scenario`、`--seed` 须与实测批次相同，并核对实际规则版本。`validate` 与 `aggregate` 均传 `--fork FILE`。经济项须引用 `choice` 阶段观察到购买成功的操作、`{"sessionId":"采集ID","kind":"metric","ref":"fork"}`，填写 `reach: "verified"`、`choice`（分支 ID）及 `forkDigest`（报告 `sha256`）。评审员需回看成交前后帧，确认所购项目对应分支。仅有价格界面时可评可读性，经济后果留空。
+
+### 重复、版本比较与真人预测
+
+```sh
+node scripts/play-evidence/persona-panel.mjs repeat PANEL/trials/1-blind PANEL/trials/2-blind --out repeat.json
+node scripts/play-evidence/persona-panel.mjs compare --before PANEL_A/trials/1-blind --after PANEL_B/trials/1-blind --out compare.json
+node scripts/play-evidence/persona-panel.mjs freeze PANEL predictions.json
+node scripts/play-evidence/persona-panel.mjs reveal PANEL observations.json --digest SAVED_SHA256
+```
+
+重复使用 `live --round 2` 等新轮次，逐轮独立评审。`repeat` 和 `compare` 接收报告目录或 `report.json`。仅比较阵容齐全、条件明确、轨迹独立、阶段和覆盖口径相同的模拟报告。不同画像参数、控制器、浏览器、预算或提示分组处理。前后版按种子、轮次配对，未配对与重复样本看 `excluded`。分档、预期匹配率、回退、保留优点及等权、预设权重、逐个剔除后的方向翻转分开读。
+
+真人对照文件见[合成样例](../tests/personaStudy.test.mjs)。在观察前锁定 `conditions`、适用人群 `scope`、留出标记 `heldOut`、普通代理提示版本 `baselinePrompt`、判据 `targets`、两方逐人 `predictions`。题型支持发现、首次选择、恢复、严重问题与版本偏好。将 `freeze` 返回的摘要独立保存。经同意后只记录随机代号、同意和无提示观察时间及预先约定的结果，来源用 `human-playtest`。测试样例用 `synthetic-fixture`。不得写真实身份、联系方式或无关行为。`reveal` 核对摘要、条件与时序，单列弃答、未知与缺席，仅在双方都有判断的同一批样本上比较增益。文件摘要不能证明同意真实有效。结果保留 `uncalibrated`，未经独立验证不得外推市场推荐率或留存。
+
 ## 证据边界
 
 | 文件 | 可核对的内容 |

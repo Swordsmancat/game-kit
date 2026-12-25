@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟试玩 · 证据与分歧</title>
+<style>
+:root{color-scheme:dark;--ink:#e3ecf5;--dim:#9cabbc;--line:#303f51;--card:#151f2c;--sea:#71d8c3;--amber:#ffd293}
+*{box-sizing:border-box}body{margin:0;background:#0d141e;color:var(--ink);font:14px/1.65 system-ui,'Microsoft YaHei',sans-serif}
+main{max-width:1480px;padding:28px clamp(14px,3vw,46px);margin:auto;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+h1,h2,h3,p{margin:0}h1{font-size:24px}h2{font-size:16px;margin-bottom:12px}h3{font-size:14px}small,.dim{color:var(--dim)}
+header,.row{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+section,details{background:var(--card);padding:18px;border:1px solid var(--line);border-radius:10px;min-width:0}summary{cursor:pointer;font-weight:650}details[open] summary{margin-bottom:14px}
+strong,.ok{color:var(--sea)}.warn{color:var(--amber)}.bad{color:#ff9c9c}#notice{border-left:3px solid var(--amber);padding:5px 14px;color:var(--amber)}
+#counts{display:flex;gap:22px;flex-wrap:wrap}#counts b{font-size:22px;margin-right:5px;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:8px;border-bottom:1px solid var(--line);font-weight:400}th{color:var(--dim);font-size:12px}td:first-child{font-weight:600}tr:last-child td{border-bottom:0}
+button,select{font:inherit;font-size:13px;border:1px solid #3d536b;border-radius:5px;color:var(--ink);padding:5px 9px;background:#203146;cursor:pointer}button:hover,button:focus-visible,button[aria-pressed=true]{outline:2px solid var(--sea);outline-offset:1px}
+.cell{min-width:58px;width:100%;font-weight:600}.s1{background:#8a363e}.s2{background:#784323}.s3{background:#655736}.s4{background:#20594c}.s5{background:#19676b}.suncovered,.snot-applicable{background:transparent;color:var(--dim);border-color:var(--line)}
+.list{display:grid;gap:9px}.item{display:grid;gap:3px;border-left:2px solid var(--line);padding:4px 12px;overflow-wrap:anywhere}.item button{text-align:left;white-space:normal;width:fit-content}.risk,.blocker{border-color:var(--amber)}.strength{border-color:var(--sea)}
+#inspect{scroll-margin-top:16px}#media{display:grid;gap:10px;justify-items:center;background:#0a111a;border-radius:6px;padding:10px;margin-top:14px;overflow-wrap:anywhere}#media img,#media video{display:block;width:100%;max-height:500px;object-fit:contain}#media a{width:100%}
+.buttons{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.buttons button{overflow-wrap:anywhere}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px}
+header>div,#notice,#diagnosis,#timing p{overflow-wrap:anywhere;min-width:0}select{max-width:100%}#tasks details{padding:10px 14px;background:#111b27}#tasks summary{overflow-wrap:anywhere}#tasks summary strong{margin-right:10px}#tasks p{margin:6px 0;overflow-wrap:anywhere}#tasks small{display:block;overflow-wrap:anywhere}#tasks .buttons{margin-bottom:0}#timing p{margin:8px 0}#timing table{margin:12px 0}#tasks{margin-top:10px}#tasks .strength{border-left:3px solid var(--sea)}#tasks .risk,#tasks .blocker{border-left:3px solid var(--amber)}
+@media(max-width:900px){section,details{padding:12px}h1{font-size:20px}#counts{gap:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><strong id="phase"></strong><h1 id="title"></h1><p class="dim" id="conditions"></p></div><div id="counts"></div></header>
+<p id="notice"></p>
+<section id="problems" hidden><h2>未纳入评分的记录</h2><div class="list" id="issues"></div></section>
+<section><div class="row"><h2>下一步验证</h2><select id="filter" aria-label="筛选任务"></select></div>
+<p class="dim" id="diagnosis"></p><div id="checks" class="buttons"></div><div class="list" id="tasks"></div></section>
+<details id="timing"><summary id="timing-title"></summary><p class="dim" id="quality"></p><div class="scroll" id="costs"></div><div class="scroll" id="clocks"></div><p class="dim" id="reference"></p></details>
+<section><h2>受众分歧与否决</h2><div class="list" id="alerts"></div></section>
+<section><h2>评分依据与覆盖</h2><p class="dim">选择分档查看证据。1 阻断 · 2 明显不足 · 3 平常 · 4 突出 · 5 值得推荐。人数按看到、操作、核实后果逐层统计。</p><div class="scroll" id="matrix"></div></section>
+<section id="inspect"><div class="row"><h2 id="inspector-title">操作时间线</h2><select id="actor" aria-label="选择采集轨迹"></select></div><div id="entry" class="list"></div><div id="steps" class="buttons"></div><div id="media"></div></section>
+<section id="fork" hidden><h2>同一起点的选择后果 · 规则模拟</h2><div class="scroll" id="branches"></div></section>
+<section><h2>阶段、操作与停止原因</h2><div class="scroll" id="runs"></div></section>
+<details><summary>分层模拟推荐分布与加权参考</summary><div id="tiers" class="scroll"></div><p class="dim">按本批预设权重展示，缺席单列。分档均值只作参考，不能据此推算市场好评率或留存率。</p></details>
+<details><summary>各画像的体验记录</summary><div class="facts" id="facts"></div></details>
+</main>
+<script>
+const {panel, report:r, domainsMeta, personasMeta, mediaByPersona} = /*PAYLOAD*/;
+const $ = id => document.getElementById(id);
+const node = (tag, value, cls) => { const n = document.createElement(tag); if (cls) n.className=cls; if (value != null) n.textContent=value; return n; };
+const button = (label, click, cls) => { const b=node('button',label,cls); b.onclick=click;return b; };
+const option = (id,value,label) => { const o=node('option',label);o.value=value;$(id).append(o); };
+const pct = n => n==null?'—':`${Math.round(n*100)}%`;
+const persona = id => personasMeta[id]?.zhName || id;
+const domain = id => domainsMeta[id]?.zhLabel || id;
+const tier = {core:'核心受众',crossover:'破圈受众','baseline-control':'底线对照组'};
+const phase = {shared:'共享素材审稿',blind:'独立盲玩',guided:'引导补测'};
+const stage = {opening:'初见',reward:'获益',choice:'选择',growth:'成长',repetition:'重复',return:'返回',unknown:'未知'};
+const stop = {voluntary:'自主停止',satisfied:'满意收尾',budget:'预算用尽',prompted:'受到提示',interrupted:'采集中断',unknown:'未知'};
+const levels = {observed:'看到',operated:'已操作',verified:'已核实后果',unreached:'未抵达'};
+const verdict = {recommended:'推荐',mixed:'有保留','not-recommended':'不推荐'};
+const labels = {tasks:'优化任务',protect:'保护已有优点',preferences:'个人偏好',collection:'采集与误判',gaps:'待补证'};
+const score = s => typeof s==='number'?`${s} / 5`:s==='not-applicable'?'不适用':'缺证';
+function table(id, heads, rows) {
+  const t=node('table');
+  for(const [i,row] of [heads,...rows].entries()){
+    const tr=node('tr');for(const cell of row){const td=node(i?'td':'th');td.append(cell??'—');tr.append(td)}t.append(tr);
+  } $(id).append(t);
+}
+const mode={quick:'极速',focused:'专项',full:'完整'}[r.protocol?.mode];
+$('phase').textContent=[mode,phase[r.phase],`第 ${r.round} 轮`,panel.genreZhName,r.protocol?.focus].filter(Boolean).join(' · ');
+$('title').textContent=panel.label;
+$('conditions').textContent=[r.conditions.build,r.conditions.platform,r.conditions.scenario,`种子 ${r.conditions.seed}`,r.conditions.model,r.conditions.prompt,{raw:'原图',grid:'坐标网格',zoom:'网格放大'}[r.protocol?.view]].filter(Boolean).join(' · ');
+for(const [key,label] of [['reviews','入分评语'],['captures','采集轨迹'],['independent','独立决策'],['humans','真人']]){
+  const n=node('span');n.append(node('b',r.counts[key]),label);$('counts').append(n);
+}
+$('notice').textContent=`提交 ${r.submitted} 份，入分 ${r.rosterReviewed.length}/${r.rosterExpected.length} 位画像，覆盖 ${pct(r.overallCoverageRatio)}。${r.phase==='shared'?'共用素材不能证明自主发现或弃玩。':r.phase==='guided'?'引导后的操作不能计入初见。':'仅记录本批模拟操作。'}尚未经同版真人验证。`;
+if(r.scope==='targeted'){
+ $('notice').prepend('局部复测，不作全作评价。');$('tiers').parentElement.hidden=true;
+}
+if(!r.valid)$('notice').prepend('校验未通过，不作改版判断。');
+if(r.adjudications?.some(a=>a.kind!=='correct'))$('notice').append(' 下方评分保留原评语；争议证据已从优化任务隔离。');
+for(const issue of r.validationIssues){$('problems').hidden=false;$('issues').append(node('p',`${persona(issue.personaId)} · ${issue.code} · ${issue.message}`,'bad'))}
+if(r.rosterMissing.length) $('alerts').append(node('p',`缺席或未入分 · ${r.rosterMissing.map(persona).join('、')}`,'dim'));
+for(const ids of r.repeatedInputs) $('alerts').append(node('p',`主动输入序列相同 · ${ids.map(persona).join('、')}。请复核动机是否改变了选择。`,'warn'));
+for(const a of r.divergenceAlerts) $('alerts').append(node('p',`${domain(a.domain)} · ${persona(a.highest.personaId)} ${a.highest.score} 档 / ${persona(a.lowest.personaId)} ${a.lowest.score} 档`,'warn'));
+for(const v of r.vetoAlerts) for(const t of v.triggers){const check=r.reviewsByPersona[v.personaId].vetoChecks[t];$('alerts').append(node('p',`${persona(v.personaId)} · ${t} · ${check.reason}（反例复核 ${check.counterexample}）`,'bad'))}
+if(!$('alerts').childElementCount) $('alerts').append(node('p','已交评语中未见大幅分歧或否决。','dim'));
+$('diagnosis').textContent=r.analysis||'按同一根因归并。以下为待复核假设，优先看操作证据和反例，不自动修改游戏。';
+for(const [key,title] of Object.entries(labels))option('filter',key,`${title} · ${r.feedback[key].length}`);
+$('filter').value=Object.keys(labels).find(key=>r.feedback[key].length)||'tasks';
+function showTasks(){
+ const list=r.feedback[$('filter').value];$('tasks').replaceChildren();
+ for(const [i,p] of list.entries()){
+  const box=node('details',null,p.priority), summary=node('summary');box.open=i===0;
+  if(p.rank)summary.append(node('strong',p.rank));summary.append(p.title);
+  box.append(summary,node('small',[p.id,...p.personaIds.map(persona),p.basis].filter(Boolean).join(' · ')));
+  for(const [label,value] of [[p.reviewed?'复核建议':'建议',p.action],['验收',p.acceptance],['反例',p.counterexample]]){
+   const line=node('p');line.append(node('strong',label+'　'),value);box.append(line);
+  }
+  const links=node('div',null,'buttons');
+  for(const [group,refs] of [['',p.evidence],['异见 · ',p.counterEvidence]])for(const ev of refs){
+   const id=ev.personaId;
+   if(!id||!mediaByPersona[id]){box.append(node('p',ev.fact,'dim'));continue}
+   const b=button(`${group}${persona(id)}${ev.stepIndex?' · 第 '+ev.stepIndex+' 步':''} ${domain(ev.domain)||''}`,()=>{
+    inspect(id,r.reviewsByPersona[id]?.domains[ev.domain]?ev.domain:null);if(ev.stepIndex||ev.ref)draw(id,ev);
+   });b.title=ev.fact;links.append(b);
+  }
+  box.append(links);$('tasks').append(box);
+ }
+ if(!list.length)$('tasks').append(node('p','这类暂无记录。','dim'));
+}
+$('filter').onchange=showTasks;showTasks();
+for(const c of r.assessments??[]){
+ const label=`${persona(c.personaId)} · ${c.passed==null?'无结论':c.passed?'达标':'未达标'} · ${c.criterion}`;
+ const link=c.stepIndex?button(label,()=>{inspect(c.personaId,null);draw(c.personaId,c)}):node('span',label,'dim');
+ link.title=c.reason;$('checks').append(link);
+}
+const t=r.timing,q=t.quality, sec=n=>n==null?'未测':`${(Math.round(n/10)/100).toFixed(2)} s`;
+$('timing-title').textContent=`耗时与复核　采集跨度 ${sec(t.captureSpanMs)} · 应答中位 ${sec(t.response.medianMs)} · 已复核 ${q.judged}/${q.actions} 次`;
+$('quality').textContent=`相邻主动输入 ${t.inputGap.n} 组，中位 ${sec(t.inputGap.medianMs)}，P90 ${sec(t.inputGap.p90Ms)}。控制器应答 P90 ${sec(t.response.p90Ms)}。误读 ${q.misread} · 误点 ${q.misclick} · 待判 ${q.unknown} · 已判中出错 ${pct(q.errorRate)} · 采集中断 ${t.failures}。未上报用量不计为零；分数是有争议标记之前的原评语。`;
+const route=x=>x?`${x.model}:${x.effort}`:'未确认';
+table('costs',['阶段','请求档','控制器报告档位','请求数','输入 / 输出 token','已报费用 USD','费用覆盖'],Object.entries(t.usage).map(([k,v])=>{
+ const actual=k==='analysis'?[r.analysisRuntime]:r.runs.map(run=>k==='review'?run.reviewRuntime:run.runtime);
+ return [{play:'试玩',review:'评审',analysis:'分析'}[k],route(r.protocol?.roles[k]),[...new Set(actual.map(route))].join('、'),v.requests||'—',`${v.inputTokens??'—'} / ${v.outputTokens??'—'}`,v.costUsd?.toFixed(6),`${v.costUsdReported}/${v.requests}`];
+}));
+table('clocks',['画像','采集时长','应答累计','显式等待','末帧复核','评审应答','时钟采样','应答期间游戏推进','同期资源净变动'],t.clocks.map((c,i)=>[persona(c.personaId),sec(c.durationMs),sec(c.controllerMs),sec(c.waitsMs),sec(c.finalFrameMs),sec(r.runs[i].reviewMs),`${c.observed}/${c.requests??'—'}`,sec(c.gameMs),c.resourceChange]));
+$('reference').textContent=`${r.phase==='shared'?'共享材料不是独立游玩。':'实时运行，不冻结经济。'}应答含交接与看图，不是纯推理时间；采集跨度不相加。分析应答 ${sec(r.analysisMs)}。${t.clock?'游戏字段 '+t.clock.time+' / '+t.clock.resource+'；只合计有同一进度前后读数的请求。':'没有游戏时钟，不能用墙钟推算规则推进。'}${t.ruleReference?' 独立规则对照：首次两项可选 '+sec(t.ruleReference.firstAffordableMs)+'，固定观察 '+sec(t.ruleReference.budgetMs)+'。':' 未附规则对照。'}`;
+const ids=r.rosterReviewed;
+table('matrix',['系统','看到 / 操作 / 核实','应测覆盖','各档人数 1 → 5',...ids.map(persona)],r.domains.map(d=>{
+ const m=r.domainCounts[d.domain];return [domain(d.domain),`${m.reached} / ${m.operated} / ${m.verified}`,pct(d.coverageRatio),m.histogram.join(' · '),...ids.map(id=>button(score(d.byPersona[id]),()=>inspect(id,d.domain),`cell s${d.byPersona[id]}`))];
+}));
+function draw(id,ev){
+ const m=mediaByPersona[id], box=$('media');box.replaceChildren();if(!m)return;
+ const current=m.steps.find(s=>s.stepIndex===ev.stepIndex || s.frame===ev.ref);
+ const show=name=>{
+  if(!m.frames[name])return;
+  const link=node('a');link.href=m.frames[name];link.target='_blank';link.rel='noopener';const img=node('img');img.src=link.href;img.alt=name;link.append(img);
+  box.replaceChildren(node('small',`${persona(id)} · ${name} · 点击查看原图`),link);
+  if(current){
+   const nav=node('div',null,'buttons');for(const [label,f] of [['操作前',current.before],['操作后',current.frame],['下一帧',current.after]])if(f){const b=button(`${label} · ${f}`,()=>show(f));b.setAttribute('aria-pressed',String(name===f));nav.append(b)}
+   box.append(nav,node('small',`第 ${current.stepIndex} 步 · ${current.elapsedMs} ms · ${JSON.stringify(current.action)}`));
+  }
+ };
+ if(current || m.frames[ev.ref]){show(current?.frame??ev.ref);return}
+ if(ev.kind==='metric'){box.append(node('p',ev.ref==='fork'?'详见下方同起点分叉。':`采集指标 · ${ev.ref}`));return}
+ if(m.videoSrc){const video=node('video');video.src=m.videoSrc;video.controls=true;const time=/^t:(\d+)ms$/.exec(ev.ref);if(time)video.onloadedmetadata=()=>{video.currentTime=Number(time[1])/1000};box.append(video);return}
+ box.append(node('p','此项没有可展示的媒体。','dim'));
+}
+function inspect(id,d,scroll=true){
+ $('actor').value=id;const e=r.reviewsByPersona[id]?.domains[d];const box=$('entry');box.replaceChildren();$('steps').replaceChildren();$('media').replaceChildren();
+ $('inspector-title').textContent=d?`${persona(id)} · ${domain(d)} · ${score(e.score)}`:'操作时间线';
+ for(const a of r.adjudications??[])if(a.personaId===id)box.append(node('p',`复核 · 第 ${a.stepIndex} 步 · ${a.reason}`,a.kind==='correct'?'ok':'warn'));
+ const m=mediaByPersona[id];
+ if(e){
+  box.append(node('strong',levels[e.reach] || '未核对'),node('p',e.fact),node('p',e.summary||e.uncoveredReason));
+  if(e.preference)box.append(node('p',`个人偏好 · ${e.preference}`,'dim'));
+  const refs=node('div',null,'buttons');for(const ev of e.evidence)refs.append(button(ev.ref,()=>draw(id,ev)));box.append(refs);
+  if(e.evidence.length)draw(id,e.evidence[0]);
+  else $('media').append(node('p','此项没有可核实的操作帧。可从时间线查看其他操作。','dim'));
+ } else if(m)draw(id,{kind:'frame',ref:Object.keys(m.frames)[0]});
+ if(m)for(const s of m.steps)$('steps').append(button(`${s.stepIndex} ${s.action.button==='right'?'右键':s.action.kind}`,()=>draw(id,{stepIndex:s.stepIndex})));
+ if(scroll)$('inspect').scrollIntoView({block:'start'});
+}
+for(const run of r.runs)option('actor',run.personaId,persona(run.personaId));$('actor').onchange=()=>inspect($('actor').value,null,false);
+if(r.runs.length)inspect(r.runs[0].personaId,null,false);
+table('runs',['画像','时长','主动 / 移动 / 等待','记录到的阶段','停止','操作与观察'],r.runs.map(run=>{
+ const log=node('details');log.append(node('summary','查看'));for(const d of run.decisions)log.append(button(`${d.stepIndex} · ${d.elapsedMs} ms · ${stage[d.stage]||'未分阶段'} · ${d.target||'未记目标'} · ${d.expectation||'未记预期'} → ${d.observation||'未确认'}`,()=>{inspect(run.personaId,null);draw(run.personaId,d)}),node('br'));
+ return [persona(run.personaId),`${run.durationMs/1000} s`,`${run.actions} / ${run.moves} / ${run.waits}`,run.stages.map(s=>stage[s]).join(' → ')||'—',r.phase==='shared'?'素材结束':[stop[run.stopReason],run.stopDetail].filter(Boolean).join(' · '),log];
+}));
+if(r.fork){$('fork').hidden=false;table('branches',['起点','选择','状态','实际扣款','净收益','相对等待','新解锁'],r.fork.starts.flatMap(s=>s.branches.map(b=>[s.id,b.choice,b.status,b.actualCost,b.netYield,b.vsIdle,b.unlocks?.map(u=>u.id).join('、')])))}
+table('tiers',['受众','推荐','有保留','不推荐','缺席'],[...r.recommendationsByTier,r.weightedRecommendation].map(t=>[tier[t.tier]??'整体',pct(t.recommendedShare),pct(t.mixedShare),pct(t.notRecommendedShare),pct(t.missingShare)]));
+table('tiers',['系统','加权分档','10 分参考'],r.domains.map(d=>[domain(d.domain),d.weightedBars,d.displayScore10]));
+for(const id of ids){const rev=r.reviewsByPersona[id],box=node('div',null,'item');box.append(node('h3',`${persona(id)} · ${verdict[rev.verdict]}`));for(const k of ['bestMoment','worstOrBoringMoment','exploitOrConfusion'])box.append(node('p',rev.facts[k]));$('facts').append(box)}
+</script>
+</body>
+</html>

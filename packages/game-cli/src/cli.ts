@@ -19,6 +19,12 @@ import { dispatchVisual } from './visual';
 import { createUniqueRequestId } from './artifactStore';
 import { sendDaemonRequest, startLocalDaemon } from './daemon';
 import {
+  runPlaytestCommand,
+  type PlaytestCommandRequest,
+  type PlaytestComprehension,
+  type PlaytestInputAction,
+} from './playtestCommand';
+import {
   createGameCliDispatcher,
   type DispatchRequest,
   type ExperimentSpec,
@@ -27,6 +33,7 @@ import {
 
 export interface ParsedCliCommand {
   readonly request: DispatchRequest | null;
+  readonly playtestRequest?: PlaytestCommandRequest;
   readonly daemonPort?: number;
   readonly startDaemon?: boolean;
   readonly human: boolean;
@@ -47,8 +54,11 @@ function readJsonInput(pathOrDash: string): unknown {
   return JSON.parse(text);
 }
 
-const booleanOptions = ['human', 'json', 'trace'];
-const valueOptions = ['output', 'port', 'value', 'artifact-dir'];
+const booleanOptions = ['human', 'json', 'trace', 'matched-expectation'];
+const valueOptions = [
+  'output', 'port', 'value', 'artifact-dir',
+  'session-dir', 'persona', 'action', 'expectation', 'observation', 'comprehension',
+];
 for (const command of BUILTIN_COMMANDS) {
   for (const [key, spec] of Object.entries(command.inputSchema.properties)) {
     const option = key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
@@ -119,6 +129,38 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
   }
   if (cmd0 === 'daemon') {
     return { request: null, human, startDaemon: true, daemonPort: daemonPort ?? 0 };
+  }
+  if (cmd0 === 'playtest') {
+    if (cmd1 !== 'start' && cmd1 !== 'input' && cmd1 !== 'capture' && cmd1 !== 'finish') {
+      return { request: null, human, parseError: 'playtest requires subcommand: start | input | capture | finish' };
+    }
+    try {
+      const actionFlag = flags.get('action');
+      const action = actionFlag
+        ? (actionFlag.trim().startsWith('{') ? JSON.parse(actionFlag) : readJsonInput(actionFlag)) as PlaytestInputAction
+        : undefined;
+      const compFlag = flags.get('comprehension');
+      const comprehension = compFlag
+        ? (compFlag.trim().startsWith('{') ? JSON.parse(compFlag) : readJsonInput(compFlag)) as PlaytestComprehension
+        : undefined;
+      const playtestRequest: PlaytestCommandRequest = {
+        op: cmd1,
+        requestId: flags.get('request-id'),
+        cdp: flags.get('cdp'),
+        sessionDir: flags.get('session-dir'),
+        artifactDir: flags.get('artifact-dir'),
+        personaId: flags.get('persona'),
+        budget: flags.has('budget') ? Number(flags.get('budget')) : undefined,
+        action,
+        expectation: flags.get('expectation'),
+        observation: flags.get('observation'),
+        matchedExpectation: boolFlags.has('matched-expectation') ? true : undefined,
+        comprehension,
+      };
+      return { request: null, playtestRequest, human, outputPath };
+    } catch (err) {
+      return { request: null, human, parseError: err instanceof Error ? err.message : String(err) };
+    }
   }
 
   let command = cmd0;
@@ -268,6 +310,15 @@ export async function runCli(
       // Keep daemon alive until process receives SIGINT/SIGTERM.
     });
     return { exitCode: 0, stdout: out };
+  }
+
+  if (parsed.playtestRequest) {
+    const response = await runPlaytestCommand(parsed.playtestRequest);
+    const stdout = parsed.human ? formatHumanResponse(response) : JSON.stringify(response, null, 2);
+    if (parsed.outputPath) {
+      writeFileSync(parsed.outputPath, `${stdout}\n`, 'utf8');
+    }
+    return { exitCode: exitCodeForResponse(response), stdout, response };
   }
 
   if (parsed.parseError || !parsed.request) {
