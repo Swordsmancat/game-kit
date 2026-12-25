@@ -6,6 +6,7 @@
 const STYLE_ATTR = 'data-gk-ui-kit';
 
 export const UI_KIT_BASE_STYLES = `
+@layer gk-ui-kit {
 .gk-panel {
   position: relative;
   background: var(--gk-ui-surface, #1f2533);
@@ -396,6 +397,7 @@ export const UI_KIT_BASE_STYLES = `
   .gk-btn[data-chrome="pixel-9slice"]:enabled:is(:active, [aria-pressed="true"]) {
     transform: none;
   }
+}
 }
 `;
 

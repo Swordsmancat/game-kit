@@ -41,19 +41,26 @@ export interface ArtifactButtonOptions extends ButtonOptions {
 }
 
 export function createArtifactButton(options: ArtifactButtonOptions, label: string): HTMLButtonElement {
+  const chrome = options.chrome ?? 'bevel-cut';
   const node = button(
     {
       ...options,
       class: classes('gk-btn', options.class),
       attrs: {
         ...(options.attrs ?? {}),
-        'data-chrome': options.chrome ?? 'bevel-cut',
+        'data-chrome': chrome,
         'data-variant': options.variant ?? 'default',
       },
     },
     label,
   );
-  if (options.autoFitMinPx !== 0 && typeof document !== 'undefined') {
+  // Pixel-9slice UI uses strict bitmap font grids (`font_grid_px`), so shrinking font-size via
+  // `fitText` by default breaks crisp grid alignment unless the caller explicitly requests it.
+  const shouldAutoFit =
+    options.autoFitMinPx !== undefined
+      ? options.autoFitMinPx > 0
+      : chrome !== 'pixel-9slice';
+  if (shouldAutoFit && typeof document !== 'undefined') {
     fitText(node, options.autoFitMinPx ?? 12);
   }
   return node;

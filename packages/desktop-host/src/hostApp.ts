@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, screen, Tray } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } from 'electron';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
@@ -12,9 +12,17 @@ import {
 } from '@game-kit/core';
 import {
   COMPANION_PLUGIN_ID,
+  applyCompanionPlacementPreset,
+  clampCompanionDockLayout,
   computeCompanionBounds,
+  computeCompanionWorkAreaBounds,
   registerCompanionIpc,
+  type CompanionDisplayInfo,
   type CompanionDockEdge,
+  type CompanionLayoutGeo,
+  type CompanionLayoutPatch,
+  type CompanionLayoutState,
+  type CompanionPlacementPreset,
   type CompanionWindowConfig,
 } from './companion';
 import { DEFAULT_IPC_PREFIX, type DesktopHostPlugin } from './desktopPlugin';
@@ -120,11 +128,147 @@ export function startDesktopHost(config: DesktopHostConfig): void {
   let preFullscreenMode: WindowMode = defaultDisplay.windowMode;
   let recreatingWindow = false;
   const companionCfg = config.window.companion?.enabled ? config.window.companion : null;
+  const companionWorkAreaMode = companionCfg?.windowMode === 'workarea';
+  const companionLayoutKey = companionCfg?.layoutStorageKey ?? 'companion.layout.v1';
+  const companionClampOpts = {
+    minStripWidth: companionCfg?.minStripWidth ?? 480,
+    aspectRatio: companionCfg?.aspectRatio ?? 4,
+  };
   let companionDock: CompanionDockEdge = companionCfg?.dock ?? 'bottom';
   let companionThicknessPx: number | undefined = companionCfg?.stripThicknessPx;
+  // Click-through lock always boots unlocked so users never get stuck with an unresponsive overlay.
+  let companionClickThroughLocked = false;
+  let lastCompanionIgnoreMouse: boolean | null = null;
+  let lastCompanionWinSig = '';
+  let companionLayoutState: CompanionLayoutState = {
+    displayId: null,
+    stripW: 1280,
+    anchorX: 0,
+    anchorBottomY: 1040,
+    initialized: false,
+  };
+
+  const resolveCompanionDisplay = (targetDisplayId?: number | null) => {
+    const all = screen.getAllDisplays();
+    const wantedId = targetDisplayId ?? companionLayoutState.displayId;
+    if (wantedId !== null) {
+      const byId = all.find((d) => d.id === wantedId);
+      if (byId) return byId;
+    }
+    if (companionLayoutState.initialized) {
+      const midX = companionLayoutState.anchorX + Math.round(companionLayoutState.stripW / 2);
+      const midY =
+        companionLayoutState.anchorBottomY -
+        Math.round(companionLayoutState.stripW / Math.max(1, companionClampOpts.aspectRatio * 2));
+      const nearest = screen.getDisplayNearestPoint({ x: midX, y: midY });
+      if (nearest) return nearest;
+    }
+    return screen.getPrimaryDisplay();
+  };
+
+  const listCompanionDisplays = (): readonly CompanionDisplayInfo[] => {
+    const primaryId = screen.getPrimaryDisplay().id;
+    return screen.getAllDisplays().map((d, idx) => ({
+      id: d.id,
+      label: `${d.id === primaryId ? 'Primary' : `Display ${idx + 1}`} ${d.workArea.width}x${d.workArea.height}`,
+      width: d.workArea.width,
+      height: d.workArea.height,
+      primary: d.id === primaryId,
+    }));
+  };
+
+  const readPersistedCompanionLayout = (): void => {
+    if (!companionWorkAreaMode || !dataStore) return;
+    try {
+      const rawStr = dataStore.getItem(companionLayoutKey);
+      if (!rawStr) return;
+      const raw = JSON.parse(rawStr) as Record<string, unknown>;
+      if (!raw || typeof raw !== 'object') return;
+      companionLayoutState = {
+        displayId: typeof raw.displayId === 'number' && Number.isFinite(raw.displayId) ? raw.displayId : null,
+        stripW:
+          typeof raw.stripW === 'number' && Number.isFinite(raw.stripW)
+            ? Math.round(raw.stripW)
+            : companionLayoutState.stripW,
+        anchorX:
+          typeof raw.anchorX === 'number' && Number.isFinite(raw.anchorX)
+            ? Math.round(raw.anchorX)
+            : companionLayoutState.anchorX,
+        anchorBottomY:
+          typeof raw.anchorBottomY === 'number' && Number.isFinite(raw.anchorBottomY)
+            ? Math.round(raw.anchorBottomY)
+            : companionLayoutState.anchorBottomY,
+        initialized: typeof raw.stripW === 'number' && Number.isFinite(raw.stripW),
+      };
+    } catch {
+      // Ignore corrupt companion layout file and fall back to clamped defaults.
+    }
+  };
+
+  const persistCompanionLayout = (): void => {
+    if (!companionWorkAreaMode || !dataStore || process.env[smokeEnv]) return;
+    try {
+      dataStore.setItem(companionLayoutKey, JSON.stringify(companionLayoutState));
+    } catch {
+      // Non-fatal persistence failure.
+    }
+  };
+
+  const applyCompanionIgnoreMouse = (ignore: boolean, forward = true): boolean => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    const effective = companionClickThroughLocked ? true : Boolean(ignore);
+    if (effective === lastCompanionIgnoreMouse) return true;
+    lastCompanionIgnoreMouse = effective;
+    mainWindow.setIgnoreMouseEvents(effective, effective ? { forward } : undefined);
+    return true;
+  };
+
+  const setCompanionClickThroughLocked = (locked: boolean, notifyRenderer = true): boolean => {
+    companionClickThroughLocked = Boolean(locked);
+    applyCompanionIgnoreMouse(companionClickThroughLocked, true);
+    if (notifyRenderer && mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send(
+        `${ipcPrefix}:${COMPANION_PLUGIN_ID}:click-through-lock-change`,
+        companionClickThroughLocked,
+      );
+    }
+    return true;
+  };
+
+  const syncCompanionWorkAreaLayout = (
+    notifyRenderer = true,
+    targetDisplayId?: number | null,
+  ): CompanionLayoutGeo | null => {
+    if (!companionCfg || !companionWorkAreaMode) return null;
+    const disp = resolveCompanionDisplay(targetDisplayId);
+    const { state, geo } = clampCompanionDockLayout(
+      disp.workArea,
+      companionLayoutState,
+      disp.id,
+      listCompanionDisplays(),
+      companionClampOpts,
+    );
+    companionLayoutState = state;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      // Only call setBounds when the target monitor or workArea resolution actually changed -> zero DWM flash!
+      const sig = `${geo.winX},${geo.winY},${geo.winW},${geo.winH}`;
+      if (sig !== lastCompanionWinSig) {
+        lastCompanionWinSig = sig;
+        mainWindow.setBounds({ x: geo.winX, y: geo.winY, width: geo.winW, height: geo.winH }, false);
+      }
+      if (notifyRenderer && !mainWindow.webContents.isDestroyed()) {
+        mainWindow.webContents.send(`${ipcPrefix}:${COMPANION_PLUGIN_ID}:layout-change`, geo);
+      }
+    }
+    return geo;
+  };
 
   const applyCompanionBounds = (win: BrowserWindow): void => {
     if (!companionCfg || win.isDestroyed()) return;
+    if (companionWorkAreaMode) {
+      syncCompanionWorkAreaLayout(true);
+      return;
+    }
     const workArea = screen.getPrimaryDisplay().workArea;
     const bounds = computeCompanionBounds(workArea, {
       ...companionCfg,
@@ -166,13 +310,20 @@ export function startDesktopHost(config: DesktopHostConfig): void {
 
   const createWindow = (prefs: DisplayPrefs, replacing: BrowserWindow | null = null): BrowserWindow => {
     const isCompanion = Boolean(companionCfg);
-    const companionBounds = isCompanion
-      ? computeCompanionBounds(screen.getPrimaryDisplay().workArea, {
+    let companionBounds = null;
+    if (isCompanion) {
+      if (companionWorkAreaMode) {
+        const disp = resolveCompanionDisplay();
+        companionBounds = computeCompanionWorkAreaBounds(disp.workArea);
+        lastCompanionWinSig = `${companionBounds.x},${companionBounds.y},${companionBounds.width},${companionBounds.height}`;
+      } else {
+        companionBounds = computeCompanionBounds(screen.getPrimaryDisplay().workArea, {
           ...companionCfg!,
           dock: companionDock,
           stripThicknessPx: companionThicknessPx,
-        })
-      : null;
+        });
+      }
+    }
     const frameless = isCompanion || prefs.windowMode === 'borderless';
     const win = new BrowserWindow({
       width: companionBounds ? companionBounds.width : prefs.resolution.width,
@@ -185,9 +336,12 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       transparent: isCompanion,
       hasShadow: !isCompanion,
       resizable: !isCompanion,
+      ...(companionWorkAreaMode
+        ? { movable: false, minimizable: false, maximizable: false, fullscreenable: false }
+        : {}),
       skipTaskbar: isCompanion ? companionCfg!.skipTaskbar !== false : false,
       alwaysOnTop: isCompanion ? companionCfg!.alwaysOnTop !== false : false,
-      ...(isCompanion ? {} : { backgroundColor: config.window.backgroundColor ?? '#050609' }),
+      backgroundColor: isCompanion ? '#00000000' : (config.window.backgroundColor ?? '#050609'),
       show: false,
       title: config.window.title,
       webPreferences: {
@@ -195,6 +349,7 @@ export function startDesktopHost(config: DesktopHostConfig): void {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        ...(isCompanion ? { backgroundThrottling: companionCfg!.backgroundThrottling ?? false } : {}),
       },
     });
     windowIsFrameless = frameless;
@@ -202,7 +357,11 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       if (companionCfg!.alwaysOnTop !== false) {
         win.setAlwaysOnTop(true, 'floating');
       }
+      if (process.platform === 'darwin') {
+        win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      }
       if (companionCfg!.clickThroughByDefault !== false) {
+        lastCompanionIgnoreMouse = true;
         win.setIgnoreMouseEvents(true, { forward: true });
       }
     }
@@ -216,7 +375,11 @@ export function startDesktopHost(config: DesktopHostConfig): void {
     const finishPresentation = (): void => {
       if (!readyToShow || !didFinishLoad || win.isDestroyed()) return;
       if (!process.env[smokeEnv]) {
-        win.show();
+        if (companionWorkAreaMode) {
+          win.showInactive();
+        } else {
+          win.show();
+        }
       }
       if (isCompanion) {
         applyCompanionBounds(win);
@@ -240,6 +403,10 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       win.webContents.once('did-finish-load', () => {
         didFinishLoad = true;
         finishPresentation();
+      });
+    } else if (companionWorkAreaMode) {
+      win.webContents.on('did-finish-load', () => {
+        syncCompanionWorkAreaLayout(true);
       });
     }
 
@@ -308,7 +475,19 @@ export function startDesktopHost(config: DesktopHostConfig): void {
   }
 
   app.on('second-instance', () => {
-    if (!mainWindow) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (companionCfg) {
+      if (companionClickThroughLocked) {
+        setCompanionClickThroughLocked(false, true);
+      }
+      if (companionWorkAreaMode) {
+        mainWindow.showInactive();
+      } else {
+        mainWindow.show();
+      }
+      mainWindow.webContents.send(`${ipcPrefix}:${COMPANION_PLUGIN_ID}:tray-action`, 'tray:second-instance');
+      return;
+    }
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });
@@ -322,6 +501,7 @@ export function startDesktopHost(config: DesktopHostConfig): void {
     log(`[desktop-host] startup appId=${config.appId} channel=${config.channel} userData=${userDataDir}`);
     const dedicatedFiles: Record<string, string> = {
       [settingsKey]: 'settings.json',
+      ...(companionWorkAreaMode ? { [companionLayoutKey]: 'companion-layout.json' } : {}),
       ...(config.storageSlots ?? {}),
     };
     dataStore = createUserDataStore({
@@ -330,6 +510,7 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       extraFileName: config.extraStorageFile,
       strictAllowlist: config.strictStorageAllowlist ?? true,
     });
+    readPersistedCompanionLayout();
 
     registerCoreDesktopIpc({
       ipcMain,
@@ -348,9 +529,10 @@ export function startDesktopHost(config: DesktopHostConfig): void {
         ipcMain,
         ipcPrefix,
         onSetClickThrough(ignore, forward) {
-          if (!mainWindow || mainWindow.isDestroyed()) return false;
-          mainWindow.setIgnoreMouseEvents(ignore, ignore ? { forward } : undefined);
-          return true;
+          return applyCompanionIgnoreMouse(ignore, forward);
+        },
+        onSetClickThroughLocked(locked) {
+          return setCompanionClickThroughLocked(locked, false);
         },
         onSetAlwaysOnTop(alwaysOnTop) {
           if (!mainWindow || mainWindow.isDestroyed()) return false;
@@ -364,12 +546,78 @@ export function startDesktopHost(config: DesktopHostConfig): void {
           applyCompanionBounds(mainWindow);
           return true;
         },
+        onUpdateLayout(patch: CompanionLayoutPatch) {
+          if (!companionWorkAreaMode) return null;
+          companionLayoutState = {
+            ...companionLayoutState,
+            ...(patch.stripW !== undefined ? { stripW: Math.round(patch.stripW) } : {}),
+            ...(patch.anchorX !== undefined ? { anchorX: Math.round(patch.anchorX) } : {}),
+            ...(patch.anchorBottomY !== undefined ? { anchorBottomY: Math.round(patch.anchorBottomY) } : {}),
+            initialized: true,
+          };
+          const geo = syncCompanionWorkAreaLayout(true);
+          if (patch.persist) persistCompanionLayout();
+          return geo;
+        },
+        onApplyPreset(preset: CompanionPlacementPreset) {
+          if (!companionWorkAreaMode) return null;
+          const disp = resolveCompanionDisplay();
+          companionLayoutState = applyCompanionPlacementPreset(
+            disp.workArea,
+            preset,
+            companionLayoutState.stripW,
+            disp.id,
+            companionClampOpts,
+          );
+          const geo = syncCompanionWorkAreaLayout(true, disp.id);
+          persistCompanionLayout();
+          return geo;
+        },
+        onSelectDisplay(displayId: number) {
+          if (!companionWorkAreaMode) return null;
+          const nextDisp = screen.getAllDisplays().find((d) => d.id === displayId);
+          if (!nextDisp) return null;
+          const curDisp = resolveCompanionDisplay();
+          const ratio =
+            companionLayoutState.stripW >= curDisp.workArea.width - 12
+              ? 1.0
+              : companionLayoutState.stripW / Math.max(1, curDisp.workArea.width);
+          const wb = computeCompanionWorkAreaBounds(nextDisp.workArea);
+          const nextStripW = Math.max(companionClampOpts.minStripWidth, Math.round(wb.width * ratio));
+          companionLayoutState = {
+            displayId: nextDisp.id,
+            stripW: nextStripW,
+            anchorX: wb.x + Math.round((wb.width - nextStripW) / 2),
+            anchorBottomY: wb.y + wb.height,
+            initialized: true,
+          };
+          const geo = syncCompanionWorkAreaLayout(true, nextDisp.id);
+          persistCompanionLayout();
+          return geo;
+        },
+        onRequestLayout() {
+          return syncCompanionWorkAreaLayout(true);
+        },
         onQuit() {
           app.quit();
         },
       });
       screen.on('display-metrics-changed', onDisplayMetricsChanged);
-      removeMetricsListener = () => screen.off('display-metrics-changed', onDisplayMetricsChanged);
+      screen.on('display-added', onDisplayMetricsChanged);
+      screen.on('display-removed', onDisplayMetricsChanged);
+      removeMetricsListener = () => {
+        screen.off('display-metrics-changed', onDisplayMetricsChanged);
+        screen.off('display-added', onDisplayMetricsChanged);
+        screen.off('display-removed', onDisplayMetricsChanged);
+      };
+
+      const lockShortcut = companionCfg.clickThroughLockShortcut;
+      if (typeof lockShortcut === 'string' && lockShortcut.trim() && !process.env[smokeEnv]) {
+        const registered = globalShortcut.register(lockShortcut, () => {
+          setCompanionClickThroughLocked(!companionClickThroughLocked, true);
+        });
+        log(`[desktop-host] companion lock shortcut ${lockShortcut} registered=${registered}`);
+      }
 
       if (companionCfg.tray?.enabled) {
         const icon =
@@ -383,7 +631,13 @@ export function startDesktopHost(config: DesktopHostConfig): void {
             mainWindow.webContents.send(`${ipcPrefix}:${COMPANION_PLUGIN_ID}:tray-action`, actionId);
           }
         };
-        tray.on('click', () => sendTrayAction('tray:click'));
+        tray.on('click', () => {
+          if (companionClickThroughLocked) {
+            setCompanionClickThroughLocked(false, true);
+          }
+          applyCompanionIgnoreMouse(false, true);
+          sendTrayAction('tray:click');
+        });
         const items = companionCfg.tray.menuItems ?? [
           { id: 'toggle-hud', label: 'Toggle HUD' },
           { id: 'sep-1', type: 'separator' },
@@ -428,6 +682,7 @@ export function startDesktopHost(config: DesktopHostConfig): void {
 
   app.on('will-quit', () => {
     log(`[desktop-host] shutdown appId=${config.appId} channel=${config.channel}`);
+    globalShortcut.unregisterAll();
     removeMetricsListener?.();
     removeMetricsListener = null;
     if (tray) {

@@ -23,6 +23,8 @@ export interface PixelStageOptions<TLayer extends string = DefaultStageLayerName
   readonly backgroundAlpha?: number;
   readonly maxDevicePixelRatio?: number;
   readonly reducedMotion?: boolean;
+  /** Default scale mode for `trackPixelSource` under non-integer zoom (`'linear'` by default; use `'nearest'` for crisp HD-Pixel resizing). */
+  readonly defaultFractionalScaleMode?: 'linear' | 'nearest';
   readonly testId?: string;
   /** Keep WebGL drawing buffer between frames (needed for synchronous canvas pixel reads / E2E visual guards). Default: `false`. */
   readonly preserveDrawingBuffer?: boolean;
@@ -138,7 +140,14 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
   };
 
   const applyLayout = (width: number, height: number): void => {
-    layout = computeStageLayout(width, height, mode, viewport);
+    const rw = Math.max(1, Math.round(width));
+    const rh = Math.max(1, Math.round(height));
+    // Explicitly synchronize Pixi's WebGL backing buffer with host CSS size so dynamic container
+    // resizes (without window.resize, e.g. desktop companion scaling) never stretch or blur pixels.
+    if (Math.round(app.screen.width) !== rw || Math.round(app.screen.height) !== rh) {
+      app.renderer.resize(rw, rh);
+    }
+    layout = computeStageLayout(rw, rh, mode, viewport);
     stageMask.clear();
     stageMask.rect(layout.offsetX, layout.offsetY, layout.displayWidth, layout.displayHeight).fill(0xffffff);
 
@@ -157,6 +166,17 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
   };
 
   applyLayout(initialW, initialH);
+
+  const onWindowResize = (): void => {
+    const width = host.clientWidth;
+    const height = host.clientHeight;
+    if (width > 0 && height > 0) {
+      applyLayout(width, height);
+    }
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', onWindowResize);
+  }
 
   let resizeObserver: ResizeObserver | null = null;
   if (typeof ResizeObserver !== 'undefined') {
@@ -212,7 +232,7 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
       camOffsetY = dy;
       syncLayerPositions();
     },
-    trackPixelSource(source, fractionalMode = 'linear') {
+    trackPixelSource(source, fractionalMode = options.defaultFractionalScaleMode ?? 'linear') {
       if (destroyed || source.destroyed) return;
       if (!pixelSources.has(source)) source.once('destroy', forgetSource);
       pixelSources.set(source, fractionalMode);
@@ -233,6 +253,9 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('resize', onWindowResize);
+      }
       resizeObserver?.disconnect();
       resizeListeners.clear();
       tickHandlers.clear();

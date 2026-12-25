@@ -4,7 +4,13 @@ import { createCompanionPreloadExtension } from './companion';
 import type { PreloadPluginExtension } from './desktopPlugin';
 import { createHostPreloadBridge } from './preloadCore';
 
-export { createCompanionPreloadExtension, type CompanionPreloadApi } from './companion';
+export {
+  createCompanionPreloadExtension,
+  type CompanionLayoutGeo,
+  type CompanionLayoutPatch,
+  type CompanionPlacementPreset,
+  type CompanionPreloadApi,
+} from './companion';
 export type { PreloadIpcRendererLike, PreloadPluginContext, PreloadPluginExtension } from './desktopPlugin';
 export { createHostPreloadBridge, type CreateHostPreloadOptions } from './preloadCore';
 
