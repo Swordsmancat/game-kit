@@ -51,6 +51,21 @@
         "mono_font": { "type": "string" },
         "min_px": { "type": "integer", "minimum": 10, "maximum": 24, "default": 12 },
         "font_grid_px": { "type": "integer", "minimum": 1, "description": "When provided, each font size must be a positive multiple of this grid." },
+        "font_faces": {
+          "type": "array",
+          "description": "Optional self-hosted @font-face declarations compiled directly into theme.tokens.css.",
+          "items": {
+            "type": "object",
+            "required": ["family", "src"],
+            "properties": {
+              "family": { "type": "string", "minLength": 1 },
+              "src": { "type": "string", "minLength": 1 },
+              "weight": { "type": "string", "default": "400" },
+              "style": { "type": "string", "default": "normal" },
+              "display": { "type": "string", "enum": ["auto", "block", "swap", "fallback", "optional"], "default": "swap" }
+            }
+          }
+        },
         "scale": {
           "type": "object",
           "properties": {
@@ -77,6 +92,13 @@
         "accent_token": { "type": "string" },
         "alert_token": { "type": "string" },
         "texture_uri": { "type": ["string", "null"] },
+        "frame_scale": {
+          "description": "Integer pixel magnification for pixel-9slice border-image-width (e.g. 2 to match 24px 2x pixel fonts without mixels).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 1
+        },
         "slice_px": {
           "description": "Insets in source pixels. Opposite sides must leave a nonempty center in the local PNG.",
           "type": "object",

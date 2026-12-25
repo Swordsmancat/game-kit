@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { GameAdapter } from '@game-kit/plugin-dev-console/pure';
-import { DEFAULT_ANTI_AI_SLOP_RULES, evaluateVocabularyRules } from '@game-kit/cli-guards';
+import { DEFAULT_ANTI_AI_SLOP_RULES, auditUiCraft, evaluateVocabularyRules } from '@game-kit/cli-guards';
 import { createGameCliDispatcher } from '../packages/game-cli/src/dispatcher';
 import { createOutpostDevAdapter } from '../games/p1-2d-outpost/src/dev/adapter';
 
@@ -168,5 +168,168 @@ for i in range(3):
     const preview = outpost.previewAction?.(s0, { kind: 'choose_opening', doctrine: 'merchant' }, {});
     expect(preview?.legal).toBe(true);
     expect(preview?.deltas.some((d) => d.field === 'gold' && d.after > d.before)).toBe(true);
+  });
+
+  it('flags 0c92afcb-style web admin navbar, system fonts, raw CSS 1px boxes, and SaaS card buttons via auditUiCraft', async () => {
+    const makeNode = (spec: {
+      tagName: string;
+      className: string;
+      text: string;
+      width: number;
+      height: number;
+      fontFamily: string;
+      borderWidth?: string;
+      borderStyle?: string;
+      borderImageSource?: string;
+      blockKids?: number;
+      chipKids?: number;
+      exempt?: string;
+    }) => {
+      const node = {
+        tagName: spec.tagName,
+        className: spec.className,
+        textContent: spec.text,
+        scrollWidth: spec.width,
+        clientWidth: spec.width,
+        scrollHeight: spec.height,
+        clientHeight: spec.height,
+        offsetWidth: spec.width,
+        getBoundingClientRect: () => ({ width: spec.width, height: spec.height }),
+        getAttribute: (k: string) => (k === 'data-gk-exempt' ? (spec.exempt ?? null) : null),
+        querySelector: () => null,
+        querySelectorAll: (sel: string) => {
+          if (sel.includes('div, p')) {
+            return Array.from({ length: spec.blockKids ?? 0 }, () => ({ textContent: 'block' }));
+          }
+          if (sel.includes('chip')) {
+            return Array.from({ length: spec.chipKids ?? 0 }, () => ({ textContent: 'chip' }));
+          }
+          return [];
+        },
+        _style: {
+          display: 'flex',
+          visibility: 'visible',
+          overflowX: 'hidden',
+          overflowY: 'hidden',
+          fontSize: '12px',
+          fontFamily: spec.fontFamily,
+          borderTopStyle: spec.borderStyle ?? 'solid',
+          borderTopWidth: spec.borderWidth ?? '1px',
+          borderImageSource: spec.borderImageSource ?? 'none',
+          getPropertyValue: () => '',
+        },
+      };
+      return node;
+    };
+
+    const runMockDom = async (
+      nodes: ReturnType<typeof makeNode>[],
+      bars: ReturnType<typeof makeNode>[],
+      rootTokens: Record<string, string>,
+      loadedFonts: string[],
+      opts: Parameters<typeof auditUiCraft>[1],
+    ) => {
+      const rootEl = {
+        _style: {
+          display: 'block',
+          visibility: 'visible',
+          overflowX: 'visible',
+          overflowY: 'visible',
+          getPropertyValue: (prop: string) => rootTokens[prop] ?? '',
+        },
+      };
+      const prevDoc = (globalThis as Record<string, unknown>).document;
+      const prevGcs = (globalThis as Record<string, unknown>).getComputedStyle;
+      const prevW = (globalThis as Record<string, unknown>).innerWidth;
+      try {
+        (globalThis as Record<string, unknown>).innerWidth = 1440;
+        (globalThis as Record<string, unknown>).document = {
+          documentElement: rootEl,
+          fonts: loadedFonts.map((family) => ({ family, status: 'loaded' })),
+          querySelectorAll: (sel: string) => (sel.includes('navbar') ? bars : nodes),
+        };
+        (globalThis as Record<string, unknown>).getComputedStyle = (el: { _style: unknown }) => el._style;
+        return await auditUiCraft(
+          { evaluate: async (fn, arg) => fn(arg) },
+          opts,
+        );
+      } finally {
+        (globalThis as Record<string, unknown>).document = prevDoc;
+        (globalThis as Record<string, unknown>).getComputedStyle = prevGcs;
+        (globalThis as Record<string, unknown>).innerWidth = prevW;
+      }
+    };
+
+    // 1. Slop DOM replicating 0c92afcb (strip-bezel + JetBrains Mono + 1px solid + SaaS card button)
+    const slopBar = makeNode({
+      tagName: 'DIV',
+      className: 'strip-bezel',
+      text: '一阶 灵石 5595 造物 科技树',
+      width: 1440,
+      height: 34,
+      fontFamily: '"JetBrains Mono", "Microsoft YaHei UI", sans-serif',
+      chipKids: 6,
+    });
+    const slopCardBtn = makeNode({
+      tagName: 'BUTTON',
+      className: 'build-card',
+      text: '灵泉眼 可放置 定时喷涌发光灵鱼与灵露 联动 紧挨古树触发灵泉润木结出双倍大灵果 120 灵石落位',
+      width: 245,
+      height: 110,
+      fontFamily: '"JetBrains Mono", "Microsoft YaHei UI", sans-serif',
+      borderWidth: '1px',
+      borderImageSource: 'none',
+      blockKids: 4,
+    });
+    const slopReport = await runMockDom(
+      [slopCardBtn],
+      [slopBar],
+      {},
+      [],
+      { requireThemeTokens: true, forbidSystemFonts: true, requirePixelFrame: true },
+    );
+    expect(slopReport.ok).toBe(false);
+    const slopCodes = new Set(slopReport.issues.map((i) => i.code));
+    expect(slopCodes.has('MISSING_THEME_TOKENS')).toBe(true);
+    expect(slopCodes.has('SYSTEM_FONT_IN_GAME_UI')).toBe(true);
+    expect(slopCodes.has('RAW_CSS_BOX_CHROME')).toBe(true);
+    expect(slopCodes.has('SAAS_CARD_BUTTON')).toBe(true);
+    expect(slopCodes.has('FULL_WIDTH_WEB_BAR')).toBe(true);
+
+    // 2. Clean pixel-9slice game DOM with loaded Fusion Pixel font and compact corner HUD badge + icon button
+    const cleanBadge = makeNode({
+      tagName: 'DIV',
+      className: 'gk-hud-badge',
+      text: '5595',
+      width: 112,
+      height: 36,
+      fontFamily: '"Fusion Pixel 12px Monospaced SC", monospace',
+      borderWidth: '8px',
+      borderImageSource: 'url("data:image/png;base64,AA==")',
+    });
+    const cleanBtn = makeNode({
+      tagName: 'BUTTON',
+      className: 'gk-btn',
+      text: '造物',
+      width: 84,
+      height: 36,
+      fontFamily: '"Fusion Pixel 12px Monospaced SC", monospace',
+      borderWidth: '8px',
+      borderImageSource: 'url("data:image/png;base64,AA==")',
+    });
+    const cleanReport = await runMockDom(
+      [cleanBadge, cleanBtn],
+      [],
+      {
+        '--gk-ui-surface': '#1f2533',
+        '--gk-font-grid': '12px',
+        '--gk-chrome-style': '"pixel-9slice"',
+        '--gk-ui-frame-image': 'url("data:image/png;base64,AA==")',
+      },
+      ['Fusion Pixel 12px Monospaced SC'],
+      { requireThemeTokens: true, forbidSystemFonts: true, requirePixelFrame: true },
+    );
+    expect(cleanReport.ok).toBe(true);
+    expect(cleanReport.issues).toEqual([]);
   });
 });

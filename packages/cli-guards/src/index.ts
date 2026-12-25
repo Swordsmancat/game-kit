@@ -14,6 +14,7 @@ export {
 } from './vocabulary';
 
 export {
+  BANNED_WEB_SYSTEM_FONTS,
   auditUiCraft,
   seedInitialSettings,
   verifySceneVisuals,
@@ -24,5 +25,6 @@ export {
   type UiCraftAuditOptions,
   type UiCraftAuditReport,
   type UiCraftIssue,
+  type UiCraftIssueCode,
   type WaitVisualsOptions,
 } from './e2e';

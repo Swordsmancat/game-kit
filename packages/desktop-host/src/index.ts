@@ -1,3 +1,19 @@
+export {
+  COMPANION_PLUGIN_ID,
+  computeCompanionBounds,
+  createCompanionPreloadExtension,
+  isValidCompanionDockEdge,
+  registerCompanionIpc,
+  type CompanionDockEdge,
+  type CompanionIpcHandlers,
+  type CompanionPreloadApi,
+  type CompanionTrayConfig,
+  type CompanionTrayMenuItem,
+  type CompanionWindowBounds,
+  type CompanionWindowConfig,
+  type CompanionWorkArea,
+} from './companion';
+
 export { resolveBuildChannel, type ResolveChannelOptions } from './channel';
 
 export {

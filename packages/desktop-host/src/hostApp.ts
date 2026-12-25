@@ -1,5 +1,5 @@
-import { app, BrowserWindow, ipcMain, Menu } from 'electron';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, screen, Tray } from 'electron';
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   DEFAULT_HOST_GLOBAL_KEY,
@@ -10,6 +10,13 @@ import {
   type ResolutionBounds,
   type WindowMode,
 } from '@game-kit/core';
+import {
+  COMPANION_PLUGIN_ID,
+  computeCompanionBounds,
+  registerCompanionIpc,
+  type CompanionDockEdge,
+  type CompanionWindowConfig,
+} from './companion';
 import { DEFAULT_IPC_PREFIX, type DesktopHostPlugin } from './desktopPlugin';
 import {
   applyWindowDisplayState,
@@ -32,6 +39,8 @@ export interface DesktopWindowConfig {
   readonly hideMenu?: boolean;
   /** Env var specifying a Vite dev server URL (default: `'ELECTRON_DEV_URL'`). */
   readonly devUrlEnvVar?: string;
+  /** Optional transparent, always-on-top, click-through desktop companion shell configuration. */
+  readonly companion?: CompanionWindowConfig;
 }
 
 export interface DesktopHostConfig {
@@ -102,12 +111,28 @@ export function startDesktopHost(config: DesktopHostConfig): void {
   }
 
   let mainWindow: BrowserWindow | null = null;
+  let tray: Tray | null = null;
+  let removeMetricsListener: (() => void) | null = null;
   let dataStore: UserDataStore | null = null;
   let mountedPlugins: MountedDesktopPlugins | null = null;
   let displayPrefs: DisplayPrefs = defaultDisplay;
   let windowIsFrameless = false;
   let preFullscreenMode: WindowMode = defaultDisplay.windowMode;
   let recreatingWindow = false;
+  const companionCfg = config.window.companion?.enabled ? config.window.companion : null;
+  let companionDock: CompanionDockEdge = companionCfg?.dock ?? 'bottom';
+  let companionThicknessPx: number | undefined = companionCfg?.stripThicknessPx;
+
+  const applyCompanionBounds = (win: BrowserWindow): void => {
+    if (!companionCfg || win.isDestroyed()) return;
+    const workArea = screen.getPrimaryDisplay().workArea;
+    const bounds = computeCompanionBounds(workArea, {
+      ...companionCfg,
+      dock: companionDock,
+      stripThicknessPx: companionThicknessPx,
+    });
+    win.setBounds(bounds, false);
+  };
 
   const notifyDisplayChanged = (): void => {
     const win = mainWindow;
@@ -140,15 +165,29 @@ export function startDesktopHost(config: DesktopHostConfig): void {
   };
 
   const createWindow = (prefs: DisplayPrefs, replacing: BrowserWindow | null = null): BrowserWindow => {
-    const frameless = prefs.windowMode === 'borderless';
+    const isCompanion = Boolean(companionCfg);
+    const companionBounds = isCompanion
+      ? computeCompanionBounds(screen.getPrimaryDisplay().workArea, {
+          ...companionCfg!,
+          dock: companionDock,
+          stripThicknessPx: companionThicknessPx,
+        })
+      : null;
+    const frameless = isCompanion || prefs.windowMode === 'borderless';
     const win = new BrowserWindow({
-      width: prefs.resolution.width,
-      height: prefs.resolution.height,
-      useContentSize: true,
-      minWidth: config.window.minWidth ?? 1280,
-      minHeight: config.window.minHeight ?? 720,
+      width: companionBounds ? companionBounds.width : prefs.resolution.width,
+      height: companionBounds ? companionBounds.height : prefs.resolution.height,
+      ...(companionBounds ? { x: companionBounds.x, y: companionBounds.y } : {}),
+      useContentSize: !isCompanion,
+      minWidth: isCompanion ? 120 : (config.window.minWidth ?? 1280),
+      minHeight: isCompanion ? 80 : (config.window.minHeight ?? 720),
       frame: !frameless,
-      backgroundColor: config.window.backgroundColor ?? '#050609',
+      transparent: isCompanion,
+      hasShadow: !isCompanion,
+      resizable: !isCompanion,
+      skipTaskbar: isCompanion ? companionCfg!.skipTaskbar !== false : false,
+      alwaysOnTop: isCompanion ? companionCfg!.alwaysOnTop !== false : false,
+      ...(isCompanion ? {} : { backgroundColor: config.window.backgroundColor ?? '#050609' }),
       show: false,
       title: config.window.title,
       webPreferences: {
@@ -159,6 +198,14 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       },
     });
     windowIsFrameless = frameless;
+    if (isCompanion) {
+      if (companionCfg!.alwaysOnTop !== false) {
+        win.setAlwaysOnTop(true, 'floating');
+      }
+      if (companionCfg!.clickThroughByDefault !== false) {
+        win.setIgnoreMouseEvents(true, { forward: true });
+      }
+    }
 
     win.on('closed', () => {
       if (mainWindow === win) mainWindow = null;
@@ -171,7 +218,11 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       if (!process.env[smokeEnv]) {
         win.show();
       }
-      applyWindowDisplayState(win, displayPrefs);
+      if (isCompanion) {
+        applyCompanionBounds(win);
+      } else {
+        applyWindowDisplayState(win, displayPrefs);
+      }
       if (replacing && !replacing.isDestroyed()) {
         replacing.destroy();
       }
@@ -192,32 +243,34 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       });
     }
 
-    win.webContents.on('before-input-event', (event, input) => {
-      if (input.type !== 'keyDown') return;
-      if (input.key === 'F11' || (input.key === 'Enter' && input.alt)) {
-        event.preventDefault();
-        applyDisplayPatch({
-          windowMode: displayPrefs.windowMode === 'fullscreen' ? preFullscreenMode : 'fullscreen',
-        });
-      }
-    });
+    if (!isCompanion) {
+      win.webContents.on('before-input-event', (event, input) => {
+        if (input.type !== 'keyDown') return;
+        if (input.key === 'F11' || (input.key === 'Enter' && input.alt)) {
+          event.preventDefault();
+          applyDisplayPatch({
+            windowMode: displayPrefs.windowMode === 'fullscreen' ? preFullscreenMode : 'fullscreen',
+          });
+        }
+      });
 
-    let resizePersistTimer: ReturnType<typeof setTimeout> | undefined;
-    win.on('resize', () => {
-      if (displayPrefs.windowMode !== 'windowed' || win.isFullScreen() || win.isMaximized()) return;
-      if (resizePersistTimer !== undefined) clearTimeout(resizePersistTimer);
-      resizePersistTimer = setTimeout(() => {
-        if (win.isDestroyed() || displayPrefs.windowMode !== 'windowed') return;
-        if (win.isFullScreen() || win.isMaximized()) return;
-        const [width, height] = win.getContentSize();
-        const resolution = normalizeResolution({ width, height }, config.window.resolutionBounds);
-        if (!resolution) return;
-        if (resolution.width === displayPrefs.resolution.width && resolution.height === displayPrefs.resolution.height) return;
-        displayPrefs = { ...displayPrefs, resolution };
-        persistDisplayPrefs(dataStore, settingsKey, { resolution });
-        notifyDisplayChanged();
-      }, 400);
-    });
+      let resizePersistTimer: ReturnType<typeof setTimeout> | undefined;
+      win.on('resize', () => {
+        if (displayPrefs.windowMode !== 'windowed' || win.isFullScreen() || win.isMaximized()) return;
+        if (resizePersistTimer !== undefined) clearTimeout(resizePersistTimer);
+        resizePersistTimer = setTimeout(() => {
+          if (win.isDestroyed() || displayPrefs.windowMode !== 'windowed') return;
+          if (win.isFullScreen() || win.isMaximized()) return;
+          const [width, height] = win.getContentSize();
+          const resolution = normalizeResolution({ width, height }, config.window.resolutionBounds);
+          if (!resolution) return;
+          if (resolution.width === displayPrefs.resolution.width && resolution.height === displayPrefs.resolution.height) return;
+          displayPrefs = { ...displayPrefs, resolution };
+          persistDisplayPrefs(dataStore, settingsKey, { resolution });
+          notifyDisplayChanged();
+        }, 400);
+      });
+    }
 
     const devUrl = process.env[devUrlEnv]?.trim();
     if (devUrl) {
@@ -286,6 +339,74 @@ export function startDesktopHost(config: DesktopHostConfig): void {
       onApplyDisplay: applyDisplayPatch,
     });
 
+    const onDisplayMetricsChanged = (): void => {
+      if (mainWindow && !mainWindow.isDestroyed()) applyCompanionBounds(mainWindow);
+    };
+
+    if (companionCfg) {
+      registerCompanionIpc({
+        ipcMain,
+        ipcPrefix,
+        onSetClickThrough(ignore, forward) {
+          if (!mainWindow || mainWindow.isDestroyed()) return false;
+          mainWindow.setIgnoreMouseEvents(ignore, ignore ? { forward } : undefined);
+          return true;
+        },
+        onSetAlwaysOnTop(alwaysOnTop) {
+          if (!mainWindow || mainWindow.isDestroyed()) return false;
+          mainWindow.setAlwaysOnTop(alwaysOnTop, alwaysOnTop ? 'floating' : 'normal');
+          return true;
+        },
+        onSetDock(dock, thickness) {
+          companionDock = dock;
+          if (thickness !== undefined) companionThicknessPx = thickness;
+          if (!mainWindow || mainWindow.isDestroyed()) return false;
+          applyCompanionBounds(mainWindow);
+          return true;
+        },
+        onQuit() {
+          app.quit();
+        },
+      });
+      screen.on('display-metrics-changed', onDisplayMetricsChanged);
+      removeMetricsListener = () => screen.off('display-metrics-changed', onDisplayMetricsChanged);
+
+      if (companionCfg.tray?.enabled) {
+        const icon =
+          companionCfg.tray.iconPath && existsSync(companionCfg.tray.iconPath)
+            ? nativeImage.createFromPath(companionCfg.tray.iconPath)
+            : nativeImage.createEmpty();
+        tray = new Tray(icon);
+        tray.setToolTip(companionCfg.tray.tooltip ?? config.window.title);
+        const sendTrayAction = (actionId: string): void => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send(`${ipcPrefix}:${COMPANION_PLUGIN_ID}:tray-action`, actionId);
+          }
+        };
+        tray.on('click', () => sendTrayAction('tray:click'));
+        const items = companionCfg.tray.menuItems ?? [
+          { id: 'toggle-hud', label: 'Toggle HUD' },
+          { id: 'sep-1', type: 'separator' },
+          { id: 'quit', label: 'Quit' },
+        ];
+        tray.setContextMenu(
+          Menu.buildFromTemplate(
+            items.map((item) =>
+              item.type === 'separator'
+                ? { type: 'separator' as const }
+                : {
+                    label: item.label ?? item.id,
+                    click: () => {
+                      if (item.id === 'quit') app.quit();
+                      else sendTrayAction(item.id);
+                    },
+                  },
+            ),
+          ),
+        );
+      }
+    }
+
     mountedPlugins = await mountDesktopPlugins({
       appId: config.appId,
       channel: config.channel,
@@ -307,6 +428,12 @@ export function startDesktopHost(config: DesktopHostConfig): void {
 
   app.on('will-quit', () => {
     log(`[desktop-host] shutdown appId=${config.appId} channel=${config.channel}`);
+    removeMetricsListener?.();
+    removeMetricsListener = null;
+    if (tray) {
+      tray.destroy();
+      tray = null;
+    }
     void mountedPlugins?.shutdown();
     mountedPlugins = null;
   });

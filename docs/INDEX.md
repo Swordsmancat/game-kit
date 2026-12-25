@@ -5,8 +5,11 @@
 | 商业独游框架 | [首作优先级与专业制作](plans/commercial-slice.md#已实现与验证边界) · [潮汐邮局](../.agents/skills/game-design/examples/tide-post.html) | **P0 去偏与 P1 专业方法、交互例题已落地**；双工艺回归与 Edge 对照通过 | P2 在获授权的 2D／2.5D 项目验证第二批内容与玩家选择。未改《灵境饲兽》；中体量 3D 后置。 |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
 | 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复已验证，HUD 建议已复核**。独立字体样张与实际控件接入分开验收 | 共享控件验收完成后，仍需项目从正常入口单独接入字库与主题。 |
+| 框架像素 UI 与技能门禁 | [去 Web/AI 味像素 UI 框架底座、门禁与技能闭环升级方案](plans/anti-web-pixel-ui-foundation.md) | **框架与技能层已落地验收**（480 项单测 + 3 项 E2E + Edge/CDP `ui:audit` + `verify:pixel-font` 全过） | 已同步至 `E:\myupgame`（v0.1.1）并实测通过 `gk:audit-ui` 0 违规。 |
+| 框架实战复盘与优化 | [会话 `0c92afcb`（970 步实战）框架与工具链优化审计方案](plans/session-0c92afcb-framework-audit.md) | **框架 v0.2.0 已打包；在用项目锁定 v0.1.1**，另有项目自定义舞台与窗口逻辑 | 如需升级，先对照缩放、穿透和多屏行为，不直接删除项目实现。 |
 | 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准全部落地 | 通过 `sdk:init` 在框架外部独立仓库启动正式商业项目实战检验。 |
 | 框架与创作工具 | [玩家的自定目标与落选创意](plans/game-design-judgment.md#玩家怎样有了自己的打算落选案有多大机会) | 已完成十组旧作复判、雪橇规则搜索和文字敏感性对照 | 暂缓继续扩写文本离线实验，成果已并入新构思流程。 |
+| 框架评测与模拟试玩 | [多画像模拟玩家体验与全系统评测框架方案](plans/persona-playtest-panel.md) | **方案 v2 已落盘**（升级为 8 大互斥全覆盖评测域 + 14+2 角色库含二次元收集党/主播整活党 + 15 大品类受众矩阵 + 底层 BARS 1–5 锚定与展示层 10 分制参考） | 待用户确认后启动阶段 1（`@game-kit/sim-tools/src/personas/` 纯底座与单测）。 |
 
 ## 相关入口
 
@@ -18,6 +21,7 @@
 - [框架精简与优化：实施与验收](plans/framework-simplification.md#实施与验收)已完成。保留独立包、资产和实验入口；Steam 在线与抖音真机验收随目标游戏进行。
 
 - [是否引入 Rust 底层](plans/rust-runtime-architecture-decision.md)保留当时选型依据：继续 TS/Web/Electron 主干，不重构为 Rust 双层引擎。原「轻量 3D」不是现行上限，目标见[跨维度制作与选型](plans/commercial-slice.md#跨维度制作与选型)。中体量 3D 与万人同屏是不同负载，均需目标游戏实测。
+- [桌面打包方案选型对比：现有 Electron vs Tauri vs Pake](plans/desktop-packaging-comparison.md)已完成全景评估（维持现有 Electron 为 Steam 主力游戏默认主干，短期优先补齐 `electron-builder` 分发层；否决 Pake/NW.js/Wails/Neutralinojs；仅在常驻桌面伴侣/挂机类成品遇到内存或包体阻力时，按需在 Tauri v2 与 Electrobun 间评估可选轻量壳）。
 - [`codixel`、`claude-pxl` 与 `pixelcore` 蒸馏能力集成方案](plans/pixel-art-pipeline-codixel-pxl.md)已全量落地验收（`pxl` DSL + `codixel` 核心 + `pixel:audit` 精灵/场景/去重门禁 + `@game-kit/plugin-pixel-stage` Oklab LUT 色板吸附/有序切光/2D 法线受光滤镜 + `.agents/skills/pixel-art/`）。
 - [`patch-gg/pixelfx` 像素特效资产库与创作技能](plans/pixelfx-asset-library.md)已落地 M1+M2 并全量验收通过（MIT 净版 244 特效库 + 双通道导出 CLI + `@game-kit/plugin-pixelfx` + `.agents/skills/pixelfx/`）。
 - [六款游戏的对照结果](plans/game-design-judgment.md#六款游戏的正式结果)已揭盲结案。两版评价逐款相同，五款都不选、一款并列。本批不再征集试玩。

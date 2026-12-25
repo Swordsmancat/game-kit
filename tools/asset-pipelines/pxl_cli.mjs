@@ -17,7 +17,9 @@ import { spawnSync } from 'node:child_process';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PXL_VENDOR_DIR = join(REPO_ROOT, 'tools', 'asset-pipelines', 'vendor', 'pxl');
 const PXL_BIN = join(PXL_VENDOR_DIR, 'bin', 'pxl.js');
-const DEFAULT_PREVIEW_ROOT = join(REPO_ROOT, '.local', 'pxl-previews');
+function getDefaultPreviewRoot() {
+  return join(process.cwd(), '.local', 'pxl-previews');
+}
 
 const RESERVED_KEYS = new Set(['.', '_', '#', ' ', '\t', '\n', '\r', '"', "'", '\\']);
 const CANDIDATE_POOL = 'kabcdefghijklmnopqrstuvwyzABCDEFGHJKLMNOPQRSTUVWXYZ0123456789!@$%^&*+=:;?~';
@@ -141,7 +143,7 @@ export async function buildPxlProject(options) {
   if (!existsSync(absFile)) throw new Error(`Art file not found: ${absFile}`);
   const absOut = resolve(outDir ?? join(dirname(absFile), 'out'));
   const stem = basename(absFile).replace(/\.px\.(?:js|ts)$/, '').replace(/\.(?:js|ts)$/, '');
-  const absPreview = resolve(previewDir ?? join(DEFAULT_PREVIEW_ROOT, stem));
+  const absPreview = resolve(previewDir ?? join(getDefaultPreviewRoot(), stem));
 
   const pxlMod = await import(pathToFileURL(join(PXL_VENDOR_DIR, 'src', 'index.ts')).href);
   const renderMod = await import(pathToFileURL(join(PXL_VENDOR_DIR, 'src', 'core', 'render.ts')).href);
@@ -209,7 +211,7 @@ export async function buildPxlProject(options) {
     const pin = existsSync(pinPath) ? JSON.parse(readFileSync(pinPath, 'utf8')) : null;
     const want = only ? new Set(only) : null;
     const names = want ? project.order.filter((n) => want.has(n)) : project.exported();
-    const relSourceFile = toPosix(relative(REPO_ROOT, absFile));
+    const relSourceFile = toPosix(relative(process.cwd(), absFile));
 
     const upsert = (entry) => {
       const idx = manifest.assets.findIndex((a) => a.id === entry.id);
@@ -325,7 +327,7 @@ Commands:
     }
     const absBible = resolve(biblePath);
     const bible = JSON.parse(readFileSync(absBible, 'utf8'));
-    const compiled = compileVisualBibleToPxlPalette(bible, toPosix(relative(REPO_ROOT, absBible)));
+    const compiled = compileVisualBibleToPxlPalette(bible, toPosix(relative(process.cwd(), absBible)));
     const absOut = resolve(outPath);
     mkdirSync(dirname(absOut), { recursive: true });
     writeFileSync(absOut, compiled.source, 'utf8');
@@ -371,7 +373,7 @@ Commands:
     const stem = fileArg
       ? basename(fileArg).replace(/\.px\.(?:js|ts)$/, '').replace(/\.(?:js|ts)$/, '')
       : 'live';
-    const forwarded = hasOutFlag ? rest : [...rest, '--out', join(DEFAULT_PREVIEW_ROOT, stem)];
+    const forwarded = hasOutFlag ? rest : [...rest, '--out', join(getDefaultPreviewRoot(), stem)];
     forwardVendorPxl(['serve', ...forwarded]);
     return;
   }

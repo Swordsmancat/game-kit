@@ -5,9 +5,12 @@ import {
   createArtifactButton,
   createArtifactPanel,
   createDeltaTooltip,
+  createHudBadge,
   createIconNodeButton,
   createIntentBadge,
+  createKeyedList,
   createLagMeter,
+  createPanelBinder,
   createPreviewOverlay,
 } from './components';
 import type { UiChromeStyle, UiKitOptions } from './pure';
@@ -20,11 +23,14 @@ export interface UiKitService {
   readonly chromeStyle: UiChromeStyle;
   readonly panel: typeof createArtifactPanel;
   readonly button: typeof createArtifactButton;
+  readonly hudBadge: typeof createHudBadge;
   readonly lagMeter: typeof createLagMeter;
   readonly deltaTooltip: typeof createDeltaTooltip;
   readonly previewOverlay: typeof createPreviewOverlay;
   readonly intentBadge: typeof createIntentBadge;
   readonly iconNode: typeof createIconNodeButton;
+  readonly keyedList: typeof createKeyedList;
+  readonly panelBinder: typeof createPanelBinder;
   readonly bindHoldRepeat: typeof bindHoldRepeat;
 }
 
@@ -50,11 +56,26 @@ export function createUiKitPlugin(options: UiKitOptions = {}): GamePlugin {
         button(buttonOptions, label) {
           return createArtifactButton({ ...buttonOptions, chrome: buttonOptions.chrome ?? chromeStyle }, label);
         },
-        lagMeter: createLagMeter,
-        deltaTooltip: createDeltaTooltip,
-        previewOverlay: createPreviewOverlay,
-        intentBadge: createIntentBadge,
-        iconNode: createIconNodeButton,
+        hudBadge(badgeOptions) {
+          return createHudBadge({ ...badgeOptions, chrome: badgeOptions.chrome ?? chromeStyle });
+        },
+        lagMeter(meterOptions) {
+          return createLagMeter({ ...meterOptions, chrome: meterOptions.chrome ?? chromeStyle });
+        },
+        deltaTooltip(tooltipOptions) {
+          return createDeltaTooltip({ ...tooltipOptions, chrome: tooltipOptions.chrome ?? chromeStyle });
+        },
+        previewOverlay(deltas, testId, chrome) {
+          return createPreviewOverlay(deltas, testId, chrome ?? chromeStyle);
+        },
+        intentBadge(spec, testId, chrome) {
+          return createIntentBadge(spec, testId, chrome ?? chromeStyle);
+        },
+        iconNode(nodeOptions) {
+          return createIconNodeButton({ ...nodeOptions, chrome: nodeOptions.chrome ?? chromeStyle });
+        },
+        keyedList: createKeyedList,
+        panelBinder: createPanelBinder,
         bindHoldRepeat,
       });
     },

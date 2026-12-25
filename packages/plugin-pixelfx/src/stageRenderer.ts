@@ -62,6 +62,8 @@ export interface SpawnPixelfxOptions extends PixelfxPlayOptions {
   readonly ramp?: ExtractVisualBibleRampOptions;
   /** Trigger `feel.onHitstop` / `feel.onCameraPulse` on `actTiming.hits` (default: true). */
   readonly emitFeelHits?: boolean;
+  /** Optional auto-stop timeout (seconds) for looping effects (`meta.loop: true`) so they cleanly fade out and never leak on screen. */
+  readonly durationSec?: number;
   /** Optional completion callback when a one-shot ends or a stopped loop finishes fading out. */
   readonly onComplete?: () => void;
 }
@@ -79,6 +81,8 @@ export interface LivePixelfxHandle {
 export interface PixelfxStageHost {
   readonly activeCount: number;
   play(mod: PixelfxModule, options: SpawnPixelfxOptions): LivePixelfxHandle;
+  /** Plays any effect (including `meta.loop: true` modules) as a self-terminating one-shot with automatic `stop()` fade-out. */
+  playOneShot(mod: PixelfxModule, options: SpawnPixelfxOptions): LivePixelfxHandle;
   setVisualBible(bible: VisualBibleLike | null, defaultRamp?: ExtractVisualBibleRampOptions): void;
   setFeelBridge(feel: PixelfxFeelBridge | null): void;
   clear(): void;
@@ -155,7 +159,10 @@ interface ActiveLiveEffect {
   readonly hitDispatcher: ActHitDispatcher;
   readonly emitFeelHits: boolean;
   readonly lightK: number;
+  readonly autoStopSec: number | null;
   readonly onComplete?: () => void;
+  elapsedSec: number;
+  stopRequested: boolean;
   x: number;
   y: number;
   scale: number;
@@ -283,6 +290,11 @@ export function createPixelfxStageHost<TLayer extends string = string>(
     const finished: ActiveLiveEffect[] = [];
 
     for (const entry of active.values()) {
+      entry.elapsedSec += dtSec;
+      if (entry.autoStopSec !== null && !entry.stopRequested && entry.elapsedSec >= entry.autoStopSec) {
+        entry.stopRequested = true;
+        entry.instance.stop();
+      }
       entry.instance.update(dtSec);
 
       if (entry.emitFeelHits && feel && !stage.reducedMotion) {
@@ -293,7 +305,9 @@ export function createPixelfxStageHost<TLayer extends string = string>(
         }
       }
 
-      if (entry.instance.done()) {
+      // Guard against looping effects whose custom stop() fades out slowly or never sets done(): force-clean after grace window
+      const forceTimeout = entry.autoStopSec !== null && entry.stopRequested && entry.elapsedSec >= entry.autoStopSec + 2.5;
+      if (entry.instance.done() || forceTimeout) {
         finished.push(entry);
       } else {
         renderEntry(entry);
@@ -366,6 +380,7 @@ export function createPixelfxStageHost<TLayer extends string = string>(
         backZIndex,
         ramp,
         emitFeelHits = true,
+        durationSec,
         onComplete,
         ...restOpts
       } = playOptions;
@@ -407,6 +422,11 @@ export function createPixelfxStageHost<TLayer extends string = string>(
 
       const timing = extractActTiming(mod);
       const id = nextId++;
+      const autoStopSec =
+        typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec > 0
+          ? durationSec
+          : null;
+
       const entry: ActiveLiveEffect = {
         id,
         instance,
@@ -421,7 +441,10 @@ export function createPixelfxStageHost<TLayer extends string = string>(
         hitDispatcher: createActHitDispatcher(timing),
         emitFeelHits,
         lightK: Number(resolvedPlayOpts.light ?? 1),
+        autoStopSec,
         onComplete,
+        elapsedSec: 0,
+        stopRequested: false,
         x,
         y,
         scale,
@@ -447,7 +470,10 @@ export function createPixelfxStageHost<TLayer extends string = string>(
           applyTransform(entry);
         },
         stop() {
-          if (!entry.destroyed) entry.instance.stop();
+          if (!entry.destroyed) {
+            entry.stopRequested = true;
+            entry.instance.stop();
+          }
         },
         isDone() {
           return entry.destroyed || entry.instance.done();
@@ -456,6 +482,16 @@ export function createPixelfxStageHost<TLayer extends string = string>(
           destroyEntry(entry, false);
         },
       };
+    },
+    playOneShot(mod, playOptions) {
+      const metaDuration = typeof mod.meta.duration === 'number' && mod.meta.duration > 0 ? mod.meta.duration : 1.0;
+      const resolvedDuration =
+        playOptions.durationSec !== undefined
+          ? playOptions.durationSec
+          : mod.meta.loop
+            ? metaDuration
+            : undefined;
+      return this.play(mod, { ...playOptions, durationSec: resolvedDuration });
     },
     clear() {
       for (const entry of Array.from(active.values())) {

@@ -2,6 +2,7 @@ export declare const LIKENESS_TWIN: number;
 
 export interface AuditPixelCraftOptions {
   readonly mode?: 'sprite' | 'scene' | 'twins';
+  readonly role?: 'character' | 'prop' | 'foliage' | 'architecture';
   readonly dark?: boolean;
   readonly calm?: boolean;
   readonly maxNubs?: number;

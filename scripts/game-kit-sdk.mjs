@@ -87,6 +87,15 @@ function fileSpecifier(absPath) {
   return `file:${toPosix(resolve(absPath))}`;
 }
 
+function cleanNpmEnv() {
+  const env = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (/^npm_config_/i.test(k)) continue;
+    if (v !== undefined) env[k] = v;
+  }
+  return env;
+}
+
 export function syncSkillsToProject(repoRoot, projectDir) {
   const targetProject = resolve(projectDir);
   const srcRoot = join(repoRoot, '.agents', 'skills');
@@ -151,6 +160,13 @@ export async function initExternalGame(options) {
     '@game-kit/plugin-runtime',
     ...(options.plugins ?? ['audio']).map(normalizePkgName).filter(Boolean),
   ];
+  if (
+    (requestedRuntime.includes('@game-kit/plugin-pixel-stage') || requestedRuntime.includes('@game-kit/plugin-ui-kit')) &&
+    manifest.packages['@game-kit/plugin-ui-core'] &&
+    manifest.packages['@game-kit/plugin-ui-kit']
+  ) {
+    requestedRuntime.push('@game-kit/plugin-ui-core', '@game-kit/plugin-ui-kit');
+  }
   const requestedDev = ['@game-kit/plugin-dev-console', '@game-kit/sim-tools'];
   const allPackages = resolveTransitiveGameKitPackages(manifest, [...requestedRuntime, ...requestedDev]);
 
@@ -195,7 +211,10 @@ export async function initExternalGame(options) {
       'gk:pxl': `node "${fwRootPosix}/tools/asset-pipelines/pxl_cli.mjs"`,
       'gk:pixelfx': `node "${fwRootPosix}/tools/asset-pipelines/pixelfx_cli.mjs"`,
       'gk:pixel-audit': `node "${fwRootPosix}/tools/asset-pipelines/audit_pixel_craft.mjs"`,
+      'gk:forge-pixel': `python "${fwRootPosix}/tools/asset-pipelines/forge_hd_pixel.py"`,
+      'gk:compile-bible': `python "${fwRootPosix}/tools/asset-pipelines/compile_visual_bible.py"`,
       ...visualTools(repoRoot),
+      'gk:audit-ui': `node --experimental-strip-types "${fwRootPosix}/scripts/audit-ui.mjs"`,
     },
     dependencies,
     devDependencies,
@@ -290,7 +309,15 @@ export async function initExternalGame(options) {
   );
   writeFileSync(
     join(targetDir, 'AGENTS.md'),
-    `# ${title} — Project Rules\n\n- Keep deterministic gameplay rules in \`src/core/\` (zero DOM, zero renderer imports, verified via \`tsconfig.core.json\`).\n- Consume shared infrastructure from \`@game-kit/*\` packages; keep game-specific UI, presentation, and art bespoke to this game's world.\n- Full-bleed viewport by default (\`100vw x 100vh\`): avoid SaaS web headers, sidebars, and generic rounded cards.\n- Synced framework skills live in \`.agents/skills/\` (\`game-design\`, \`pixel-art\`, \`pixelfx\`). Refresh with \`npm run gk:sync-skills\` and upgrade SDK packages with \`npm run gk:upgrade\`.\n`,
+    `# ${title} — Project Rules
+
+- Keep deterministic gameplay in \`src/core/\` (no DOM or renderer imports; verify via \`tsconfig.core.json\`).
+- Start with \`.agents/skills/game-design/SKILL.md\`. Choose gameplay space, camera, art medium and UI treatment independently. Installed plugins are capabilities, not style decisions.
+- Before playable UI, read \`references/art-direction.md\` and \`references/art-ui.md\` in that skill. Test the same action and a contrasting outcome in the actual scene, including the busiest moment. Avoid dashboard layouts.
+- Compile the project Visual Bible with \`npm run gk:compile-bible\`. For PNGs use \`gk:prepare-sprite\` and \`gk:audit-visual\`; set \`style_anchor.sprite_mode\` to \`smooth\` for painted or vector exports, \`pixel\` for palette-locked sprites. Only use \`pixel-art\` and \`pixelfx\` for the pixel layers of a confirmed pixel/HD-Pixel direction.
+- Check normal gameplay and each open DOM panel with \`npm run gk:audit-ui -- --url <URL> --require-theme --click <trigger> --expect-visible <panel>\`. Use \`--forbid-system-fonts\` for required custom fonts. Only pixel UI requires \`--pixel\`, a matching font grid and pixel 9-slice. Inspect canvas content in motion separately.
+- Refresh framework skills with \`npm run gk:sync-skills\`; upgrade SDK packages explicitly with \`npm run gk:upgrade\`.
+`,
     'utf8',
   );
 
@@ -314,6 +341,7 @@ export async function initExternalGame(options) {
       cwd: targetDir,
       stdio: 'inherit',
       shell: process.platform === 'win32',
+      env: cleanNpmEnv(),
     });
   }
 
@@ -372,6 +400,7 @@ export async function upgradeExternalGame(options) {
       cwd: projectDir,
       stdio: 'inherit',
       shell: process.platform === 'win32',
+      env: cleanNpmEnv(),
     });
   }
   return {
@@ -424,6 +453,7 @@ export async function linkExternalGamePackages(options) {
       cwd: projectDir,
       stdio: 'inherit',
       shell: process.platform === 'win32',
+      env: cleanNpmEnv(),
     });
   }
   return { projectDir, linked: normalized };

@@ -19,6 +19,8 @@ export interface PixelStageOptions<TLayer extends string = DefaultStageLayerName
   readonly viewport?: Partial<StageViewportConfig>;
   readonly layers?: readonly StageLayerSpec<TLayer>[];
   readonly backgroundColor?: number;
+  /** Canvas background alpha (`0` for transparent desktop-companion skies; default `1`). */
+  readonly backgroundAlpha?: number;
   readonly maxDevicePixelRatio?: number;
   readonly reducedMotion?: boolean;
   readonly testId?: string;
@@ -85,10 +87,12 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
   const initialW = Math.max(1, host.clientWidth || window.innerWidth || 1280);
   const initialH = Math.max(1, host.clientHeight || window.innerHeight || 720);
 
+  const bgAlpha = options.backgroundAlpha ?? 1;
   await app.init({
     preference: 'webgl',
     antialias: false,
     background: options.backgroundColor ?? 0x090c12,
+    backgroundAlpha: bgAlpha,
     width: initialW,
     height: initialH,
     resolution: Math.min(window.devicePixelRatio || 1, options.maxDevicePixelRatio ?? 2),
@@ -101,6 +105,7 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
   app.canvas.style.display = 'block';
   app.canvas.style.width = '100%';
   app.canvas.style.height = '100%';
+  if (bgAlpha < 1) app.canvas.style.background = 'transparent';
   app.canvas.style.imageRendering = 'pixelated';
   host.appendChild(app.canvas);
 

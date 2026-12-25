@@ -242,3 +242,14 @@ export {
   type SignatureMomentsReport,
   type StrategyComparisonSummary,
 } from './experience';
+
+export {
+  analyzeIncrementalPacing,
+  type IncrementalPacingFinding,
+  type IncrementalPacingInput,
+  type IncrementalPacingIssueCode,
+  type IncrementalPacingOptions,
+  type IncrementalPacingReport,
+  type IncrementalSample,
+  type IncrementalTrackSummary,
+} from './incrementalPacing';

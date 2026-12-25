@@ -65,6 +65,7 @@ export interface LagMeterViewOptions extends LagMeterOptions {
   readonly unit?: string;
   /** Optional number of integer breakpoint notches drawn across the meter. */
   readonly segments?: number;
+  readonly chrome?: UiChromeStyle;
 }
 
 export interface LagMeterView {
@@ -79,7 +80,17 @@ export function createLagMeter(options: LagMeterViewOptions): LagMeterView {
   const lagBar = el('div', 'gk-meter-lag');
   const fillBar = el('div', 'gk-meter-fill');
   const label = options.showLabel === false ? null : el('span', 'gk-meter-label');
-  const root = el('div', { class: 'gk-meter', testId: options.testId }, lagBar, fillBar, label);
+  const root = el(
+    'div',
+    {
+      class: 'gk-meter',
+      testId: options.testId,
+      attrs: options.chrome ? { 'data-chrome': options.chrome } : undefined,
+    },
+    lagBar,
+    fillBar,
+    label,
+  );
 
   if (options.segments && options.segments > 1 && options.segments <= 24) {
     for (let i = 1; i < options.segments; i += 1) {
@@ -145,6 +156,7 @@ export function createDeltaTooltip(options: DeltaTooltipOptions): HTMLDivElement
 export function createPreviewOverlay(
   deltas: readonly PreviewBadgeInput[],
   testId?: string,
+  chrome?: UiChromeStyle,
 ): HTMLDivElement {
   const badges = formatPreviewBadges(deltas).map((item) =>
     el(
@@ -155,6 +167,7 @@ export function createPreviewOverlay(
           'data-target': item.targetId,
           'data-field': item.field,
           'data-tone': item.tone,
+          ...(chrome ? { 'data-chrome': chrome } : {}),
         },
       },
       item.stepIndex !== null ? `#${item.stepIndex + 1} ${item.field} ${item.text}` : `${item.field} ${item.text}`,
@@ -163,7 +176,7 @@ export function createPreviewOverlay(
   return el('div', { class: 'gk-preview-strip', testId }, ...badges);
 }
 
-export function createIntentBadge(spec: IntentBadgeSpec, testId?: string): HTMLDivElement {
+export function createIntentBadge(spec: IntentBadgeSpec, testId?: string, chrome?: UiChromeStyle): HTMLDivElement {
   return el(
     'div',
     {
@@ -173,11 +186,71 @@ export function createIntentBadge(spec: IntentBadgeSpec, testId?: string): HTMLD
       attrs: {
         'data-tone': spec.tone ?? 'attack',
         'aria-label': spec.summary,
+        ...(chrome ? { 'data-chrome': chrome } : {}),
       },
     },
     el('span', null, spec.icon),
     el('span', null, String(spec.value)),
   );
+}
+
+export interface HudBadgeOptions {
+  readonly icon: Node | string;
+  readonly value: string | number;
+  readonly delta?: string;
+  readonly label: string;
+  readonly tone?: 'default' | 'accent' | 'alert';
+  readonly chrome?: UiChromeStyle;
+  readonly testId?: string;
+}
+
+export interface HudBadgeView {
+  readonly element: HTMLDivElement;
+  setValue(value: string | number, delta?: string): void;
+}
+
+/**
+ * Compact icon-first game HUD counter (replaces web-style full-width stat navbars).
+ */
+export function createHudBadge(options: HudBadgeOptions): HudBadgeView {
+  const iconWrap = el('span', 'gk-hud-badge-icon');
+  if (typeof options.icon === 'string') iconWrap.textContent = options.icon;
+  else iconWrap.appendChild(options.icon);
+  const valEl = el('span', 'gk-hud-badge-val', String(options.value));
+  const deltaEl = el('span', 'gk-hud-badge-delta', options.delta ?? '');
+  if (!options.delta) deltaEl.style.display = 'none';
+
+  const root = el(
+    'div',
+    {
+      class: 'gk-hud-badge',
+      title: options.label,
+      testId: options.testId,
+      attrs: {
+        'aria-label': `${options.label}: ${options.value}`,
+        'data-tone': options.tone ?? 'default',
+        'data-chrome': options.chrome ?? 'bevel-cut',
+      },
+    },
+    iconWrap,
+    valEl,
+    deltaEl,
+  );
+
+  return {
+    element: root,
+    setValue(value, delta) {
+      valEl.textContent = String(value);
+      root.setAttribute('aria-label', `${options.label}: ${value}`);
+      if (delta !== undefined && delta.length > 0) {
+        deltaEl.textContent = delta;
+        deltaEl.style.display = '';
+      } else {
+        deltaEl.textContent = '';
+        deltaEl.style.display = 'none';
+      }
+    },
+  };
 }
 
 export interface IconNodeOptions {
@@ -186,6 +259,7 @@ export interface IconNodeOptions {
   readonly tier?: UpgradeNodeTier;
   readonly icon: Node | string;
   readonly accent?: string;
+  readonly chrome?: UiChromeStyle;
   readonly testId?: string;
   readonly onClick?: (event: MouseEvent) => void;
 }
@@ -217,6 +291,7 @@ export function createIconNodeButton(options: IconNodeOptions): IconNodeView {
         'data-node': options.id,
         'data-tier': tier,
         'aria-label': options.label,
+        ...(options.chrome ? { 'data-chrome': options.chrome } : {}),
       },
     },
     iconWrap,
@@ -303,5 +378,112 @@ export function bindHoldRepeat(target: HTMLElement, options: HoldRepeatOptions):
     target.removeEventListener('pointerdown', onPointerDown);
     globalThis.removeEventListener('pointerup', stop);
     globalThis.removeEventListener('pointercancel', stop);
+  };
+}
+
+export interface KeyedListOptions<TItem, TView extends { readonly element: HTMLElement }> {
+  readonly keyOf: (item: TItem) => string;
+  readonly create: (item: TItem) => TView;
+  readonly patch: (view: TView, item: TItem) => void;
+  readonly dispose?: (view: TView) => void;
+}
+
+export interface KeyedListView<TItem, TView extends { readonly element: HTMLElement }> {
+  readonly container: HTMLElement;
+  sync(items: readonly TItem[]): void;
+  get(key: string): TView | undefined;
+  dispose(): void;
+}
+
+/**
+ * Reconciles interactive DOM lists in-place by stable key so high-frequency state ticks
+ * (e.g. rolling currency count-ups) NEVER wipe `innerHTML` and swallow live pointer clicks.
+ */
+export function createKeyedList<TItem, TView extends { readonly element: HTMLElement }>(
+  container: HTMLElement,
+  options: KeyedListOptions<TItem, TView>,
+): KeyedListView<TItem, TView> {
+  const views = new Map<string, TView>();
+
+  return {
+    container,
+    sync(items) {
+      const nextKeys = new Set<string>();
+      const orderedViews: TView[] = [];
+      for (const item of items) {
+        const key = options.keyOf(item);
+        nextKeys.add(key);
+        let view = views.get(key);
+        if (!view) {
+          view = options.create(item);
+          views.set(key, view);
+        }
+        options.patch(view, item);
+        orderedViews.push(view);
+      }
+
+      for (const [key, view] of Array.from(views.entries())) {
+        if (!nextKeys.has(key)) {
+          options.dispose?.(view);
+          view.element.remove();
+          views.delete(key);
+        }
+      }
+
+      for (let i = 0; i < orderedViews.length; i += 1) {
+        const elNode = orderedViews[i]!.element;
+        const currentAtPos = container.children[i];
+        if (currentAtPos !== elNode) {
+          container.insertBefore(elNode, currentAtPos ?? null);
+        }
+      }
+    },
+    get(key) {
+      return views.get(key);
+    },
+    dispose() {
+      for (const view of views.values()) {
+        options.dispose?.(view);
+        view.element.remove();
+      }
+      views.clear();
+    },
+  };
+}
+
+export interface PanelBinderOptions<TState> {
+  /** Key representing structural layout only (never include rolling currencies or timers). */
+  readonly structureKey: (state: TState) => string;
+  /** Rebuilds child controls ONLY when `structureKey(state)` changes. */
+  readonly rebuild: (state: TState) => void;
+  /** Cheap in-place attribute/text patch safe to run at 60Hz without swallowing clicks. */
+  readonly patch: (state: TState) => void;
+}
+
+export interface PanelBinder<TState> {
+  update(state: TState): boolean;
+  invalidate(): void;
+}
+
+/**
+ * Separates structural DOM rebuilds from high-frequency in-place patching so drawers and
+ * upgrade panels remain crisp and responsive even while numbers roll every frame.
+ */
+export function createPanelBinder<TState>(options: PanelBinderOptions<TState>): PanelBinder<TState> {
+  let lastKey: string | null = null;
+  return {
+    update(state) {
+      const key = options.structureKey(state);
+      const rebuilt = key !== lastKey;
+      if (rebuilt) {
+        lastKey = key;
+        options.rebuild(state);
+      }
+      options.patch(state);
+      return rebuilt;
+    },
+    invalidate() {
+      lastKey = null;
+    },
   };
 }

@@ -19,10 +19,7 @@ export const UI_KIT_BASE_STYLES = `
 
 .gk-panel[data-chrome="pixel-9slice"] {
   font-size: var(--gk-text-md, var(--gk-font-grid, inherit));
-  box-shadow:
-    0 3px 0 0 rgba(0, 0, 0, 0.55),
-    inset 0 2px 0 0 rgba(255, 255, 255, 0.14),
-    inset 0 -2px 0 0 rgba(0, 0, 0, 0.38);
+  box-shadow: none;
 }
 
 .gk-panel[data-chrome="paper-card"] {
@@ -69,15 +66,76 @@ export const UI_KIT_BASE_STYLES = `
 /* The same four insets reserve layout space and size the unstretched corners.
    Without a texture the ordinary solid border and surface remain visible. */
 .gk-panel[data-chrome="pixel-9slice"],
-.gk-btn[data-chrome="pixel-9slice"] {
+.gk-btn[data-chrome="pixel-9slice"],
+.gk-hud-badge[data-chrome="pixel-9slice"],
+.gk-intent-badge[data-chrome="pixel-9slice"],
+.gk-preview-badge[data-chrome="pixel-9slice"],
+.gk-icon-node[data-chrome="pixel-9slice"] {
   border-radius: 0;
   border-width: var(--gk-ui-frame-width, var(--gk-ui-border-width, 2px));
   border-image-source: var(--gk-ui-frame-image, none);
   border-image-slice: var(--gk-ui-frame-slice, 100%) fill;
   border-image-repeat: stretch;
   background-clip: padding-box;
+  box-shadow: none;
   image-rendering: pixelated;
   font-synthesis: none;
+}
+
+.gk-meter[data-chrome="pixel-9slice"] {
+  border-radius: 0;
+  image-rendering: pixelated;
+  font-synthesis: none;
+}
+
+.gk-hud-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  color: var(--gk-ui-ink, #eae4d3);
+  background: var(--gk-ui-surface, #1f2533);
+  border: var(--gk-ui-border-width, 2px) solid var(--gk-ui-border, #5c677d);
+  border-radius: var(--gk-ui-corner, 4px);
+  font-family: var(--gk-font-mono, monospace);
+  font-size: var(--gk-text-sm, var(--gk-font-grid, 14px));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.gk-hud-badge[data-chrome="bevel-cut"] {
+  clip-path: polygon(
+    var(--gk-ui-corner, 4px) 0,
+    calc(100% - var(--gk-ui-corner, 4px)) 0,
+    100% var(--gk-ui-corner, 4px),
+    100% calc(100% - var(--gk-ui-corner, 4px)),
+    calc(100% - var(--gk-ui-corner, 4px)) 100%,
+    var(--gk-ui-corner, 4px) 100%,
+    0 calc(100% - var(--gk-ui-corner, 4px)),
+    0 var(--gk-ui-corner, 4px)
+  );
+}
+
+.gk-hud-badge[data-tone="accent"] .gk-hud-badge-val { color: var(--gk-ui-accent, #f4b942); }
+.gk-hud-badge[data-tone="alert"] .gk-hud-badge-val { color: var(--gk-ui-alert, #e65353); }
+
+.gk-hud-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+.gk-hud-badge-val {
+  font-weight: 700;
+}
+
+.gk-hud-badge-delta {
+  font-size: var(--gk-text-xs, var(--gk-font-grid, 12px));
+  opacity: 0.85;
 }
 
 .gk-btn[data-chrome="pixel-9slice"] {

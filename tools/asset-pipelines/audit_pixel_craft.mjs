@@ -477,13 +477,16 @@ function percentile(sorted, p) {
  * Runs quantitative pixel-craft audit on a PNG path or a `codixel` `Buf`.
  */
 export function auditPixelCraft(input, options = {}) {
+  const role = options.role ?? 'character';
+  const roleDefaultHoles = role === 'foliage' || role === 'architecture' ? 6 : role === 'prop' ? 2 : 0;
+  const roleDefaultNubs = role === 'foliage' ? 2 : 0;
   const {
     mode = 'sprite',
     dark = false,
     calm = false,
-    maxNubs = 0,
+    maxNubs = roleDefaultNubs,
     maxStrips = 0,
-    maxHoles = 0,
+    maxHoles = roleDefaultHoles,
     minColors = 2,
     maxColors = mode === 'scene' ? 256 : 64,
     maxDominantShare = 0.85,
@@ -779,6 +782,7 @@ function parseCli(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--mode') opts.mode = argv[++i];
+    else if (a === '--role') opts.role = argv[++i];
     else if (a === '--frames') opts.frames = Number(argv[++i]);
     else if (a === '--grid') {
       const [c, r] = String(argv[++i]).toLowerCase().split('x').map(Number);

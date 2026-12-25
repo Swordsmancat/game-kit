@@ -32,6 +32,7 @@
     "verify:p3": "node scripts/verify-p3-channels.mjs",
     "verify:pixel-light": "node scripts/verify-pixel-light.mjs",
     "verify:pixel-font": "node scripts/verify-pixel-font.mjs",
+    "ui:audit": "node --experimental-strip-types scripts/audit-ui.mjs",
     "game-kit": "node scripts/game-kit.mjs",
     "bench:game-tools": "node scripts/game-kit.mjs --bench",
     "calibrate:fun": "node scripts/game-kit.mjs --calibrate",
@@ -69,7 +70,8 @@
     "pxl:ascii": "node tools/asset-pipelines/pxl_cli.mjs ascii",
     "pxl:list": "node tools/asset-pipelines/pxl_cli.mjs list",
     "pxl:serve": "node tools/asset-pipelines/pxl_cli.mjs serve",
-    "pixel:audit": "node tools/asset-pipelines/audit_pixel_craft.mjs"
+    "pixel:audit": "node tools/asset-pipelines/audit_pixel_craft.mjs",
+    "pixel:forge-hd": "python tools/asset-pipelines/forge_hd_pixel.py"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

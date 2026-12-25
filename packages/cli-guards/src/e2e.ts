@@ -236,6 +236,30 @@ export async function verifySceneVisuals(
     occludedTestIds: inspection.occludedTestIds,
   };
 }
+export const BANNED_WEB_SYSTEM_FONTS: readonly string[] = [
+  'jetbrains mono',
+  'cascadia mono',
+  'consolas',
+  'fira code',
+  'microsoft yahei',
+  'microsoft yahei ui',
+  'segoe ui',
+  'system-ui',
+  '-apple-system',
+  'blinkmacsystemfont',
+  'inter',
+  'roboto',
+  'arial',
+  'helvetica',
+  'helvetica neue',
+  'pingfang sc',
+  'simhei',
+  'simsun',
+  'sans-serif',
+  'serif',
+  'monospace',
+];
+
 export interface UiCraftAuditOptions {
   /** Max CJK characters on primary buttons before flagging verbosity (default 8). */
   readonly maxButtonCjkChars?: number;
@@ -245,10 +269,31 @@ export interface UiCraftAuditOptions {
   readonly minEffectiveFontPx?: number;
   /** Require compiled Visual Bible CSS tokens (`--gk-ui-surface`) on `:root` (default false). */
   readonly requireThemeTokens?: boolean;
+  /** Forbid IDE/OS default system fonts on visible UI (auto-enabled when `:root` sets `--gk-font-grid`). */
+  readonly forbidSystemFonts?: boolean;
+  /** Require pixel 9-slice `border-image` on visible bordered UI chrome (auto-enabled when `--gk-chrome-style` is `pixel-9slice` with frame image). */
+  readonly requirePixelFrame?: boolean;
+  /** Detect SaaS card buttons and full-width HTML web navbars (default true). */
+  readonly detectWebSlop?: boolean;
+  /** Max CJK characters inside a single `<button>` before flagging a SaaS card wall (default 28). */
+  readonly maxCardButtonCjkChars?: number;
+  /** Viewport width ratio threshold for flagging full-width HTML web navbars (default 0.85). */
+  readonly maxWebBarWidthRatio?: number;
 }
 
+export type UiCraftIssueCode =
+  | 'TEXT_OVERFLOW'
+  | 'VERBOSE_BUTTON'
+  | 'MIDDOT_SAUSAGE'
+  | 'MISSING_THEME_TOKENS'
+  | 'MICRO_TEXT'
+  | 'SYSTEM_FONT_IN_GAME_UI'
+  | 'RAW_CSS_BOX_CHROME'
+  | 'SAAS_CARD_BUTTON'
+  | 'FULL_WIDTH_WEB_BAR';
+
 export interface UiCraftIssue {
-  readonly code: 'TEXT_OVERFLOW' | 'VERBOSE_BUTTON' | 'MIDDOT_SAUSAGE' | 'MISSING_THEME_TOKENS' | 'MICRO_TEXT';
+  readonly code: UiCraftIssueCode;
   readonly message: string;
   readonly selector?: string;
   readonly text?: string;
@@ -260,43 +305,59 @@ export interface UiCraftAuditReport {
   readonly issues: readonly UiCraftIssue[];
 }
 
+interface UiCraftEvalArg {
+  readonly maxCjk: number;
+  readonly maxLatin: number;
+  readonly minFontPx: number;
+  readonly requireTheme: boolean;
+  readonly forbidSystemFonts: boolean;
+  readonly requirePixelFrame: boolean;
+  readonly detectWebSlop: boolean;
+  readonly maxCardCjk: number;
+  readonly maxWebBarWidthRatio: number;
+  readonly bannedFonts: readonly string[];
+}
+
 /**
- * Inspects a live rendered page for anti-AI-slop UI craft defects:
+ * Inspects a live rendered page for anti-AI-slop / anti-Web UI craft defects:
  * text clipping/overflow, verbose action buttons, middot sausages (`· ... ·`),
- * and optional Visual Bible theme token presence.
+ * Visual Bible theme tokens, IDE/OS system font leaks, raw 1px CSS boxes in pixel themes,
+ * SaaS card-wall buttons, and full-width HTML admin navbars.
  */
 export async function auditUiCraft(
   page: {
-    evaluate<R>(
-      fn: (arg: { maxCjk: number; maxLatin: number; minFontPx: number; requireTheme: boolean }) => R | Promise<R>,
-      arg: { maxCjk: number; maxLatin: number; minFontPx: number; requireTheme: boolean },
-    ): Promise<R>;
+    evaluate<R>(fn: (arg: UiCraftEvalArg) => R | Promise<R>, arg: UiCraftEvalArg): Promise<R>;
   },
   options: UiCraftAuditOptions = {},
 ): Promise<UiCraftAuditReport> {
   return page.evaluate(
     (cfg) => {
       const issues: Array<{
-        code: 'TEXT_OVERFLOW' | 'VERBOSE_BUTTON' | 'MIDDOT_SAUSAGE' | 'MISSING_THEME_TOKENS' | 'MICRO_TEXT';
+        code: UiCraftIssueCode;
         message: string;
         selector?: string;
         text?: string;
       }> = [];
+      type DomNodeLike = {
+        tagName: string;
+        textContent: string | null;
+        className: string;
+        scrollWidth: number;
+        clientWidth: number;
+        scrollHeight: number;
+        clientHeight: number;
+        offsetWidth?: number;
+        getBoundingClientRect?: () => { width: number; height: number };
+        getAttribute(name: string): string | null;
+        querySelector?(sel: string): unknown;
+        querySelectorAll?(sel: string): ArrayLike<DomNodeLike>;
+      };
       const scope = globalThis as unknown as {
+        innerWidth?: number;
         document?: {
           documentElement: unknown;
-          querySelectorAll(sel: string): ArrayLike<{
-            tagName: string;
-            textContent: string | null;
-            className: string;
-            scrollWidth: number;
-            clientWidth: number;
-            scrollHeight: number;
-            clientHeight: number;
-            offsetWidth?: number;
-            getBoundingClientRect?: () => { width: number; height: number };
-            getAttribute(name: string): string | null;
-          }>;
+          fonts?: Iterable<{ family: string; status: string }>;
+          querySelectorAll(sel: string): ArrayLike<DomNodeLike>;
         };
         getComputedStyle?: (el: unknown) => {
           display: string;
@@ -304,6 +365,10 @@ export async function auditUiCraft(
           overflowX: string;
           overflowY: string;
           fontSize?: string;
+          fontFamily?: string;
+          borderTopStyle?: string;
+          borderTopWidth?: string;
+          borderImageSource?: string;
           getPropertyValue(prop: string): string;
         };
       };
@@ -312,8 +377,16 @@ export async function auditUiCraft(
         return { ok: true, hasThemeTokens: false, issues };
       }
 
+      const stripQuotes = (s: string): string => s.trim().replace(/^["']+|["']+$/g, '');
       const rootStyle = scope.getComputedStyle(doc.documentElement);
       const hasThemeTokens = Boolean(rootStyle.getPropertyValue('--gk-ui-surface').trim());
+      const hasFontGrid = Boolean(rootStyle.getPropertyValue('--gk-font-grid').trim());
+      const chromeStyle = stripQuotes(rootStyle.getPropertyValue('--gk-chrome-style') || '');
+      const hasFrameImage = Boolean(rootStyle.getPropertyValue('--gk-ui-frame-image').trim());
+
+      const enforceNoSystemFonts = cfg.forbidSystemFonts || hasFontGrid;
+      const enforcePixelFrame = cfg.requirePixelFrame || (chromeStyle === 'pixel-9slice' && hasFrameImage);
+
       if (cfg.requireTheme && !hasThemeTokens) {
         issues.push({
           code: 'MISSING_THEME_TOKENS',
@@ -321,18 +394,38 @@ export async function auditUiCraft(
         });
       }
 
+      const loadedFamilies = new Set<string>();
+      if (doc.fonts) {
+        for (const face of doc.fonts) {
+          if (face.status === 'loaded') {
+            loadedFamilies.add(stripQuotes(face.family).toLowerCase());
+          }
+        }
+      }
+      const bannedSet = new Set(cfg.bannedFonts.map((f) => f.toLowerCase()));
       const cjkRe = /[\u3400-\u9fff\uf900-\ufaff]/;
+      const cjkGlobalRe = /[\u3400-\u9fff\uf900-\ufaff]/g;
       const middotRe = /·[^·\n]+·/;
 
-      const nodes = Array.from(doc.querySelectorAll('button, [role="button"], .gk-btn, .gk-panel, [data-testid]'));
+      const seenFontSelectors = new Set<string>();
+      const seenRawChromeSelectors = new Set<string>();
+
+      const nodes = Array.from(
+        doc.querySelectorAll(
+          'button, [role="button"], .gk-btn, .gk-panel, .gk-hud-badge, [data-testid], [class*="drawer"], [class*="card"], [class*="panel"], [class*="modal"], [class*="bezel"], [class*="chip"]',
+        ),
+      );
       for (const el of nodes) {
         const st = scope.getComputedStyle(el);
         if (st.display === 'none' || st.visibility === 'hidden') continue;
-        const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-        if (!text) continue;
-        const id = el.getAttribute('data-testid') || el.className || el.tagName.toLowerCase();
+        const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+        if (rect && (rect.width <= 0 || rect.height <= 0)) continue;
 
-        if (middotRe.test(text)) {
+        const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+        const id = el.getAttribute('data-testid') || el.className || el.tagName.toLowerCase();
+        const exempt = (el.getAttribute('data-gk-exempt') ?? '').split(/\s+/).filter(Boolean);
+
+        if (text && middotRe.test(text)) {
           issues.push({
             code: 'MIDDOT_SAUSAGE',
             selector: id,
@@ -341,16 +434,70 @@ export async function auditUiCraft(
           });
         }
 
-        if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') {
-          const isCjk = cjkRe.test(text);
-          const limit = isCjk ? cfg.maxCjk : cfg.maxLatin;
-          if (text.length > limit) {
+        if (enforceNoSystemFonts && text && !exempt.includes('system-font') && !seenFontSelectors.has(id)) {
+          const rawFamily = st.fontFamily ?? '';
+          const primary = stripQuotes(rawFamily.split(',')[0] ?? '').toLowerCase();
+          if (!primary || bannedSet.has(primary)) {
+            seenFontSelectors.add(id);
             issues.push({
-              code: 'VERBOSE_BUTTON',
+              code: 'SYSTEM_FONT_IN_GAME_UI',
               selector: id,
-              text,
-              message: `Button "${id}" copy "${text}" (${text.length} chars) exceeds ${limit}-char verb budget`,
+              text: text.slice(0, 40),
+              message: `Element "${id}" renders with banned IDE/OS font "${primary || 'none'}" (${rawFamily})`,
             });
+          } else if (doc.fonts && loadedFamilies.size > 0 && !loadedFamilies.has(primary)) {
+            seenFontSelectors.add(id);
+            issues.push({
+              code: 'SYSTEM_FONT_IN_GAME_UI',
+              selector: id,
+              text: text.slice(0, 40),
+              message: `Element "${id}" declares custom font "${primary}" which is not loaded in document.fonts`,
+            });
+          }
+        }
+
+        if (enforcePixelFrame && !exempt.includes('raw-box') && !seenRawChromeSelectors.has(id)) {
+          const bw = Number.parseFloat(st.borderTopWidth ?? '0');
+          const bStyle = st.borderTopStyle ?? 'none';
+          const bImg = st.borderImageSource ?? 'none';
+          if (bStyle === 'solid' && Number.isFinite(bw) && bw > 0 && (!bImg || bImg === 'none')) {
+            seenRawChromeSelectors.add(id);
+            issues.push({
+              code: 'RAW_CSS_BOX_CHROME',
+              selector: id,
+              message: `Element "${id}" uses raw CSS solid border (${bw}px) without pixel 9-slice border-image`,
+            });
+          }
+        }
+
+        if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') {
+          if (text) {
+            const isCjk = cjkRe.test(text);
+            const limit = isCjk ? cfg.maxCjk : cfg.maxLatin;
+            if (text.length > limit) {
+              issues.push({
+                code: 'VERBOSE_BUTTON',
+                selector: id,
+                text,
+                message: `Button "${id}" copy "${text}" (${text.length} chars) exceeds ${limit}-char verb budget`,
+              });
+            }
+            if (cfg.detectWebSlop && !exempt.includes('card-button')) {
+              const cjkCount = (text.match(cjkGlobalRe) ?? []).length;
+              const blockKids = el.querySelectorAll
+                ? Array.from(el.querySelectorAll('div, p, section, header')).filter(
+                    (k) => (k.textContent ?? '').trim().length > 0,
+                  ).length
+                : 0;
+              if (cjkCount >= cfg.maxCardCjk || blockKids >= 3) {
+                issues.push({
+                  code: 'SAAS_CARD_BUTTON',
+                  selector: id,
+                  text: text.slice(0, 60),
+                  message: `Button "${id}" acts as a SaaS text-wall card (${cjkCount} CJK chars, ${blockKids} nested blocks); use compact icon node + inspector`,
+                });
+              }
+            }
           }
           if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2 && st.overflowX !== 'visible') {
             issues.push({
@@ -361,7 +508,7 @@ export async function auditUiCraft(
             });
           }
           const parsedFont = st.fontSize ? Number.parseFloat(st.fontSize) : Number.NaN;
-          const rectW = el.getBoundingClientRect ? el.getBoundingClientRect().width : 0;
+          const rectW = rect ? rect.width : 0;
           const scale = el.offsetWidth && el.offsetWidth > 0 && rectW > 0 ? rectW / el.offsetWidth : 1;
           const effectiveFont = Number.isFinite(parsedFont) ? parsedFont * scale : Number.NaN;
           if (text.length >= 6 && Number.isFinite(effectiveFont) && effectiveFont < cfg.minFontPx) {
@@ -375,6 +522,35 @@ export async function auditUiCraft(
         }
       }
 
+      if (cfg.detectWebSlop && scope.innerWidth && scope.innerWidth > 0) {
+        const barCandidates = Array.from(
+          doc.querySelectorAll(
+            'header, nav, [class*="bezel"], [class*="toolbar"], [class*="navbar"], [class*="topbar"], [class*="header"], [class*="strip-bar"]',
+          ),
+        );
+        for (const bar of barCandidates) {
+          const st = scope.getComputedStyle(bar);
+          if (st.display === 'none' || st.visibility === 'hidden') continue;
+          const exempt = (bar.getAttribute('data-gk-exempt') ?? '').split(/\s+/).filter(Boolean);
+          if (exempt.includes('toolbar')) continue;
+          if (bar.querySelector && bar.querySelector('canvas')) continue;
+          const rect = bar.getBoundingClientRect ? bar.getBoundingClientRect() : null;
+          if (!rect || rect.height < 20 || rect.height > 76) continue;
+          if (rect.width < scope.innerWidth * cfg.maxWebBarWidthRatio) continue;
+          const chipCount = bar.querySelectorAll
+            ? bar.querySelectorAll('button, [role="button"], [class*="chip"], [class*="badge"], [class*="pill"]').length
+            : 0;
+          if (chipCount >= 4) {
+            const id = bar.getAttribute('data-testid') || bar.className || bar.tagName.toLowerCase();
+            issues.push({
+              code: 'FULL_WIDTH_WEB_BAR',
+              selector: id,
+              message: `Container "${id}" is a full-width HTML web toolbar (${Math.round(rect.width)}x${Math.round(rect.height)}px, ${chipCount} controls); replace with compact corner/diegetic HUD`,
+            });
+          }
+        }
+      }
+
       return { ok: issues.length === 0, hasThemeTokens, issues };
     },
     {
@@ -382,6 +558,12 @@ export async function auditUiCraft(
       maxLatin: options.maxButtonLatinChars ?? 20,
       minFontPx: options.minEffectiveFontPx ?? 9.5,
       requireTheme: options.requireThemeTokens ?? false,
+      forbidSystemFonts: options.forbidSystemFonts ?? false,
+      requirePixelFrame: options.requirePixelFrame ?? false,
+      detectWebSlop: options.detectWebSlop ?? true,
+      maxCardCjk: options.maxCardButtonCjkChars ?? 28,
+      maxWebBarWidthRatio: options.maxWebBarWidthRatio ?? 0.85,
+      bannedFonts: BANNED_WEB_SYSTEM_FONTS,
     },
   );
 }

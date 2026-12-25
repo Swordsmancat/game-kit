@@ -137,6 +137,79 @@ describe('V2-Stage 1 visual SSoT compiler, 3 presets, OKLab atlas, and 4-step de
     expect(existsSync(css)).toBe(false);
   });
 
+  it('compiles integer frame_scale and self-hosted @font-face declarations while rejecting invalid inputs', () => {
+    const dir = makeTempDir();
+    const source = 'tools/asset-pipelines/presets/dark-amber-pixel';
+    const preset = JSON.parse(readFileSync(`${source}/visual-bible.json`, 'utf8'));
+    writeFileSync(join(dir, 'frame.png'), readFileSync(`${source}/sprites/frame.png`));
+
+    const scaledBible = {
+      ...preset,
+      typography: {
+        ...preset.typography,
+        font_faces: [
+          {
+            family: 'Fusion Pixel 12px Monospaced SC',
+            src: './fonts/fusion-pixel-12px.woff2',
+            weight: '400',
+            display: 'swap',
+          },
+        ],
+      },
+      ui_chrome: {
+        ...preset.ui_chrome,
+        texture_uri: 'frame.png',
+        frame_scale: 2,
+      },
+    };
+    const biblePath = join(dir, 'scaled-bible.json');
+    const outCss = join(dir, 'scaled.css');
+    const outTs = join(dir, 'scaled.ts');
+    writeFileSync(biblePath, JSON.stringify(scaledBible));
+
+    const okRes = runPythonJson([
+      'tools/asset-pipelines/compile_visual_bible.py',
+      '--bible', biblePath,
+      '--out-css', outCss,
+      '--out-ts', outTs,
+    ]);
+    expect(okRes.status).toBe(0);
+    const css = readFileSync(outCss, 'utf8');
+    expect(css).toContain('@font-face {');
+    expect(css).toContain('font-family: "Fusion Pixel 12px Monospaced SC";');
+    expect(css).toContain('src: url("./fonts/fusion-pixel-12px.woff2") format("woff2");');
+    expect(css).toContain('--gk-ui-frame-slice: 4 5 6 7;');
+    expect(css).toContain('--gk-ui-frame-width: 8px 10px 12px 14px;');
+    expect(css).toContain('--gk-ui-frame-scale: 2;');
+    const ts = readFileSync(outTs, 'utf8');
+    expect(ts).toContain('"frameScale": 2');
+
+    // Reject bad frame_scale and path traversal font_faces
+    for (const bad of [
+      { ...scaledBible, ui_chrome: { ...scaledBible.ui_chrome, frame_scale: 0 } },
+      { ...scaledBible, ui_chrome: { ...scaledBible.ui_chrome, frame_scale: 1.5 } },
+      {
+        ...scaledBible,
+        typography: {
+          ...scaledBible.typography,
+          font_faces: [{ family: 'Bad', src: '../escape.woff2' }],
+        },
+      },
+      {
+        ...scaledBible,
+        typography: {
+          ...scaledBible.typography,
+          font_faces: [{ family: 'Bad', src: 'https://evil.example/font.woff2' }],
+        },
+      },
+    ]) {
+      writeFileSync(biblePath, JSON.stringify(bad));
+      const res = runPythonJson(['tools/asset-pipelines/compile_visual_bible.py', '--bible', biblePath]);
+      expect(res.status).toBe(1);
+      expect(res.json.ok).toBe(false);
+    }
+  });
+
   it('rejects broken visual-bible token references cleanly', () => {
     const dir = makeTempDir();
     const badBible = join(dir, 'bad-bible.json');

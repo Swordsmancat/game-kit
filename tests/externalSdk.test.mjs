@@ -54,6 +54,10 @@ describe('external game SDK decoupling & multi-project sync', () => {
     expect(pkg.gameKit).toEqual({ id: 'balatro-like', devAdapter: 'src/dev/adapter.ts' });
     expect(pkg.dependencies['@game-kit/core']).toContain('0.9.0-test');
     expect(pkg.overrides['@game-kit/plugin-tuning']).toContain('0.9.0-test');
+    expect(pkg.scripts['gk:forge-pixel']).toContain('forge_hd_pixel.py');
+    expect(pkg.scripts['gk:compile-bible']).toContain('compile_visual_bible.py');
+    expect(pkg.scripts['gk:audit-ui']).toContain('audit-ui.mjs');
+    expect(readFileSync(join(extGameDir, 'AGENTS.md'), 'utf8')).toContain('art-ui.md');
     expect(readFileSync(join(extGameDir, 'vite.config.ts'), 'utf8')).not.toContain('workspaceAliases');
 
     // Synced skills present

@@ -6,6 +6,7 @@ import {
 } from '@game-kit/plugin-pixel-stage/pure';
 import { createUiCorePlugin } from '@game-kit/plugin-ui-core';
 import {
+  UI_KIT_BASE_STYLES,
   UI_KIT_SERVICE,
   computeUpgradeNodeStatus,
   createLagMeterModel,
@@ -94,8 +95,11 @@ describe('V2-Stage 2 @game-kit/plugin-ui-kit pure models & plugin registration',
     const svc = host.get(UI_KIT_SERVICE);
     expect(svc?.enabled).toBe(true);
     expect(svc?.chromeStyle).toBe(expected);
+    expect(typeof svc?.hudBadge).toBe('function');
     expect(typeof svc?.iconNode).toBe('function');
     expect(typeof svc?.bindHoldRepeat).toBe('function');
+    expect(UI_KIT_BASE_STYLES).toContain('.gk-hud-badge[data-chrome="pixel-9slice"]');
+    expect(UI_KIT_BASE_STYLES).toContain('.gk-icon-node[data-chrome="pixel-9slice"]');
     await host.dispose();
   });
 });
