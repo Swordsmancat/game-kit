@@ -21,7 +21,8 @@ node scripts/play-evidence/index.mjs blind-motion RUN_DIR [--frames 6..8] [--sta
 node scripts/play-evidence/index.mjs verify-motion PACKET_JSON [REVIEW_JSON]
 node scripts/play-evidence/index.mjs readability TRACKS.json [--out DIR]
 node scripts/play-evidence/index.mjs decision SAMPLES.json [--out DIR]
-node scripts/play-evidence/index.mjs handoff [--readability TRACKS.json ...] [--decision-samples SAMPLES.json ...]
+node scripts/play-evidence/index.mjs fun-lab TRIALS.json [--out DIR]
+node scripts/play-evidence/index.mjs handoff [--fun-lab TRIALS.json ...] [--readability TRACKS.json ...] [--decision-samples SAMPLES.json ...]
   [--intent TEXT] [--action TEXT] [--expect TEXT] [--counterexample TEXT] [--out DIR]`;
 
 async function feedback(dir) {
@@ -75,10 +76,10 @@ async function main() {
     writeFileSync(markdown, handoffMarkdown(handoff), { flag: 'wx' });
     return console.log(JSON.stringify({ file, markdown }));
   }
-  if (command === 'readability' || command === 'decision') {
+  if (['readability', 'decision', 'fun-lab'].includes(command)) {
     if (positionals.length !== 1) throw new Error(usage);
-    const analyze = command === 'readability'
-      ? (await import('./readability.mjs')).analyzeReadability
+    const analyze = command === 'fun-lab' ? (await import('./fun-lab.mjs')).analyzeFunLab
+      : command === 'readability' ? (await import('./readability.mjs')).analyzeReadability
       : (await import('./decision.mjs')).analyzeDecision;
     const report = analyze(readJson(positionals[0]));
     if (values.out) {

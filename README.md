@@ -28,6 +28,7 @@ game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏
 | 目前可以拿来做什么，还有哪些风险？ | [框架评估与风险基线](docs/ASSESSMENT.md) |
 | 先做什么，怎样验收每个阶段？ | [实施路线与验收](docs/ROADMAP.md) |
 | 日常创作怎样选方法、记录反馈和验证设计？ | [创作、验证与对照实验](docs/DESIGN_WORKFLOW.md) |
+| 组合成型后有无质变、哪一手翻盘、去哪里回看？ | [Fun Lab 六项实验与可执行示例](docs/PLAY_EVIDENCE.md#fun-lab六项玩法体验实验) |
 | 怎样改进专业知识检索、逐关通关验证和实机操作？ | [从玩法构思到实机验收的优化计划](docs/DESIGN_OPTIMIZATION_PLAN.md) |
 | AI 如何快速调试游戏、复现异常和对照数值方案？ | [游戏控制台、实机接管与数值实验](docs/AI_GAME_TOOLS.md) |
 | 当前如何装配插件、处理资源？ | [架构指南](docs/ARCHITECTURE.md) · [离线资产工具](tools/asset-pipelines/README.md) |

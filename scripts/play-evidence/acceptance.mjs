@@ -11,7 +11,7 @@ import { checkPair, readJson, readRun, saveJson } from './evidence.mjs';
 const usage = `node scripts/play-evidence/acceptance.mjs --audit FILE --seed N [--scenario ID] [--project DIR]
   [--decision ID | --intent TEXT] [--action TEXT] [--expect TEXT] [--counterexample TEXT]
   [--playable FILE] [DIR_A DIR_B] [--require FIELD ...] [--feedback-consented] [--out FILE]
-  [--readability TRACKS.json ...] [--decision-samples SAMPLES.json ...]`;
+  [--fun-lab TRIALS.json ...] [--readability TRACKS.json ...] [--decision-samples SAMPLES.json ...]`;
 const review = {
   inputTiming: '逐帧核对按下、松开与实际响应。动作首次被读到的时间不能代替输入延迟。',
   collisionControl: '对照连续轨迹、接触时刻和落点，检查能否补救。',
@@ -222,7 +222,7 @@ export function linkEvidence(dispatcher, args, dirs, runtime) {
   }
   const linked = !mismatch && (!goals.includes('solvability') || verifiedRoute) &&
     (!pairedGoals.length || (evidence.pair?.delivery.status === 'same' && evidence.pair.diagnostics.sameSetup));
-  if (args.readability || args['decision-samples']) {
+  if (Object.keys(diagnosticOptions).some(key => args[key])) {
     const { diagnostics } = diagnosticHandoff(args, { game: audit.game, project: project?.identity, pair: evidence.pair });
     handoff.diagnostics = diagnostics;
     for (const [i, item] of diagnostics.entries()) {

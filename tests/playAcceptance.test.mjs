@@ -115,6 +115,16 @@ it('rechecks the files behind two old recordings even when their rules and both 
   expect(optional.handoff.diagnostics[0]).toMatchObject({ association: { status: 'unbound' },
     cohorts: [{ counts: { unreached: 1, comparable: 0 } }] });
   expect(optional.uncovered.map(gap => gap.id)).toContain('diagnostic.0');
+  const trial = join(dir, 'trial.json');
+  saveJson(trial, { build: 'rail', target: 'ram', clock: 'simulation', runs: [
+    { id: 'miss', source: 'normal', cohort: 'first', complete: true, reached: false, durationMs: 0, events: [], reason: 'lost' },
+  ] });
+  const external = linkEvidence(cli, { ...args, 'fun-lab': [trial] }, dirs);
+  expect(external.linked).toBe(true);
+  expect(external.handoff.diagnostics[0]).toMatchObject({ kind: 'fun-lab', association: { status: 'unbound' },
+    cohorts: [{ started: 1, reached: 0, withPayoff: 0, withBurst: null }] });
+  expect(external.uncovered.map(gap => gap.id)).toContain('diagnostic.0');
+  expect(external.handoff.coverage[0].status).toBe('needs-human');
   const unknown = linkEvidence(cli, { ...args, require: ['speed'] }, dirs);
   expect(unknown.linked).toBe(false);
   expect(unknown.uncovered.map(gap => gap.id)).toContain('pair.speed');

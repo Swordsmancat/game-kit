@@ -9,7 +9,7 @@ export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 export function measurementWriter(dir, game, project, generation) {
   const receipts = [];
   function measure(kind, input, observedGeneration) {
-    if (kind !== 'readability' && kind !== 'decision') throw new Error('未知测量类型');
+    if (!['readability', 'decision', 'fun-lab'].includes(kind)) throw new Error('未知测量类型');
     if (!Number.isSafeInteger(generation) || generation !== observedGeneration) throw new Error('测量与录制代次不符');
     if (!input || typeof input.build !== 'string' || !input.build.trim() || input.measurement !== undefined ||
         (input.game !== undefined && input.game !== game)) throw new Error('测量缺少构建声明、项目不同或已封存');

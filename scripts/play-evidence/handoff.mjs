@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { analyzeDecision } from './decision.mjs';
+import { analyzeFunLab } from './fun-lab.mjs';
 import { analyzeReadability } from './readability.mjs';
 import { digest } from './measurements.mjs';
 
 export const diagnosticOptions = {
   readability: { type: 'string', multiple: true },
   'decision-samples': { type: 'string', multiple: true },
+  'fun-lab': { type: 'string', multiple: true },
 };
 
 // A matching receipt proves which recording accepted these bytes. It does not
@@ -124,6 +126,29 @@ function decisionBrief(report) {
     limit: '只按所交局面、可见线索和预算复算；不证明玩家会主动发现。未抵达、不可比和未知不算零收益。' };
 }
 
+function funBrief(report, duration) {
+  const { target, clock, windowMs, minDefeats, objective, cohorts, findings, limit } = report;
+  const selected = new Set(cohorts.flatMap(row => Object.values(row.examples)));
+  const contrasts = ['growth', 'combo', 'contribution'].map(kind => {
+    const { comparable, incomparable, pairs } = report[kind];
+    const examples = [], seen = new Set();
+    for (const pair of pairs) {
+      const key = JSON.stringify([pair.cohort, pair.control, pair.behavior, pair.outcome, Math.sign(pair.gain)]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const { before, after, reasons, gained, lost, gain, outcome, behavior, delta, control } = pair;
+      examples.push({ before, after, reasons, gained, lost, gain, outcome, behavior, delta, control });
+    }
+    return { kind, comparable, incomparable, examples };
+  });
+  const examples = report.runs.filter(row => selected.has(row.id));
+  for (const row of examples) {
+    const first = row.payoff.firstPayoff;
+    if (first) first.recordingMs = row.anchorMs + row.durationMs <= duration ? row.anchorMs + first.ms : null;
+  }
+  return { target, clock, windowMs, minDefeats, objective, cohorts, contrasts, findings, examples, limit };
+}
+
 function summarize(path, kind, analyzerSha256, context) {
   const bytes = readFileSync(path);
   const data = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
@@ -133,19 +158,24 @@ function summarize(path, kind, analyzerSha256, context) {
   const association = associate(data, kind, sha256, context);
   const duration = association.status === 'recorded-input'
     ? context.pair.captures[association.side === 'A' ? 0 : 1].durationMs : undefined;
-  const brief = kind === 'readability' ? readabilityBrief(analyzeReadability(data), duration) : decisionBrief(analyzeDecision(data));
+  const brief = kind === 'fun-lab' ? funBrief(analyzeFunLab(data), duration)
+    : kind === 'readability' ? readabilityBrief(analyzeReadability(data), duration) : decisionBrief(analyzeDecision(data));
   return { kind, file: basename(path), sha256, analyzerSha256, game: data.game ?? null, build: data.build, association, ...brief };
 }
 
 export function diagnosticHandoff(args, context) {
   const { intent, action, expect, counterexample } = args;
   const diagnostics = [];
-  for (const [kind, paths] of [['readability', args.readability], ['decision', args['decision-samples']]]) {
+  for (const key of Object.keys(diagnosticOptions)) {
+    const paths = args[key];
     if (!paths?.length) continue;
-    const version = digest(readFileSync(new URL(`./${kind}.mjs`, import.meta.url)));
+    const kind = key === 'decision-samples' ? 'decision' : key;
+    const source = readFileSync(new URL(`./${kind}.mjs`, import.meta.url));
+    const version = kind === 'fun-lab'
+      ? digest(Buffer.concat([source, readFileSync(new URL('./fun-trace.mjs', import.meta.url))])) : digest(source);
     for (const path of paths) diagnostics.push(summarize(path, kind, version, context));
   }
-  if (!diagnostics.length) throw new Error('handoff 需要 --readability 或 --decision-samples 原始测量');
+  if (!diagnostics.length) throw new Error('handoff 需要 --readability、--decision-samples 或 --fun-lab 原始测量');
   return { intent, action, expect, counterexample, diagnostics };
 }
 
@@ -162,7 +192,39 @@ export function handoffMarkdown(handoff) {
     lines.push('', `## ${item.kind} · ${plain(item.file)}`, '',
       `项目：${plain(item.game ?? '未声明')}，构建声明：${plain(item.build)}。${item.association.reason}`, '',
       `输入 SHA-256：\`${item.sha256}\`，分析器：\`${item.analyzerSha256}\`。`, '', item.limit, '');
-    if (item.kind === 'readability') {
+    if (item.kind === 'fun-lab') {
+      lines.push(`目标「${plain(item.target)}」，${item.clock} 时钟；` +
+        (item.windowMs ? `${item.windowMs} ms 内至少清除 ${item.minDefeats} 个独立实体。` : '未设清场实验。'), '');
+      for (const c of item.cohorts) {
+        lines.push(`- ${c.source} / ${plain(c.cohort)}：开局 ${c.started}，中断 ${c.interrupted}，完整 ${c.completed}，抵达 ${c.reached}，成型 ${c.formed}，有机会 ${c.withChance}，触发 ${c.withTrigger}，兑现 ${c.withPayoff} 局。` +
+          `机会 ${c.chances} 次，用到 ${c.used}，兑现 ${c.paid}；` +
+          (item.windowMs ? `成型后爆发 ${c.withBurst} 局，目标链爆发 ${c.withAttributedBurst} 局，` : '') +
+          `三阶段同机位 ${c.visual}/${c.staged}。`);
+      }
+      for (const row of item.examples) {
+        const first = row.payoff.firstPayoff, peak = row.domination?.attributed.peak;
+        const changes = row.evolution.transitions.map(t => `${t.from}→${t.to} 路径 +${t.gained.count}/−${t.lost.count}，画面 ${t.visual.meanRgbDelta?.toFixed(2) ?? t.visual.status}`);
+        const { unused, ineffective, longestGap } = row.payoff;
+        lines.push(`- ${plain(row.id)}：` + (first ? `首次兑现 ${time(first.ms)} ms（${plain(first.chain.join(' → '))}）` : '未见兑现') +
+          (first?.recordingMs != null ? `；原片约 ${time(first.recordingMs)} ms` : '') +
+          (unused ? `；未触发机会 ${time(unused.ms)} ms` : '') + (ineffective ? `；未兑现机会 ${time(ineffective.ms)} ms` : '') +
+          (row.complete && row.reached ? `；最长无新兑现 ${time(longestGap.fromMs)}–${time(longestGap.toMs)} ms` : '') +
+          (peak ? `；目标链峰值 ${peak.count}，${time(peak.fromMs)}–${time(peak.toMs)} ms` : '') +
+          (changes.length ? `；${changes.join('；')}` : ''));
+      }
+      const titles = { growth: '力量成长', combo: '组合涌现', contribution: '玩家贡献' };
+      for (const row of item.contrasts) {
+        lines.push(`- ${titles[row.kind]}：可比 ${row.comparable}，不可比 ${row.incomparable}`);
+        for (const p of row.examples) {
+          const path = p.gained?.example ?? p.lost?.example;
+          lines.push(`  - ${plain(p.before)} → ${plain(p.after)}：` + (p.reasons ? plain(p.reasons.join('；')) :
+            `路径 +${p.gained.count}/−${p.lost.count}（${p.behavior}），清除差 ${p.delta.defeats}，战果 ${p.outcome}` +
+            (p.gain == null ? '' : `，${plain(item.objective.metric)} 改善 ${p.gain}`) +
+            (path ? `；${p.gained.example ? '新增' : '失去'} ${plain(path.chain.join(' → '))} @ ${time(path.ms)} ms` : '')));
+        }
+      }
+      for (const row of item.findings) lines.push(`- ${plain(row.id)}${row.run ? ` / ${plain(row.run)}` : ''}：${row.next}`);
+    } else if (item.kind === 'readability') {
       for (const track of item.tracks) {
         const s = track.summary;
         lines.push(`- ${plain(track.scene)} / ${plain(track.id)}（${plain(track.mode)}，${track.viewport.width}×${track.viewport.height}）：` +
@@ -192,6 +254,6 @@ export function handoffMarkdown(handoff) {
       }
     }
   }
-  lines.push('', '复查：按文件名与摘要定位原始 JSON，在框架根运行 `node scripts/play-evidence/index.mjs readability 原输入.json` 或 `decision 原输入.json`。按轨迹、事件或样本 ID 核对；更换构建后重新取证。', '');
+  lines.push('', '复查：按文件名与摘要定位原始 JSON，在框架根运行 `node scripts/play-evidence/index.mjs <类型> 原输入.json`，类型见各节标题。按轨迹、事件或样本 ID 核对；更换构建后重新取证。', '');
   return lines.join('\n');
 }

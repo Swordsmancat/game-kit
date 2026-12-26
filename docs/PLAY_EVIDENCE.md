@@ -105,6 +105,68 @@ node scripts/play-evidence/index.mjs verify-motion $m.packetPath review.json
 - `blind-motion` 自动剥离游戏名、场景名、规则动作名和 DOM `data-testid`，只保留 6–8 帧连续画面、中性物理输入时间点（`pointer-down`/`key-down` 等）和 20ms 音频包络，并计算 `packetSha256`。
 - `verify-motion` 校验指纹与隔离标记；**未提交盲审结果时返回 `status: "uncovered"` 且退出码为 1，绝不静默放行**。回答 `playerCauseVisible: "no"`、`mysterySymbols: "blocking"` 或 `motionClarity: "fail"` 时直接判定 `fail`。
 
+## Fun Lab：六项玩法体验实验
+
+定位「玩家改了什么，战场发生了什么，哪一段值得回看」。不打好玩分，不改变 `audit`，也不把规则胜率、频繁点击或画面变化当作真人认可。分析只读原始 JSON，不运行其中的代码或打开它指定的路径。无需安装到游戏运行时。
+
+```powershell
+# 仓库根，有 Playwright 和系统 Edge。末行打印两个原始输入和一份交接的路径。
+node tests/funLabExercise.mjs
+# 用自己的原始输入或上一步的 reef.json、post.json，路径可在仓外
+$t = 'scripts/play-evidence/index.mjs'
+node $t fun-lab reef.json --out .local/fun
+node $t handoff --fun-lab reef.json --fun-lab post.json --intent '查连锁与真实取景的差异' --out .local/fun
+```
+
+[可执行例题](../tests/funLabExercise.mjs)的破礁规则逐次模拟分叉、贯穿和瞄准，另从《潮汐邮局》正常页面实点早班，取待运、装船、抵达三张图。两者互不归因。每次 `--out` 独立写入，返回 `report.json` 或 `handoff.json` 和 `handoff.md` 的路径，不传则打印 JSON。退出 0 只说明复算完成，输入错误退出 2。报告里先看 `findings` 给出的原例、反例和下一次要单独改变的条件，再按局 ID 查原始事件。
+
+| 实验 | 去哪里看 | 能说明什么 |
+| --- | --- | --- |
+| 力量成长 | `growth.pairs` | 同敌阵、同操作下开局与成型的实际作用路径增减、数量变化与目标改善。只多打几次不算多出一种行为 |
+| 组合涌现 | `combo.pairs` | 同件换序或只去掉一件，比对送达的载体、目标、区域、时机和因果链。新增路径是候选，不证明超加性或玩家喜欢 |
+| 爽点兑现 | `cohorts`、`runs[].payoff` | 普通开局、抵达、成型、有机会、触发与兑现分别计局和机会。给出首次兑现、机会到兑现的延迟、未用与打空的首例、含首尾的最长无新兑现区间；不是无聊时长 |
+| 碾压体验 | `runs[].domination` | 对成型后的全场清除与可追溯到目标触发的清除分别做滑窗。返回最高数量的实际首尾事件与首次达到预设数量的时间。两者不一致先查别的伤害来源 |
+| 玩家贡献 | `contribution.pairs` | 固定起点、构筑等，只改操作。分翻盘、反向输局、胜负不变、未知；即使都赢也看实收目标和代价。多局面固定解另用 [decision](#固定打法与看局面换手) |
+| 战场演化 | `runs[].evolution` | 前中后按相邻阶段和首末分别对照实际作用路径及同机位画面。画面变而行为没变时，核对是否只是数字、镜头或背景动画 |
+
+### 项目怎么采样
+
+一份文件只放同一个 `build`、目标 `target`、时钟 `clock`。下面是完整的单局示例，不带对照时三类配对实验明确缺证。`normal` 指正常流程，不代表真人；指定起点、特殊装备或主动分叉均用 `probe`。同来源再按 `cohort` 隔离采集策略和适用人群。
+
+```json
+{
+  "build": "harbor-1", "target": "破盾反击", "clock": "simulation", "windowMs": 500, "minDefeats": 2,
+  "runs": [{ "id": "first", "source": "normal", "cohort": "script", "durationMs": 900, "complete": true, "reached": true,
+    "events": [
+      {"ms": 0, "id": "a", "kind": "shield", "role": "ready"},
+      {"ms": 200, "id": "b", "kind": "volley", "role": "chance"},
+      {"ms": 210, "id": "c", "kind": "break", "role": "trigger", "parent": "b"},
+      {"ms": 240, "id": "d", "kind": "reflect", "role": "impact", "parent": "c", "carrier": "shard", "target": "archer", "zone": "rear", "phase": "windup"},
+      {"ms": 240, "id": "e", "kind": "removed", "role": "defeat", "parent": "d", "entity": "archer-4:life1"}
+    ]
+  }]
+}
+```
+
+- `complete` 描述取证是否完整。提前战败可为 `complete:true,reached:false`；采集中断填 `complete:false`。未抵达或中断均写 `reason`，保留在开局分母，中断不补成失败。`won` 和实收 `value` 可缺省或为 `null`；提交 `value` 时顶层给 `objective:{metric:'survivors',direction:'max'}`（或 `min`），正 `gain` 表示改善。避免存档正文、身份和私人反馈。
+- `ms` 是同一开局内递增或相同的非负毫秒，不能越过 `durationMs`。每局 `id` 唯一；局内事件 ID 唯一，`parent` 指向前面的事件 ID，不是数组下标。成型 `ready` 只记第一次；若一开始就有能力，记在 0。每个适用时机单记一个 `chance` 根，不要只记录使用过的。`trigger` 追回机会；中间步骤用 `step`；只有实际生效才记 `impact`，每条生命清除只记一次 `defeat`，`entity` 含代次。独立事件不补假父级。一个机会下触发多次也只兑现一次。只报一个总伤数不能还原连锁。
+- `kind` 与可选 `carrier/target/zone/phase` 用稳定语义名，不含单位流水号或伤害数字。路径比较以 `impact` 结尾，含因果祖先，不依赖绝对时间、频次或 IDs；清除数单列。没有作用样本不能认定行为相同。`windowMs` 与正整数 `minDefeats` 成对预设，窗口左闭右开；无清场目标则同时省略。演练数字不是默认门槛。
+- 三阶段可选 `stages:[{endMs:300},{endMs:600},{endMs:900}]`，第一个阶段含 0，边界计入前段，最后时间之后的事件不参与阶段比较。每阶段可加 `shot`：在可信 Playwright 驱动里调用 [sampleFunShot](../scripts/play-evidence/fun-shot.mjs)`(page,{name,view,clip:{x,y,width,height},dir})`，`dir` 为已有目录。使用独立文件名、固定镜头与相同整数裁区，排除 HUD。返回值与实际 PNG 一起留存，分析比较 16×9 RGB 缩图的通道平均绝对差（0–255）。机位或裁区不同不可比；缺图只报行为，缩图相同不等于画面逐像素相同。离线分析不重读原图，复核时按摘要查原件。
+
+### 如何主动跑对照
+
+项目脚本可直接调用 [collectFunLab](../scripts/play-evidence/fun-runner.mjs) 和 [analyzeFunLab](../scripts/play-evidence/fun-lab.mjs)。`collectFunLab(plan, play)` 异步返回原始测量，`plan` 复用上述顶层字段，可带正常流程的 `runs`，加 `probes` 数组。例题中的一项是：
+
+```json
+{"id":"coral","cohort":"drill","start":"one-volley","enemy":"two-ranks","seed":0,"opening":[],"built":["fork","pierce"],"actions":["north","center"]}
+```
+
+`play({start,enemy,seed,loadout,action})` 每次重建独立起点，按真实规则执行，返回单局观测及从实际生效配置读出的 `conditions`（上述五项，允许额外标量如 `budget`）。起点标识包含除受测变量外的进度、资源、规则与后续策略；同种子不保证后续随机消费相同。计划与实际不符会报错。首个动作下比较 `opening` 与 `built`，并以成型配置为准逐件撤掉、相邻换序，重复配置只执行一次；其余动作只换成型时的操作。局部搜索不代表全局最优。
+
+已有对照可以不跑生成器，直接给顶层 `pairs:[{kind:'growth',before:'early',after:'late'}]`，引用两个不同 `probe` 的局 ID。`kind` 还可取 `combo`（`after` 为完整组合）和 `contribution`。控制不全、未抵达、中断、组别或其他条件改变均单列 `incomparable`。同场景全分支别当成多次正常开局。
+
+可信录制驱动可按[同次测量回执](#已有自动试玩路线的项目)使用 `measure('fun-lab', input, generation)`，把原文件交给 `handoff` 或 `acceptance.mjs --fun-lab 文件`。`clock:'presentation'` 时以 `window.playEvidence.timestamp()` 记录局部零点 `anchorMs`，事件 `ms` 用同一时钟减去零点。仅在回执匹配、整段未越过录制时长时交接给出首次兑现的 `recordingMs`。模拟时间不能换算成原片时间。回执不证明项目归因正确，也不证明特设分支出现在录像中。
+
 ## 动态可读性与决策收益
 
 两项可选诊断只核对**项目提供的测量**，不启动游戏、不执行 JSON 中的代码或路径、不自动修改基线。输入可以在仓外，不要求 SDK 或开发桥。`build` 是本批资料的构建身份，不能只凭字符串证明同版；异版分文件。复用[原片与回放](#仓外试玩与改版复查)验证动作、起点和版本。不要将玩家身份、存档原文或未获许可的数据写进输入。

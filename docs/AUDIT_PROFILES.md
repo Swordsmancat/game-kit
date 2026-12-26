@@ -84,7 +84,7 @@ node scripts/play-evidence/acceptance.mjs --audit $r.artifacts.auditReport --see
 - `handoff.coverage` 将本次决定或意图涉及的逐关及实机目标指向 `evidence` 中的 `playable` 或 `pair`。`verified` 仅指重验成功的完整合法路线。`mismatch` 表示取证条件不符或运行失败，`uncovered` 表示仍缺材料，`needs-human` 表示要按 `limit` 提示复看。文字预期和反例始终保留原意，不自动推断玩家偏好。单段录制可供多个目标复看，只算一次运行。
 - `uncovered` 保留原诊断及分项缺口，包括其余种子和待评阅的体验。规则终态相同仍可能有视听差异。`linked` 只说明所需路线及同版实机材料能否关联。审计失败或 `linked` 为假时返回 1，输入错误返回 2。即便为 0，仍要核对设备、声音和待评阅项。`--out` 只写新文件，省略时只输出 JSON。
 
-`acceptance.mjs` 可重复传 [`--require speed` 等呈现条件](PLAY_EVIDENCE.md#只要求这次要控制的呈现条件)。必查项没有同名中间节点实值或两侧不同，就不能关联为条件一致。另可重复传 `--readability 原轨迹.json`、`--decision-samples 原样本.json`；`handoff.diagnostics` 重新计算[诊断摘要](PLAY_EVIDENCE.md#给下一位制作者的诊断交接)。只有与已验录制侧的测量回执匹配才标 `recorded-input`，其他情况见 `association.reason` 和 `uncovered`。它是可选附件：不能把 `linked` 从否改成是，亦不替代 `needs-human`；判断附件能否用作同次资料，须另看本项的 `association`，不要只读退出码。
+`acceptance.mjs` 可重复传 [`--require speed` 等呈现条件](PLAY_EVIDENCE.md#只要求这次要控制的呈现条件)。必查项没有同名中间节点实值或两侧不同，就不能关联为条件一致。另可重复传 `--readability 原轨迹.json`、`--decision-samples 原样本.json`、[`--fun-lab 原试验.json`](PLAY_EVIDENCE.md#fun-lab六项玩法体验实验)；`handoff.diagnostics` 重新计算[诊断摘要](PLAY_EVIDENCE.md#给下一位制作者的诊断交接)。只有与已验录制侧的测量回执匹配才标 `recorded-input`，其他情况见 `association.reason` 和 `uncovered`。它是可选附件：不能把 `linked` 从否改成是，亦不替代 `needs-human`；判断附件能否用作同次资料，须另看本项的 `association`，不要只读退出码。
 
 ## 证据边界
 

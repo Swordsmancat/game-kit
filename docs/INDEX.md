@@ -8,7 +8,7 @@
 | 框架像素 UI 与技能门禁 | [去 Web/AI 味像素 UI 框架底座、门禁与技能闭环升级方案](plans/anti-web-pixel-ui-foundation.md) | **框架与技能层已落地验收**（480 项单测 + 3 项 E2E + Edge/CDP `ui:audit` + `verify:pixel-font` 全过） | 已同步至 `E:\myupgame`（v0.1.1）并实测通过 `gk:audit-ui` 0 违规。 |
 | 框架实战复盘与优化 | [会话 `0c92afcb`（970 步实战）框架与工具链优化审计方案](plans/session-0c92afcb-framework-audit.md) | **框架 v0.2.0 已打包；在用项目锁定 v0.1.1**，另有项目自定义舞台与窗口逻辑 | 如需升级，先对照缩放、穿透和多屏行为，不直接删除项目实现。 |
 | 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准全部落地 | 通过 `sdk:init` 在框架外部独立仓库启动正式商业项目实战检验。 |
-| 框架与创作工具 | [玩家的自定目标与落选创意](plans/game-design-judgment.md#玩家怎样有了自己的打算落选案有多大机会) | 已完成十组旧作复判、雪橇规则搜索和文字敏感性对照 | 暂缓继续扩写文本离线实验，成果已并入新构思流程。 |
+| 框架与创作工具 | [Fun Lab 六项实验](plans/game-design-judgment.md#fun-lab-六项框架实验) · [使用与演练](PLAY_EVIDENCE.md#fun-lab六项玩法体验实验) · [守心与反攻](plans/game-design-judgment.md#首选试验我养出来的防线能被我亲手放出去) | 框架六项实验、Edge 阶段采样及仓外回执已验收。未改变《神骸军团》或决定转型 | 待授权后在游戏侧先追一处真实组合，保留未抵达、打空和固定解，再决定是否试守心。 |
 | 框架评测与模拟试玩 | [《灵境饲兽》反馈复测](plans/persona-playtest-panel.md#从试玩反馈到改版与复测) · [分档实测](plans/persona-playtest-panel.md#分档与框架验收) · [使用说明](PLAY_EVIDENCE.md#选择日常复测或里程碑) | 九项框架优化已验收。低思考档未显示稳定加速；优先脚本和小范围复测 | 游戏改动待授权；分别验证空台入口、首购按钮及既有陪伴体验。 |
 
 ## 相关入口

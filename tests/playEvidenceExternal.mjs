@@ -81,15 +81,23 @@ for (const trial of [false, true]) {
 // Independently record a trusted project route. The driver supplies the
 // measurements; the bridge exports replay data but accepts no execution requests.
 const measuredDir = mkdtempSync(join(local, 'driver-'));
-let measuredPath;
+let measuredPath, funPath;
 await capture(root, measuredDir, { scope: projectScope(project), bridge: 'readonly', page: 'trial.html', scene: 'crossing',
   driver: { chromium, expect: { actions: ['row'], final: { stop: 'island', coins: 5 } },
     async play({ page, script, measure }) {
       const generation = await page.evaluate(() => window.__GAME_KIT_DEV__.replayProgress().generation);
+      const anchorMs = await page.evaluate(() => window.playEvidence.timestamp());
       script.push(click('row'), { ...mark, when: { ...mark.when, text: 'island 5' } });
       const errors = [];
       await runScript(page, await page.context().newCDPSession(page), script, errors);
       assert.deepEqual(errors, []);
+      const durationMs = await page.evaluate(() => window.playEvidence.timestamp()) - anchorMs;
+      funPath = measure('fun-lab', { build: 'harbor-example', target: 'arrival', clock: 'presentation', runs: [{
+        id: 'row', cohort: 'scripted', source: 'normal', reached: true, complete: true, anchorMs, durationMs,
+        events: [{ id: 'a', ms: 0, kind: 'boat', role: 'ready' }, { id: 'b', ms: 0, kind: 'dock', role: 'chance' },
+          { id: 'c', ms: durationMs, kind: 'rowConfirmed', role: 'trigger', parent: 'b' },
+          { id: 'd', ms: durationMs, kind: 'island', role: 'impact', parent: 'c' }],
+      }] }, generation);
       const observed = await sampleReadability(page, {
         targets: [{ id: 'route', selector: 'main' }],
         labels: [{ id: 'destination', selector: 'output', target: 'route', events: ['arrival'] }],
@@ -99,11 +107,15 @@ await capture(root, measuredDir, { scope: projectScope(project), bridge: 'readon
     } } });
 const withMeasurement = () => invoke('scripts/play-evidence/acceptance.mjs', ['--project', project,
   '--audit', audit.artifacts.auditReport, '--seed', '101', '--scenario', 'dock', '--require', 'speed',
-  '--readability', measuredPath, baseline, measuredDir]);
+  '--readability', measuredPath, '--fun-lab', funPath, baseline, measuredDir]);
 const measured = withMeasurement();
 assert.equal(measured.linked, true);
 assert.equal(measured.handoff.diagnostics[0].association.side, 'B');
 assert.equal(measured.handoff.diagnostics[0].tracks[0].summary.visibleAfterDue, 1);
+const fun = measured.handoff.diagnostics[1];
+assert.equal(fun.association.side, 'B');
+const row = readJson(funPath).runs[0];
+assert.equal(fun.examples[0].payoff.firstPayoff.recordingMs, row.anchorMs + row.durationMs);
 assert.equal(measured.handoff.coverage[0].status, 'needs-human');
 const altered = readJson(measuredPath);
 altered.tracks[0].expected[0].target = 'another-route';
