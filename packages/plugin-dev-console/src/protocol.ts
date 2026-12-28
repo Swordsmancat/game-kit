@@ -220,6 +220,8 @@ export interface ActionPreviewDelta {
 }
 
 export interface ExperienceProbeBundle {
+  /** Optional design targets to measure without treating their thresholds as project commitments. */
+  readonly diagnosticOnly?: readonly ('progressionCurve' | 'buildDivergence' | 'economyTension')[];
   readonly mechanicBypass?: readonly MechanicBypassOptions[];
   readonly signatureMoments?: SignatureMomentsOptions;
   readonly feedbackPacing?: FeedbackPacingOptions;

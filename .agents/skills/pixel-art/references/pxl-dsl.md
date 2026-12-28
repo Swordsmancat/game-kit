@@ -71,3 +71,54 @@ sheet("props_atlas", ["slime*", "crate"], { pad: 1 })
   - **风化与磨损**：窗台/屋檐下垂雨渍、贴地飞溅污垢、金属托架下锈流、顺木纹剥落；
   - **叙事杂物**：管道、通风口、角落裂纹、贴纸。
 - 干净平色块远胜满屏随机噪点。`noise` 仅允许稀疏用于本身呈颗粒状的材质（碎石、沙砾、沥青、粗石），且 3/4 透视斜面上的笔触必须顺着斜面倾斜。
+
+## 5. 分层场景与改稿
+
+同一机位需要多套色板、独立替换陈设、重算局部投影或分层精修时，用 `pxl scene`。原有 `.px.js` 的 `scene()` 仍适合直接叠层和动画。这里的 `scene.mjs` 是可执行的 Node 模块，仅运行自己编写或已审过的文件。
+
+```bash
+# 直接审看灯潮巷。--init 只复制源码，便于保留原版对照。
+npm run pxl:scene -- --example tidemill
+npm run pxl:scene -- --example tidemill --init art/harbor
+npm run pxl:scene -- art/harbor/scene.mjs
+# 外部游戏沿用 SDK 的 gk:pxl，目录相对游戏根目录。
+npm run gk:pxl -- scene art/harbor/scene.mjs
+```
+
+### 从一盏桌灯开始
+
+```js
+// art/desk/scene.mjs
+export default function desk() {
+  return {
+    title: '工作台', width: 32, height: 24,
+    materials: {
+      oak: { ink: '#382637', middle: '#985141', top: '#db9567' },
+      lamp: { rim: '#413244', flame: '#fff2ac' },
+    },
+    themes: { day: {}, night: { oak: { top: '#6c516b' }, lamp: { flame: '#ffbd48' } } },
+    draw({ keys: { oak, lamp }, part, pxl: { rect, px } }) {
+      part('desk', { w: 30, h: 8 }, rect(0, 0, 30, 8, oak.middle), rect(0, 0, 30, 6, oak.top))
+      part('lamp', { w: 5, h: 8, anchor: [2, 7] },
+        rect(1, 1, 3, 6, lamp.rim), rect(0, 7, 5, 1, lamp.rim), px(2, 0, lamp.rim),
+        rect(2, 2, 1, 3, lamp.flame))
+      part('lantern', { w: 7, h: 6, anchor: [3, 5] },
+        rect(0, 0, 7, 6, lamp.rim), rect(1, 1, 5, 4, lamp.flame))
+    },
+    layout: [
+      { id: 'desk', at: [1, 13] },
+      { id: 'lamp', at: [10, 15], on: 'desk', rise: 7 },
+    ],
+    variants: { wide: { lamp: 'lantern' } },
+    sun: [.68, .32],
+    lights: { night: [{ on: 'lamp', at: [0, -3], radius: [9, 8], power: .55 }] },
+  }
+}
+```
+
+- **颜色**　`materials` 在每种材质内按暗到亮声明 `#rrggbb`。`themes` 逐项覆盖，省略时只有 `default`。即使当前颜色相同，需要独立修改的表面也用不同角色。使用 `--bible art/visual-bible.json` 时，入口参数 `{ P, bible }` 提供 Codixel 和已解析的色板，例如 `bible.palette_tokens.surface_stone.hex[0]`。按角色选择色阶，先检查明度顺序。
+- **绘制**　同步 `draw` 只画一遍。`part` 使用 PXL 的图元、网格、`stamp` 或画布回调。用 `keys` 取角色色键，支持 `shade` 和 `light` 沿色带移动。透明用 `.` 或 `_`。保留材质编号到合成时，避免直接填十六进制颜色或在分件上先做 RGB 混光。
+- **摆放**　`layout` 从后往前。`id` 唯一，`part` 省略时同名。`at` 为场景整数坐标，减去单件内的 `anchor` 得到左上角，默认锚点为 `[0,0]`。换件按 `id` 替换 `part`，允许不同尺寸和锚点。`base` 为保留的原版。名称用字母、数字、下划线或短横线，避开系统保留名与仅大小写不同的名字。
+- **接触**　把桌面和立面拆开，投影件用正的脚底高度 `anchor[1]`，指定已放置的 `on` 和投影高度 `rise`。投影按轮廓高度和 `sun` 偏移，只在该时刻仍露出的指定表面沿对应材质压暗最多两阶。`<id>-receiver` 和 `<id>-shadow` 可分别检查承接范围和实际落影。
+- **水面与灯**　可加 `water: { surface: 'sea', line: 90, ramp: 'water', hull: 'boat', exposure: { night: 62 } }`。`line` 是水面起始行或逐列行号数组，`hull` 可省。倒影只写最终可见水面。`exposure` 是亮度分档的除数，默认 96。灯光按主题给出椭圆半径和强度，可选 `color: [r,g,b]` 与水面亮纹强度 `reflect`。绑定 `on` 时 `at` 相对该件落点，否则固定在场景上。光晕仅照亮已有像素。
+- **交付**　默认在调用目录的 `.local/pxl-previews/` 下新建目录。`--out` 和 `--init` 只接受新目录。`preview.html` 内嵌 PNG，可离线切换主题、按住空格临时切换光照、看单层与遮罩。选变体后用高亮差异核对改动。单层预览保留场景坐标，完整未裁切单件在 `parts/`。`scene.json` 记录图层、落点和相对路径。每个 `frames/<主题>/<变体>/` 有原色 `base.png`、加光 `lit.png` 和单帧 RGBA `scene.aseprite`。后者保留原色分件、独立阴影和水面倒影，回读校验所有图层与原色合图。发送源稿时带上整目录。手修不会自动回写配方。

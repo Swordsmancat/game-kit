@@ -5,6 +5,7 @@ import {
   analyzeEconomyTension,
   analyzeFeedbackPacing,
   analyzeMechanicBypass,
+  analyzeLazyWinProbe,
   analyzeProgressionCurve,
   analyzeSignatureMoments,
   decidePivotOrPolish,
@@ -95,6 +96,75 @@ describe('experiential diagnostics & audit integration', () => {
       motionReadable: true,
     });
     expect(advance.action).toBe('advance');
+
+    const failedUnfun = decidePivotOrPolish({
+      executionDefects: [],
+      playerUnderstood: true,
+      playerSucceeded: false,
+      playerFoundFun: false,
+      playerWantsNextIdea: null,
+      motionReadable: true,
+    });
+    expect(failedUnfun.action).toBe('needs_playtest');
+
+    const satisfiedEnding = decidePivotOrPolish({
+      executionDefects: [],
+      playerUnderstood: true,
+      playerSucceeded: true,
+      playerFoundFun: true,
+      playerWantsNextIdea: true,
+      continuationState: 'satisfied_ending',
+      motionReadable: true,
+    });
+    expect(satisfiedEnding.action).toBe('advance');
+
+    const enjoyingResult = decidePivotOrPolish({
+      executionDefects: [],
+      playerUnderstood: true,
+      playerSucceeded: true,
+      playerFoundFun: true,
+      playerWantsNextIdea: true,
+      continuationState: 'enjoying_result',
+      motionReadable: true,
+    });
+    expect(enjoyingResult.action).toBe('advance');
+  });
+
+  it('preserves negative reports, liked losses and ambiguous endings independently of structural risks', () => {
+    const liked = { executionDefects: [], playerUnderstood: true, playerSucceeded: true, playerFoundFun: true,
+      playerWantsNextIdea: false, motionReadable: true };
+    expect(decidePivotOrPolish(liked)).toMatchObject({ action: 'advance', continuation: 'unknown' });
+    expect(decidePivotOrPolish({ ...liked, playerSucceeded: false }).action).toBe('advance');
+    expect(decidePivotOrPolish({ ...liked, requireExploration: true }).action).toBe('needs_playtest');
+    expect(decidePivotOrPolish({ ...liked, continuationState: 'uninterested' }).action).toBe('advance');
+    expect(decidePivotOrPolish({ ...liked, playerFoundFun: null, executionDefects: ['DECORATIVE_RULE'] }))
+      .toMatchObject({ action: 'needs_playtest', reportedFun: null });
+    expect(decidePivotOrPolish({ ...liked, executionDefects: ['FEEDBACK_DROUGHT'] }).action).toBe('polish');
+    for (const feedbackScope of ['not_reached', 'whole_game', 'unknown'] as const) {
+      expect(decidePivotOrPolish({ ...liked, feedbackScope, playerFoundFun: false }))
+        .toMatchObject({ action: 'needs_playtest', reportedFun: false });
+    }
+    for (const playerSucceeded of [false, true]) for (const motionReadable of [null, true, false]) {
+      const result = decidePivotOrPolish({ ...liked, playerSucceeded, motionReadable, playerFoundFun: false });
+      expect(result.action).toBe(motionReadable === false ? 'polish' : playerSucceeded && motionReadable ? 'pivot' : 'needs_playtest');
+    }
+  });
+
+  it('does not count prebuilt or earned automatic wins as opening bypasses', () => {
+    const win = { strategyId: 'idle', seed: 4, won: true, progressRatio: 1 };
+    const later = [{ ...win, start: 'prebuilt' as const }, { ...win, start: 'after_investment' as const }];
+    expect(analyzeLazyWinProbe({ runs: later })).toMatchObject({ status: 'uncovered', laterRuns: later });
+    expect(analyzeLazyWinProbe({ runs: [win, ...later] })).toMatchObject({ status: 'fail', summaries: [{ wins: 1 }] });
+    expect(analyzeLazyWinProbe({ minDistinctStrategies: 1, runs: [{ ...win, won: false, progressRatio: 0 }, ...later] }).status).toBe('pass');
+  });
+
+  it('only gates a declared climax dimension and leaves absent measurements uncovered', () => {
+    const samples = [{ id: 'clear', seed: 1, baselineOutput: 2, climaxOutput: 2, cascadeDepth: 4 }];
+    expect(analyzeClimaxBurst({ samples, required: ['cascade'] })).toMatchObject({ status: 'warn', gateStatus: 'pass' });
+    expect(analyzeClimaxBurst({ samples, required: ['burst'] }).gateStatus).toBe('fail');
+    expect(analyzeClimaxBurst({ samples, required: ['setup'] }).gateStatus).toBe('uncovered');
+    expect(analyzeClimaxBurst({ samples: [], required: true }).gateStatus).toBe('uncovered');
+    expect(analyzeClimaxBurst({ samples: [{ ...samples[0]!, baselineOutput: 0 }], required: ['burst'] }).gateStatus).toBe('uncovered');
   });
 
   it('runs adapter.runExperienceProbe inside game-kit audit even for Phase 1 policy-free toy slices', () => {
@@ -126,6 +196,20 @@ describe('experiential diagnostics & audit integration', () => {
     mgr.registerAdapter(makeAdapter(true));
     mgr.registerAdapter(makeAdapter(false));
 
+    const samples = [{ id: 'quiet', seed: 1, baselineOutput: 1, climaxOutput: 1, cascadeDepth: 1 }];
+    for (const required of [true, false]) {
+      const game = required ? 'required-burst' : 'ordinary-ending';
+      mgr.registerAdapter({ ...makeAdapter(false), id: game, runExperienceProbe: () => ({
+        climaxBurst: { samples, required }, diagnosticOnly: ['progressionCurve'],
+        progressionCurve: { totalTreeNodes: 1, runs: [{ run: 1, won: true, progress: 1, earned: 1, upgradesBought: 10 }] },
+      }) });
+      const res = runAuditCommand(mgr, { game }, game);
+      expect(res.ok).toBe(!required);
+      if (!required) {
+        expect(res.data).not.toHaveProperty('gateStatuses.experience');
+        expect(res.data).toMatchObject({ experienceDiagnostics: { coverage: { advisory: ['progressionCurve', 'climaxBurst'] } } });
+      }
+    }
     const brokenRes = runAuditCommand(mgr, { game: 'toy-broken' }, 'req-broken');
     expect(brokenRes.ok).toBe(false);
     expect((brokenRes.data as { gateStatuses: { experience: string } }).gateStatuses.experience).toBe('fail');
@@ -149,11 +233,20 @@ describe('experiential diagnostics & audit integration', () => {
 
     const burstFail = analyzeClimaxBurst({
       samples: [{ id: 'vent', seed: 1, baselineOutput: 12, climaxOutput: 19, cascadeDepth: 1, setupCount: 0 }],
+      required: true,
     });
+    expect(burstFail.enforced).toBe(true);
     expect(burstFail.status).toBe('fail');
     expect(burstFail.findings.map((f) => f.code)).toEqual(
       expect.arrayContaining(['TIMID_CLIMAX_PAYOFF', 'NO_SETUP_PAYOFF_CASCADE']),
     );
+
+    const burstDiagnostic = analyzeClimaxBurst({
+      samples: [{ id: 'vent', seed: 1, baselineOutput: 12, climaxOutput: 19, cascadeDepth: 1, setupCount: 0 }],
+    });
+    expect(burstDiagnostic.enforced).toBe(false);
+    expect(burstDiagnostic.status).toBe('warn');
+    expect(burstDiagnostic.findings.every((finding) => finding.severity === 'warn')).toBe(true);
 
     const divFail = analyzeBuildDivergence({
       observations: [

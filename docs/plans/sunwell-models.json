@@ -1,0 +1,409 @@
+{
+  "date": "2026-12-28",
+  "root": ".local/hd-pixel",
+  "experiment": {
+    "name": "日井驿站",
+    "mainOutputs": 114,
+    "groups": [
+      "text",
+      "image"
+    ],
+    "brief": {
+      "title": "日井驿站",
+      "seed": 2761,
+      "tasks": {
+        "hero": {
+          "width": 768,
+          "height": 768,
+          "strength": 0.53,
+          "prompt": "Pixel art, side view. One full body adult female desert courier facing right, standing ready. Short turquoise bob, orange hooded cape, navy trousers, brown boots, round brass satchel at her hip. Clear eyes and hands. Crisp stepped outlines, bold cel shading. Entire silhouette centered on pure white with wide margins. No text, no shadow."
+        },
+        "scene": {
+          "width": 896,
+          "height": 512,
+          "strength": 0.6,
+          "prompt": "Pixel art, side view. Empty desert railway station at sunset. Large turquoise dome with a brass crescent on the left, red sandstone arch on the right, distant lavender mesas and a low golden sun in the open center. Continuous straight stone platform across the bottom. Crisp stepped edges, layered depth, warm light. No people, no text, no UI."
+        },
+        "jump": {
+          "width": 1024,
+          "height": 512,
+          "strength": 0.58,
+          "prompt": "Pixel art sprite sheet, four columns by two rows, eight equal square cells in reading order. Same adult female courier facing right, turquoise bob, orange cape, navy trousers, brown boots, round brass satchel. Single vertical jump in place: stand, crouch, push off, rise, apex, descend, land, stand. Fixed side view, white background. Full bodies, no lines or text."
+        }
+      },
+      "videoPrompt": "The same courier performs one vertical jump in place, facing right. Stand, crouch, push off, rise, reach the apex, descend, land on both feet, stand. The orange cape follows the motion and the round satchel remains at her hip. Locked side camera, pure white background, full body visible throughout, no cuts, no effects, no text. Silent.",
+      "rules": "One request per cell. Keep first output and archive all additional provider returns. Zero manual retouching, no post-processing in the model groups. Two newly authored reference plates independent of the evaluated models. Use refs/hero.png for single-pose-to-jump and character, refs/scene.png for scene. The separate motion transfer test uses refs/jump.png, built from all eight predetermined evenly spaced positions on the 39-frame H3 raw clip, frames 1, 6, 12, 17, 23, 28, 34, 39. No negative prompt, style prefix or second pass requested. Provider internals are not controlled."
+    },
+    "seedScope": "仅限支持指定种子的本地任务。直出工具无法指定种子。",
+    "configurations": [
+      {
+        "id": "M03",
+        "name": "GPT Image 2 Codex",
+        "desc": "工具回报 gpt-image-2-codex · 无可设种子 · 每次取首张"
+      },
+      {
+        "id": "M02",
+        "name": "FLUX.2 Klein 4B",
+        "desc": "4 步 · Euler · 参考图编码"
+      },
+      {
+        "id": "M07",
+        "name": "Klein + Limbicnation",
+        "desc": "4 步 · Euler · 参考图编码 · Limbicnation × 1，加载日志有 6 个键跳过"
+      },
+      {
+        "id": "M14",
+        "name": "Krea 2 Turbo",
+        "desc": "8 步 · CFG 1 · INT8"
+      },
+      {
+        "id": "M11",
+        "name": "Turbo + Side-view",
+        "desc": "8 步 · CFG 1 · INT8 · Side-view × 1"
+      },
+      {
+        "id": "M17",
+        "name": "Turbo + Envy 128",
+        "desc": "8 步 · CFG 1 · INT8 · Envy DoRA 兼容版 × 1"
+      },
+      {
+        "id": "M08",
+        "name": "Krea 2 RAW",
+        "desc": "52 步 · CFG 4.5 · INT8"
+      },
+      {
+        "id": "M18",
+        "name": "RAW + Side-view",
+        "desc": "52 步 · CFG 4.5 · INT8 · Side-view × 1"
+      },
+      {
+        "id": "M13",
+        "name": "RAW + Envy 128",
+        "desc": "52 步 · CFG 4.5 · INT8 · Envy DoRA 兼容版 × 1"
+      },
+      {
+        "id": "M01",
+        "name": "DreamShaper 8",
+        "desc": "24 步 · CFG 6.5 · 共享 ft-MSE VAE"
+      },
+      {
+        "id": "M04",
+        "name": "DreamShaper + M_Pixel",
+        "desc": "24 步 · CFG 6.5 · 共享 ft-MSE VAE · M_Pixel v3.0 × 0.58"
+      },
+      {
+        "id": "M05",
+        "name": "AOM3A1B",
+        "desc": "24 步 · CFG 6.5 · 共享 ft-MSE VAE"
+      },
+      {
+        "id": "M10",
+        "name": "AOM3A1B + M_Pixel",
+        "desc": "24 步 · CFG 6.5 · 共享 ft-MSE VAE · M_Pixel v3.0 × 0.58"
+      },
+      {
+        "id": "M16",
+        "name": "Counterfeit 2.5",
+        "desc": "24 步 · CFG 6.5 · 共享 ft-MSE VAE"
+      },
+      {
+        "id": "M15",
+        "name": "Counterfeit + M_Pixel",
+        "desc": "24 步 · CFG 6.5 · 共享 ft-MSE VAE · M_Pixel v3.0 × 0.58"
+      },
+      {
+        "id": "M19",
+        "name": "MeinaMix V11",
+        "desc": "24 步 · CFG 6.5 · 共享 ft-MSE VAE"
+      },
+      {
+        "id": "M09",
+        "name": "MeinaMix + M_Pixel",
+        "desc": "24 步 · CFG 6.5 · 共享 ft-MSE VAE · M_Pixel v3.0 × 0.58"
+      },
+      {
+        "id": "M12",
+        "name": "NoobAI XL 0.5",
+        "desc": "26 步 · CFG 5.5 · 仅研究，不能直接商用"
+      },
+      {
+        "id": "M06",
+        "name": "NoobAI + Pixelated",
+        "desc": "26 步 · CFG 5.5 · 仅研究，不能直接商用 · Pixelated × 0.92"
+      }
+    ],
+    "archive": {
+      "path": "sunwell/sunwell-comparison.zip",
+      "bytes": 133445026,
+      "sha256": "ce0ef9712c52f6a7b80bcaf3d90d7b93c9580ffe6fa9dc48125c6e88b6bb0327"
+    },
+    "sha256": {
+      "refs/hero.png": "ec3761de444722679569cc1d01f192c10c189e824a9f01cc2c40a0f801847042",
+      "refs/scene.png": "0df302771a0a23caf674bc2af876975526b195cac4287dd33410d3678b6b45e6",
+      "refs/jump.png": "8a80b107f97f2d908086c81a851d31edfe0281d02f7e3ee6da86afc32a46ef83",
+      "brief.json": "1669d9b826fd95bab19cd0d5158f7a52cb38dc419fb55e69eb292cae4a341d77",
+      "records.json": "9e76952a1e7b7073f3e54e2add6627e3b9477541285dc7b631f32d8db4621332",
+      "verification.json": "126bc0b59b0378fe36ba3fc526c8d981a5985149fcb7afb1eb5670dd7e743953"
+    }
+  },
+  "selection": {
+    "primary": "M03",
+    "localFallback": "M14",
+    "animationTrial": "MiniMax H3 + H3Anim",
+    "pixelWorkflow": [
+      "PixelForge",
+      "Aseprite"
+    ],
+    "previousExamples": [
+      "白鹭 A · FLUX.2 Klein 4B + Limbicnation · level-3621",
+      "白鹭 M · MeinaMix V11 + M_Pixel v3.0 · turn-2761",
+      "晴空机修师 · Krea 2 Turbo 原稿"
+    ]
+  },
+  "keep": [
+    {
+      "recipe": "krea2-turbo",
+      "files": [
+        {
+          "path": "weights/split_files/diffusion_models/krea2_turbo_int8_convrot.safetensors",
+          "bytes": 13492686496,
+          "sha256": "8e4eeda70dd5037ab1ba2bef6b417f9f901e26093117cf397f741fc1fdaaf3f1"
+        },
+        {
+          "path": "weights/split_files/text_encoders/qwen3vl_4b_fp8_scaled.safetensors",
+          "bytes": 5242467968,
+          "sha256": "54bd5144df0bbc25dd6ccadfcb826b521445a1b06ae5a42570bdd2974ca87094"
+        },
+        {
+          "path": "weights/split_files/vae/qwen_image_vae.safetensors",
+          "bytes": 253806246,
+          "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"
+        }
+      ]
+    },
+    {
+      "recipe": "minimax-h3",
+      "files": [
+        {
+          "path": "ComfyUI-0.50.0/models/loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
+          "bytes": 1956193000,
+          "sha256": "2339acdf19bfe123f46b971ea35d367a84adb85de43627e1eceafa5a5b2b111e"
+        },
+        {
+          "path": "weights/split_files/diffusion_models/minimax_h3_fl2va_pruned_fp8_scaled.safetensors",
+          "bytes": 20958205608,
+          "sha256": "12944c1f7791637e7de12208aef04da82bd26b95271b1b47d817364315ade993"
+        },
+        {
+          "path": "weights/split_files/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+          "bytes": 15687142551,
+          "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6"
+        },
+        {
+          "path": "weights/split_files/vae/minimax_h3_video_vae_int8_convrot.safetensors",
+          "bytes": 2811065184,
+          "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e"
+        }
+      ]
+    }
+  ],
+  "remove": [
+    {
+      "group": "Krea 2 RAW",
+      "affectedMainConfigurations": [
+        "M08",
+        "M18",
+        "M13"
+      ],
+      "files": [
+        {
+          "path": "weights/split_files/diffusion_models/krea2_raw_int8_convrot.safetensors",
+          "bytes": 13492686496,
+          "sha256": "5585a4a38c4bcfb6fde2d480a4aa6edf7f665721ebde56d30662c35a45f5fa5c"
+        }
+      ]
+    },
+    {
+      "group": "Krea 2 Side-view + Envy 128",
+      "affectedMainConfigurations": [
+        "M11",
+        "M18",
+        "M17",
+        "M13"
+      ],
+      "files": [
+        {
+          "path": "ComfyUI-0.50.0/models/loras/k2-pixel128-comfy-dora.safetensors",
+          "bytes": 74406784,
+          "sha256": "b99636d9c4a263a90eed1c06cd2e176925df870de7b4d915f3c83bc2412fb50e"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/loras/k2-pixel128.safetensors",
+          "bytes": 74406744,
+          "sha256": "005cfe8e6ba05cbee90cf68ac9feb6f1f769d29a62a78c2eebcaa81955fb2a08"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/loras/pixelArtSideView_v1.safetensors",
+          "bytes": 228588984,
+          "sha256": "773b1784d77e8dbc97cb8f3886957be970f884c277c8b28a0a74e66e95ad9701"
+        }
+      ]
+    },
+    {
+      "group": "Klein 4B + Limbicnation",
+      "affectedMainConfigurations": [
+        "M02",
+        "M07"
+      ],
+      "files": [
+        {
+          "path": "ComfyUI-0.50.0/models/loras/limbicnation-klein-sprite-0ac8e5c.safetensors",
+          "bytes": 325276656,
+          "sha256": "24e938f510f5dd0c890ac8b1078f4abb87a50c9c053b2e85c44821c0f30011ad"
+        },
+        {
+          "path": "weights/split_files/diffusion_models/flux-2-klein-4b.safetensors",
+          "bytes": 7751105712,
+          "sha256": "ec3d4e733a771f61c052fb4856c48b336c55eaf2c65487c2a1faeb9bbda7a343"
+        },
+        {
+          "path": "weights/split_files/text_encoders/qwen_3_4b_fp4_flux2.safetensors",
+          "bytes": 3848213998,
+          "sha256": "3eab03a77adb0ee5304a4e677d5c10ac22f9049c1d7c894adca4f8bb39206ca8"
+        },
+        {
+          "path": "weights/split_files/vae/flux2-vae.safetensors",
+          "bytes": 336211292,
+          "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3"
+        }
+      ]
+    },
+    {
+      "group": "XPixel + Klein 4B Diffusers",
+      "affectedMainConfigurations": [],
+      "files": [
+        {
+          "path": "black-forest-labs/FLUX.2-klein-4B/transformer/diffusion_pytorch_model.safetensors",
+          "bytes": 7751109744,
+          "sha256": "9f29f9edcfdae452a653ffb51a534ca4decd389952c225724ff3b94042612a6e"
+        },
+        {
+          "path": "black-forest-labs/FLUX.2-klein-4B/vae/diffusion_pytorch_model.safetensors",
+          "bytes": 168120878,
+          "sha256": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        {
+          "path": "weights/xpixel/flux2_pixel_lora_v8_5_1.safetensors",
+          "bytes": 96365576,
+          "sha256": "a35f6dacaac86c388b56b29d7963aaa2b0f07ee7bb762ccb85a6d3f5ecc9b2e0"
+        },
+        {
+          "path": "weights/xpixel/prompt_cache_128.pt",
+          "bytes": 59138561,
+          "sha256": "8658d8ac61abce2cd7a7b12cd8d2347ccaba496bb2ec5041f9b1678ba071b181"
+        }
+      ]
+    },
+    {
+      "group": "SD 1.5 + M_Pixel",
+      "affectedMainConfigurations": [
+        "M01",
+        "M04",
+        "M05",
+        "M10",
+        "M16",
+        "M15",
+        "M19",
+        "M09"
+      ],
+      "files": [
+        {
+          "path": "ComfyUI-0.50.0/models/checkpoints/AOM3A1B_orangemixs.safetensors",
+          "bytes": 2132626071,
+          "sha256": "5493a0ec491f5961dbdc1c861404088a6ae9bd4007f6a3a7c5dee8789cdc1361"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/checkpoints/Counterfeit-V2.5_fp16.safetensors",
+          "bytes": 2132626071,
+          "sha256": "71e703a0fca0e284dd9868bca3ce63c64084db1f0d68835f0a31e1f4e5b7cca6"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/checkpoints/MeinaMix-v11.safetensors",
+          "bytes": 2132651818,
+          "sha256": "54ef3e3610eee7f0f6c9f9b82eee26aa404598512d800494d1db344e3bc560b1"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/checkpoints/dreamshaper_8.safetensors",
+          "bytes": 2132625894,
+          "sha256": "879db523c30d3b9017143d56705015e15a2cb5628762c11d086fed9538abd7fd"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/loras/pixel_f2.safetensors",
+          "bytes": 151129209,
+          "sha256": "dc9de8c8bae899466df0340a29ff79cf86765a8be77975ee57eb438bbcfea433"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/vae/vae-ft-mse-840000-ema-pruned.safetensors",
+          "bytes": 334641190,
+          "sha256": "735e4c3a447a3255760d7f86845f09f937809baa529c17370d83e4c3758f3c75"
+        }
+      ]
+    },
+    {
+      "group": "NoobAI XL 0.5 + Pixelated",
+      "affectedMainConfigurations": [
+        "M12",
+        "M06"
+      ],
+      "files": [
+        {
+          "path": "ComfyUI-0.50.0/models/diffusers/NoobAI-XL-v0.5/text_encoder/model.safetensors",
+          "bytes": 246144152,
+          "sha256": "f8480c7d1b3ee29a5a9922d5c088dfbfc6d5b94c8d7312892eacfe7a880052cc"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/diffusers/NoobAI-XL-v0.5/text_encoder_2/model.safetensors",
+          "bytes": 1389382176,
+          "sha256": "a16ccf6c7c9a2a119eacdc7de67795a39d1c450258ed7411948337bd4c5ab03b"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/diffusers/NoobAI-XL-v0.5/unet/diffusion_pytorch_model.safetensors",
+          "bytes": 5135149760,
+          "sha256": "030453015b4ee457ed229992387dc3337b6005022d2778c797d2c0a1cb9ef043"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/diffusers/NoobAI-XL-v0.5/vae/diffusion_pytorch_model.safetensors",
+          "bytes": 167335342,
+          "sha256": "6353737672c94b96174cb590f711eac6edf2fcce5b6e91aa9d73c5adc589ee48"
+        },
+        {
+          "path": "ComfyUI-0.50.0/models/loras/AnotherPixelStyleNoob_byKonan.safetensors",
+          "bytes": 111026736,
+          "sha256": "68827ccef3e39820fa28e0ee76b9c655f9b3e5c6200a3b0c5375150491d1db7c"
+        }
+      ]
+    },
+    {
+      "group": "pixelart-50m",
+      "affectedMainConfigurations": [],
+      "files": [
+        {
+          "path": "weights/pixelart-50m/model.safetensors",
+          "bytes": 199170976,
+          "sha256": "e8a739fa8024675250493196db40bc5f3d100e5b9468f14d5dbce075ffd8d307"
+        },
+        {
+          "path": "weights/pixelart-50m/models/clip_text/pytorch_model.bin",
+          "bytes": 605247071,
+          "sha256": "a63082132ba4f97a80bea76823f544493bffa8082296d62d71581a4feff1576f"
+        }
+      ]
+    }
+  ],
+  "removeBytes": 51075387891,
+  "preserveMetadata": {
+    "from": "ComfyUI-0.50.0/models/diffusers/NoobAI-XL-v0.5/model_index.json",
+    "to": "retired-models/NoobAI-XL-v0.5/model_index.json",
+    "sha256": "bb673a51f5cc7a0b20b36c027afce631a4bbd828a78e4da68db99b5f3f9ae1e0"
+  }
+}

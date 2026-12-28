@@ -13,11 +13,13 @@ import {
 import { discoverExternalAdapterManifest } from '../scripts/workspaceAdapters.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const artCommand = `python "${repoRoot.replaceAll('\\', '/')}/tools/asset-pipelines/local_art.py"`;
+const skills = ['game-design', 'pixel-art', 'pixelfx', 'local-art'];
 
 describe('external game SDK decoupling & multi-project sync', () => {
   const tmpRoot = mkdtempSync(join(tmpdir(), 'gk-sdk-test-'));
   const releaseRoot = join(tmpRoot, 'releases');
-  const subset = ['core', 'plugin-runtime', 'plugin-tuning', 'plugin-dev-console', 'sim-tools'];
+  const subset = ['core', 'plugin-runtime', 'plugin-tuning', 'plugin-dev-console', 'sim-tools', 'plugin-pixel-world'];
   let v1;
   beforeAll(async () => {
     const pack = version => packLocalSdk({ repoRoot, version, outRoot: releaseRoot, only: subset });
@@ -26,6 +28,16 @@ describe('external game SDK decoupling & multi-project sync', () => {
   }, 60_000);
   afterAll(() => rmSync(tmpRoot, { recursive: true, force: true }));
 
+  it('makes the Three.js peer and its types available when a new game selects the pixel world', async () => {
+    const targetDir = join(tmpRoot, 'forest');
+    await initExternalGame({ repoRoot, targetDir, version: v1.version, releaseRoot, plugins: ['pixel-world'], install: false });
+    const game = JSON.parse(readFileSync(join(targetDir, 'package.json'), 'utf8'));
+    const peer = v1.packages['@game-kit/plugin-pixel-world'].peerDependencies.three;
+    expect(peer).toBeTruthy();
+    expect(game.dependencies.three).toBe(peer);
+    expect(game.devDependencies['@types/three']).toBe(peer);
+    expect(game.dependencies['pixi.js']).toBeUndefined();
+  });
   it('packs local tarballs, scaffolds an external game, runs --project inspect/audit, and upgrades versions', async () => {
     const extGameDir = join(tmpRoot, 'balatro-like');
     expect(v1.version).toBe('0.9.0-test');
@@ -50,16 +62,19 @@ describe('external game SDK decoupling & multi-project sync', () => {
 
     const pkg = JSON.parse(readFileSync(join(extGameDir, 'package.json'), 'utf8'));
     expect(pkg.gameKit).toEqual({ id: 'balatro-like', devAdapter: 'src/dev/adapter.ts' });
+    expect(pkg.dependencies.three).toBeUndefined();
+    expect(pkg.devDependencies['@types/three']).toBeUndefined();
     expect(pkg.dependencies['@game-kit/core']).toContain('0.9.0-test');
     expect(pkg.overrides['@game-kit/plugin-tuning']).toContain('0.9.0-test');
     expect(pkg.scripts['gk:forge-pixel']).toContain('forge_hd_pixel.py');
     expect(pkg.scripts['gk:compile-bible']).toContain('compile_visual_bible.py');
+    expect(pkg.scripts['gk:art']).toBe(artCommand);
     expect(pkg.scripts['gk:audit-ui']).toContain('audit-ui.mjs');
     expect(readFileSync(join(extGameDir, 'AGENTS.md'), 'utf8')).toContain('art-ui.md');
     expect(readFileSync(join(extGameDir, 'vite.config.ts'), 'utf8')).not.toContain('workspaceAliases');
 
     // Synced skills present
-    for (const skill of ['game-design', 'pixel-art', 'pixelfx']) {
+    for (const skill of skills) {
       expect(existsSync(join(extGameDir, '.agents', 'skills', skill, 'SKILL.md'))).toBe(true);
     }
 
@@ -98,6 +113,7 @@ describe('external game SDK decoupling & multi-project sync', () => {
     writeFileSync(projectRules, 'Project-specific paper cutouts.');
     pkg.scripts['gk:prepare-sprite'] = 'node prepare-cutouts.mjs';
     delete pkg.scripts['gk:audit-visual'];
+    delete pkg.scripts['gk:art'];
     writeFileSync(join(extGameDir, 'package.json'), JSON.stringify(pkg));
     const localSkill = join(extGameDir, '.agents/skills/game-design/SKILL.md');
     const originalSkill = readFileSync(localSkill, 'utf8');
@@ -116,6 +132,12 @@ describe('external game SDK decoupling & multi-project sync', () => {
     expect(upgradedPkg.dependencies['@game-kit/core']).toContain('0.9.1-test');
     expect(upgradedPkg.overrides['@game-kit/sim-tools']).toContain('0.9.1-test');
     expect(upgradedPkg.scripts['gk:prepare-sprite']).toBe('node prepare-cutouts.mjs');
+    expect(upgradedPkg.scripts['gk:art']).toBe(artCommand);
+    expect(execSync('npm run --silent gk:art -- --help', { cwd: extGameDir, encoding: 'utf8' })).toContain('--help');
+    upgradedPkg.scripts['gk:art'] = 'node studio-art.mjs';
+    writeFileSync(join(extGameDir, 'package.json'), JSON.stringify(upgradedPkg));
+    await upgradeExternalGame({ repoRoot, projectDir: extGameDir, version: up.toVersion, releaseRoot });
+    expect(json(join(extGameDir, 'package.json')).scripts['gk:art']).toBe('node studio-art.mjs');
     expect(readFileSync(projectRules, 'utf8')).toBe('Project-specific paper cutouts.');
     const report = execSync('npm run --silent gk:audit-visual -- --mode sprite --bible paint.json --image finished.png',
       { cwd: extGameDir, encoding: 'utf8' });
@@ -130,7 +152,7 @@ describe('external game SDK decoupling & multi-project sync', () => {
     expect(readFileSync(localSkill, 'utf8')).toBe('Local project rules');
     writeFileSync(localSkill, originalSkill);
     const synced = syncSkillsToProject(repoRoot, extGameDir);
-    expect(synced.skills).toEqual(['game-design', 'pixel-art', 'pixelfx']);
+    expect(synced.skills).toEqual(skills);
   }, 60_000);
 
   const sdk = (project, command, args, code = 0) => {
@@ -190,6 +212,7 @@ describe('external game SDK decoupling & multi-project sync', () => {
     sdk(dir, 'upgrade', [...upgrade, '--install']);
     expect(json(lock).packages['node_modules/@game-kit/core'].version).toBe('0.9.1-test');
     expect(json(pkg).scripts['gk:prepare-sprite']).toBeUndefined();
+    expect(json(pkg).scripts['gk:art']).toBeUndefined();
     const linked = sdk(dir, 'link', ['--pkgs', 'core']);
     const link = json(pkg).overrides['@game-kit/core'];
     const build = dirname(dirname(link.slice(5)));
@@ -223,6 +246,19 @@ describe('external game SDK decoupling & multi-project sync', () => {
     expect(readdirSync(join(dir, '.agents/skills'))).toEqual(['game-design']);
   }, 15_000);
 
+  it('adopts local art without a game adapter and preserves a conflicting studio command', () => {
+    const args = ['--version', v1.version, '--pkgs', 'core', '--scripts', 'art'];
+    const dir = existing();
+    sdk(dir, 'adopt', [...args, '--apply']);
+    const pkg = json(join(dir, 'package.json'));
+    expect(pkg.scripts['gk:art']).toBe(artCommand);
+    expect(pkg.gameKit.devAdapter).toBeUndefined();
+    const custom = existing({ scripts: { 'gk:art': 'node studio-art.mjs' } });
+    expect(sdk(custom, 'adopt', args, 1).conflicts).toEqual(['package.json#scripts.gk:art']);
+    expect(sdk(custom, 'adopt', [...args, '--apply'], 2)).toMatch(/no changes written/);
+    expect(json(join(custom, 'package.json')).scripts['gk:art']).toBe('node studio-art.mjs');
+  });
+
   it('keeps runtime choices explicit and refuses a broken transitive pin before apply', () => {
     const dir = existing();
     const args = ['--plugins', 'runtime', '--version', v1.version, '--apply'];
@@ -248,7 +284,7 @@ describe('external game SDK decoupling & multi-project sync', () => {
   it('syncs only unmodified managed files and leaves project-only material in place', () => {
     const source = mkdtempSync(join(tmpRoot, 'skills-'));
     const target = mkdtempSync(join(tmpRoot, 'target-'));
-    for (const skill of ['game-design', 'pixel-art', 'pixelfx']) {
+    for (const skill of skills) {
       const dir = join(source, '.agents/skills', skill);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'SKILL.md'), 'Initial');
@@ -259,6 +295,12 @@ describe('external game SDK decoupling & multi-project sync', () => {
     writeFileSync(join(to, 'local.md'), 'Keep');
     writeFileSync(join(from, 'SKILL.md'), 'New');
     rmSync(join(from, 'old.md'));
+    const localArt = join(target, '.agents/skills/local-art/SKILL.md');
+    writeFileSync(localArt, 'Studio workflow');
+    expect(syncSkillsToProject(source, target, { dryRun: true }).conflicts).toEqual(['local-art/SKILL.md']);
+    expect(() => syncSkillsToProject(source, target)).toThrow(/Local skill edits/);
+    expect(readFileSync(localArt, 'utf8')).toBe('Studio workflow');
+    writeFileSync(localArt, 'Initial');
     const preview = syncSkillsToProject(source, target, { dryRun: true });
     expect(preview.changes).toEqual(expect.arrayContaining([{ action: 'update', path: 'game-design/SKILL.md' },
       { action: 'remove', path: 'game-design/old.md' }]));

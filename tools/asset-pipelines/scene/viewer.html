@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PXL 场景预览</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #eef2f4;
+    --quiet: #abb5be;
+    --panel: #1c2026;
+    --line: #343a42;
+    --key: #a0e6d0;
+    --difference: #ff4799;
+    font: 14px/1.45 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    color: var(--ink);
+    background: var(--panel);
+    font-variant-numeric: tabular-nums;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  header, footer, .row, .tools, .pair, label { display: flex; align-items: center; gap: 10px; }
+  header { padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  #mark { width: 26px; height: 26px; fill: var(--key); stroke: none; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 16px; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  h2 { font-size: 14px; font-weight: 600; }
+  button, a, select {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-width: 0; min-height: 35px; padding: 5px 11px; border: 0; border-radius: 5px;
+    font: inherit; color: inherit; background: #30363f; text-decoration: none;
+    white-space: nowrap; cursor: pointer;
+  }
+  select { flex: 1; text-overflow: ellipsis; }
+  button:enabled:hover, a:hover, select:enabled:hover { background: #404853; }
+  button:disabled { color: #808994; cursor: default; }
+  select:disabled { appearance: none; opacity: 1; background: transparent; cursor: default; }
+  button[aria-pressed=true], button[aria-pressed=true]:hover { color: var(--key); background: #2b4946; }
+  button:enabled:active, a:active { filter: brightness(.85); }
+  :focus-visible { outline: 2px solid var(--key); outline-offset: 2px; }
+  #download { color: #102824; background: var(--key); font-weight: 600; }
+  #download:enabled:hover { background: #bbf3df; }
+  #download:disabled { opacity: .5; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(248px, 20vw, 300px); grid-template-rows: 100%; }
+  article { min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  #stage { display: flex; overflow: auto; background: #101216; outline-offset: -2px; }
+  canvas {
+    margin: auto; flex: none; display: block; image-rendering: pixelated;
+    background: repeating-conic-gradient(#3b414a 0 25%, #31363f 0 50%) 0 0 / 20px 20px;
+  }
+  footer { justify-content: space-between; padding: 4px 12px 4px 16px; font-size: 13px; }
+  #status { min-width: 0; overflow-wrap: anywhere; color: var(--quiet); }
+  .tools { gap: 3px; }
+  .tools button, #scene, a { background: transparent; }
+  .tools button { min-width: 32px; min-height: 32px; padding: 4px 7px; }
+  #scale { min-width: 35px; text-align: center; font-weight: 600; }
+  aside { overflow: auto; border-left: 1px solid var(--line); }
+  section { padding: 20px 18px; display: grid; gap: 14px; }
+  section + section { border-top: 1px solid var(--line); }
+  .row { justify-content: space-between; }
+  label > span { min-width: 2.5em; color: var(--quiet); }
+  .pair { gap: 4px; }
+  .pair button { flex: 1; }
+  .hint, #detail, #changes { color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
+  kbd { padding: 1px 5px; background: #30363f; border-bottom: 2px solid #464f5a; border-radius: 4px; font: inherit; }
+  #changes::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; background: var(--difference); }
+  #count { color: var(--ink); }
+  #scene { min-height: 30px; padding: 2px 7px; color: var(--key); }
+  @media (max-width: 760px) {
+    body, main { display: block; height: auto; }
+    header { gap: 6px; padding: 8px 10px; }
+    header button, header a { padding: 6px 8px; }
+    article { grid-template-rows: clamp(224px, calc(100vw * var(--ratio) + 32px), 62dvh) auto; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+    section { padding: 14px 16px; gap: 10px; }
+    button, a, select, .tools button { min-height: 40px; }
+    footer { flex-wrap: wrap; gap: 4px; padding: 6px 12px; }
+    .tools { margin-left: auto; }
+  }
+  @media (max-width: 480px) {
+    #mark, #source svg { display: none; }
+    #status { width: 100%; text-align: center; }
+    .tools { margin: auto; gap: 8px; }
+    .tools button { min-width: 40px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <svg id="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h13v4H6v9H2zM9 10h6v6H9zM18 7h4v14H9v-3h9z"/></svg>
+  <h1 id="title"></h1>
+  <a id="source" download aria-label="下载 Aseprite 源文件">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m2 6 8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"/></svg>Aseprite
+  </a>
+  <button id="download" disabled>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg>下载 PNG
+  </button>
+</header>
+<main>
+  <article aria-label="场景画布">
+    <div id="stage" tabindex="0" aria-label="像素预览，放大后可滚动查看" aria-keyshortcuts="Space">
+      <canvas id="preview" role="img"></canvas>
+    </div>
+    <footer>
+      <div id="status" role="status"></div>
+      <div class="tools" role="group" aria-label="缩放">
+        <button id="one" aria-label="原大">1×</button>
+        <button id="fit">适合窗口</button>
+        <button id="minus" aria-label="缩小"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/></svg></button>
+        <output id="scale" aria-label="当前倍率"></output>
+        <button id="plus" aria-label="放大"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14"/></svg></button>
+      </div>
+    </footer>
+  </article>
+  <aside aria-label="预览设置">
+    <section>
+      <label><span>主题</span><select id="theme"></select></label>
+      <label id="variants"><span>变体</span><select id="variant"></select></label>
+    </section>
+    <section>
+      <div class="row"><h2>整景</h2><span id="hint" class="hint">按住 <kbd>Space</kbd> 对照</span></div>
+      <div class="pair" role="group" aria-label="整景光照">
+        <button id="raw">原色</button><button id="lit">光照</button>
+      </div>
+      <div id="comparison" class="pair" role="group" aria-label="与同主题的 base 对照" hidden>
+        <button id="compare">查看基准</button><button id="diff">高亮差异</button>
+      </div>
+      <p id="changes" hidden>与基准相差 <output id="count"></output> 像素</p>
+    </section>
+    <section id="solo">
+      <div class="row"><h2>单独查看</h2><button id="scene" hidden>返回整景</button></div>
+      <label><span>图层</span><select id="layer"><option value="">未选择</option></select></label>
+      <label><span>遮罩</span><select id="mask"></select></label>
+      <p id="detail" hidden></p>
+    </section>
+  </aside>
+</main>
+<script id="data" type="application/json"><!--scene-data--></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const { manifest, files, pngs } = JSON.parse($('data').textContent);
+$('data').remove();
+const { title, width, height, frames } = manifest;
+const stage = $('stage');
+const canvas = $('preview');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const theme = $('theme');
+const variant = $('variant');
+const layer = $('layer');
+const mask = $('mask');
+document.title = title + ' · PXL 场景预览';
+$('title').textContent = $('title').title = title;
+canvas.width = width;
+canvas.height = height;
+document.documentElement.style.setProperty('--ratio', height / width);
+
+function pressed(id, active) {
+  $(id).setAttribute('aria-pressed', active);
+}
+
+// Keep the same scene point under the viewport centre when stepping in or out.
+let scale = 1;
+let fitting = true;
+function zoom(step) {
+  fitting = step === undefined;
+  const fit = Math.floor(Math.min(stage.offsetWidth / width, stage.offsetHeight / height));
+  const next = Math.max(1, fitting ? fit : step);
+  const x = (stage.scrollLeft + stage.clientWidth / 2 - canvas.offsetLeft + stage.offsetLeft) / scale;
+  const y = (stage.scrollTop + stage.clientHeight / 2 - canvas.offsetTop + stage.offsetTop) / scale;
+  canvas.style.width = width * next + 'px';
+  canvas.style.height = height * next + 'px';
+  stage.scrollLeft = x * next - stage.clientWidth / 2;
+  stage.scrollTop = y * next - stage.clientHeight / 2;
+  scale = next;
+  $('scale').value = scale + '×';
+  $('minus').disabled = scale === 1;
+  pressed('fit', fitting);
+  pressed('one', !fitting && scale === 1);
+}
+$('one').onclick = () => zoom(1);
+$('fit').onclick = () => zoom();
+$('minus').onclick = () => zoom(scale - 1);
+$('plus').onclick = () => zoom(scale + 1);
+new ResizeObserver(() => { if (fitting) zoom(); }).observe(stage);
+
+for (const select of [theme, variant]) {
+  for (const value of new Set(frames.map(frame => frame[select.id]))) {
+    select.add(new Option(value, value));
+  }
+  select.disabled = select.length === 1;
+}
+if (frames.some(frame => frame.variant === 'base')) variant.value = 'base';
+$('variants').hidden = variant.disabled;
+for (const { id } of frames[0].layers) layer.add(new Option(id, id));
+layer.parentElement.hidden = layer.length === 1;
+
+let lighting = 'lit';
+let holding = false;
+let comparison = '';
+let revision = 0;
+function frameFor(name) {
+  return frames.find(frame => frame.theme === theme.value && frame.variant === name);
+}
+function changeFrame() {
+  const names = Object.keys(frameFor(variant.value).masks);
+  const selected = mask.value;
+  mask.replaceChildren(new Option('未选择', ''));
+  for (const name of names) mask.add(new Option(name, name));
+  if (names.includes(selected)) mask.value = selected;
+  mask.parentElement.hidden = !names.length;
+  $('solo').hidden = !names.length && layer.length === 1;
+  if (variant.value === 'base') comparison = '';
+  render();
+}
+function asset(frame, mode) {
+  if (layer.value) return frame.layers.find(item => item.id === layer.value);
+  const scene = mode === 'raw' ? frame.base : frame.lit;
+  return { png: mask.value ? frame.masks[mask.value] : scene, x: 0, y: 0 };
+}
+async function load(path) {
+  const index = files[path];
+  let image = pngs[index];
+  if (typeof image === 'string') {
+    pngs[index] = new Image();
+    pngs[index].src = 'data:image/png;base64,' + image;
+    image = pngs[index];
+  }
+  await image.decode();
+  return image;
+}
+function draw(image, placement) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(image, placement.x, placement.y);
+}
+function highlight(reference) {
+  const current = ctx.getImageData(0, 0, width, height);
+  const pixels = new Uint32Array(current.data.buffer);
+  const base = new Uint32Array(reference.data.buffer);
+  let count = 0;
+  for (let i = 0; i < pixels.length; i++) {
+    const j = i * 4;
+    if (pixels[i] !== base[i]) {
+      count++;
+      current.data[j] = 255;
+      current.data[j + 1] = 71;
+      current.data[j + 2] = 153;
+      current.data[j + 3] = 255;
+    } else {
+      current.data[j] >>= 1;
+      current.data[j + 1] >>= 1;
+      current.data[j + 2] >>= 1;
+    }
+  }
+  ctx.putImageData(current, 0, 0);
+  $('count').value = count;
+  $('changes').hidden = false;
+}
+async function render() {
+  const request = ++revision;
+  const solo = Boolean(layer.value || mask.value);
+  const mode = holding ? (lighting === 'lit' ? 'raw' : 'lit') : lighting;
+  const base = frameFor('base');
+  const canCompare = base && variant.value !== 'base' && (!mask.value || Object.hasOwn(base.masks, mask.value));
+  if (!canCompare) comparison = '';
+  const frame = comparison === 'compare' ? base : frameFor(variant.value);
+  const current = asset(frame, mode);
+  const reference = comparison === 'diff' ? asset(base, mode) : null;
+  for (const id of ['raw', 'lit']) {
+    $(id).disabled = solo;
+    pressed(id, !solo && mode === id);
+  }
+  $('hint').hidden = solo;
+  $('comparison').hidden = !canCompare;
+  $('compare').textContent = comparison === 'compare' ? '返回变体' : '查看基准';
+  for (const id of ['compare', 'diff']) pressed(id, comparison === id);
+  $('scene').hidden = !solo;
+  $('detail').hidden = !layer.value;
+  if (layer.value) {
+    $('detail').textContent = `${current.part} · ${current.width} × ${current.height} px · 坐标 (${current.x}, ${current.y})`;
+  }
+  $('changes').hidden = true;
+  $('download').disabled = true;
+  const parts = frame.source.split(/[\\/]/);
+  $('source').hidden = parts.includes('..');
+  if ($('source').hidden) $('source').removeAttribute('href');
+  else $('source').href = './' + parts.map(encodeURIComponent).join('/');
+  $('source').title = frame.source;
+
+  // Decode only the requested view. A slower previous switch must never repaint it.
+  let image, original;
+  try {
+    [image, original] = await Promise.all([load(current.png), reference && load(reference.png)]);
+  } catch {
+    if (request === revision) {
+      ctx.clearRect(0, 0, width, height);
+      $('status').textContent = 'PNG 解码失败，无法预览';
+    }
+    return;
+  }
+  if (request !== revision) return;
+  let before;
+  if (reference) {
+    draw(original, reference);
+    before = ctx.getImageData(0, 0, width, height);
+  }
+  draw(image, current);
+  if (reference) highlight(before);
+  const label = layer.value || mask.value || (mode === 'raw' ? '原色' : '光照');
+  const info = `${frame.theme} · ${frame.variant} · ${label}` + (reference ? ' · 差异' : '');
+  $('status').textContent = `${width} × ${height} px　${info}`;
+  canvas.setAttribute('aria-label', `${title} · ${info}`);
+  $('download').onclick = () => {
+    const link = document.createElement('a');
+    const file = current.png.split('/').pop();
+    link.download = `${frame.theme}-${frame.variant}-${reference ? 'diff-' : ''}${file}`;
+    link.href = reference || layer.value ? canvas.toDataURL() : image.src;
+    link.click();
+  };
+  $('download').disabled = false;
+}
+theme.onchange = variant.onchange = changeFrame;
+layer.onchange = () => { mask.value = ''; render(); };
+mask.onchange = () => { layer.value = ''; render(); };
+$('scene').onclick = () => { layer.value = mask.value = ''; render(); stage.focus(); };
+for (const id of ['raw', 'lit']) {
+  $(id).onclick = () => { lighting = id; render(); };
+}
+for (const id of ['compare', 'diff']) {
+  $(id).onclick = () => { comparison = comparison === id ? '' : id; render(); };
+}
+window.addEventListener('keydown', event => {
+  if (event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || $('raw').disabled) return;
+  event.preventDefault();
+  if (!event.repeat) { holding = true; render(); }
+});
+function release() {
+  if (holding) { holding = false; render(); }
+}
+window.addEventListener('keyup', event => { if (event.code === 'Space') release(); });
+window.addEventListener('blur', release);
+changeFrame();
+</script>
+</body>
+</html>

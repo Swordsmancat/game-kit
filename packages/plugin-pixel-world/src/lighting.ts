@@ -1,0 +1,203 @@
+import { Color, Matrix4, ShaderMaterial, Vector2, Vector3, Vector4, type WebGLRenderTarget } from 'three';
+import type { PixelGrade } from './look';
+
+export const PIXEL_LIGHT_LIMIT = 16;
+
+export interface PixelLight {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  /** Hex sRGB. */
+  color: number;
+  intensity: number;
+  /** Luminous radius in metres. The nearest visible surface can occlude the halo. */
+  halo?: number;
+}
+
+export interface PixelLighting {
+  /** Direction from the ground to the sun. */
+  sun: Vector3;
+  /** Interpolates cool moonlight (0) and warm daylight (1). */
+  daylight: number;
+  bands: number;
+  ink: number;
+  lights: readonly PixelLight[];
+  grade?: PixelGrade;
+  /** Atmospheric scatter strength and world Y limits in metres. */
+  rays: number;
+  mistFloor: number;
+  mistCeiling: number;
+  wind: number;
+}
+
+const quad = /* glsl */ `
+varying vec2 at;
+void main() {
+  at = uv;
+  gl_Position = vec4(position.xy,0.,1.);
+}`;
+
+const sunCode = /* glsl */ `
+uniform highp sampler2D solarDepth;
+uniform mat4 solarMatrix;
+uniform vec3 sun;
+uniform float daylight;
+uniform vec3 sunTint;
+float visibleSun(vec3 p) {
+  vec3 s = (solarMatrix * vec4(p,1.)).xyz*.5+.5;
+  if (any(lessThan(s,vec3(0.))) || any(greaterThan(s,vec3(1.)))) return 1.;
+  return step(s.z,texture2D(solarDepth,s.xy).r);
+}`;
+
+// Orthographic depth is linear. Resolve once per logical texel, before upscaling.
+const shade = /* glsl */ `
+${sunCode}
+varying vec2 at;
+uniform sampler2D surfaces, normals;
+uniform highp sampler2D depths;
+uniform mat4 toWorld;
+uniform vec2 texel;
+uniform float ink, ppm, depthSpan, bands, bias;
+uniform vec3 toCamera, skyTint;
+uniform vec4 bulbs[MAX_BULBS], tints[MAX_BULBS];
+uniform int count;
+float cut(float v){ return floor(v*bands+.5)/bands; }
+void main() {
+  float z = texture2D(depths,at).r;
+  vec3 haze = mix(vec3(.10,.16,.28),vec3(.73,.85,.81),daylight)*skyTint;
+  if(z >= 1.) { gl_FragColor = vec4(haze,1.); return; }
+  vec4 base = texture2D(surfaces,at);
+  vec4 norm = texture2D(normals,at);
+  vec3 n = normalize(norm.xyz*2.-1.);
+  vec3 p = (toWorld * vec4(vec3(at,z)*2.-1.,1.)).xyz;
+  float ndl = max(dot(n,sun),0.);
+  float lit = visibleSun(p + bias*(n + .4*sun));
+  float direct = cut(ndl*lit);
+  float sky = cut(n.y*.5+.5);
+  vec3 fill = mix(vec3(.24,.33,.53),vec3(.54,.64,.74),daylight)*(.64+.36*sky)*skyTint;
+  vec3 beam = mix(vec3(.22,.28,.38),vec3(.72,.60,.39),daylight)*sunTint;
+  vec3 rgb = base.rgb * (fill + beam*direct) + skyTint*vec3(.037,.049,.094)*(1.-direct);
+  rgb += sunTint*vec3(.11,.075,.03)*direct*max(0.,n.y);
+  // Only draw on the near side of a depth break, with a sunlit rim on convex corners.
+  float edge = 0., crease = 0., occlusion = 0.;
+  for(int j=0;j<4;++j){
+    vec2 offset = vec2(j==0?1.:j==1?-1.:0.,j==2?1.:j==3?-1.:0.);
+    vec2 q = at + texel*offset;
+    float dz = (texture2D(depths,q).r-z)*depthSpan;
+    vec3 other = texture2D(normals,q).xyz*2.-1.;
+    float curvature = max(0.,1.-dot(n,other));
+    float gap = dz*ppm;
+    edge = max(edge, step(2.85,gap));
+    if(abs(gap)<2.85) crease = max(crease,step(.29,curvature)*step(.035,dot(sun,n-other)));
+    if(gap < -1.8 && dz > -1.2) occlusion = max(occlusion,.17);
+  }
+  rgb *= 1.-occlusion*base.a;
+  rgb += ink*base.a*crease*direct*vec3(.17,.14,.085)*sunTint;
+  vec3 halo = vec3(0.);
+  for(int j=0;j<MAX_BULBS;++j){
+    if(j>=count) break;
+    vec3 d = bulbs[j].xyz-p;
+    float d2 = dot(d,d);
+    float falloff = max(0.,1.-d2/(bulbs[j].w*bulbs[j].w));
+    float facing = max(0.,dot(n,d)*inversesqrt(max(d2,.0001)));
+    float amount = cut(falloff*falloff*(.18+.82*facing));
+    rgb += tints[j].rgb * amount * (base.rgb*.86+.16);
+    float along = dot(d,toCamera);
+    if(tints[j].a>0. && along>-.04){
+      float dPlane = max(0.,d2-along*along);
+      float f = max(0.,1.-sqrt(dPlane)/tints[j].a);
+      halo += tints[j].rgb * cut(f*f)*.44;
+    }
+  }
+  vec3 rim = mix(vec3(.044,.07,.15)*skyTint,rgb*vec3(.85,.66,.53)+vec3(.19,.16,.085)*sunTint,direct);
+  rgb = mix(rgb,rim,clamp(edge*base.a*ink,0.,1.));
+  rgb = mix(rgb,base.rgb,norm.a) + halo;
+  gl_FragColor = vec4(rgb,1.);
+}`;
+
+// Layer flat sheets at world heights. Clip each sheet against visible geometry and
+// project into the sun map. Hard boundaries follow moving occluders without a blur.
+const shaft = /* glsl */ `
+${sunCode}
+uniform highp sampler2D depths;
+uniform vec2 resolution;
+uniform float gain;
+varying vec3 point;
+void main() {
+  if(gl_FragCoord.z >= texture2D(depths,gl_FragCoord.xy/resolution).r) discard;
+  float sunlight = visibleSun(point);
+  gl_FragColor = vec4(gain*sunlight*mix(vec3(.37,.59,1.),vec3(1.,.85,.46),daylight)*sunTint,1.);
+}`;
+
+export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTarget) {
+  const {width, height} = buffer;
+  const common = {
+    depths: { value: buffer.depthTexture }, solarDepth: { value: shadow.depthTexture },
+    solarMatrix: {value: new Matrix4()}, sun: {value: new Vector3()}, daylight: {value: 1},
+    sunTint: {value: new Color()},
+  };
+  const uniforms = {
+    ...common, surfaces: {value: buffer.textures[0]!}, normals: {value: buffer.textures[1]!},
+    toWorld: {value: new Matrix4()}, toCamera: {value: new Vector3()},
+    skyTint: {value: new Color()},
+    texel: {value: new Vector2(1/width,1/height)}, ppm: {value: 1}, ink: {value: 1},
+    bias: {value: 0}, depthSpan: {value: 1}, bands: {value: 4}, count: {value: 0},
+    bulbs: {value: Array.from({length: PIXEL_LIGHT_LIMIT}, () => new Vector4())},
+    tints: {value: Array.from({length: PIXEL_LIGHT_LIMIT}, () => new Vector4())},
+  };
+  const light = new ShaderMaterial({ vertexShader: quad, fragmentShader: shade, uniforms,
+    defines: { MAX_BULBS: PIXEL_LIGHT_LIMIT }, depthWrite:false, depthTest:false });
+  const sheets = new ShaderMaterial({
+    uniforms: { ...common, gain: {value: 0}, resolution: {value: new Vector2(width,height)} },
+    vertexShader: /* glsl */ `
+      varying vec3 point;
+      void main(){
+        vec4 p = modelMatrix * instanceMatrix * vec4(position,1.);
+        point = p.xyz;
+        gl_Position = projectionMatrix * viewMatrix * p;
+      }`,
+    fragmentShader: shaft, depthWrite:false, depthTest:false, transparent:true,
+  });
+  const color = new Color(), white = new Color();
+  function update(settings: PixelLighting) {
+    const {lights, daylight, bands, ink, sun, grade} = settings;
+    uniforms.sunTint.value = grade?.sun ?? white;
+    uniforms.skyTint.value = grade?.sky ?? white;
+    if(lights.length > PIXEL_LIGHT_LIMIT) throw new RangeError(`At most ${PIXEL_LIGHT_LIMIT} local lights per view`);
+    if(!(bands >= 1 && Number.isInteger(bands))) throw new RangeError('bands must be a positive integer');
+    if(!(sun.y > 0)) throw new RangeError('The sun must be above the horizon');
+    uniforms.sun.value.copy(sun).normalize();
+    uniforms.daylight.value = daylight;
+    uniforms.bands.value = bands;
+    uniforms.ink.value = ink;
+    uniforms.count.value = lights.length;
+    for (let i=0; i<lights.length; i++) {
+      const b = lights[i]!;
+      if (!(b.radius > 0)) throw new RangeError('Light radius must be positive');
+      uniforms.bulbs.value[i]!.set(b.x,b.y,b.z,b.radius);
+      color.setHex(b.color).convertLinearToSRGB().multiplyScalar(b.intensity);
+      if (grade) color.multiply(grade.lamp);
+      uniforms.tints.value[i]!.set(color.r,color.g,color.b,b.halo ?? 0);
+    }
+  }
+  return { light, sheets, uniforms, update };
+}
+
+export function pixelOutput(buffer: WebGLRenderTarget, offset: Vector2) {
+  return new ShaderMaterial({
+    vertexShader: quad, depthTest:false, depthWrite:false,
+    uniforms: { frame: {value:buffer.texture}, offset: {value:offset}, size: {value:new Vector2(buffer.width,buffer.height)},
+      exposure: {value:1}, saturation: {value:1} },
+    fragmentShader: /* glsl */ `
+      uniform sampler2D frame;
+      uniform vec2 offset, size;
+      uniform float exposure, saturation;
+      varying vec2 at;
+      void main(){
+        vec3 rgb = texture2D(frame,(at*(size-2.)+1.+offset)/size).rgb;
+        float luma = dot(rgb,vec3(.2126,.7152,.0722));
+        gl_FragColor = vec4(mix(vec3(luma),rgb,saturation)*exposure,1.);
+      }`,
+  });
+}

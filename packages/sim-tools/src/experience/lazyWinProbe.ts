@@ -26,20 +26,13 @@ export function analyzeLazyWinProbe(options: LazyWinProbeOptions): LazyWinProbeR
   const maxAllowedWinRate = options.maxAllowedWinRate ?? 0.15;
   const maxAllowedProgress = options.maxAllowedProgress ?? 0.92;
 
-  if (options.runs.length === 0) {
-    return {
-      status: 'uncovered',
-      findings: [],
-      strategyCount: 0,
-      exploitingStrategies: [],
-      worstLazyWinRate: 0,
-      worstLazyProgress: 0,
-      summaries: [],
-    };
-  }
-
+  const laterRuns: typeof options.runs[number][] = [];
   const grouped = new Map<string, typeof options.runs[number][]>();
   for (const r of options.runs) {
+    if (r.start === 'after_investment' || r.start === 'prebuilt') {
+      laterRuns.push(r);
+      continue;
+    }
     const list = grouped.get(r.strategyId) ?? [];
     list.push(r);
     grouped.set(r.strategyId, list);
@@ -101,7 +94,7 @@ export function analyzeLazyWinProbe(options: LazyWinProbeOptions): LazyWinProbeR
     }
   }
 
-  if (grouped.size < minDistinctStrategies) {
+  if (grouped.size > 0 && grouped.size < minDistinctStrategies) {
     findings.push({
       code: 'LAZY_WIN_EXPLOIT',
       severity: 'warn',
@@ -115,10 +108,11 @@ export function analyzeLazyWinProbe(options: LazyWinProbeOptions): LazyWinProbeR
 
   const hasFail = findings.some((f) => f.severity === 'fail');
   const hasWarn = findings.some((f) => f.severity === 'warn');
-  const status: ExperienceGateStatus = hasFail ? 'fail' : hasWarn ? 'warn' : 'pass';
+  const status: ExperienceGateStatus = !grouped.size ? 'uncovered' : hasFail ? 'fail' : hasWarn ? 'warn' : 'pass';
 
   return {
     status,
+    laterRuns,
     findings,
     strategyCount: grouped.size,
     exploitingStrategies,

@@ -1,110 +1,45 @@
-/**
- * Peak-moment intensity & Setup->Payoff cascade diagnostic (pure, DOM-free).
- * Catches timid "polite" climax buttons (low burst ratio) and flat single-beat activations lacking domino cascade.
- */
-import type {
-  ClimaxBurstOptions,
-  ClimaxBurstReport,
-  ExperienceFinding,
-  ExperienceGateStatus,
-} from './types';
+import type { ClimaxBurstOptions, ClimaxBurstReport, ExperienceFinding } from './types';
 
-function median(values: readonly number[]): number | null {
+function median(values: number[]): number | null {
   if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  values.sort((a, b) => a - b);
+  const mid = Math.floor(values.length / 2);
+  return values.length % 2 === 1 ? values[mid]! : (values[mid - 1]! + values[mid]!) / 2;
 }
 
 export function analyzeClimaxBurst(options: ClimaxBurstOptions): ClimaxBurstReport {
-  const {
-    samples,
-    minBurstRatio = 2.5,
-    minCascadeDepth = 2,
-    minSetupCount = 1,
-  } = options;
-
-  if (!samples.length) {
-    return {
-      status: 'uncovered',
-      findings: [],
-      sampleCount: 0,
-      medianBurstRatio: null,
-      medianCascadeDepth: null,
-      medianSetupCount: null,
-    };
-  }
-
-  const ratios: number[] = [];
-  const cascades: number[] = [];
-  const setups: number[] = [];
-
+  const { samples, minBurstRatio = 2.5, minCascadeDepth = 2, minSetupCount = 1, required = false } = options;
+  const ratios: number[] = [], cascades: number[] = [], setups: number[] = [];
   for (const s of samples) {
-    if (Number.isFinite(s.baselineOutput) && s.baselineOutput > 0 && Number.isFinite(s.climaxOutput)) {
+    if (Number.isFinite(s.baselineOutput) && s.baselineOutput > 0 && Number.isFinite(s.climaxOutput / s.baselineOutput)) {
       ratios.push(s.climaxOutput / s.baselineOutput);
     }
-    if (Number.isFinite(s.cascadeDepth)) {
-      cascades.push(s.cascadeDepth);
-    }
-    if (s.setupCount !== undefined && Number.isFinite(s.setupCount)) {
-      setups.push(s.setupCount);
-    }
+    if (Number.isFinite(s.cascadeDepth)) cascades.push(s.cascadeDepth);
+    if (s.setupCount !== undefined && Number.isFinite(s.setupCount)) setups.push(s.setupCount);
   }
-
-  const medianBurstRatio = median(ratios);
-  const medianCascadeDepth = median(cascades);
-  const medianSetupCount = median(setups);
-
+  const medianBurstRatio = median(ratios), medianCascadeDepth = median(cascades), medianSetupCount = median(setups);
   const findings: ExperienceFinding[] = [];
-
-  if (medianBurstRatio !== null && medianBurstRatio < minBurstRatio) {
-    findings.push({
-      code: 'TIMID_CLIMAX_PAYOFF',
-      severity: 'fail',
-      message: `Climax payoff burst ratio is only ${medianBurstRatio.toFixed(2)}x baseline (required >= ${minBurstRatio.toFixed(2)}x); peak moment feels timid.`,
-      evidence: {
-        medianBurstRatio: Number(medianBurstRatio.toFixed(2)),
-        minBurstRatio,
-        sampleCount: samples.length,
-      },
+  const enforced = typeof required === 'boolean' ? required : required.length > 0;
+  let missing = false;
+  for (const [metric, value, threshold] of [
+    ['burst', medianBurstRatio, minBurstRatio], ['cascade', medianCascadeDepth, minCascadeDepth], ['setup', medianSetupCount, minSetupCount],
+  ] as const) {
+    // A full legacy gate checks optional setup only when measured or explicitly requested.
+    const gate = typeof required === 'boolean'
+      ? required && (metric !== 'setup' || value !== null || options.minSetupCount !== undefined) : required.includes(metric);
+    if (value === null) { missing ||= gate; continue; }
+    if (value < threshold) findings.push({
+      code: metric === 'burst' ? 'TIMID_CLIMAX_PAYOFF' : 'NO_SETUP_PAYOFF_CASCADE',
+      severity: gate ? 'fail' : 'warn',
+      message: `Median ${metric} ${value.toFixed(2)} is below the ${gate ? 'required' : 'reference'} value ${threshold}.`,
+      evidence: { metric, value, threshold, sampleCount: samples.length },
     });
   }
-
-  if (medianCascadeDepth !== null && medianCascadeDepth < minCascadeDepth) {
-    findings.push({
-      code: 'NO_SETUP_PAYOFF_CASCADE',
-      severity: 'fail',
-      message: `Climax cascade depth is only ${medianCascadeDepth.toFixed(1)} step(s) (required >= ${minCascadeDepth}); lacks multi-step domino/synergy payoff.`,
-      evidence: {
-        medianCascadeDepth: Number(medianCascadeDepth.toFixed(2)),
-        minCascadeDepth,
-        sampleCount: samples.length,
-      },
-    });
-  } else if (medianSetupCount !== null && medianSetupCount < minSetupCount) {
-    findings.push({
-      code: 'NO_SETUP_PAYOFF_CASCADE',
-      severity: 'fail',
-      message: `Climax trigger has median setup count ${medianSetupCount.toFixed(1)} (< ${minSetupCount}); payoff is decoupled from player setup.`,
-      evidence: {
-        medianSetupCount: Number(medianSetupCount.toFixed(2)),
-        minSetupCount,
-      },
-    });
-  }
-
-  const status: ExperienceGateStatus = findings.some((f) => f.severity === 'fail')
-    ? 'fail'
-    : findings.some((f) => f.severity === 'warn')
-      ? 'warn'
-      : 'pass';
-
+  const failed = findings.some(f => f.severity === 'fail');
+  const gateStatus = !enforced ? null : failed ? 'fail' : missing ? 'uncovered' : 'pass';
+  const uncovered = missing || !(ratios.length || cascades.length || setups.length);
   return {
-    status,
-    findings,
-    sampleCount: samples.length,
-    medianBurstRatio,
-    medianCascadeDepth,
-    medianSetupCount,
+    status: failed ? 'fail' : uncovered ? 'uncovered' : findings.length ? 'warn' : 'pass', gateStatus, enforced,
+    findings, sampleCount: samples.length, medianBurstRatio, medianCascadeDepth, medianSetupCount,
   };
 }

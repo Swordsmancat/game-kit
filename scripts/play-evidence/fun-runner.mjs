@@ -16,6 +16,7 @@ export async function collectFunLab(plan, play) {
   const { probes, ...input } = plan;
   check(Array.isArray(probes) && typeof play === 'function', '需要 probes 和项目 play 回调');
   const runs = [...(input.runs ?? [])], pairs = [...(input.pairs ?? [])];
+  if (input.transformations) input.transformations = [...input.transformations];
   const ids = new Set(runs.map(run => run.id));
   for (const probe of probes) {
     const { id, cohort, start, enemy, seed, actions, opening, built } = probe;
@@ -46,7 +47,15 @@ export async function collectFunLab(plan, play) {
     if (built.length >= 2) {
       for (const loadout of neighbors(built)) pairs.push({ kind: 'combo', before: await collect(loadout, base), after: formed });
     }
-    for (const action of actions.slice(1)) pairs.push({ kind: 'contribution', before: formed, after: await collect(built, action) });
+    if (probe.transformation) check(opening && actions.length > 1 && input.objective, '四格对照需要起始配置、两个动作和目标');
+    for (const action of actions.slice(1)) {
+      const target = await collect(built, action);
+      pairs.push({ kind: 'contribution', before: formed, after: target });
+      if (probe.transformation) {
+        (input.transformations ??= []).push({ ...probe.transformation, before: opening, after: built, reference: base, action,
+          ids: [await collect(opening, base), await collect(opening, action), formed, target] });
+      }
+    }
   }
   return { ...input, runs, pairs };
 }

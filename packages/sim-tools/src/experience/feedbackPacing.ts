@@ -237,46 +237,32 @@ const POLISH_DEFECTS: ReadonlySet<string> = new Set([
   'FEEDBACK_DROUGHT',
 ]);
 
-const PIVOT_DEFECTS: ReadonlySet<string> = new Set([
-  'DECORATIVE_RULE',
-  'BYPASSABLE_CORE',
-  'INVERSE_INCENTIVE',
-  'LOW_MECHANIC_CONTRIBUTION',
-  'UNPRESSURED_CAP_HOARDING',
-  'EMPTY_ACTION_LOOP',
-  'SIGNATURE_NO_IMPACT',
-]);
-
-/**
- * Pivot-or-Polish Switch: prevents spending another +97% budget micro-tuning a boring core.
- */
+/** Triage one experienced segment. A structural warning cannot supply a player's verdict. */
 export function decidePivotOrPolish(input: PivotOrPolishInput): PivotOrPolishDecision {
+  const continuation = input.continuationState ?? (input.playerWantsNextIdea === true ? 'exploration' : 'unknown');
+  const reportedFun = input.playerFoundFun;
   const reasons: string[] = [];
-  const polishHits = input.executionDefects.filter((d) => POLISH_DEFECTS.has(d));
-  const pivotHits = input.executionDefects.filter((d) => PIVOT_DEFECTS.has(d));
-
-  if (pivotHits.length > 0) {
-    reasons.push(`Core structural/experiential defects detected: ${pivotHits.join(', ')}`);
+  const decide = (action: PivotOrPolishDecision['action'], reason: string): PivotOrPolishDecision => ({
+    action, continuation, reportedFun, forbidMicroTuning: action === 'pivot', reasons: [...reasons, reason],
+  });
+  const blockers = input.executionDefects.filter(d => POLISH_DEFECTS.has(d));
+  const risks = input.executionDefects.filter(d => !POLISH_DEFECTS.has(d));
+  if (risks.length) reasons.push(`Check structural risks against the intended experience: ${risks.join(', ')}`);
+  if (blockers.length) return decide('polish', `Reproduce and repair execution blockers: ${blockers.join(', ')}`);
+  if (input.motionReadable === false) return decide('polish', 'Repair motion readability and recheck the same action.');
+  if (input.feedbackScope && input.feedbackScope !== 'segment') {
+    return decide('needs_playtest', `Feedback scope is ${input.feedbackScope}. Locate the affected segment before attributing a cause.`);
   }
-  if (input.playerFoundFun === false && input.playerUnderstood && input.playerSucceeded && input.motionReadable !== false) {
-    reasons.push('Player understood rules, executed successfully, and could read motion, yet still found the core unfun.');
-    return { action: 'pivot', forbidMicroTuning: true, reasons };
+  if (!input.playerUnderstood) return decide('polish', 'Check the first missed cue or affordance.');
+  if (reportedFun === null) return decide('needs_playtest', 'Preference for this segment is unknown.');
+  if (!reportedFun) {
+    if (!input.playerSucceeded) return decide('needs_playtest', 'Negative feedback before success. Separate blocked intent, an unpleasant failure and an unwanted goal.');
+    if (input.motionReadable === null) return decide('needs_playtest', 'Negative feedback. Check whether the consequence was perceptible.');
+    return decide('pivot', 'The player understood and achieved the intended action and disliked the readable result. Compare a different relationship or goal.');
   }
-  if (input.playerWantsNextIdea === false && input.playerUnderstood && input.playerSucceeded) {
-    reasons.push('Player mastered the rule and had zero impulse to experiment further (one-trick gimmick signal).');
-    return { action: 'pivot', forbidMicroTuning: true, reasons };
+  if (risks.length) return decide('needs_playtest', 'Preserve the liked segment and isolate the reported risk with a controlled comparison.');
+  if (input.requireExploration && continuation !== 'exploration') {
+    return decide('needs_playtest', 'The player liked this segment. Investigate the separate exploration goal.');
   }
-  if (pivotHits.length > 0) {
-    return { action: 'pivot', forbidMicroTuning: true, reasons };
-  }
-  if (input.motionReadable === false || !input.playerUnderstood || polishHits.length > 0) {
-    if (input.motionReadable === false) reasons.push('Blind motion review failed readability/cause perception.');
-    if (!input.playerUnderstood) reasons.push('Player could not read cues or affordances.');
-    if (polishHits.length > 0) reasons.push(`Execution/pacing blockers: ${polishHits.join(', ')}`);
-    return { action: 'polish', forbidMicroTuning: false, reasons };
-  }
-  if (input.playerFoundFun === null) {
-    return { action: 'needs_playtest', forbidMicroTuning: false, reasons: ['Automated checks clean; awaiting human playtest gate.'] };
-  }
-  return { action: 'advance', forbidMicroTuning: false, reasons: ['Core fun confirmed and no experiential blockers detected.'] };
+  return decide('advance', 'Preserve this liked segment. Progression and replay goals require their own evidence.');
 }

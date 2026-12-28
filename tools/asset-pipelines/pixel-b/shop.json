@@ -1,0 +1,204 @@
+{
+  "roof": {
+    "group": "Slope_",
+    "run": 4.26,
+    "rise": 3.36,
+    "height": 5.46,
+    "lap": 0.3014225531634213,
+    "width": 0.57,
+    "stagger": 0.287
+  },
+  "flower": {
+    "group": "Lunette_",
+    "center": [
+      6.009384,
+      6.06,
+      0
+    ],
+    "scale": 0.782,
+    "petals": 6,
+    "hub": "crescent",
+    "normal": [
+      1,
+      0,
+      0
+    ]
+  },
+  "lights": [
+    [
+      -1.907,
+      3.47,
+      4.498
+    ],
+    [
+      1.907,
+      3.47,
+      4.498
+    ],
+    [
+      6.358,
+      3.715,
+      -1.55
+    ],
+    [
+      6.358,
+      3.715,
+      1.55
+    ]
+  ],
+  "lancets": "Lancet_",
+  "door_axis": 2,
+  "door_origin": 1.033,
+  "board_width": 0.172,
+  "parts": {
+    "roof": {"label": "屋瓦与屋脊", "prefixes": ["Slope_", "Crest_", "Gable_"], "materials": ["roof", "rooflit", "roofdark", "ridge", "patina"]},
+    "foliage": {"label": "盆栽枝叶与花", "prefixes": ["Planter_"], "materials": ["ivy", "jade", "fig", "coral"]},
+    "planters": {"label": "花盆与盆沿", "prefixes": ["Planter_"]},
+    "lamps": {"label": "灯芯", "materials": ["lamp"]},
+    "lanterns": {"label": "灯罩与支架", "prefixes": ["StallLight_", "East_Portal_mount"]},
+    "awning": {"label": "遮阳篷布", "prefixes": ["Canopy_"], "materials": ["velvet", "vellum"]},
+    "books": {"label": "书本与卷轴", "prefixes": ["Stacks_", "Folio_", "Scrolls_"], "materials": ["vellum", "velvet", "jade", "indigo", "fig", "hide", "coral", "ivory"]},
+    "shelves": {"label": "书架与摊位", "prefixes": ["Stacks_", "Folio_", "Scrolls_", "Stand_", "Ladder_", "Central_"]},
+    "moon": {"label": "月牙花窗", "prefixes": ["Lunette_"]},
+    "windows": {"label": "长窗彩玻璃", "prefixes": ["Lancet_"], "materials": ["amber", "aqua", "coral", "deepglass", "ice", "inkglass", "lilac", "wine"]},
+    "door": {"label": "木门", "prefixes": ["East_Portal_"], "materials": ["wood", "oak", "old"]},
+    "steps": {"label": "基座与台阶", "prefixes": ["Paving_", "East_Portal_step"]},
+    "chimney": {"label": "烟囱", "prefixes": ["Chimney_"]},
+    "sign": {"label": "门楣与招牌", "prefixes": ["Pediment_"]},
+    "stone": {"label": "墙面与石柱", "materials": ["lime", "ivory", "ash", "old", "honey", "shade"]},
+    "metal": {"label": "金属装饰", "materials": ["iron", "gold", "bronze", "bright", "brass", "lead"]},
+    "trim": {"label": "檐口与支撑", "prefixes": ["Slope_", "Canopy_", "Gable_", "Crest_", "East_Portal_"]}
+  },
+  "pigments": [
+    [
+      "vellum",
+      [
+        3,
+        6,
+        8,
+        10,
+        12,
+        13,
+        14,
+        15
+      ]
+    ],
+    [
+      "brass",
+      [
+        2,
+        56,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63
+      ]
+    ],
+    [
+      "velvet",
+      [
+        0,
+        48,
+        49,
+        40,
+        40,
+        41,
+        42,
+        53
+      ]
+    ],
+    [
+      "indigo",
+      [
+        16,
+        17,
+        54,
+        31,
+        55,
+        30,
+        28,
+        29
+      ]
+    ],
+    [
+      "jade",
+      [
+        16,
+        32,
+        34,
+        36,
+        37,
+        38,
+        39,
+        46
+      ]
+    ],
+    [
+      "ivy",
+      [
+        16,
+        32,
+        33,
+        35,
+        37,
+        38,
+        39,
+        46
+      ]
+    ],
+    [
+      "fig",
+      [
+        17,
+        18,
+        19,
+        28,
+        28,
+        29,
+        29,
+        47
+      ]
+    ],
+    [
+      "hide",
+      [
+        0,
+        1,
+        48,
+        49,
+        50,
+        51,
+        52,
+        59
+      ]
+    ],
+    [
+      "clay",
+      [
+        48,
+        49,
+        50,
+        51,
+        52,
+        59,
+        60,
+        61
+      ]
+    ],
+    [
+      "midnight",
+      [
+        0,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    ]
+  ]
+}

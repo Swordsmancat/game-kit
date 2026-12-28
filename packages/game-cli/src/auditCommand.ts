@@ -111,15 +111,22 @@ function evaluateExperienceBundle(bundle: ExperienceProbeBundle, requestedSeeds:
   const executed: string[] = [];
   const uncovered: string[] = [];
   const disabled: string[] = [];
+  const advisory: string[] = [];
   for (const [name, result] of Object.entries(checks)) {
     const reports = Array.isArray(result) ? result : result ? [result] : [];
     if (!reports.length) { disabled.push(name); continue; }
     executed.push(name);
     if (reports.some(report => report.status === 'uncovered')) uncovered.push(name);
-    for (const report of reports) statuses.push(report.status);
+    if (name === 'climaxBurst' && climaxBurst) {
+      if (climaxBurst.gateStatus === null) advisory.push(name);
+      else statuses.push(climaxBurst.gateStatus);
+    } else if ((name === 'progressionCurve' || name === 'buildDivergence' || name === 'economyTension') &&
+        bundle.diagnosticOnly?.includes(name)) advisory.push(name);
+    else for (const report of reports) statuses.push(report.status);
   }
   const status: ExperienceGateStatus =
-    statuses.length === 0 || statuses.every((s) => s === 'uncovered')
+    statuses.length === 0 || statuses.every((s) => s === 'uncovered') ||
+      (climaxBurst?.gateStatus === 'uncovered' && !statuses.includes('fail'))
       ? 'uncovered'
       : statuses.includes('fail')
         ? 'fail'
@@ -128,7 +135,8 @@ function evaluateExperienceBundle(bundle: ExperienceProbeBundle, requestedSeeds:
           : 'pass';
   return {
     status,
-    coverage: { source: 'adapter', requestedSeeds, executed, uncovered, disabled },
+    diagnosticOnly: statuses.length === 0 && executed.length > 0,
+    coverage: { source: 'adapter', requestedSeeds, executed, uncovered, disabled, advisory },
     ...checks,
   };
 }
@@ -206,7 +214,7 @@ export function runAuditCommand(
       const gateStatuses = {
         validation: validation.ok ? 'pass' : 'fail',
         ...Object.fromEntries(AUDIT_GATES.map(key => [key, 'uncovered'])) as Record<typeof AUDIT_GATES[number], 'uncovered'>,
-        ...(probeDiag ? { experience: probeDiag.status } : {}),
+        ...(probeDiag && !probeDiag.diagnosticOnly ? { experience: probeDiag.status } : {}),
         ...(visual ? { visual: visual.status } : {}),
       } as const;
       const ok = validation.ok && !req.strict && visual?.status !== 'fail' && probeDiag?.status !== 'fail';
@@ -496,7 +504,7 @@ export function runAuditCommand(
     challenge: challenge?.status ?? 'uncovered',
     synergy: synergy?.status ?? 'uncovered',
     expertPlay: expertPlay.status,
-    ...(experienceDiagnostics ? { experience: experienceDiagnostics.status } : {}),
+    ...(experienceDiagnostics && !experienceDiagnostics.diagnosticOnly ? { experience: experienceDiagnostics.status } : {}),
     ...(visualReport ? { visual: visualReport.status } : {}),
   } as const;
 

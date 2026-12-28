@@ -35,6 +35,76 @@ it('counts entries, opportunities and distinct realized roots without mixing pro
     unused: { ms: 3 }, ineffective: { ms: 4 }, longestGap: { fromMs: 7, toMs: 40 } });
 });
 
+it('keeps undeclared opportunities neutral even when legacy data counted every carrier', () => {
+  const carriers = Array.from({ length: 50 }, (_, i) => event(`body-${i}`, 0, 'chance'));
+  const report = analyzeFunLab({ ...head, runs: [trial('survived', [chance[0], ...carriers], { won: true })] });
+  expect(report).toMatchObject({ control: 'unknown', readyPredicate: null, opportunityUnit: null,
+    cohorts: [{ chances: 50, actionable: 0, actionableUnused: 0, untriggered: 50, examples: { wonWithoutTrigger: 'survived' } }] });
+  expect(report.findings.map(row => row.next).join('')).not.toMatch(/输入|没发现|放弃|错过/);
+});
+
+const automatic = { ...head, control: 'automatic', readyPredicate: 'armed', opportunityUnit: 'death' };
+
+it('distinguishes at-risk carriers, actual automatic conditions, refused requests and ineffective triggers', () => {
+  const carriers = Array.from({ length: 50 }, (_, i) => event(`body-${i}`, 0, 'risk'));
+  const report = analyzeFunLab({ ...automatic, runs: [trial('survived', [chance[0], ...carriers], { won: true }),
+    trial('automatic', [...chance, event('full', 2, 'blocked', 'chance', { reason: 'capacity' }),
+      event('death', 3, 'chance'), event('fire', 4, 'trigger', 'death'), event('unexplained', 5, 'chance')])] });
+  expect(report.runs[0].payoff).toMatchObject({ risk: 50, chances: 0, unused: null });
+  expect(report.runs[1].payoff).toMatchObject({ chances: 3, blocked: 1, untriggered: 1, noImpact: 1,
+    firstBlocked: { id: 'full', chance: 'chance', reason: 'capacity', ms: 2 }, unused: { id: 'unexplained' }, ineffective: { id: 'death' } });
+  expect(report.cohorts[0]).toMatchObject({ risk: 50, chances: 3, actionable: 0, actionableUnused: 0, untriggered: 1,
+    blocked: 1, noImpact: 1, examples: { noChance: 'survived', blocked: 'automatic', noImpact: 'automatic' } });
+  expect(report.findings.map(row => row.next).join('')).not.toMatch(/输入|没发现|放弃|错过/);
+});
+
+it('suggests input review only for confirmed player windows with neither refusal nor trigger', () => {
+  const window = id => event(id, 2, 'chance', undefined, { actionable: true });
+  const report = analyzeFunLab({ ...head, readyPredicate: 'equipped', opportunityUnit: 'cast', control: 'player', runs: [
+    trial('uncertain', chance), trial('confirmed', [chance[0], window('open')]),
+    trial('blocked', [chance[0], window('limited'), event('refused', 2, 'blocked', 'limited')]),
+    trial('missed', [chance[0], window('aim'), event('cast', 3, 'trigger', 'aim')]),
+  ] });
+  expect(report.cohorts[0]).toMatchObject({ chances: 4, actionable: 3, actionableUnused: 1, blocked: 1, noImpact: 1, untriggered: 2,
+    examples: { unused: 'uncertain', actionableUnused: 'confirmed', noImpact: 'missed', blocked: 'blocked' } });
+  expect(report.findings.filter(row => row.next.includes('输入'))).toMatchObject([{ id: 'actionableUnused', run: 'confirmed' }]);
+  expect(report.runs[1].payoff.firstActionableUnused).toEqual({ id: 'open', ms: 2 });
+  expect(report.runs[2].payoff.unused).toBeNull();
+});
+
+it('rejects mixed target semantics and contradictory cause chains', () => {
+  const refused = event('blocked', 1, 'blocked', 'chance');
+  for (const events of [[...chance, refused, fired[2]], [...fired, event('late', 3, 'blocked', 'chance')],
+    [...chance, refused, event('fake', 3, 'impact', 'blocked')], [...chance, event('x', 2, 'chance', undefined, { control: 'player' })],
+    [chance[0], { ...chance[1], actionable: true }]]) {
+    expect(() => analyzeFunLab({ ...automatic, runs: [trial('mixed', events)] })).toThrow(/events/);
+  }
+  expect(() => analyzeFunLab({ ...automatic, runs: [trial('mixed', [], { control: 'player' })] })).toThrow(/control/);
+  expect(() => analyzeFunLab({ ...automatic, readyPredicate: '', runs: [] })).toThrow(/readyPredicate/);
+});
+
+it('does not infer a failed build or missing branch experiment from footage alone', () => {
+  const runs = [trial('only', [], { stages: [{ endMs: 1 }, { endMs: 2 }, { endMs: 3 }] })];
+  for (const setup of [{ clock: 'presentation' }, { footageOnly: true }]) {
+    const report = analyzeFunLab({ ...head, ...setup, runs });
+    expect(report.footageOnly).toBe(true);
+    expect(report.cohorts[0].examples).toEqual({ visualGap: 'only' });
+    expect(report.findings.map(row => row.id)).toEqual(['visualGap', 'framesMissing']);
+  }
+});
+
+it('retains witnesses for opposing outcomes and distinguishes zero objective change from an unmeasured change', () => {
+  const branch = (id, won, value) => ({ ...probe(id, landed, { action: id }), won, value });
+  const runs = [branch('base', true, 2), branch('unknown', true, null), branch('zero', true, 2), branch('loss', false, 2)];
+  const pairs = runs.slice(1).map(row => ({ kind: 'contribution', before: 'base', after: row.id }));
+  const report = analyzeFunLab({ ...head, runs, pairs, objective: { metric: 'gold', direction: 'max' } });
+  expect(report.representativeIds.toSorted()).toEqual(['base', 'loss', 'unknown', 'zero']);
+  expect(report.cohorts[0].examples.lostWithPayoff).toBe('loss');
+  expect(report.findings.filter(row => row.id.startsWith('contribution.')).map(row => row.run)).toEqual(['unknown', 'zero', 'loss']);
+  const presentation = analyzeFunLab({ ...head, clock: 'presentation', runs: runs.map(row => ({ ...row, events: [], value: null })), pairs });
+  expect(presentation.contribution.pairs.at(-1).outcome).toBe('regression');
+});
+
 it('separates unrelated clears, respects exact window endpoints and keeps a genuine simultaneous peak', () => {
   const events = [defeat('previous', 0), ...fired, defeat('first', 4, 'trigger'), defeat('ambient', 5), defeat('second', 14, 'trigger')];
   const report = analyzeFunLab({ ...head, runs: [trial('off-by-one', events),
@@ -43,6 +113,19 @@ it('separates unrelated clears, respects exact window endpoints and keeps a genu
     attributed: { firstMs: null, peak: { count: 1 } } });
   expect(report.runs[1].domination.attributed).toEqual({ firstMs: 14, peak: { count: 3, fromMs: 14, toMs: 23, first: 'second', last: 'fourth' } });
   expect(report.cohorts[0].examples).toMatchObject({ burst: 'cluster', unattributedBurst: 'off-by-one' });
+});
+
+it('does not count same-moment chances as post-payoff opportunities', () => {
+  const events = [event('ready', 0, 'ready'), event('first', 1, 'chance'), event('trigger', 2, 'trigger', 'first'),
+    event('pay', 3, 'impact', 'trigger'), event('same-moment', 3, 'chance', undefined, { actionable: true }),
+    event('later', 4, 'chance', undefined, { actionable: true }), event('later-trigger', 5, 'trigger', 'later'),
+    event('later-pay', 6, 'impact', 'later-trigger')];
+  const report = analyzeFunLab({ ...head, control: 'player', readyPredicate: 'armed', opportunityUnit: 'cast', runs: [trial('after-payoff', events)] });
+  expect(report.runs[0].payoff).toMatchObject({
+    firstPayoff: { id: 'pay', ms: 3 },
+    postPayoff: { opportunities: 1, used: 1, paid: 1, actionable: 1, actionableUnused: 0, first: { id: 'later', ms: 4 } },
+  });
+  expect(report.cohorts[0]).toMatchObject({ withPostPayoffOpportunity: 1, postPayoffOpportunities: 1 });
 });
 
 it('does not promote damage, IDs, jitter or frequency to new behavior, but tracks a changed carrier earlier in the chain', () => {
@@ -93,6 +176,18 @@ it('tries adjacent swaps and single deletions of repeated parts exactly once, an
   await expect(collectFunLab(plan, actual => ({ conditions: { ...actual, seed: 8 } }))).rejects.toThrow(/seed/);
 });
 
+it('replays the second action on the opening too and distinguishes a cost-adjusted reversal from a missing cell', async () => {
+  const input = await collectFunLab({ ...head, objective: { metric: 'loss', direction: 'min' }, probes: [{ id: 't', cohort: 'lab',
+    start: 'gate', enemy: 'same', seed: 4, opening: [], built: ['pump'], actions: ['keep', 'shift'], transformation: { costWeight: 2 } }] }, actual => {
+    const shift = actual.action === 'shift';
+    return { conditions: { ...actual, budget: 1 }, cost: Number(shift), value: !shift ? 6 : actual.loadout.length ? 2 : 5,
+      events: [], complete: true, reached: true, durationMs: 3 };
+  });
+  const report = analyzeFunLab(input);
+  expect(report.transformations[0].cases[0]).toMatchObject({ code: 'old_action_value_reversed', detail: { beforeValue: -1, afterValue: 2 } });
+  input.runs[0].cost = 3;
+  expect(analyzeFunLab(input).transformations[0].cases[0].status).toBe('uncovered');
+});
 it('separates changed pixels from changed actions, and drops the visual comparison for a changed camera', () => {
   const shot = (name, view, digit) => ({ name, view, sha256: digit.repeat(64), rgb: digit.repeat(864) });
   const stages = [{ endMs: 10, shot: shot('a', 'fixed', '0') }, { endMs: 20, shot: shot('b', 'fixed', 'f') },

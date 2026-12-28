@@ -1,0 +1,22 @@
+{
+  "variants": [
+    {
+      "id": "terracotta",
+      "title": "陶红瓦 · 夜里亮暖窗",
+      "parts": {
+        "roof": {"tint": "#bd593f", "amount": 0.93, "brightness": 1.21, "night": {"brightness": 1.08}},
+        "windows": {"night": {"tint": "#ffb642", "amount": 0.84, "brightness": 1.18}}
+      },
+      "protect": ["books", "foliage", "moon", "stone"]
+    },
+    {
+      "id": "indigo",
+      "title": "靛蓝瓦 · 夜里留一点金色",
+      "parts": {
+        "roof": {"tint": "#4353a2", "amount": 0.85, "brightness": 1.04},
+        "windows": {"night": {"tint": "#ffbe62", "amount": 0.48, "brightness": 1.07}}
+      },
+      "protect": ["books", "foliage", "moon", "stone"]
+    }
+  ]
+}

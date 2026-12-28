@@ -105,6 +105,63 @@ node scripts/play-evidence/index.mjs verify-motion $m.packetPath review.json
 - `blind-motion` 自动剥离游戏名、场景名、规则动作名和 DOM `data-testid`，只保留 6–8 帧连续画面、中性物理输入时间点（`pointer-down`/`key-down` 等）和 20ms 音频包络，并计算 `packetSha256`。
 - `verify-motion` 校验指纹与隔离标记；**未提交盲审结果时返回 `status: "uncovered"` 且退出码为 1，绝不静默放行**。回答 `playerCauseVisible: "no"`、`mysterySymbols: "blocking"` 或 `motionClarity: "fail"` 时直接判定 `fail`。
 
+## 整局研究与反例搜索
+
+用户问「成型以后还值不值得看」「要不要换玩法」时，用一次研究串起普通开局、可达分支与待验证的改法。单个动作仍走[六项局部实验](#fun-lab六项玩法体验实验)。只在可信项目脚本中主动执行规则。离线命令只读命令行指定的文件。
+
+```powershell
+# 仓库根目录，使用 Playwright 和系统 Edge。演练输出 plan、study、report 和 markdown 路径
+node tests/funStudyExercise.mjs
+# 换用项目保存的原件。独立计划与轨迹均可省略
+node scripts/play-evidence/index.mjs fun-study study.json --plan plan.json --out .local/fun
+node scripts/play-evidence/index.mjs fun-study study.json --trace stock.json --out .local/fun
+```
+
+不传 `--out` 打印 JSON。传入则新建目录，保存 `report.json` 和 `handoff.md`。退出 0 表示复算完成，2 表示输入有误。先看 `next`、`gaps`、`hypotheses` 和 `checks[].cases`。`caseId` 对应 `ids` 和原件内的 `evidenceRef`，按分支 ID 找 `journey.runs`。查看 `branches.reversals` 的同操作翻盘组、`opposite` 中相反方向的结果、`orders` 的相对次序胜数与逐层分母、`extrema` 中每个独立目标的两端。相对顺序仅统计相同装备、相同条件且两种顺序都有样本的组，跳过无法区分的重复件。极值限已采样条件。原件、所用外部轨迹和分析器均有摘要。交接始终 `unbound`，不提供同次录制回执，不改变 `compare` 与发行验收。
+
+### 先预测，再核对同一段经历
+
+只给隔离评审一份选择前的材料。指定普通开局或特设分支及从零开始的步骤。省略两个参数时取计划的 `focus:{runId,stepSeq}`，否则选首个有多选项的开局，优先该局的分叉步。每份只含此刻及此前的公开信息和选项、此前输入及接收情况。公开价格与可用余额由项目写在 `visible`，实扣成本只在揭示后出现。不要在公开字段夹带隐藏状态、规划目标或私有信息。
+
+```powershell
+$t = 'scripts/play-evidence/index.mjs'
+node $t fun-study-preview study.json --run run:1 --step 0 --out .local/fun
+# 先将预测单独保存为 prediction.json，再打开完整交接
+node $t fun-study study.json --run run:1 --step 0 --prediction prediction.json --out .local/fun
+```
+
+预测文件写 `{previewSha256,intent,action,expected,disconfirm,cues}`。复制预览摘要。动机、原样选项和预期允许填 `null`，撤回条件用文字，线索用当时或更早有公开信息的步骤编号数组。工具核对摘要、步骤、选项并列出是否选中，不验证冻结时间、文字推断或真实动机。复盘旧题可以省略预测。`segment` 给出构建、开局、步骤、输入方、实际选择、下一步、同前缀其他选择与片段。`plan.decided` 单列用户已定事项，`next` 只排下一项研究。
+
+### 先把要改变的决定写下来
+
+[可运行例题](../tests/funStudyExercise.mjs)同时演示受控搜索和存盘。原件顶层为 `{game,build,plan,runs,observations?,search?,planSha256?}`。只提供历史记录时省略 `search`。`plan` 要有 `question,decision,preserve,alternatives,checks,hypotheses`，保留项和候选都用稳定名称，列入维持原样。可加 `referenceAction`（翻盘基准）、`objectives:[{metric,direction:'min'|'max'}]` 和 `experiments`。采集前单独保存计划。用 `--plan` 核对内容，改变目标须另立题。摘要核对不能证明登记时间或资料来源。无独立计划时标成 `exploratory`。
+
+每个解释写 `{id,claim,scope,evidenceKind,predicted,contrary,onSupport,onContrary}`，其中 `scope` 引用检查 ID。两种结果应导向不同操作。按实际观察分别列 `supported`、`contradicted`、`mixed`、`unresolved` 和缺证案例。只有一次观察的结果不能证明发生频率。`checks` 每项有 `id,kind`，默认只看 `discovery`，留出复验另列 `split:'holdout'`。
+
+| 检查 kind | 条件与可用结果码 |
+| --- | --- |
+| `milestone` | `event`，可指定 `from,policy`。首次正常开局的 `reached / missed`，等待步数只在到达者中算，重试、故障和截止分开 |
+| `stockFlow` | `scope,unit:'entityLife'`，多次同范围可按 `stepSeq` 选定。`atCapacity / belowCapacity` 指观察区间内是否触顶，容量未知不判。对照可引用 `检查ID.end` |
+| `sameResult` | `match:['won','gold']` 等必须相等的实收项，`where:{won:true}` 可限定胜局。`variable` 可为 `reorder`（相邻换序）、`remove-one`、`recipient`（换受体）或 `action`。`contrast` 为存量尾值时给 `sameSurvival / oppositeSurvival`，其余数值给 `sameValue / differentValue`。同组按交换或撤掉的部件分别保留反差最大的例子，不把例子数当频率 |
+| `fixed` | 与 [decision](#固定打法与看局面换手) 相同的 `actions,objective,budget,costUnit`。按 `results[objective.metric]` 和实扣 `branch.cost` 建矩阵，`branch.visible` 是选前信息组。`common / noCommon` 只在矩阵完整可比时判 |
+| `variant` | `variant,metric,direction` 只能用声明的可比值。`improved / worse / unchanged` 对原样结算。禁用对照不符、首处变化不符或后续输入不可执行均不归因 |
+| `buildJourney` | 指定里程碑名 `invest,formed,payoff`，可加 `reuse,policy`。按每种策略每个普通起点的首条路线，列选择前可选项、投入、放弃的动作、成型、首次与再次兑现。结果为 `notFormed / noRecordedInvestment / notPaid / paidOnce / paidAgain`。特设 `probe` 单列，中断留缺证。重复兑现不证明享受 |
+| `buildTransformation` | 实际配置数组 `before,after`，各试 `reference,action`。按 `metric,direction,costWeight` 比较动作相对基准的净收益。结果为 `old_action_value_increased / old_action_value_decreased / old_action_value_reversed / unchanged_action`，反转须严格跨零。缺格不外推。可加 `contributions` 列出专属于各旧组件的实收字段 |
+| `playerObservation`、`presentation`、`persona` | 各写 `criterion,outcomes`。证据种类依次为 `human-playtest`、`presentation`、`synthetic-persona`，以上规则检查均为 `simulation`。人工项只接受同类 `observations`，不从规则分数推断 |
+
+人工观察仅留匿名必要项 `{check,runId,build,scope,evidenceKind,code,sourceRef}`。`sourceRef` 是标识，不会被打开。真人须先同意并声明 `consented:true`，`unprompted:true` 的检查还需 `prompted:false`。检查 `scope` 指向规则检查时给对应 `caseId` 并匹配该案例的分支。实拍需对应同范围片段。画像评估另用[冻结与揭盲](#重复版本比较与真人预测)，不当真人。每个候选实验写 `{id,predictions:{解释ID:结果类别},requires:[检查ID],changes:[改动项],cost,nextAction,stopIf}`。排除与 `preserve` 同名的改动，缺前提列入 `skipped`。优先区分会导致不同改法且预期不同的未决解释对，同等条件优先复用现成案例、少改变量、低成本、稳定 ID。没有可区分的实验就留空。
+
+若只谈整作，检查与观察都指定 `scope:'whole_game'`，省略 `runId,stepSeq`。具体片段用相同开局及 `stepSeq`，只有匹配本步的观察进入 `segmentFeedback`。预测、画像和整作意见不能代填。每个判断的 `basis` 区分案例、对照、覆盖和实际观察种类。要断言频率，先为 `milestone` 限定策略，在解释中给 `minRate`。分母包含未知开局，按未知全部符合与全部不符合的两端判断。发现与留出分报。实验的 `requires` 也可写对象，如 `{check:'notice',code:'yes',evidenceKind:'human-playtest',runId:'run:1',stepSeq:0}`。`objectives` 中加 `knownActions,threshold` 可从已采样分支找预算内其他达标动作，见 `branches.alternatives`。
+
+### 从正常开局接到合法分支
+
+可信脚本显式导入 [collectFunStudy](../scripts/play-evidence/fun-search.mjs)，调用 `await collectFunStudy(plan,driver)`。计划含 `game,build` 和 `search:{scenarios,discovery,holdout,seed,maxBranches,maxRuleSteps,maxDepth,followUp}`。发现和留出种子分开。驱动以 `start` 返回带版本、种子和条件的独立状态。`observe` 提供阶段、检查点、可见信息和可用动作。三种 `policies` 只读当时的 `visible,offered`。在值得分叉处由 `candidates` 返回动作、枚举范围、成本和类别。`step` 走项目合法性与正式结算。`summarize` 给下一检查点、实扣、结果、里程碑和可选片段。按 `search.used,exhausted,coverage,failures` 审预算与漏测动作，含重放成本。`complete` 是驱动声明的候选范围完整性。`exhaustive` 还要求该处全部候选均已复验，不代表穷尽整作。
+
+- `runs[]` 记录 `id,rootId,scenario,seed,policy,origin,split,end,steps`，普通 `normal` 和特设 `probe` 分开。重试复用同一 `rootId`。结局用 `won,lost,natural,stopped,cutoff,error`，后三种写 `reason`。每步 `seq` 从 0 连续递增，`checkpoint` 接前步 `next`。保留 `phase,visible,offered,action,accepted,cost,outcome` 和可选 `milestones`。不要存整个存档、私有反馈或身份信息。
+- 对照写 `branch:{conditions,results,cost,visible}`。`conditions` 要有 `start,enemy,seed,budget,action,loadout`，起点含真实前缀，条件中另带受体、后续策略和随机消费等标量。`results` 只给结算标量。受控换装时可在候选提交 `loadout,treatment`，后者表示固定的实际战斗操作，原输入仍保留。`summarize` 必须从实际生效配置给出 `loadout`，不符则排除。独有分支经完整重放核对再逐层展开后续选择，沿用同一总预算。未向策略提供的候选动作不参与可见收益判断。重复条件不扩分母，结果冲突时两侧均排除。
+- `episodes[]` 引用 `stepSeq,scope,clock,sourceRef`。单次局部实验可内联同一构建和时钟的 `lab`。模拟存量用 `series` 或 `seriesSha256` 配显式 `--trace`（可重复，核对原文件字节）。`series` 含 `scope,unit:'entityLife',initial:[{id,generation}],endTick,events:[{tick,entityLife:{id,generation},kind:'enter'|'exit'}]`。同刻按结算顺序，复起或复用位置须换代，每次入场用 `born` 区分新生与复起。可加 `capacities:[{tick,capacity}]`、`samples:[{tick,stock,frontier}]`、`requests:[{tick,id,requested,realized,pending,blockedByReason}]`、`effects` 和 `resources`。采样只给 `tick` 时推算当刻余额，不称为独立核账。请求差额原因未知时留 `unexplained`。模拟刻、展示时码和决策步分开。
+- 规则变体由项目白名单 `driver.variants` 提供隔离的 `replay`，计划仅声明 `id,base,build,kind,changed,heldFixed,comparableOutcomes`。`rule` 与 `slice` 复用基线输入，禁用时须保留原结果，开启后第一次差异要与声明一致，保留没有触发的对照。多项变化按整包解释。未提供实现留 `designOnly`。`numeric` 交给已有数值实验。不得从输入加载代码、补丁、存档或路径。
+
 ## Fun Lab：六项玩法体验实验
 
 定位「玩家改了什么，战场发生了什么，哪一段值得回看」。不打好玩分，不改变 `audit`，也不把规则胜率、频繁点击或画面变化当作真人认可。分析只读原始 JSON，不运行其中的代码或打开它指定的路径。无需安装到游戏运行时。
@@ -148,6 +205,7 @@ node $t handoff --fun-lab reef.json --fun-lab post.json --intent '查连锁与�
 }
 ```
 
+- 每份测量只取一个控制方 `control`，选 `player` 或 `automatic` 时同时写 `readyPredicate` 与 `opportunityUnit`。旧资料按 `unknown`。带有能力但尚未满足条件的对象记 `risk`，条件满足才记 `chance`。确认确实能操作的玩家窗口加 `actionable:true`。`blocked` 指回受阻的机会，可带 `reason`。自动条件和未确认的窗口不推断放弃。纯画面用 `footageOnly:true`。
 - `complete` 描述取证是否完整。提前战败可为 `complete:true,reached:false`；采集中断填 `complete:false`。未抵达或中断均写 `reason`，保留在开局分母，中断不补成失败。`won` 和实收 `value` 可缺省或为 `null`；提交 `value` 时顶层给 `objective:{metric:'survivors',direction:'max'}`（或 `min`），正 `gain` 表示改善。避免存档正文、身份和私人反馈。
 - `ms` 是同一开局内递增或相同的非负毫秒，不能越过 `durationMs`。每局 `id` 唯一；局内事件 ID 唯一，`parent` 指向前面的事件 ID，不是数组下标。成型 `ready` 只记第一次；若一开始就有能力，记在 0。每个适用时机单记一个 `chance` 根，不要只记录使用过的。`trigger` 追回机会；中间步骤用 `step`；只有实际生效才记 `impact`，每条生命清除只记一次 `defeat`，`entity` 含代次。独立事件不补假父级。一个机会下触发多次也只兑现一次。只报一个总伤数不能还原连锁。
 - `kind` 与可选 `carrier/target/zone/phase` 用稳定语义名，不含单位流水号或伤害数字。路径比较以 `impact` 结尾，含因果祖先，不依赖绝对时间、频次或 IDs；清除数单列。没有作用样本不能认定行为相同。`windowMs` 与正整数 `minDefeats` 成对预设，窗口左闭右开；无清场目标则同时省略。演练数字不是默认门槛。
@@ -162,6 +220,8 @@ node $t handoff --fun-lab reef.json --fun-lab post.json --intent '查连锁与�
 ```
 
 `play({start,enemy,seed,loadout,action})` 每次重建独立起点，按真实规则执行，返回单局观测及从实际生效配置读出的 `conditions`（上述五项，允许额外标量如 `budget`）。起点标识包含除受测变量外的进度、资源、规则与后续策略；同种子不保证后续随机消费相同。计划与实际不符会报错。首个动作下比较 `opening` 与 `built`，并以成型配置为准逐件撤掉、相邻换序，重复配置只执行一次；其余动作只换成型时的操作。局部搜索不代表全局最优。
+
+要检验旧动作在新条件下是否更值，在上述探针上加 `transformation:{costWeight:1,contributions:['oldCrew']}`，顶层设 `objective`。每次实测返回 `conditions.budget`、实扣 `cost`、实收 `value` 和可选的 `contributions:{oldCrew:数值}`。生成器为原配置也采其余动作。`transformations[].cases` 按原配置基准、原配置换手、新配置基准、新配置换手给四个来源。最大化取实收、最小化取相反数，再减去成本乘权重。实收已扣成本时权重填零。`detail.old` 只对同一目标动作报告旧投入各自的变化。局部换装不能说明取得关键件的过程。
 
 已有对照可以不跑生成器，直接给顶层 `pairs:[{kind:'growth',before:'early',after:'late'}]`，引用两个不同 `probe` 的局 ID。`kind` 还可取 `combo`（`after` 为完整组合）和 `contribution`。控制不全、未抵达、中断、组别或其他条件改变均单列 `incomparable`。同场景全分支别当成多次正常开局。
 

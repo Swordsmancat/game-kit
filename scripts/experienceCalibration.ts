@@ -664,6 +664,7 @@ function calibrateIncTdV1Run1Buyout(): ExperienceCalibrationCase {
 /** Case 12: Real inc-td v1.1 Recoil Bastion failure — polite 1.75x overclock / single-push Vent with no domino cascade. */
 function calibrateIncTdV11TimidOverclock(): ExperienceCalibrationCase {
   const report = analyzeClimaxBurst({
+    required: true,
     samples: [101, 202, 303, 404].map((seed) => ({
       id: 'polite-vent-ring',
       seed,
@@ -787,6 +788,7 @@ function calibrateHealthyDeepTd(): ExperienceCalibrationCase {
     ],
   });
   const burst = analyzeClimaxBurst({
+    required: true,
     samples: [101, 202, 303, 404].map((seed) => ({
       id: 'domino-killbox-detonation',
       seed,
@@ -908,6 +910,7 @@ function calibrateHealthyMultiGateActionFixture(): ExperienceCalibrationCase {
     })),
   });
   const burst = analyzeClimaxBurst({
+    required: true,
     minBurstRatio: 2.5,
     minCascadeDepth: 2,
     samples: seeds.flatMap((seed) => [

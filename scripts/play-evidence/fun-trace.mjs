@@ -8,7 +8,7 @@ export function text(value, path) {
   check(typeof value === 'string' && value.trim(), `${path} 应为非空字符串`);
 }
 
-const roles = new Set(['ready', 'chance', 'trigger', 'step', 'impact', 'defeat']);
+const roles = new Set(['ready', 'risk', 'chance', 'blocked', 'trigger', 'step', 'impact', 'defeat']);
 const stages = ['early', 'middle', 'late'];
 const dimensions = ['carrier', 'target', 'zone', 'phase'];
 
@@ -99,8 +99,9 @@ export function analyzeTrace(run, policy, paths) {
     `${id}.anchorMs 只能用于同速实录时间，不能从模拟刻推断`);
   const parts = readStages(run);
   const nodes = new Map(), signatures = new Map(), removed = new Set(), paid = new Set(), used = new Set();
-  const clears = [], attributed = [], chances = [];
+  const clears = [], attributed = [], chances = [], chanceEvents = [], blocked = new Set();
   let readyMs = null, triggers = 0, impacts = 0, strongest = null, lastMs = 0;
+  let risk = 0, firstBlocked = null;
   let firstPayoff = null, lastPayoffMs = 0, longestGap = { fromMs: 0, toMs: 0 };
   function gap(end) {
     if (end - lastPayoffMs > longestGap.toMs - longestGap.fromMs) longestGap = { fromMs: lastPayoffMs, toMs: end };
@@ -116,6 +117,12 @@ export function analyzeTrace(run, policy, paths) {
     for (const field of dimensions) if (event[field] !== undefined) text(event[field], `${at}.${field}`);
     const prev = nodes.get(parent);
     check(parent === undefined || prev, `${at}.parent 必须指向前面的事件`);
+    check(prev?.event.role !== 'blocked', `${at} 被阻止的请求不能产生后果`);
+    if (event.control !== undefined) check(event.control === (policy.control ?? 'unknown'), `${at}.control 不同，需拆分目标`);
+    if (event.actionable !== undefined) {
+      check(role === 'chance' && typeof event.actionable === 'boolean' && (!event.actionable || policy.control === 'player'),
+        `${at}.actionable 只能确认玩家可执行的机会`);
+    }
     const node = { event, parent: prev, chance: prev?.chance, trigger: prev?.trigger };
     nodes.set(event.id, node);
     if (role === 'ready') {
@@ -123,14 +130,28 @@ export function analyzeTrace(run, policy, paths) {
       readyMs = ms;
       continue;
     }
+    if (role === 'risk') {
+      check(reached && !prev, `${at} 风险集合须在抵达后独立记录`);
+      risk++;
+      continue;
+    }
     if (role === 'chance') {
       check(reached && readyMs !== null && !prev, `${at} 机会必须在抵达和成型后独立记录`);
       node.chance = event.id;
       chances.push(event.id);
+      chanceEvents.push({ id: event.id, ms, actionable: event.actionable === true });
+      continue;
+    }
+    if (role === 'blocked') {
+      check(prev?.event.role === 'chance' && !used.has(node.chance) && !blocked.has(node.chance),
+        `${at} blocked 须指向未结算的机会`);
+      if (event.reason !== undefined) text(event.reason, `${at}.reason`);
+      blocked.add(node.chance);
+      firstBlocked ??= { id: event.id, ms, chance: node.chance, reason: event.reason ?? null };
       continue;
     }
     if (role === 'trigger') {
-      check(node.chance && !node.trigger, `${at} 触发缺少机会或嵌套触发`);
+      check(node.chance && !node.trigger && !blocked.has(node.chance), `${at} 触发缺少机会、机会已被阻止或嵌套触发`);
       node.trigger = event.id;
       used.add(node.chance);
       triggers++;
@@ -168,12 +189,32 @@ export function analyzeTrace(run, policy, paths) {
     lastPayoffMs = ms;
   }
   gap(durationMs);
-  function firstWhere(predicate) {
-    const node = nodes.get(chances.find(predicate));
-    return node ? { id: node.event.id, ms: node.event.ms } : null;
+  const postPayoffEvents = firstPayoff ? chanceEvents.filter(chance => chance.ms > firstPayoff.ms) : null;
+  const postPayoff = postPayoffEvents && {
+    opportunities: postPayoffEvents.length,
+    used: postPayoffEvents.filter(chance => used.has(chance.id)).length,
+    paid: postPayoffEvents.filter(chance => paid.has(chance.id)).length,
+    actionable: postPayoffEvents.filter(chance => chance.actionable).length,
+    actionableUnused: postPayoffEvents.filter(chance => chance.actionable && !used.has(chance.id) && !blocked.has(chance.id)).length,
+    first: postPayoffEvents[0] ?? null,
+  };
+  // A chance is the denominator, even if several triggers descend from it.
+  const payoff = { readyMs, risk, chances: chances.length, used: used.size, triggers, paid: paid.size, firstPayoff, postPayoff, longestGap,
+    actionable: 0, actionableUnused: 0, firstActionableUnused: null, blocked: blocked.size, firstBlocked,
+    untriggered: chances.length - used.size - blocked.size, noImpact: used.size - paid.size, unused: null, ineffective: null };
+  for (const id of chances) {
+    const { ms, actionable } = nodes.get(id).event;
+    if (actionable) payoff.actionable++;
+    if (used.has(id)) {
+      if (!paid.has(id)) payoff.ineffective ??= { id, ms };
+    } else if (!blocked.has(id)) {
+      payoff.unused ??= { id, ms };
+      if (actionable) {
+        payoff.actionableUnused++;
+        payoff.firstActionableUnused ??= { id, ms };
+      }
+    }
   }
-  const payoff = { readyMs, chances: chances.length, used: used.size, triggers, paid: paid.size, firstPayoff, longestGap,
-    unused: firstWhere(chance => !used.has(chance)), ineffective: firstWhere(chance => used.has(chance) && !paid.has(chance)) };
   const domination = policy.windowMs ? { afterReady: burst(clears, policy), attributed: burst(attributed, policy) } : null;
   const summary = { id, source: run.source, cohort: run.cohort, durationMs, complete, reached, anchorMs: run.anchorMs,
     reason: complete && reached ? undefined : run.reason,

@@ -31,6 +31,7 @@
    - **`@game-kit/plugin-steam`**（Main + Preload + Renderer）：Steamworks 生命周期、离线降级、`standalone` 零加载裁剪、成就解锁、Leaderboard/UGC Port、FFI 补丁。
    - **`@game-kit/plugin-steam-ghost`**（Main + Preload + Renderer）：消费 `@game-kit/plugin-steam` 的 `SteamLeaderboardPort`，将快照泛型化为 `SnapshotCodec<TSnapshot>`，提供零服务器 Steam 异步 PvP。
    - **`@game-kit/plugin-pixel-stage`**（`.` + `./pure`）：HD-Pixel 双轨舞台、整倍/非整倍纹理缩放追踪、2D 动态光影与自发光还原、索引调色盘换色图集、`FloatingTextLayout` 与 `createBannerStagger`。
+   - **`@game-kit/plugin-pixel-world`**（`.` + `./pure`）：可选的 [Three.js 三维像素世界](../packages/plugin-pixel-world/README.md)。相机格对齐、高度格、地表采样、草丛分布与姿势时间轨道可纯计算。GPU 绘制、风和拖影只负责表现。
    - **`@game-kit/plugin-audio`**：Web Audio 三总线、并发预加载、解码失败程序合成降级、场景音乐交叉淡化、滑窗高频限流器。
    - **`@game-kit/plugin-i18n`**：`t(key, sourceFallback, params)` 翻译与 `WeakMap` 配置表无损原位本地化。
    - **`@game-kit/plugin-ui-core`**（`.` + `./pure`）：XSS 安全 DOM 构造器、`fitText` 自动缩字、四方向自适应防误触浮层控制器。

@@ -216,16 +216,25 @@ export interface FeedbackPacingReport {
   } | null;
 }
 
+export type ContinuationState = 'exploration' | 'enjoying_result' | 'satisfied_ending' | 'uninterested' | 'unknown' | 'not_asked' | 'not_applicable';
+
 export interface PivotOrPolishInput {
   readonly executionDefects: readonly ExperienceDefectCode[];
   readonly playerUnderstood: boolean;
   readonly playerSucceeded: boolean;
   readonly playerFoundFun: boolean | null;
-  readonly playerWantsNextIdea: boolean | null;
+  /** A negative answer says nothing about the reason for stopping. */
+  readonly playerWantsNextIdea?: boolean | null;
+  readonly continuationState?: ContinuationState;
+  readonly requireExploration?: boolean;
+  /** Legacy observations describe the segment under review. */
+  readonly feedbackScope?: 'segment' | 'whole_game' | 'not_reached' | 'not_applicable' | 'unknown';
   readonly motionReadable: boolean | null;
 }
 
 export interface PivotOrPolishDecision {
+  readonly continuation: ContinuationState;
+  readonly reportedFun: boolean | null;
   readonly action: 'polish' | 'pivot' | 'advance' | 'needs_playtest';
   readonly forbidMicroTuning: boolean;
   readonly reasons: readonly string[];
@@ -294,18 +303,23 @@ export interface ClimaxBurstSample {
 
 export interface ClimaxBurstOptions {
   readonly samples: readonly ClimaxBurstSample[];
-  /** Minimum climax/baseline burst ratio required so peak moments feel transformative (default 2.5). */
+  /** Reference burst ratio for comparable output windows (default 2.5). */
   readonly minBurstRatio?: number;
   /** Minimum median cascade chain depth required for domino/combo payoffs (default 2). */
   readonly minCascadeDepth?: number;
   /** Optional minimum setup preparation count (default 1 when setupCount is provided). */
   readonly minSetupCount?: number;
+  /** Enforce threshold failures as a gate. Defaults to false for diagnostic readouts. */
+  readonly required?: boolean | readonly ('burst' | 'cascade' | 'setup')[];
 }
 
 export interface ClimaxBurstReport {
+  readonly gateStatus: 'pass' | 'fail' | 'uncovered' | null;
   readonly status: ExperienceGateStatus;
   readonly findings: readonly ExperienceFinding[];
   readonly sampleCount: number;
+  /** True when threshold findings were enforced as failures. */
+  readonly enforced: boolean;
   readonly medianBurstRatio: number | null;
   readonly medianCascadeDepth: number | null;
   readonly medianSetupCount: number | null;
@@ -352,6 +366,64 @@ export interface BuildDivergenceReport {
   readonly sloppyControl: BuildArchetypeSummary | null;
   readonly viableBuildCount: number;
   readonly sloppyToBestMetricRatio: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// Build transformation diagnostic (`analyzeBuildTransformation`)
+// ---------------------------------------------------------------------------
+
+export type BuildTransformationCategory =
+  | 'old_action_value_increased'
+  | 'old_action_value_decreased'
+  | 'old_action_value_reversed'
+  | 'action_became_unavailable'
+  | 'action_became_available'
+  | 'unchanged_action'
+  | 'new_action_appeared';
+
+export interface BuildActionObservation {
+  readonly actionId: string;
+  readonly available: boolean;
+  /** A missing value is distinct from an observed value of zero. */
+  readonly value?: number | null;
+}
+
+export interface BuildTransformationPair {
+  readonly seed: number | string;
+  readonly controlId: string;
+  readonly before?: readonly BuildActionObservation[];
+  readonly after?: readonly BuildActionObservation[];
+}
+
+export interface BuildTransformationActionSummary {
+  readonly seed: number | string;
+  readonly controlId: string;
+  readonly actionId: string;
+  readonly categories: readonly BuildTransformationCategory[];
+  readonly beforeAvailable: boolean | null;
+  readonly afterAvailable: boolean | null;
+  readonly beforeValue: number | null;
+  readonly afterValue: number | null;
+  readonly delta: number | null;
+}
+
+export interface BuildTransformationFinding {
+  readonly category: BuildTransformationCategory;
+  readonly actionId: string;
+  readonly seed: number | string;
+  readonly controlId: string;
+  readonly message: string;
+  readonly evidence: Readonly<Record<string, number | string | boolean | null>>;
+}
+
+export interface BuildTransformationReport {
+  readonly status: ExperienceGateStatus;
+  readonly findings: readonly BuildTransformationFinding[];
+  readonly pairs: number;
+  readonly comparablePairs: number;
+  readonly uncoveredPairs: number;
+  readonly actions: readonly BuildTransformationActionSummary[];
+  readonly newActions: readonly BuildTransformationActionSummary[];
 }
 
 // ---------------------------------------------------------------------------
@@ -410,6 +482,8 @@ export interface EconomyTensionReport {
 // ---------------------------------------------------------------------------
 
 export interface LazyStrategyRun {
+  /** A strategy started after a real investment cannot demonstrate an opening bypass. */
+  readonly start?: 'opening' | 'after_investment' | 'prebuilt';
   readonly strategyId: string;
   readonly seed: number;
   readonly won: boolean;
@@ -438,6 +512,7 @@ export interface LazyWinProbeOptions {
 }
 
 export interface LazyWinProbeReport {
+  readonly laterRuns: readonly LazyStrategyRun[];
   readonly status: ExperienceGateStatus;
   readonly findings: readonly ExperienceFinding[];
   readonly strategyCount: number;

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>像素调色台 · Game Kit</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+<header>
+  <div class="brand"><i aria-hidden="true"></i><h1>像素调色台</h1></div>
+  <nav aria-label="选择渲染器"><button data-tab="b">方案 B <small>离线</small></button><button data-tab="world">Pixel World <small>实时</small></button></nav>
+  <div class="files"><input id="file" type="file" accept=".json,application/json" hidden><button id="load">导入配方</button><button id="save">导出配方</button><button id="png" class="primary">保存 PNG</button></div>
+</header>
+<main>
+  <div class="preview">
+    <div class="bar">
+      <div class="row" data-for="b"><strong id="model"></strong><div class="pair"><button id="day" aria-pressed="true">白天</button><button id="night" aria-pressed="false">夜晚</button></div>
+        <select id="density" aria-label="像素密度"><option value="16">16 px/m</option><option value="24" selected>24 px/m</option></select>
+        <select id="matte" aria-label="预览底色"><option value="grid">透明格</option><option value="dark">深色底</option><option value="light">浅色底</option></select>
+      </div>
+      <div class="row" data-for="world" hidden><strong>日晷林地</strong><button id="play" aria-pressed="false">播放</button><button id="home">复位镜头</button></div>
+      <button id="compare" aria-pressed="false" title="在当前视角切换原效果和调整结果">对照原版</button>
+    </div>
+    <div class="stage">
+      <div data-for="b" id="paper" class="grid"><canvas id="sprite" hidden></canvas></div>
+      <div data-for="world" id="scene" hidden></div>
+      <span id="original" hidden>原版对照</span>
+      <div id="busy" role="status" hidden></div>
+    </div>
+    <footer><span data-for="b" id="pickHint">点建筑选部件 · 点空白选整栋</span><span data-for="world" hidden>拖动旋转 · 滚轮缩放</span><output id="size"></output></footer>
+  </div>
+  <aside>
+    <div class="bar"><h2>调整</h2><div class="row"><button id="undo" title="Ctrl + Z">撤销</button><button id="redo" title="Ctrl + Shift + Z">重做</button><button id="reset">全部还原</button></div></div>
+    <fieldset id="controls">
+      <div data-for="b">
+        <section id="review" hidden>
+          <h3>AI 改稿对照</h3>
+          <div id="variants"></div>
+          <p>点击切换版本，选好后可导出配方或继续改。用「白天 / 夜晚」检查两个时段。</p>
+        </section>
+        <section id="brief">
+          <h3>让 AI 改这里</h3>
+          <p>直接在聊天里说想改什么。不知道叫什么？点画面选中它，再复制改稿单。</p>
+          <div class="row"><select id="part" aria-label="改稿部件"><option value="">整栋建筑</option></select><button id="isolate" aria-pressed="false" disabled>看范围</button></div>
+          <textarea id="request" aria-label="想改成什么样" placeholder="例如：屋顶改陶红，绿植和书脊别动，夜里窗光暖一点。给我两版对比。" rows="3"></textarea>
+          <button id="copyBrief">复制改稿单给 AI</button>
+          <p>包含当前配方、部件和时段。粘贴到对话，不会自动发送。用「导入改稿 / 配方」打开 AI 交回的 review.json。</p>
+        </section>
+        <details id="fine"><summary>高级手调 · 共享色板与受光</summary>
+        <section>
+          <div class="row"><h3>原始色板</h3><span id="slot"></span><button class="link" id="restoreColor">还原此色</button></div>
+          <div id="swatches" aria-label="64 色索引板"></div>
+          <div class="row" id="picked"><label class="check"><input type="checkbox" id="linked">整排联动</label></div>
+          <p>共享色格会影响多个部件，改稿的局部颜色在此基础上计算。整排联动按相同 RGB 差值调色。</p>
+        </section>
+        <section><h3>建筑受光</h3><div id="offlineLight"></div><p id="nightHint">切到夜晚可调门灯与窗光。</p></section>
+        </details>
+      </div>
+      <div data-for="world" hidden>
+        <section><div class="row"><h3>灯光色彩</h3><select id="presets" aria-label="光色预设"><option value="">套用预设…</option><option value="sunset">落日琥珀</option><option value="night">蓝调月夜</option><option value="fog">青灰薄雾</option></select></div>
+          <div id="tints"></div></section>
+        <section><h3>时间与投影</h3><div id="sunlight"></div></section>
+        <section><h3>色调与细节</h3><div id="grade"></div></section>
+      </div>
+    </fieldset>
+  </aside>
+</main>
+<div id="notice" role="status" hidden></div>
+<script type="module" src="./studio.js"></script>
+</body>
+</html>

@@ -52,6 +52,9 @@
       "@game-kit/plugin-pixel-stage/pure": [
         "./packages/plugin-pixel-stage/src/pure.ts"
       ],
+      "@game-kit/plugin-pixel-world/pure": [
+        "./packages/plugin-pixel-world/src/pure.ts"
+      ],
       "@game-kit/plugin-pixelfx/fx/melee": [
         "./packages/plugin-pixelfx/src/generated/fx/melee.ts"
       ],
@@ -138,6 +141,9 @@
       ],
       "@game-kit/plugin-pixel-stage": [
         "./packages/plugin-pixel-stage/src/index.ts"
+      ],
+      "@game-kit/plugin-pixel-world": [
+        "./packages/plugin-pixel-world/src/index.ts"
       ],
       "@game-kit/plugin-steam-ghost": [
         "./packages/plugin-steam-ghost/src/index.ts"

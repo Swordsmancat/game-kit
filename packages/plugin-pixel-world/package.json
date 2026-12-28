@@ -1,0 +1,17 @@
+{
+  "name": "@game-kit/plugin-pixel-world",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in Three.js pixel renderer, snapped camera, terrain, foliage and stepped animation.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  },
+  "peerDependencies": {
+    "three": "^0.174.0"
+  }
+}

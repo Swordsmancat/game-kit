@@ -8,7 +8,8 @@ import { readJson, readRun, saveJson } from './evidence.mjs';
 import { buildBlindMotionPacket, loadAndVerifyBlindMotion } from './motionCritic.mjs';
 import { assertProject, framework, projectScope } from './project.mjs';
 import { compareRuns, reconstruct, validateRequired } from './comparison.mjs';
-import { diagnosticOptions, diagnosticHandoff, handoffMarkdown } from './handoff.mjs';
+import { diagnosticOptions, diagnosticHandoff, handoffMarkdown, studyHandoff } from './handoff.mjs';
+import { studyDecisionPreview } from './study-view.mjs';
 
 const usage = `node scripts/play-evidence/index.mjs record [--project DIR] [--game ID] [--scenario ID --seed N | --start FILE]
   [--page trial.html --scene NAME --bridge controlled|readonly|observe]
@@ -22,6 +23,8 @@ node scripts/play-evidence/index.mjs verify-motion PACKET_JSON [REVIEW_JSON]
 node scripts/play-evidence/index.mjs readability TRACKS.json [--out DIR]
 node scripts/play-evidence/index.mjs decision SAMPLES.json [--out DIR]
 node scripts/play-evidence/index.mjs fun-lab TRIALS.json [--out DIR]
+node scripts/play-evidence/index.mjs fun-study STUDY.json [--run ID --step N] [--prediction FILE] [--plan PLAN.json] [--trace SERIES.json ...] [--out DIR]
+node scripts/play-evidence/index.mjs fun-study-preview STUDY.json [--run ID --step N] [--out DIR]
 node scripts/play-evidence/index.mjs handoff [--fun-lab TRIALS.json ...] [--readability TRACKS.json ...] [--decision-samples SAMPLES.json ...]
   [--intent TEXT] [--action TEXT] [--expect TEXT] [--counterexample TEXT] [--out DIR]`;
 
@@ -40,6 +43,15 @@ async function main() {
   const options = { out: { type: 'string' } };
   if (review || ['record', 'compare'].includes(command)) options.project = { type: 'string' };
   if (review || command === 'compare') options.require = { type: 'string', multiple: true };
+  if (command === 'fun-study') {
+    options.trace = { type: 'string', multiple: true };
+    options.plan = { type: 'string' };
+    options.prediction = { type: 'string' };
+  }
+  if (command === 'fun-study-preview' || command === 'fun-study') {
+    options.run = { type: 'string' };
+    options.step = { type: 'string' };
+  }
   if (command === 'handoff') {
     Object.assign(options, diagnosticOptions);
     for (const key of ['intent', 'action', 'expect', 'counterexample']) options[key] = { type: 'string' };
@@ -66,6 +78,31 @@ async function main() {
     return mkdtempSync(join(out, prefix));
   };
   // Project measurements, not verified replays or blind reviews. Never load code named by the data.
+  let focus;
+  if (values.step !== undefined || values.run !== undefined) {
+    if (!values.run || !/^\d+$/.test(values.step) || !Number.isSafeInteger(Number(values.step))) throw new Error(usage);
+    focus = { runId: values.run, stepSeq: Number(values.step) };
+  }
+  if (command === 'fun-study-preview') {
+    if (positionals.length !== 1) throw new Error(usage);
+    const input = readJson(positionals[0]);
+    const preview = studyDecisionPreview(input, focus ?? input.plan?.focus);
+    if (!values.out) return console.log(JSON.stringify(preview, null, 2));
+    const dir = createDir('fun-study-preview-');
+    const file = join(dir, 'preview.json');
+    saveJson(file, preview);
+    return console.log(JSON.stringify({ file }));
+  }
+  if (command === 'fun-study') {
+    if (positionals.length !== 1) throw new Error(usage);
+    const { report, markdown: brief } = studyHandoff(positionals[0], { ...values, focus });
+    if (!values.out) return console.log(JSON.stringify(report, null, 2));
+    const dir = createDir('fun-study-');
+    const file = join(dir, 'report.json'), markdown = join(dir, 'handoff.md');
+    saveJson(file, report);
+    writeFileSync(markdown, brief, { flag: 'wx' });
+    return console.log(JSON.stringify({ file, markdown }));
+  }
   if (command === 'handoff') {
     if (positionals.length) throw new Error(usage);
     const handoff = diagnosticHandoff(values);

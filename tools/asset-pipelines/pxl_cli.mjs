@@ -7,6 +7,7 @@
  *   - `build`: builds 1x PNGs, `_n.png` normal maps, anim strips/JSON, and sheets/JSON into `--out`,
  *              routing upscaled `_preview/` outputs into `.local/pxl-previews/` (never polluting Git),
  *              and optionally upserting entries into `assets/asset-provenance.json`
+ *   - `scene`: renders layered material-based scenes and offline comparisons
  *   - `ascii` / `list` / `serve`: wraps the native `pxl` CLI
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -308,10 +309,16 @@ async function main() {
 Commands:
   init-palette --bible <visual-bible.json> --out <art/palette.px.js>
   build        <art.px.js> [--out <dir>] [--only a,b] [--scale N] [--preview-dir <dir>] [--no-preview] [--provenance <path>]
+  scene        <scene.mjs> | --example tidemill [--init <dir>] [--out <dir>] [--bible <json>]
   ascii        <art.px.js> <name>
   list         <art.px.js>
   serve        <art.px.js> [--port 4321] [--out <dir> | --no-out]`);
     process.exit(0);
+  }
+
+  if (cmd === 'scene') {
+    const { runScene } = await import('./scene/cli.mjs');
+    return runScene(rest, getDefaultPreviewRoot());
   }
 
   if (cmd === 'init-palette') {

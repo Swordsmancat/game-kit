@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { analyzeDecision } from './decision.mjs';
 import { analyzeFunLab } from './fun-lab.mjs';
+import { analyzeFunStudy } from './fun-study.mjs';
 import { analyzeReadability } from './readability.mjs';
 import { digest } from './measurements.mjs';
 
@@ -128,12 +129,13 @@ function decisionBrief(report) {
 
 function funBrief(report, duration) {
   const { target, clock, windowMs, minDefeats, objective, cohorts, findings, limit } = report;
-  const selected = new Set(cohorts.flatMap(row => Object.values(row.examples)));
+  const selected = new Set(report.representativeIds);
   const contrasts = ['growth', 'combo', 'contribution'].map(kind => {
     const { comparable, incomparable, pairs } = report[kind];
     const examples = [], seen = new Set();
     for (const pair of pairs) {
-      const key = JSON.stringify([pair.cohort, pair.control, pair.behavior, pair.outcome, Math.sign(pair.gain)]);
+      if (pair.status === 'comparable' && !pair.representative) continue;
+      const key = JSON.stringify([pair.cohort, pair.control, pair.behavior, pair.outcome, pair.gain == null ? null : Math.sign(pair.gain)]);
       if (seen.has(key)) continue;
       seen.add(key);
       const { before, after, reasons, gained, lost, gain, outcome, behavior, delta, control } = pair;
@@ -146,7 +148,10 @@ function funBrief(report, duration) {
     const first = row.payoff.firstPayoff;
     if (first) first.recordingMs = row.anchorMs + row.durationMs <= duration ? row.anchorMs + first.ms : null;
   }
-  return { target, clock, windowMs, minDefeats, objective, cohorts, contrasts, findings, examples, limit };
+  const { control, readyPredicate, opportunityUnit, footageOnly } = report;
+  return { target, clock, windowMs, minDefeats, objective, cohorts, contrasts, findings, examples, limit,
+    transformations: report.transformations.flatMap(t => t.cases),
+    control, readyPredicate, opportunityUnit, footageOnly };
 }
 
 function summarize(path, kind, analyzerSha256, context) {
@@ -172,7 +177,8 @@ export function diagnosticHandoff(args, context) {
     const kind = key === 'decision-samples' ? 'decision' : key;
     const source = readFileSync(new URL(`./${kind}.mjs`, import.meta.url));
     const version = kind === 'fun-lab'
-      ? digest(Buffer.concat([source, readFileSync(new URL('./fun-trace.mjs', import.meta.url))])) : digest(source);
+      ? digest(Buffer.concat([source, ...['./fun-trace.mjs', './fun-build.mjs', '../../packages/sim-tools/src/experience/buildTransformationRuntime.mjs']
+        .map(path => readFileSync(new URL(path, import.meta.url)))])) : digest(source);
     for (const path of paths) diagnostics.push(summarize(path, kind, version, context));
   }
   if (!diagnostics.length) throw new Error('handoff 需要 --readability、--decision-samples 或 --fun-lab 原始测量');
@@ -195,9 +201,16 @@ export function handoffMarkdown(handoff) {
     if (item.kind === 'fun-lab') {
       lines.push(`目标「${plain(item.target)}」，${item.clock} 时钟；` +
         (item.windowMs ? `${item.windowMs} ms 内至少清除 ${item.minDefeats} 个独立实体。` : '未设清场实验。'), '');
+      if (!item.footageOnly) lines.push(`控制方 ${item.control}，成型条件「${plain(item.readyPredicate ?? '未声明')}」，机会单位「${plain(item.opportunityUnit ?? '未声明')}」。`, '');
       for (const c of item.cohorts) {
+        if (item.footageOnly) {
+          lines.push(`- ${plain(c.cohort)} 画面采样，同机位 ${c.visual}/${c.staged}。`);
+          continue;
+        }
         lines.push(`- ${c.source} / ${plain(c.cohort)}：开局 ${c.started}，中断 ${c.interrupted}，完整 ${c.completed}，抵达 ${c.reached}，成型 ${c.formed}，有机会 ${c.withChance}，触发 ${c.withTrigger}，兑现 ${c.withPayoff} 局。` +
-          `机会 ${c.chances} 次，用到 ${c.used}，兑现 ${c.paid}；` +
+          `风险集合 ${c.risk}，记录机会 ${c.chances} 次，触发 ${c.used}，受阻 ${c.blocked}，兑现 ${c.paid}。` +
+          (c.withPostPayoffOpportunity ? `首次兑现后严格晚于该刻的机会 ${c.postPayoffOpportunities} 次，涉及 ${c.withPostPayoffOpportunity} 局。` : '') +
+          (item.control === 'player' ? `可操作未用 ${c.actionableUnused} 次。` : '') +
           (item.windowMs ? `成型后爆发 ${c.withBurst} 局，目标链爆发 ${c.withAttributedBurst} 局，` : '') +
           `三阶段同机位 ${c.visual}/${c.staged}。`);
       }
@@ -205,15 +218,20 @@ export function handoffMarkdown(handoff) {
         const first = row.payoff.firstPayoff, peak = row.domination?.attributed.peak;
         const changes = row.evolution.transitions.map(t => `${t.from}→${t.to} 路径 +${t.gained.count}/−${t.lost.count}，画面 ${t.visual.meanRgbDelta?.toFixed(2) ?? t.visual.status}`);
         const { unused, ineffective, longestGap } = row.payoff;
+        if (item.footageOnly) {
+          lines.push(`- ${plain(row.id)} ${changes.join('，')}`);
+          continue;
+        }
         lines.push(`- ${plain(row.id)}：` + (first ? `首次兑现 ${time(first.ms)} ms（${plain(first.chain.join(' → '))}）` : '未见兑现') +
           (first?.recordingMs != null ? `；原片约 ${time(first.recordingMs)} ms` : '') +
           (unused ? `；未触发机会 ${time(unused.ms)} ms` : '') + (ineffective ? `；未兑现机会 ${time(ineffective.ms)} ms` : '') +
+          (row.payoff.postPayoff ? `；首次兑现后严格晚于该刻的独立机会 ${row.payoff.postPayoff.opportunities} 次` : '') +
           (row.complete && row.reached ? `；最长无新兑现 ${time(longestGap.fromMs)}–${time(longestGap.toMs)} ms` : '') +
           (peak ? `；目标链峰值 ${peak.count}，${time(peak.fromMs)}–${time(peak.toMs)} ms` : '') +
           (changes.length ? `；${changes.join('；')}` : ''));
       }
       const titles = { growth: '力量成长', combo: '组合涌现', contribution: '玩家贡献' };
-      for (const row of item.contrasts) {
+      for (const row of item.footageOnly ? [] : item.contrasts) {
         lines.push(`- ${titles[row.kind]}：可比 ${row.comparable}，不可比 ${row.incomparable}`);
         for (const p of row.examples) {
           const path = p.gained?.example ?? p.lost?.example;
@@ -222,6 +240,10 @@ export function handoffMarkdown(handoff) {
             (p.gain == null ? '' : `，${plain(item.objective.metric)} 改善 ${p.gain}`) +
             (path ? `；${p.gained.example ? '新增' : '失去'} ${plain(path.chain.join(' → '))} @ ${time(path.ms)} ms` : '')));
         }
+      }
+      for (const { ids, detail } of item.transformations ?? []) {
+        lines.push(`- 构筑对照 ${plain(ids.join(' / '))}　` + (detail.reason ??
+          `${plain(detail.action)} 相对 ${plain(detail.reference)} 的净收益 ${detail.beforeValue} → ${detail.afterValue}，${plain(detail.categories.join('、'))}`));
       }
       for (const row of item.findings) lines.push(`- ${plain(row.id)}${row.run ? ` / ${plain(row.run)}` : ''}：${row.next}`);
     } else if (item.kind === 'readability') {
@@ -255,5 +277,123 @@ export function handoffMarkdown(handoff) {
     }
   }
   lines.push('', '复查：按文件名与摘要定位原始 JSON，在框架根运行 `node scripts/play-evidence/index.mjs <类型> 原输入.json`，类型见各节标题。按轨迹、事件或样本 ID 核对；更换构建后重新取证。', '');
+  return lines.join('\n');
+}
+
+// A study spans runs and builds and cannot stand in for a same-recording receipt.
+export function studyHandoff(path, { plan, trace = [], focus, prediction: reviewFile } = {}) {
+  const parse = bytes => JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+  const bytes = readFileSync(path), input = parse(bytes);
+  const traces = new Map(), sources = [];
+  const expected = new Set(input.runs?.flatMap(r => r.episodes?.map(e => e.seriesSha256) ?? []));
+  for (const file of trace) {
+    const content = readFileSync(file), sha256 = digest(content);
+    if (!expected.has(sha256) || traces.has(sha256)) throw new Error('轨迹摘要不匹配或重复');
+    traces.set(sha256, parse(content));
+    sources.push({ file: basename(file), sha256 });
+  }
+  const saved = plan ? parse(readFileSync(plan)) : undefined;
+  if (plan && !saved) throw new Error('独立计划无效');
+  const prediction = reviewFile ? parse(readFileSync(reviewFile)) : undefined;
+  if (reviewFile && !prediction) throw new Error('预测文件无效');
+  const analyzerSha256 = digest(Buffer.concat(['fun-study', 'fun-journey', 'fun-contrasts', 'fun-trajectory', 'fun-trace', 'study-view', 'fun-build',
+    'fun-lab', 'fun-variants', 'decision', 'handoff'].map(name => readFileSync(new URL(`./${name}.mjs`, import.meta.url)))
+    .concat(readFileSync(new URL('../../packages/sim-tools/src/experience/buildTransformationRuntime.mjs', import.meta.url)))));
+  const report = { ...analyzeFunStudy(input, { traces, plan: saved, focus, prediction }), file: basename(path), sha256: digest(bytes),
+    analyzerSha256, sources, association: { status: 'unbound', reason: '多局资料未绑定单次录制。' } };
+  return { report, markdown: studyMarkdown(report) };
+}
+
+function studyMarkdown(report) {
+  const { question, decision, next, branches, gaps, checks, journey } = report;
+  const { segment, segmentFeedback, decided } = report;
+  const show = value => plain(value == null ? '未知' : typeof value === 'string' ? value : JSON.stringify(value));
+  const lines = ['# 整局研究交接', '', `**${plain(decision)}**`, '', plain(question), '',
+    `已定事项　${plain(decided.join('、') || '未声明')}。保留项　${plain(report.preserve.join('、') || '未声明')}。`,
+    '制作方向仍由主笔依据原例、反例和撤回条件决定。', '',
+    next ? `下一项研究先试「${plain(next.nextAction)}」。若${plain(next.stopIf)}，停止这项尝试。` : '暂缓选案，现有观察不足以指定下一项对照。'];
+  for (const f of report.feedback.filter(f => f.scope === 'whole_game')) {
+    lines.push(`- 整作意见　${show(f.check)} ${show(f.code)}（${show(f.caseId)}），未定位到分支。`);
+  }
+  if (segment) {
+    const { decision: d, actual, review, clips } = segment;
+    lines.push('', `## ${plain(segment.build)} · ${plain(segment.rootId)} · ${plain(segment.runId)} · 第 ${d.seq} 步`, '',
+      `- 本步真人意见　${segmentFeedback.map(f => `${show(f.check)} ${show(f.code)}（${show(f.caseId)}）`).join('、') || '未定位到本步'}`,
+      `- 当时可见　${show(d.visible)}。可选　${show(d.offered)}`,
+      review ? `- 选前预测　${show(review.intent)}，拟选 ${show(review.action)}，期待 ${show(review.expected)}。若 ${show(review.disconfirm)} 则撤回。` : '- 未提交选前预测，以下只供事后核查。',
+      `- 实际输入　${show(segment.actor)} / ${show(segment.policy)} · ${show(actual.action)}，${actual.accepted ? '已接收' : '被拒绝'}，实扣 ${show(actual.cost)}`,
+      `- 本步结果　${show(actual.outcome)} · ${show(actual.milestones)} · ${show(actual.results)}`,
+      segment.next ? `- 下一步才出现的局面　${show(segment.next.visible)}。可选　${show(segment.next.offered)}` : `- 本段在此结束，${show(segment.end)}`,
+      `- 原件　${show(segment.evidenceRef)}。对应实拍　${clips.length ? show(clips) : '缺失'}`);
+    if (segment.alternatives.length) lines.push(`- 同一处的其他输入　${show(segment.alternatives.slice(0, 3))}。`);
+    for (const c of checks.filter(c => c.kind === 'buildJourney')) {
+      const path = c.cases.find(row => row.ids.includes(segment.runId));
+      if (path) lines.push(`- 同一路线　${show(path.code)}，投入步骤 ${show(path.detail.investments.map(i => i.seq))}，成型 ${show(path.detail.formed)}，首次兑现 ${show(path.detail.payoff)}，再次兑现 ${show(path.detail.reuse)}。`);
+    }
+  }
+  lines.push('', ...gaps.map(gap => `- ${plain(gap)}`), '', '## 支持与反证', '');
+  const cases = new Map(checks.flatMap(c => c.cases.map(row => [row.caseId, row])));
+  for (const h of report.hypotheses) {
+    lines.push(`- ${plain(h.claim)}（${h.basis}，${h.split}，${h.status}）`);
+    if (h.coverage) lines.push(`  - 符合 ${h.coverage.observed}/${h.coverage.total}，未知 ${h.coverage.unknown}，预设比例 ${h.coverage.minRate}。`);
+    for (const [label, refs] of [['支持', h.caseIds], ['反例', h.contraryCaseIds], ['待查', h.missing]]) {
+      if (!refs.length) continue;
+      const first = cases.get(refs[0]);
+      if (first.detail.fixed) {
+        const { fixed, visible, oracle } = first.detail;
+        lines.push(`  - ${label} ${plain(first.caseId)}，固定达标 ${fixed.met} 次，按可见信息 ${visible?.met ?? '未知'} 次，全知 ${oracle.met} 次。`);
+        continue;
+      }
+      for (const ref of refs.slice(0, first.detail.parts ? 3 : 1)) {
+        const { caseId, ids, detail, code } = cases.get(ref);
+        const facts = detail.values?.join(' ↔ ') ?? detail.reason ?? code ?? '缺少判据';
+        const relation = detail.parts ? `（${plain(detail.parts.join(' ↔ '))}）` : '';
+        lines.push(`  - ${label} ${plain(caseId)}${relation} ${plain(ids.join(' ↔ '))} ${plain(facts)}`);
+      }
+    }
+    lines.push(`  - 若支持则${plain(h.onSupport)}。若推翻则${plain(h.onContrary)}。`);
+  }
+  lines.push('', '## 原例与覆盖', '');
+  for (const [split, group] of Map.groupBy(journey.runs, r => r.split)) {
+    const normal = group.filter(r => r.origin === 'normal');
+    const interrupted = normal.filter(r => ['cutoff', 'error'].includes(r.end));
+    lines.push(`- ${split === 'discovery' ? '发现' : '留出'}组有 ${new Set(normal.map(r => r.rootId)).size} 个普通起点，${normal.length} 条普通路线，` +
+      `其中 ${interrupted.length} 条截止或中断。另有 ${group.length - normal.length} 条特设记录。`);
+  }
+  for (const check of checks.filter(c => c.kind === 'variant')) {
+    const cases = check.cases.filter(c => c.status === 'observed');
+    const changed = cases.filter(c => c.detail.firstDivergence !== null);
+    lines.push(`- ${plain(check.id)} 变体可比 ${cases.length} 组，实际分歧 ${changed.length} 组。` +
+      (changed.length ? `首例 ${plain(changed[0].detail.metric)} ${plain(changed[0].detail.values.join(' → '))}。` : ''));
+  }
+  for (const check of checks.filter(c => c.kind === 'buildTransformation')) {
+    const transformation = check.transformation;
+    if (!transformation) continue;
+    lines.push(`- ${plain(check.id)} 构筑变化 ${transformation.status}：可比 ${transformation.comparablePairs}/${transformation.pairs} 对，未覆盖 ${transformation.uncoveredPairs} 对，分类 ${transformation.findings.length} 项。`);
+    for (const finding of transformation.findings.slice(0, 6)) {
+      lines.push(`  - ${plain(finding.actionId)}：${plain(finding.category)}（${plain(finding.controlId)} / seed ${plain(finding.seed)}）`);
+    }
+  }
+  for (const check of checks.filter(c => c.kind === 'agency')) {
+    const groups = Map.groupBy(check.cases, row => row.code ?? 'uncovered');
+    lines.push(`- ${plain(check.id)} 主体与退路：${[...groups].map(([code, rows]) => `${plain(code)} ${rows.length}`).join('，')}。`);
+    const first = check.cases.find(row => row.status === 'observed');
+    if (first) lines.push(`  - 首例 ${plain(first.caseId)}：主体 ${show(first.detail.actorKind)}，公开选项 ${show(first.detail.offered)}，后续可选窗口 ${show(first.detail.laterChoiceCount)}，提示 ${show(first.detail.prompted)}，奖励声明 ${show(first.detail.reward)}。`);
+  }
+  for (const check of checks.filter(c => c.kind === 'capability')) {
+    const groups = Map.groupBy(check.cases, row => row.code ?? 'uncovered');
+    lines.push(`- ${plain(check.id)} 能力对照：${[...groups].map(([code, rows]) => `${plain(code)} ${rows.length}`).join('，')}。`);
+  }
+  lines.push(`- 进入比较 ${branches.compared} 个分支，排除 ${branches.excluded.length} 条。`);
+  for (const a of branches.alternatives.slice(0, 3)) lines.push(`- 已列动作外的达标分支 ${show(a.id)} · ${show(a.action)}，${show(a.metric)} ${a.value}，成本 ${a.cost}。`);
+  for (const group of branches.reversals) lines.push(`- ${group.split} · ${plain(group.start)} · ${plain(group.from)} → ${plain(group.action)}，${group.direction} 共 ${group.pairs.length} 对，同一操作条件。`);
+  for (const row of branches.orders.slice(0, 3)) lines.push(`- ${row.split} · ${plain(row.pair.join(' → '))} 正序胜 ${row.forward.won}/${row.forward.total}，反序胜 ${row.reverse.won}/${row.reverse.total}，覆盖 ${row.starts} 个起点。`);
+  for (const c of checks.filter(c => c.kind === 'buildJourney')) {
+    for (const [outcome, group] of Map.groupBy(c.cases, row => row.code ?? 'uncovered')) {
+      lines.push(`- ${plain(c.id)} · ${outcome} 共 ${group.length} 条，首例 ${plain(group[0].caseId)}。重复兑现只证明发生过。`);
+    }
+  }
+  lines.push('', report.limit, report.association.reason, '', `输入 ${plain(report.file)} \`${report.sha256}\``, '',
+    `计划 ${report.planStatus} \`${report.planSha256}\`，分析器 \`${report.analyzerSha256}\`。`, '');
   return lines.join('\n');
 }

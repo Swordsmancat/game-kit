@@ -2,16 +2,21 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
+| 框架像素出图管线 | [升级大纲与实施路线](plans/retro-diffusion-workflow-integration.md#54310-升级大纲与实施路线) · [画风研究](plans/retro-diffusion-workflow-integration.md#5439-离线与实时像素画风升级) · [既有试作与选型](plans/retro-diffusion-workflow-integration.md#543-三维建模与等距像素渲染) · [分层场景](plans/retro-diffusion-workflow-integration.md#546-分层像素场景制作) | 双路线已有基准；升级分画面对照和工具接入两批，尚未实施。 | 获准后固定原版，先试书店同色换瓦、林地草根接地；看原大昼夜和原速转镜再选稿。 |
 | 商业独游框架 | [第四批验收](plans/commercial-slice.md#第四批框架验收) · [使用与交接](PLAY_EVIDENCE.md#给下一位制作者的诊断交接) · [游戏侧交接](plans/commercial-slice.md#给神骸军团游戏侧-ai-的交接) | **四批框架验收完成**。呈现条件、投入收益、诊断交接和投影采样已落地；第一、三批曾在深谷回用 | 游戏接入和复测归游戏侧 AI；分段资源待独立需求，成品随实际发行另验。 |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
 | 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复已验证，HUD 建议已复核**。独立字体样张与实际控件接入分开验收 | 共享控件验收完成后，仍需项目从正常入口单独接入字库与主题。 |
 | 框架像素 UI 与技能门禁 | [去 Web/AI 味像素 UI 框架底座、门禁与技能闭环升级方案](plans/anti-web-pixel-ui-foundation.md) | **框架与技能层已落地验收**（480 项单测 + 3 项 E2E + Edge/CDP `ui:audit` + `verify:pixel-font` 全过） | 已同步至 `E:\myupgame`（v0.1.1）并实测通过 `gk:audit-ui` 0 违规。 |
 | 框架实战复盘与优化 | [会话 `0c92afcb`（970 步实战）框架与工具链优化审计方案](plans/session-0c92afcb-framework-audit.md) | **框架 v0.2.0 已打包；在用项目锁定 v0.1.1**，另有项目自定义舞台与窗口逻辑 | 如需升级，先对照缩放、穿透和多屏行为，不直接删除项目实现。 |
 | 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准全部落地 | 通过 `sdk:init` 在框架外部独立仓库启动正式商业项目实战检验。 |
-| 框架与创作工具 | [Fun Lab 六项实验](plans/game-design-judgment.md#fun-lab-六项框架实验) · [使用与演练](PLAY_EVIDENCE.md#fun-lab六项玩法体验实验) · [守心与反攻](plans/game-design-judgment.md#首选试验我养出来的防线能被我亲手放出去) | 框架六项实验、Edge 阶段采样及仓外回执已验收。未改变《神骸军团》或决定转型 | 待授权后在游戏侧先追一处真实组合，保留未抵达、打空和固定解，再决定是否试守心。 |
+| 框架与 `game-design` 技能 | [军团 · 从发现沉城到带走沉城](plans/game-design-judgment.md#从发现沉城到带走沉城) · [B 的诊断](plans/game-design-judgment.md#跳过战斗以后还剩什么) | **六种探索乐趣都保留**。世界、能力、极限、遭遇、征服与收获已写入同一段纸面远征，未定模式。 | 看玩家知道钟的用途后还想拿它做什么。驮运是举例，成长与存档范围未定。 |
 | 框架评测与模拟试玩 | [《灵境饲兽》反馈复测](plans/persona-playtest-panel.md#从试玩反馈到改版与复测) · [分档实测](plans/persona-playtest-panel.md#分档与框架验收) · [使用说明](PLAY_EVIDENCE.md#选择日常复测或里程碑) | 九项框架优化已验收。低思考档未显示稳定加速；优先脚本和小范围复测 | 游戏改动待授权；分别验证空台入口、首购按钮及既有陪伴体验。 |
 
 ## 相关入口
+
+- 像素出图研究：[模型取舍](plans/retro-diffusion-workflow-integration.md#539-模型取舍与本地权重) · [五组首稿](plans/retro-diffusion-workflow-integration.md#541-同模型-low-档的五组绘画实验) · [潮港集市扩样](plans/retro-diffusion-workflow-integration.md#542-潮港集市的两组扩样) · [Sculta 试作](plans/retro-diffusion-workflow-integration.md#5431-建模工具选型-blender-与-sculta) · [礼堂两种填色](plans/retro-diffusion-workflow-integration.md#5432-钟塔礼堂的两种像素填色) · [复用 B](plans/retro-diffusion-workflow-integration.md#5433-复用分材质填色) · [画风与外部模型](plans/retro-diffusion-workflow-integration.md#5434-跨画风与外部三维模型) · [技术对比](plans/retro-diffusion-workflow-integration.md#5435-离线填色与实时三维像素渲染) · [B 与实时像素世界](plans/retro-diffusion-workflow-integration.md#5436-保留-b-与可选实时像素世界) · [code-pixel-art 取舍](plans/retro-diffusion-workflow-integration.md#544-code-pixel-art-的场景制作取舍) · [灯潮巷三组](plans/retro-diffusion-workflow-integration.md#545-灯潮巷的三种二维画法)。
+
+- [方案 B 优先由 AI 改稿](plans/retro-diffusion-workflow-integration.md#5438-方案-b-优先由-ai-改稿)：[查询与改稿命令](../tools/asset-pipelines/README.md#方案-b-由-ai-改稿)已验证局部隔离、昼夜对照与选稿续改。`npm run pixel:studio` 可看稿、复制改稿单或[手调 Pixel World](plans/retro-diffusion-workflow-integration.md#5437-手动调色与布光)。
 
 - [已有游戏接入与回退](plans/external-game-consumption.md#已有项目接入与回退)：`sdk:adopt` 默认只预览。另见[外部特效移仓与复验](../tools/asset-pipelines/README.md#仓外起稿移仓与离线复验)与[界面操作和旧档练习](DESIGN_WORKFLOW.md#预选的是哪一件续玩的又是哪一局)。
 
@@ -26,6 +31,7 @@
 - [桌面打包方案选型对比：现有 Electron vs Tauri vs Pake](plans/desktop-packaging-comparison.md)已完成全景评估（维持现有 Electron 为 Steam 主力游戏默认主干，短期优先补齐 `electron-builder` 分发层；否决 Pake/NW.js/Wails/Neutralinojs；仅在常驻桌面伴侣/挂机类成品遇到内存或包体阻力时，按需在 Tauri v2 与 Electrobun 间评估可选轻量壳）。
 - [`codixel`、`claude-pxl` 与 `pixelcore` 蒸馏能力集成方案](plans/pixel-art-pipeline-codixel-pxl.md)已全量落地验收（`pxl` DSL + `codixel` 核心 + `pixel:audit` 精灵/场景/去重门禁 + `@game-kit/plugin-pixel-stage` Oklab LUT 色板吸附/有序切光/2D 法线受光滤镜 + `.agents/skills/pixel-art/`）。
 - [`patch-gg/pixelfx` 像素特效资产库与创作技能](plans/pixelfx-asset-library.md)已落地 M1+M2 并全量验收通过（MIT 净版 244 特效库 + 双通道导出 CLI + `@game-kit/plugin-pixelfx` + `.agents/skills/pixelfx/`）。
+- [《INARI》气质 HD-Pixel 五组实验复核](plans/inari-hd-pixel-visual-spike.md#83-复核结论)：已结案清理。原型未达角色目标，首版忙场门禁未过；未证明代码上限或外部精模必需。若重启，先固定镜头审同一角色的关键姿态和原速动作。
 - [六款游戏的对照结果](plans/game-design-judgment.md#六款游戏的正式结果)已揭盲结案。两版评价逐款相同，五款都不选、一款并列。本批不再征集试玩。
 
 - [开放选题研究与三案短片段盲测结论](plans/game-concept-selection.md#三案短片段盲测结论)已结案。原型遗漏关键选择，本次比较无效，不再征集答卷。

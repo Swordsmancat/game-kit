@@ -1,5 +1,13 @@
 # 按体验选择 audit 诊断
 
+### 七项体验检查的适用范围
+
+`runExperienceProbe` 只交适用的观测。规则绕过、招牌效果和输入反馈仍按原约束检查。成长、构筑分化、经济压力沿用原判据，若仅作探索，在同一返回对象的 `diagnosticOnly` 中列出对应的 `progressionCurve`、`buildDivergence` 或 `economyTension`。`experienceDiagnostics.coverage.advisory` 保留这些读数，严格模式也只汇总承诺的目标。只有诊断时不生成体验门禁通过结论。
+
+`climaxBurst` 默认报告爆发比、连锁深度和准备次数。仅要求多段连锁时设 `required:['cascade']`，也可选 `burst`、`setup`。`required:true` 要求爆发和连锁，并检查提供的准备次数。默认参考值依次为 2.5、2、1。`status` 保留诊断警告，`gateStatus` 只计明确要求，缺测报告 `uncovered`。其他硬约束独立判定。
+
+独立的 `analyzeLazyWinProbe` 默认按开局判断。给已投入或直接预装的记录标 `start:'after_investment'` 或 `'prebuilt'`，见 `laterRuns`。`decidePivotOrPolish` 的 `reportedFun`、`continuation` 和障碍分开看。旧的否定回答保留原因未知。明确想探索、享用成果、满意收尾、失去兴趣可填 `continuationState`。只有作品要求继续探索才设 `requireExploration:true`。整作感受用 `feedbackScope:'whole_game'`，不能用它替单段判转型。
+
 先写下本次想验证的体验，再用 `--profiles` 选品类、用 `--goals` 选具体目标。两者可以单用，也可以合用。多个值用英文逗号分隔，每个参数只写一次。名称区分大小写，空项、重复项和未知名称会被拒绝。
 
 ```bash

@@ -1,6 +1,43 @@
 # Asset Pipelines
 
-跨项目通用的离线 Python 资产构建、去缝合与质量审校脚本，无任何特定游戏硬编码，全部通过 CLI 参数驱动（仅依赖 Pillow）：
+跨项目通用的离线资产构建、去缝合与质量审校工具。按所选路线安装依赖。
+
+## 三维模型的两条像素路线
+
+- 固定机位用离线 **B**。在框架根目录运行 `npm run pixel:b`，新建的仓外 SDK 游戏运行 `npm run gk:pixel-b`。使用 Python、Pillow、NumPy、SciPy，无需运行三维编辑器。默认使用 [月叶书店](pixel-b/shop.glb) 与 [材质配方](pixel-b/shop.json)，在 `.local/pixel-b/` 生成 16、24 像素／米的日夜透明 PNG，锚点为 `(160,272)` 与 `(240,408)`。已有同名输出会被替换。
+- `npm run pixel:b -- --model art/hall.glb --recipe art/hall.json --out .local/hall` 适用于兼容书店命名和缓冲布局的 Sculta 0.5.1 米制、Y 向上建筑。配方控制主坡、窗饰、灯位、门板和材质色阶。渲染保留原来的 45° 方位、30° 俯角及取景范围。未分区的普通 GLB 要先做适配，不能仅改名。日夜 PNG 已烘焙光照。
+- 需要实时镜头和跨物体投影时，在框架根目录 `npm run pixel:world`。见 [实时像素世界](../../packages/plugin-pixel-world/README.md)。此路线直接用三维几何，不依赖 B 的输出或 Python。
+
+### 方案 B 由 AI 改稿
+
+**直接说画面目标**，例如「屋瓦试试陶红和靛蓝，花和书脊别跟着变。只在晚上让长窗暖一点」。由对话中的 AI 执行本地工具，不需要你填写色值。也可在调色台点选部件，点「看范围」查看归属，复制改稿单给 AI，内含当前配方。网页不连接模型，不会自动发出内容。AI 返回对比图和 `review.json` 后，可直接看图回复「第二版继续改」，也可在调色台导入看日夜、撤销或导出。点选稿名才应用，保护原有草稿不被静默替换。**本轮原稿**是传给 AI 的起点，**对照原版**始终指工具默认值。
+
+```bash
+# 仓外用 gk:pixel-b、gk:pixel-studio；自有模型沿用同一 --model 和 --recipe
+npm run --silent pixel:b -- --inspect
+npm run --silent pixel:b -- --edits tools/asset-pipelines/pixel-b/shop-edits.json --out .local/pixel-b/round-1
+npm run pixel:studio -- --review .local/pixel-b/round-1/review.json
+# 选定版本可以原样批量出图；续改时另加 --edits 新改稿单.json，并换空的输出目录
+npm run pixel:b -- --look .local/pixel-b/round-1/indigo/look.json --out .local/pixel-b/selected
+```
+
+- `--inspect` 返回 24 px/m 下实际可见部件的 ID、名称、左上原点的 `[x,y,w,h]`、材质和日夜常用颜色、当前调整、参数范围与输入示例。按模型节点和材质选择，非全图按色替换。[书店材质配方](pixel-b/shop.json) 的 `parts` 按顺序匹配，`prefixes` 与 `materials` 同时给出时两者均须匹配，列表内任一项即可。未命中按 `material:材质名` 分组。可见面决定归属，不能选到被遮住的面。
+- `--edits FILE`（`-` 读标准输入）接收[示例](pixel-b/shop-edits.json)中的 `variants` 数组，每轮 1–6 稿，独立叠加在同一份 `--look` 上。`id` 用小写字母开头、后接小写字母、数字、`-`、`_`，最长 40 字符；`title` 用于界面。`parts` 只写需要改变的字段，`null` 删除已有局部覆盖。`tint` 是目标色相和色彩倾向，不是纯色覆盖；按原亮度从黑经目标色到白保留明暗层次，`amount` 为混合比例 0–1（默认 1）。`brightness`、`saturation`、`contrast` 为 0–2 倍（默认 1）。`day` / `night` 可单独覆盖上述属性。底层仍按 64 色板选阶，分部件调整后成品总色数可超过 64。
+- `lighting` 局部填写全局 `sun` 直射、`shadow` 接触暗部、`lamps` 夜间灯照、`windows` 夜间窗光扩散（0–2 倍）。改窗玻璃颜色用 `parts.windows`，不要用全局窗光。`protect` 列出不得改变的部件 ID；任一帧误改、透明轮廓变化、目标不可见或整稿无像素变化则拒绝交付。其他部件是否合意仍看图与 `changes`，不会自动评分。
+- 改稿目录须新建或为空，避免覆盖上一轮。`compare.png` 为 16 px/m 昼夜对照；`base/` 与各稿目录有两档日夜透明图和完整 `look.json`；`review.json` 带全套配方与四张图相对本轮原稿的分部件改动像素数，调色台核对模型与材质文件后载入。旧 `pixel-b/v1` 配方仍能复用。命令成功返回 JSON，参数或保护检查失败返回非零退出码和错误说明。
+
+### 手动调色与布光
+
+`npm run pixel:studio`（新建的仓外 SDK 项目用 `npm run gk:pixel-studio`），按终端地址打开 [调色台](http://127.0.0.1:5198/)。仅监听本机，使用前需要安装框架开发依赖。`-- --port 5200` 可改端口。两个页签使用不同配方，草稿自动保存在当前浏览器、当前地址；切换模型时 B 按模型和材质配方路径独立保存。要跨项目或跨浏览器复用请导出 JSON。撤销 / 重做支持 Ctrl+Z / Ctrl+Shift+Z。对照原版时保留当前构图并锁住调节区，返回调整后再导出。全部还原也可撤销。
+
+- **方案 B**：首次计算需 Python、NumPy、Pillow、SciPy。优先用上面的 AI 改稿流程。需要手动精修时，展开「高级手调」，点建筑取色或直接选 64 色板。点色块或输入六位 HEX；整排联动对八个颜色加相同 RGB 差值，超出范围会截断。共享色格会影响多个部件，局部改稿在此基础上计算。保存 PNG 是当前密度、当前时段的原尺寸透明图，不带预览底色或选区标记。导出的 `pixel-b-look.json` 是颜色与光照参数，不含模型、材质结构、时段或密度。下面两条命令使用同一模型与材质，后一条按配方重出四张图：
+
+  ```bash
+  npm run pixel:studio -- --model art/hall.glb --recipe art/hall.json
+  npm run pixel:b -- --model art/hall.glb --recipe art/hall.json --look art/pixel-b-look.json --out .local/hall-tuned
+  ```
+
+- **[Pixel World](http://127.0.0.1:5198/#world)**：直接打开此页签不启动 Python。需要 WebGL 2。用同一机位检查日照、投影、直射光、环境光和局部灯色，播放查看运动。PNG 是当前显示画布截图，配方可以[应用到游戏场景](../../packages/plugin-pixel-world/README.md#复用调色台配方)。
 
 ## 1. Visual Bible 单一事实源编译器 (`compile_visual_bible.py`) + 3 套视觉母版 (`presets/`)
 
@@ -209,3 +246,103 @@ npm run pixel:audit -- --mode twins games/my-game/src/assets/sprites/rock_a.png 
 ```
 
 > 复杂有机生物/Boss 参考图转像素、`P.Rig` 蒙皮骨骼/`ownerMap`/`P.bend` 脊柱弯曲与写实自然材质可直接导入 `tools/asset-pipelines/vendor/codixel/core/pixel.js`。完整决策路由与工作流见 `.agents/skills/pixel-art/SKILL.md`。
+
+### 9.1 分层像素场景
+
+```bash
+npm run pxl:scene -- --example tidemill
+npm run pxl:scene -- --example tidemill --init art/harbor
+npm run pxl:scene -- art/harbor/scene.mjs --out .local/pxl-previews/harbor-v1
+```
+
+首条直接生成灯潮巷。第二条复制[可编辑的原创示例](scene/examples/tidemill/scene.mjs)，第三条重建。外部游戏可用 `npm run gk:pxl -- scene --example tidemill`。只运行可信 Node 模块。省略 `--out` 时输出到调用目录的 `.local/pxl-previews/` 下，每次新建目录，避免覆盖手修稿。
+
+[场景配方与最小样例](../../.agents/skills/pixel-art/references/pxl-dsl.md#5-分层场景与改稿)说明如何接入 `--bible`、按材质换色、换件对齐、指定台面投影和可见水面。打开输出的 `preview.html` 查看原色、光照、单件、遮罩和变体差异。每个主题与变体保留一份分层原色 `.aseprite`，写后回读验证，无需安装编辑器。手修时请保留源稿副本。
+
+## 10. 本地 Aseprite（+ Retro Diffusion 本地插件 / 手修）批导与三通道烘焙 (`sync_aseprite.py`)
+
+将本地 Aseprite（含 Steam 版，自动探测或通过 `ASEPRITE_BIN` / `--aseprite` 指定）直接接入 `game-kit` 像素产线（仅依赖 Python 标准库 + Pillow）：
+
+```bash
+# 1. 检测本机 Aseprite.exe 路径与版本
+npm run aseprite:check
+
+# 2. 从 visual-bible.json 导出 Aseprite .gpl 色板（与可选 palette.png），在 Aseprite 内锁色生图/手修
+npm run aseprite:palette -- \
+  --bible tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json \
+  --out-gpl games/my-game/art/aseprite/palette.gpl \
+  --out-png games/my-game/art/aseprite/palette.png
+
+# 3. 批量导出 .aseprite/.ase -> 水平条带 + _n.png 法线 + _emissive.png 自发光 + _flash.png 白闪 + TS 清单（含 Tags/Slices/帧时长）+ pixel:audit 门禁
+npm run aseprite:sync -- \
+  --input games/my-game/art/aseprite \
+  --out-dir games/my-game/src/assets/sprites \
+  --bible games/my-game/art/visual-bible.json \
+  --emit-normal --emit-emissive --emit-flash --audit \
+  --provenance games/my-game/assets/asset-provenance.json \
+  --license "Proprietary"
+```
+
+> 启用 `--provenance` 时必须显式传入 `--license`，工具不自动推定权属。可选加 `--snap-palette` 对漫反射层做 OKLab 色板对齐。
+
+对多帧角色，清单中的 `slices.grip.keys` 保留每个位置变化。按零基帧号选择最近一个已生效的键，帧内握点为 `bounds` 左上角加相对 `pivot`。同一动作保持统一帧框。`--audit` 失败时整批不发布，已有输出和来源清单保持原样。成功时逐文件替换。
+
+### 局部返修
+
+`aseprite_variant.lua` 用本机 Aseprite 的批处理模式另存新版本。`layer` 选择唯一的 RGB 图层，`replace` 只改完全不透明且颜色精确匹配的像素。`frame` 沿用编辑器从 1 开始的编号，`ms` 设置该帧时长。两组参数可独立使用。目标文件必须尚不存在。
+
+```bash
+aseprite -b courier.aseprite --script-param out=brass.aseprite \
+  --script-param layer=Weapon --script-param replace=5594a6:bc552d,9de8e6:f99337,fffff1:ffe67c \
+  --script-param frame=13 --script-param ms=55 --script tools/asset-pipelines/aseprite_variant.lua
+```
+
+## 11. 本地高精 2D 像素工作流
+
+环境和样片放在工作区的 `.local/hd-pixel/`。复制仓库时需要另行准备工具与权重。参考[工作流与实测记录](../../docs/plans/retro-diffusion-workflow-integration.md#54-本地制作进度与证据)。
+
+### 分层场景
+
+按从下到上的顺序传入等尺寸 PNG。默认用便携版 Krita，也可指定 `--krita` 或 `KRITA_BIN`。以 RGBA8 处理，按文件名命名图层，重新打开生成的 `.kra` 并导出同名 PNG 对照合成。手修工程应另存，避免下一次生成覆盖修改。
+
+```bash
+python tools/asset-pipelines/krita_layers.py --out harbor.kra sky.png cliffs.png water.png wharf.png
+```
+
+### 本地模型
+
+在框架或已接入 `gk:art` 的外部游戏根目录运行。命令从框架的 `.local/hd-pixel/` 或 `GAME_KIT_ART_HOME` 读取已有 ComfyUI 0.50.0、隔离 Python 3.13 环境（含 Pillow、aiohttp）和本地模型。无需将模型随游戏分发。`models` 只检查本地文件，无需启动服务。用法、模型差异、授权注意事项和换模型步骤见 [local-art](../../.agents/skills/local-art/SKILL.md)。
+
+```bash
+npm run gk:art -- models
+npm run gk:art -- enhance hero.png --model krea2-turbo --dry-run
+npm run gk:art -- enhance hero.png --model krea2-turbo --strength 0.35
+npm run gk:art -- enhance background.png --type scene --width 1280 --height 720
+npm run gk:art -- batch assets/items --type icon --retries 1
+npm run gk:art -- animate hero.png --action run --frames 39 --out .local/art/hero-run
+npm run gk:art -- compare
+npm run gk:art -- aseprite .local/art/hero-run --out .local/art/hero-run.aseprite
+npm run gk:art -- aseprite run.png --tag run --out .local/art/run.aseprite
+```
+
+制作默认自动启停离线服务。常驻时在另一个窗口用 `npm run gk:art -- serve`，动画加 `--motion`，按 Ctrl+C 结束。`--low-vram` 用于新起服务。默认端口为 8195。`--out` 指定一个新目录。`compare` 默认取当前项目 `.local/art/` 的最新批次。可传制作目录给 `compare` 或 `resume`，后者按 `run.json` 原参数只重做未完成项。源图不覆盖，动画和单图都需要另行确认游戏内效果。退出码 0 表示操作完成，1 表示有失败项，2 表示命令或环境错误。
+
+`aseprite` 离线导入已完成的 `animate` 目录、该动作的 `atlas.json` 或单个 PNG / APNG。只需 Python、Pillow 与本机 Aseprite，可用 `ASEPRITE_BIN` 指定程序。`--out` 必须是新的 `.aseprite` 文件。动画清单按 `action` 命名标签，图片默认用文件名，可用 `--tag` 指定。保留 `Source` 图层，返修时另起一层。使用上文的 `aseprite:sync` 回导到独立目录后检查帧序、时长和透明边缘。
+
+SDK 新项目随附脚本。旧脚手架项目显式升级可补齐缺失命令。已有游戏通过 `sdk:adopt` 自选脚本时可加 `--scripts art`。`sdk:sync-skills` 仅同步技能，未接入脚本时可在游戏根目录用 Python 直接调用框架的 `tools/asset-pipelines/local_art.py`。
+
+#### Klein 起稿和 XPixel 转换
+
+`hd_pixel.py` 使用 `GAME_KIT_ART_HOME` 指向的独立安装目录，默认 `.local/hd-pixel/`。在一个窗口运行 `serve`。在另一个窗口运行 `generate`，按需要重复 `--reference` 加入有权使用的图片。生成的图片保存在 ComfyUI 输出目录和指定位置，参考图片副本保存在本机 ComfyUI 输入目录。`*.workflow.json` 记录 API 节点图，引用的是该输入目录的文件名。`--port` 放在子命令前，两端保持一致。
+
+```bash
+python tools/asset-pipelines/hd_pixel.py serve
+python tools/asset-pipelines/hd_pixel.py generate "A brass maritime compass on deep teal, clean graphic shapes" --seed 73 --width 768 --height 768 --out compass.png
+python tools/asset-pipelines/hd_pixel.py generate "Change the compass lid to ivory enamel" --reference compass.png --out enamel.png
+```
+
+XPixel 单独运行，`--size` 提交 12–96 px 的目标长边。模型按网格和总面积限制调整实际尺寸与比例，正方形目标 96 的实测结果是 78×78。请以导出的 PNG 为准。选择 `--outline 1` 无轮廓、`2` 自然细边或 `3` 硬暗边。带明显透明区域的输入自动使用透明转换。需要释放显存时，先在 ComfyUI 卸载模型或在启动窗口按 Ctrl+C 停止服务。
+
+```bash
+python tools/asset-pipelines/hd_pixel.py pixelate enamel.png --size 96 --outline 2 --out enamel.pixel.png
+```

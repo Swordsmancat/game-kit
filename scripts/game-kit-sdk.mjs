@@ -23,7 +23,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packLocalSdk } from './pack-local-sdk.mjs';
 
-const SKILL_NAMES = ['game-design', 'pixel-art', 'pixelfx'];
+const SKILL_NAMES = ['game-design', 'pixel-art', 'pixelfx', 'local-art'];
 
 function toPosix(p) {
   return p.replaceAll('\\', '/');
@@ -112,6 +112,9 @@ function visualTools(root) {
   const pipeline = `${toPosix(root)}/tools/asset-pipelines`;
   const python = process.platform === 'win32' ? 'python' : 'python3';
   return {
+    'gk:art': `python "${pipeline}/local_art.py"`,
+    'gk:pixel-b': `${python} "${pipeline}/pixel-b/render.py"`,
+    'gk:pixel-studio': `node "${pipeline}/pixel-studio/serve.mjs"`,
     'gk:prepare-sprite': `${python} "${pipeline}/unify_2d_assets.py"`,
     'gk:audit-visual': `${python} "${pipeline}/audit_visual_readability.py"`,
   };
@@ -187,6 +190,10 @@ export async function initExternalGame(options) {
     overrides[name] = fileSpecifier(manifest.packages[name].tarball);
     const peers = manifest.packages[name].peerDependencies ?? {};
     if (peers['pixi.js']) dependencies['pixi.js'] = '^8.23.0';
+    if (peers.three) {
+      dependencies.three = peers.three;
+      devDependencies['@types/three'] = peers.three;
+    }
   }
 
   const fwRootPosix = toPosix(repoRoot);
@@ -304,6 +311,7 @@ export async function initExternalGame(options) {
 - Keep deterministic gameplay in \`src/core/\` (no DOM or renderer imports; verify via \`tsconfig.core.json\`).
 - Start with \`.agents/skills/game-design/SKILL.md\`. Choose gameplay space, camera, art medium and UI treatment independently. Installed plugins are capabilities, not style decisions.
 - Before playable UI, read \`references/art-direction.md\` and \`references/art-ui.md\` in that skill. Test the same action and a contrasting outcome in the actual scene, including the busiest moment. Avoid dashboard layouts.
+- For local ComfyUI edits, read \`.agents/skills/local-art/SKILL.md\` and run \`npm run gk:art -- --help\` from the game root. Keep originals and compare one candidate in the same scene at gameplay size before replacing assets.
 - Compile the project Visual Bible with \`npm run gk:compile-bible\`. For PNGs use \`gk:prepare-sprite\` and \`gk:audit-visual\`; set \`style_anchor.sprite_mode\` to \`smooth\` for painted or vector exports, \`pixel\` for palette-locked sprites. Only use \`pixel-art\` and \`pixelfx\` for the pixel layers of a confirmed pixel/HD-Pixel direction.
 - Check normal gameplay and each open DOM panel with \`npm run gk:audit-ui -- --url <URL> --require-theme --click <trigger> --expect-visible <panel>\`. Use \`--forbid-system-fonts\` for required custom fonts. Only pixel UI requires \`--pixel\`, a matching font grid and pixel 9-slice. Inspect canvas content in motion separately.
 - Refresh framework skills with \`npm run gk:sync-skills\`; upgrade SDK packages explicitly with \`npm run gk:upgrade\`.
@@ -443,8 +451,8 @@ function updatePackages(options, operation) {
   for (const name of meta.linkedPackages ?? []) {
     if (!allPackages.includes(name)) update.conflicts.push(`Cannot restore undeclared linked package: ${name}`);
   }
-  // Older scaffold projects get missing visual tools; adoption never installs unselected scripts.
-  if (!adopt && !meta.adopted) {
+  // Only an explicit scaffold upgrade adds missing tools. Adopted projects choose their scripts.
+  if (operation === 'upgrade' && !meta.adopted) {
     for (const [key, value] of Object.entries(visualTools(repoRoot))) {
       if (!Object.hasOwn(pkg.scripts ?? {}, key)) update.set('scripts', key, value);
     }
