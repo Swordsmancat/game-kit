@@ -25,7 +25,7 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 
 **三维源先选运行时**。只需固定角度透明素材时，用 `npm run pixel:b`（仓外 `npm run gk:pixel-b`）离线导出匹配的 Sculta GLB 与材质配方，示例为月叶书店。若需要绕行看背面、跨物体投影或可编辑三维地形，选择 `@game-kit/plugin-pixel-world`（Three.js / WebGL 2）。在框架根目录运行 `npm run pixel:world` 看可操作样例，`npm run verify:pixel-world` 复核。接入见框架 `packages/plugin-pixel-world/README.md`。不要给固定二维舞台强加三维依赖，不能把 B 的成品再次当作未受光底色。
 
-本机 ComfyUI 参考图增强、批处理和 H3Anim 动作候选见 [local-art](../local-art/SKILL.md)。先看目标尺寸，再决定哪些细节需要格点修整。
+**旧图统一画风，先比一件。** 在目标尺寸确认问题不在采样或遮挡。独立 PNG 可用 `gk:art plan` 查现有能力；已有改稿直接 `finish --candidates`，需要本机增强再走 [local-art](../local-art/SKILL.md) 的 `batch --pilot`。同一角色不要只看待机，把实际会接上的姿态和循环接缝交给 `continuity`。离线合成不称实机。已有成套母稿或动作图集沿用原管线，不要求另做一遍。
 
 | 要做的资产 | 首选轨道 | 原因与工具 |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 | **UI 器物资产**（九宫格边框、按钮常态/悬停/按下、16×16 或 24×24 像素货币/造物图标、进度条槽、木牌/玉简角标） | **轨道 A：`pxl` DSL + `compile_visual_bible.py`** | 用 `.px.js` 绘制真实九宫格像素框（标注不可拉伸四角 `slice_px`）与配套图标，严禁在像素游戏里回退到纯 CSS `1px solid` 盒子或 Unicode 字符图标。**整数倍率对齐**：`ui_chrome.frame_scale` 须与点阵字缩放一致（如 12px 字库按 24px 渲染时设 `frame_scale: 2`，避免 1× 极细边框 mixel） |
 | **高精手绘感大场景 / 透明天空多层景深 / 英雄级有机地标**（对标 *Eastward*、*Dave the Diver*、*The Last Night* 质感） | **轨道 D：高精/AI 母图 + `forge_hd_pixel.py`（`npm run pixel:forge-hd` / `gk:forge-pixel`）** | 切勿硬用 `.px.js` 手敲数百行代码去拼复杂山水/重檐古建/繁茂古树。用统一色调品红底（`#FF00FF`）母图走 `forge_hd_pixel.py` 一步完成暖色安全抠图、LANCZOS 下采样再硬二值化、可选 OKLab 统一色板、自动烘焙切线空间 `_n.png` 与暖/冷光 `_emissive.png` 三通道，再进 `pixel-stage` 做 2D 实时受光 |
 | **精细主角/Boss 逐帧动画与人工精修像素资产**（Aseprite + Retro Diffusion 本地插件 / 本地 ComfyUI 出图后精修） | **轨道 E：Aseprite 桥接（`npm run aseprite:palette` + `npm run aseprite:sync`）** | 先从 `visual-bible.json` 导出 `.gpl` 色板载入 Aseprite 锁色创作/手修；保存 `.aseprite` 后由 `sync_aseprite.py` 调用本机 `Aseprite -b` 批量导出条带、保留 Tags/Slices/帧时长，自动烘焙 `_n.png` / `_emissive.png` / `_flash.png`、生成 TS 清单并执行 `pixel:audit` |
-| 复杂有机生物/Boss/精细人物（有参考图或概念图）、多部件拼接、2D 关节蒙皮动画、龙/蛇/尾/披风脊柱扭动、写实山石/分枝树/水倒影/切面宝石 | **轨道 B：`codixel` Core** | AI 凭空写代码画复杂生物易崩坏；用 `removeBg` + 全尺寸 `quantize` + `mode: true` 保住 1px 细节，用 `P.Rig`/`ownerMap`/`ruler` 与 `P.bend`/`wave` 做骨骼动画 |
+| 有概念图的角色、复杂有机生物、关节蒙皮与脊柱动画 | **轨道 B · `codixel` Core** | 小角色先按[离线制作](../local-art/SKILL.md#概念图缩小局部修稿与实机试装)用 `concept` 比同色板两种采样，`retouch` 补眼神与羽片，改变剪影用 `--redraw`。骨骼动画用 `P.Rig`、`ownerMap`、`ruler` 和 `P.bend`、`wave`。 |
 | 程序绘制的关节、软体或机械构件，需要逐帧重绘和跟随身体的握点、喷口 | **轨道 C · `pixel_forge.py`** | 原生索引画布、局部骨骼变换、自动白闪图与[命名附着点](../../../tools/asset-pipelines/README.md#7-色相偏移索引像素骨架图集引擎-pixel_forgepy) |
 | 火焰、爆炸、斩击、光束、护盾、受击特效、天气、拾取闪光、转场、角色出招顿帧 | **转交 `pixelfx` 技能** | 禁止使用 `codixel` 旧特效模块；统一使用 `.agents/skills/pixelfx/SKILL.md` 的 244 双缓冲（`color`/`light`）特效库 |
 

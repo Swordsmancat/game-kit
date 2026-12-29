@@ -21,7 +21,7 @@ const { buf: indexed } = P.quantize(source, palette.length, { palette });
 1. **去底与裁边**：`P.removeBg(buf, { tol: 48, flood: true, erode: 1 })` + `P.trim(buf, 1)`。若主体内部镂空（双腿间）也含背景色，设 `flood: false`；若背景杂乱，先用独立抠图工具得到透明底 PNG。
 2. **保细节像素化**：
    - 常规主体：`P.resize(buf, targetW)` → `P.quantize(buf, colorCount, { palette, dither: true })` → `P.cleanup(buf, { tol: 20 })` → `P.smoothEdge(buf)`；
-   - **含精细小眼睛/高光点的小图**：**先在全尺寸 `P.quantize`** 锁住关键色块，再用 **`P.resize(buf, targetW, undefined, { mode: true })`** 做众数池化缩放，避免平均采样把眼睛糊成灰点！
+   - **含小眼睛或高光的角色**。先用 `gk:art concept` 同色板比 Lanczos 和众数。`P.quantize` 在全尺寸按加权 RGB 选色，`P.resize(buf, targetW, undefined, { mode: true })` 按覆盖投票，少数高光仍可能消失。用 `retouch` 对比局部，保留原图并在真实选帧里复核。
    - **动作**。大幅姿态变化先画清支撑、关节和接触点。`P.Rig` 或 `P.bend` 适合连续形变，整数行移可做局部波动。连续查看动作，格点整齐也可能动作僵硬。
 3. **光照感知轮廓与高光（顺序不可反）**：
    先 `P.rimLight(buf, ramp, { dir: [-1, -1] })` 提亮迎光内缘一阶，再 `P.selout(buf, litColor, shadeColor, { dir: [-1, -1] })` 加双色轮廓（轮廓取自精灵自身色带的中/暗色，不用纯黑）。**若主体要做骨骼动画，描边留到动画帧渲染完成后再统一加。**

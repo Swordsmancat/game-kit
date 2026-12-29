@@ -115,6 +115,8 @@ class StageTest(unittest.TestCase):
         args = self.parser.parse_args(['stage', '--example', '--out', str(out)])
         result = args.art_handler(args)
         report = json.loads(Path(result['report']).read_text(encoding='utf-8'))
+        self.assertEqual(report['kind'], 'offline')
+        self.assertTrue(result['reviewOnly'])
         self.assertEqual(report['worst']['view'], 'compact')
         with self.assertRaisesRegex(ValueError, 'new output'):
             args.art_handler(args)

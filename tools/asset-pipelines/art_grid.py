@@ -152,7 +152,7 @@ def _locked(path, size):
 def _run(args: argparse.Namespace) -> dict:
     import numpy as np
     from PIL import Image
-    from art_grid_fit import detect, diagnostics, fixed_axis, sample
+    from art_grid_fit import detect, diagnostics, fixed_grid, sample
 
     if args.phase and not args.pitch:
         raise ValueError('--phase requires --pitch')
@@ -172,8 +172,7 @@ def _run(args: argparse.Namespace) -> dict:
         grid, landmarks = _locked(args.grid_from, source.size)
         status = 'locked'
     elif args.pitch:
-        x, y = (fixed_axis(*axis) for axis in zip(source.size, args.pitch, args.phase or (0, 0)))
-        grid = dict(x=x, y=y, offsets=[])
+        grid = fixed_grid(source.size, args.pitch, args.phase or (0, 0))
         status = 'manual'
     else:
         status, grid = detect(rgba)
@@ -200,6 +199,7 @@ def _run(args: argparse.Namespace) -> dict:
             report['sample'] = 'sample.png'
     else:
         report['reason'] = 'Insufficient evidence on one or both axes. Keep the original or specify a known --pitch.'
+        report['next'] = 'For an illustrated reference, compare concept SOURCE --height H --palette ACTOR --out NEW. This creates new pixels, not a recovered grid.'
 
     out.mkdir(parents=True)
     report.update(diagnostics(rgba, grid, result, out))

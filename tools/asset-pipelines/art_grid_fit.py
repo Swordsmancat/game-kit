@@ -19,6 +19,11 @@ def fixed_axis(length, pitch, phase):
     return dict(pitch=pitch, phase=phase, lines=[0, *range(phase or pitch, length, pitch), length])
 
 
+def fixed_grid(size, pitch, phase=(0, 0)):
+    x, y = (fixed_axis(*axis) for axis in zip(size, pitch, phase, strict=True))
+    return dict(x=x, y=y, offsets=[])
+
+
 def _axis(value):
     """X edge coordinates are pixel *boundaries*, with the first possible change at 1."""
     d = np.abs(np.diff(value, axis=1)).max(axis=2)

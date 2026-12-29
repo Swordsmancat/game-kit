@@ -128,16 +128,18 @@ def _motion(stream, preview, result, first, count, sheet_row, samples, font):
     chunk(stream, b'IEND')
 
 
-def compare(directory: Path, items: list[dict]) -> list[str]:
+def compare(directory: Path, items: list[dict], *, original_root: Path | None = None) -> list[str]:
     """Return run-relative sheet filenames first, then motion previews by original job number."""
+    from art_plan import sprite_path
     root = directory.resolve()
     pairs = []
     for index, item in enumerate(items, 1):
-        source, result = (_input(root, item[key]) if item.get(key) else None for key in ('source', 'result'))
-        if item['status'] == 'done':
-            if not source or not result:
-                raise ValueError(f'Missing comparison path for job {index}')
-            pairs.append((index, item['name'], source, result))
+        if item['status'] != 'done':
+            continue
+        if not item.get('source') or not item.get('result'):
+            raise ValueError(f'Missing comparison path for job {index}')
+        source = sprite_path(original_root, item['source']) if original_root else _input(root, item['source'])
+        pairs.append((index, item['name'], source, _input(root, item['result'])))
     if not pairs:
         raise ValueError('No completed image pairs to compare')
 
@@ -148,7 +150,7 @@ def compare(directory: Path, items: list[dict]) -> list[str]:
         page = len(sheets) + 1
         batch = pairs[start:start + _PER_PAGE]
         sheet = Image.new('RGB', (_WIDTH, 44 + len(batch) * _ROW), _PAPER)
-        header = f'{len(pairs)} / {len(items)} completed     |     Page {page} / {pages}'
+        header = f'OFFLINE   |   {len(pairs)} / {len(items)} completed     |     Page {page} / {pages}'
         ImageDraw.Draw(sheet).text((_GAP, 10), header, font=font, fill=_CAPTION)
         for slot, (index, name, source, result) in enumerate(batch):
             row = _row(index, name, font)

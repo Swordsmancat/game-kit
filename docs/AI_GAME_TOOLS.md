@@ -17,6 +17,8 @@ AI 用同一套命令发现游戏、运行正式规则、保存失败证据、�
 | 关卡能从正式入口打通吗？ | [逐关回放](#逐关回放)，核对起点、动作、检查点与结算 |
 | 加上输入限制还能赶到吗？ | [操作余量](#操作余量)，用同种子对照四条轨迹 |
 | 动作、声音和画面在同一时刻发生了吗？ | [录制与对照](PLAY_EVIDENCE.md)，保留原始输入与视听证据 |
+| 批量换图后游戏加载的是哪一版？ | [精灵改版](../tools/asset-pipelines/README.md#既有像素精灵改版)：`gk:art plan` 选一件，`finish` 出候选，`continuity` 比姿态；`gk:audit-ui -- --url <URL> --sprite-review <review.json>` 核对实际响应，`incomplete` 列覆盖限制。不能用加载代替实际绘制。 |
+| 母图缩小后丢了眼神，飞行时互相挡住怎么办？ | [角色制作与同屏验收](../tools/asset-pipelines/README.md#概念图转原生像素角色)用 `concept` 同色板比两种采样，`retouch` 限区改色或显式重描。`sprite-review` 按运行路径组稿，浏览器加 `--sprite-scene` 看实际姿态、遮挡与拾取。`--sprite-preview` 仅在本地预览临时替换。 |
 | 当前玩法适合哪些检查？ | [品类诊断](AUDIT_PROFILES.md)，运行前定范围，分开看硬错误、警告和未覆盖项 |
 | 哪些结论已确认，怎样查上次的依据？ | [设计记忆与对照实验](DESIGN_WORKFLOW.md#设计记忆的读写) |
 

@@ -285,10 +285,10 @@ def _run(args):
     ok = not (layout['issues'] or any(s['issues'] for s in shots) or any(s['mismatches'] for s in seams))
     pads = {layer['id']: [max(s['layers'][i]['padSourceLTRB'][j] for s in shots) for j in range(4)]
             for i, layer in enumerate(plan['layers'])}
-    report = dict(ok=ok, worst=worst['camera'], worstByView={key: s['camera'] for key, s in worst_by_view.items()},
+    report = dict(kind='offline', reviewOnly=True, ok=ok, worst=worst['camera'], worstByView={key: s['camera'] for key, s in worst_by_view.items()},
                   padSourceLTRB=pads, seams=seams, layout=layout, shots=shots,
                   scope='Sampled 2D cameras only. Edge mismatches need visual review. Actor and HUD boxes include transparent pixels.',
                   advice='Extend layer art by source pixels L,T,R,B. suggestedAt is an independent integer anchor per actor; null means no fit with others fixed. No rules or inputs changed.')
     _write(out / 'report.json', report)
-    return dict(out=str(out), plan=str(path), report=str(out / 'report.json'), ok=ok, cameras=len(shots),
+    return dict(kind='offline', reviewOnly=True, out=str(out), plan=str(path), report=str(out / 'report.json'), ok=ok, cameras=len(shots),
                 worst=worst['camera'], preview=str(out / worst['preview']), check=str(out / worst['check']))

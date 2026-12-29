@@ -6,7 +6,6 @@
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
 | 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复已验证，HUD 建议已复核**。独立字体样张与实际控件接入分开验收 | 共享控件验收完成后，仍需项目从正常入口单独接入字库与主题。 |
 | 框架像素 UI 与技能门禁 | [去 Web/AI 味像素 UI 框架底座、门禁与技能闭环升级方案](plans/anti-web-pixel-ui-foundation.md) | **框架与技能层已落地验收**（480 项单测 + 3 项 E2E + Edge/CDP `ui:audit` + `verify:pixel-font` 全过） | 已同步至 `E:\myupgame`（v0.1.1）并实测通过 `gk:audit-ui` 0 违规。 |
-| 框架实战复盘与优化 | [会话 `0c92afcb`（970 步实战）框架与工具链优化审计方案](plans/session-0c92afcb-framework-audit.md) | **框架 v0.2.0 已打包；在用项目锁定 v0.1.1**，另有项目自定义舞台与窗口逻辑 | 如需升级，先对照缩放、穿透和多屏行为，不直接删除项目实现。 |
 | 框架与 `game-design` 技能 | [AI 玩法 80 分根因复盘与框架重构方案](plans/gameplay-80-framework-redesign.md) | **已收口融合**：构思改写（「排除默认 + 换一条关系 + 三代做深」）+ 7 维底线门禁 + 对抗式偷懒赢法搜索（`analyzeLazyWinProbe`）+ 真人认可样本校准全部落地 | 通过 `sdk:init` 在框架外部独立仓库启动正式商业项目实战检验。 |
 | 框架与 `game-design` 技能 | [军团 · 从发现沉城到带走沉城](plans/game-design-judgment.md#从发现沉城到带走沉城) · [B 的诊断](plans/game-design-judgment.md#跳过战斗以后还剩什么) | **六种探索乐趣都保留**。世界、能力、极限、遭遇、征服与收获已写入同一段纸面远征，未定模式。 | 看玩家知道钟的用途后还想拿它做什么。驮运是举例，成长与存档范围未定。 |
 | 框架评测与模拟试玩 | [《灵境饲兽》反馈复测](plans/persona-playtest-panel.md#从试玩反馈到改版与复测) · [分档实测](plans/persona-playtest-panel.md#分档与框架验收) · [使用说明](PLAY_EVIDENCE.md#选择日常复测或里程碑) | 九项框架优化已验收。低思考档未显示稳定加速；优先脚本和小范围复测 | 游戏改动待授权；分别验证空台入口、首购按钮及既有陪伴体验。 |
@@ -14,6 +13,8 @@
 ## 相关入口
 
 - [第五批固定机位场景制作与局部返修](plans/retro-diffusion-workflow-integration.md#第五批从新场景起稿到局部返修)已接入。桥头移灯、保护、同刻重载和恢复通过。下一幅实际场景可从[项目源与改稿用法](../tools/asset-pipelines/README.md#从项目源搭景和返修)开始，游戏侧沿用原有运行时分层。
+
+- [《灵境饲兽》实战复盘](plans/session-0c92afcb-framework-audit.md#四项优化的交付与证据)与[角色改稿和同屏验收](plans/session-0c92afcb-framework-audit.md#概念图原生改稿与同屏验收)已交付。[既有精灵改版](../tools/asset-pipelines/README.md#既有像素精灵改版) · [概念图、局部修色、重绘与游戏预览](../tools/asset-pipelines/README.md#概念图转原生像素角色) · [青龙、朱雀对照](plans/session-0c92afcb-framework-audit.md#青龙与朱雀的同图对照)。推荐先审 34 高候选，尚未选稿或替换游戏资源。原双版本打包测试超时，发行另验。
 
 - [第四批固定机位动态像素场景](plans/retro-diffusion-workflow-integration.md#固定机位动态场景接入判断)已接入。[Pixel B 分层导出、调色台和 Pixel Stage 用法](../tools/asset-pipelines/README.md#固定机位动态场景) · [庭院与桥头验收](../test-results/pixel-environment/paired/verification.json) · [仓外候选包复验](../test-results/pixel-environment/isolated/verification.json)。旧画法保持默认。具体游戏在目标设备复测，SDK 发布与自由转镜另行决定。
 

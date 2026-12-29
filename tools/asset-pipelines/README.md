@@ -481,6 +481,114 @@ python tools/asset-pipelines/krita_layers.py --out harbor.kra sky.png cliffs.png
 
 在框架或已配置 `gk:art` 的游戏根目录运行。以下离线命令使用当前 Python，推荐 3.13，安装 Pillow、NumPy、SciPy。`street` 还需要框架的 Node 依赖。无需 ComfyUI、权重和网络。除角色目录清单外，`--out` 都要指向新位置。查看 `npm run gk:art -- <命令> --help`。所有示例以本地有使用权的素材为输入，位置从 0 起。
 
+#### 既有像素精灵改版
+
+先看真实运行画面。若只有缩放后发糊，先查采样和遮挡。确需改版时选一件易暴露问题的代表作：例如浅毛角色、底部贴边的建筑。只把有权使用的、同批原生 1× 独立 PNG 放在输入目录，别选项目根、打包目录、图集或多帧 PNG。非像素项目用 `--bible` 传当前美术规范；`smooth` 会转到通用工具而不生成像素计划。`plan` 仅读本地文件，不开模型；`--out` 才写新计划。示例目录均在游戏根目录下，输出用新路径。
+
+```sh
+npm run gk:art -- plan public/sprites --pilot wolf/idle.png --sequence start wolf/idle.png wolf/walk0.png --sequence walk wolf/walk0.png wolf/walk1.png --loop walk --out work/plan.json
+```
+
+`inputRoot` 相对清单，`items[].name` 是保留子目录的唯一相对路径。按需在每项填 `prompt`，会追加到共用提示；不要凭文件名猜动作顺序。`sequences` 只填实际会发生的边，例如 `{"name":"walk","frames":["wolf/walk0.png","wolf/walk1.png"],"loop":true}`。静物省略。保留原稿到验收结束，原件变化需重新选基线。可在任意一次正式推理前仅用 `--dry-run` 检查路径、画幅、提示与模型文件。两条路径选一条：
+
+**已有手修或其他工具的改稿**：用相同目录结构，先试一件。`finish` 不推理、不替换。原尺寸透明 PNG 默认保留候选透明度，放大稿估计格距；归格不确定不出该件。已知严格整数放大可用 `--pitch 8 8`，画布尺寸须吻合。`--key FFFFFF` 只清边界连通白底，浅色部分先看 `matte` 或选 `--alpha source` 保留原图透明度。
+
+```sh
+npm run gk:art -- finish work/plan.json --pilot --candidates edits --out work/first
+npm run gk:art -- finish work/plan.json --candidates edits --out work/review
+```
+
+**经授权的本机模型增强**：先预检，再按需运行。只在同镜头核准试稿方向后做余下部分。`--pilot` 和 `--rest` 互斥，两批能合并复查，不用推理第二次。静物可用 `--type icon`。原有 `batch 目录` 不读计划，仍按原方式处理。
+
+```sh
+npm run gk:art -- batch work/plan.json --pilot --type character --dry-run
+npm run gk:art -- batch work/plan.json --pilot --type character --out work/one
+npm run gk:art -- finish work/plan.json --pilot --run work/one --out work/first
+npm run gk:art -- batch work/plan.json --rest --type character --out work/rest
+npm run gk:art -- finish work/plan.json --run work/one --run work/rest --out work/review
+```
+
+计划批次默认在 512 方图上按整数倍最近邻居中、白底留白；可指定 `--pixel-scale 10` 或 `--width` 和 `--height`，放不下则拒绝裁切。`finish` 按记录的格距和偏移还原到原图画布，不按每帧底边重排。生成结果默认清白底后沿用原图透明度，适合只换材质。先看 `lostBeforeMask`、`gainedBeforeMask` 与 `outsideCanvasPx`，不能把强制沿用的轮廓当成模型没漂移；轮廓真的要换时用 `--alpha candidate`，检查边缘和命中。`--palette` 可指定共用 PNG 或角色 Visual Bible。不要以调整倍率掩盖画布错位。原稿、推理回执和候选分开保存，交付时另核素材和模型许可。
+
+`work/review/sprites/` 只有成功件；`compare*.png` 标注可见尺寸，`review.json` 含本次范围和每件文件摘要。漏项、坏图或旧摘要会令 `finish` 退出 1，保留其他可看项；先补齐，不把部分报告交给实机审计。多姿态在正式覆盖前执行：
+
+```sh
+npm run gk:art -- continuity work/plan.json --candidates work/review/sprites --out work/poses
+```
+
+看 `report.json` 和 `sequence-*.png`。逐姿态比较原稿与候选，再对照相邻切换和循环接缝。支点为底部实像素位置估计，色差用整帧透明度加权的平均色，可能抵消局部色偏；局部用 `chroma`，精确标注和时序用 `transitions`。`mixed-updates` 提醒新旧同用，不表示一定要改。某帧缺失不跨过它连边；未列入序列的不会被计为已检查。所有 `offline` 报告、场景合成和审片图只供选稿。
+
+**实际加载**：由项目授权接入后，开正常入口。仓内用 `npm run ui:audit`，仓外用 `npm run gk:audit-ui`：
+
+```sh
+npm run gk:audit-ui -- --url http://localhost:5173/ --sprite-review work/review/review.json --sprite-base ./sprites/ --click "#open" --expect-visible "#gallery" --fail-on-uncovered --out work/live
+```
+
+`live-browser` 只核对本次正常操作中完成的成功 GET，逐路径匹配响应字节，不主动补请求。基址相对传入 URL，默认 `./sprites/`，忽略查询参数。原名但不同字节为 `mismatched`，没看到为 `missing`，两者都失败。改名打包、合图、嵌入、GPU 转换需另外核对，不按同名猜。`issueCount` 是 UI 问题数；`incomplete` 另列未见面板、操作中断与未匹配素材。仅未见面板默认提示，加 `--fail-on-uncovered` 才阻断。`--expect-visible` 第 N 项对应第 N 次点击。即使全部匹配，`acceptance` 仍为 `not-evaluated`：用常态和满场同机位实看，点透明边缘，按原速复查每个切换，再由项目决定是否采用、发布。
+
+#### 概念图转原生像素角色
+
+有可靠格距时先用 `grid` 还原原画。报告里 `status` 为 `unresolved` 或 `master` 为空时，别把它当成已经恢复的原稿。允许重新取舍细节的插画可走以下流程。Python 环境同上，另需框架的 Node。保留原稿，输出一律用新目录。示例的尺寸、颜色、坐标和选取门槛需换成本作约定。
+
+```sh
+npm run gk:art -- concept art/hero.png --height 34 56 --palette art/approved.png --palette art/actor.json --outline 211B35 --baseline public/sprites/hero_walk_0.png --out work/ideas
+```
+
+- 用一张已抠好的透明稿，或显式加 `--key FFFFFF` 去除边界连通底色。封闭底色可重复指定 `--key-point X Y`。先看 `crop.png`。极浅底与白色高光相连、阴影有软透明时先处理遮罩。全尺寸索引化把非零透明度视作实色，不能保留半透明笔触。
+- `--palette` 可重复给认可的像素 PNG、角色 Visual Bible、编译色板或命名 JSON，例如 `{"ink":"#211b35","eye":[255,255,249]}`。PNG 只取可见颜色，按 RGB 排序。依输入顺序去重，最多 256 色。可把已认可的描边、眼神和高光与物种色阶组合。导出的 `palette.json` 可继续交给 `retouch`、`grid` 和 `finish`。
+- `--height` 是包含可选一圈描边的可见高度，默认外留 `--padding 1`，描边须属于所选色板。最多八档，母图不超过 4,194,304 像素，原生候选每边最多 1024 像素。主体不放大。若目标高度吃掉头尾，命令拒绝发布这一批，需检查去底和构图。
+- `indexed.png` 为整张裁后图的共享色板结果，超过 PNG 可容纳的透明索引时保留 RGBA。每档独立从该图生成 `sprites/lanczos/` 和 `sprites/mode/`。前者用 Lanczos 后按加权 RGB 回映，后者用 Codixel 众数。两者共享众数遮罩和描边，只能比较颜色采样。`--baseline` 额外保留旧稿供看图。`concept.json` 记录输入摘要、裁框、尺寸、实际改色格数和相同遮罩面积。
+- 看 `comparison*.png` 的原尺寸、整数放大、浅底标记图和 `review.json`。红色是凸点，黄色是细条，青色是单格凹口或孔洞，绿色是声明的区域。`craftPassed` 和 `items[].craft` 使用 `pixel:audit` 的原阈值及 `checkSpecks`。`offPalettePx` 单列越板格数。制作成功可保留带告警候选，不能按退出码代替工艺检查。眼睛高光也是少数色，众数可能把它抹掉。
+
+**只改局部或重绘轮廓**
+
+```sh
+npm run gk:art -- retouch work/ideas/sprites/mode/34.png --palette work/ideas/palette.json --region eye 8 6 4 3 --protect pupil 9 7 1 1 --out work/area
+npm run gk:art -- retouch --selection work/area/selection.json --patch art/eye.png --out work/fixed
+```
+
+原生 PNG 须为单帧、硬透明。按 `inspection.png` 的全画布坐标和色号取框。重复 `--region 名称 X Y 宽 高` 取并集，`--protect` 优先。使用完整等大 PNG 或单选区精确裁片，透明也会替换。也可省略 `--patch`，只编辑 `selection.json` 的 `runs`，如 `[[8,6,2,0],[10,6,1,1]]` 在第 6 行从第 8 格向右画两格 0 号色，再画一格 1 号色。位置和色号从零起，连续段不可相交。
+
+要重画轮廓，选中所需范围，整幅可用 `--region body 0 0 宽 高`，按需加小框追踪眼、鹿角、翼羽。第二步显式加 `--redraw` 才允许改变透明度或用 `null` 色号擦除。检查 `difference.png` 和 `revision.json` 的擦除、新增、亮色与色界变化、估计底部支点。亮色按 RGB 三通道均至少 231 统计，色界按上下或左右两格可见且颜色不同统计。它们只指示复查位置。原稿、快照、色板或选区发生变化应重新取框；保护冲突先修稿，不要移除保护以求通过。
+
+**按游戏路径组稿与实机核对**
+
+```sh
+npm run gk:art -- sprite-review --sprite hero_walk_0.png work/fixed/sprites/34.png --sprite hero_walk_1.png art/wing-down.png --palette work/ideas/palette.json --out work/actor
+npm run ui:audit -- --url http://127.0.0.1:5173/ --sprite-review work/actor/review.json --sprite-preview --sprite-scene art/scene.json --out work/live
+```
+
+`--sprite` 左侧是游戏精灵目录下的相对 PNG 名，可带子目录，右侧是选定稿。保留原文件字节和相对路径，分帧记录工艺和摘要。多方案对照清单包含互斥选项，应先组稿再检查实际加载。仓外把 `ui:audit` 换为 `gk:audit-ui`。正式接入后去掉 `--sprite-preview` 核对真实响应。启用时限同源本机回环地址，检查 `review.json` 相邻 `sprites/` 内每件文件和摘要，在独立浏览器中仅替换游戏自己发起的对应 GET。结果标作 `browser-preview`，不改游戏目录、不证明正式安装。普通响应核验无需改动游戏。
+
+选配 `--sprite-scene` 时，审稿构建需在目标画布提供同步只读的 `gameKitSpriteFrame()`。用本作渲染器当前可见精灵、实际纹理地址、变换后的保守边界、透明命中函数与实际拾取顺序。坐标为从画布左上起的逻辑像素，采样点落在格中心，拾取返回同一套对象 ID 或 `null`。例如项目的拾取器用浏览器客户区坐标时可这样转换。
+
+```js
+canvas.gameKitSpriteFrame = () => {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    width, height,
+    actors: visibleSprites().map(s => ({
+      id: s.id, src: s.image.currentSrc || s.image.src,
+      bounds: [s.left, s.top, s.width, s.height],
+      contains: (x, y) => hitMask(s, x, y),
+    })),
+    pick: (x, y) => pickAtClient(rect.left + x * rect.width / width, rect.top + y * rect.height / height),
+  };
+};
+```
+
+以下为 `art/scene.json` 示例，两个姿态都要在采样窗口内出现。用 `--click` 切换状态时可把 `steps` 指向多步，0 为进入时，默认只看最后一步。每步 `samples` 为 1–120，`stride` 为 1–60 个浏览器动画帧，两者默认 1，乘积最多 600。用 `capture: true` 和 `--out` 另存每帧画布 PNG，WebGL 审稿构建需启用 `preserveDrawingBuffer`。大画幅或多目标会影响采样速度，用记录的 `ms` 判断时间间隔。常态和拥挤场景分别留证。
+
+```json
+{
+  "canvas": "#stage canvas",
+  "actors": {"hero": ["hero_walk_0.png", "hero_walk_1.png"]},
+  "steps": [0], "samples": 20, "stride": 2, "capture": true
+}
+```
+
+`ui-audit-report.json` 中的 `spriteScene` 将实际选帧和已加载资源分开。`gaps` 列缺接口、角色缺失、整张出画、姿态未见或未登记，触发不完整及失败。`unplanned` 列出只验响应的图片。`states[].frames[].actors[]` 中 `mask` 是自身实格，`clipped` 指画布或浏览器视口外的格，`overlap` 只统计与其他已列对象在画面内的遮罩交集，重叠多次只计一格。`peers` 按对象分列。`picked` 调用游戏拾取器，`pickShare` 等于 `picked / mask`。可选 `minPickShare` 和 `maxOverlapPx` 限制每帧每个对象，超出写入 `violations` 并失败。数值完整和通过门槛是两件事。半透明特效、DOM 遮挡与玩家误点仍需另看实际画面和操作。
+
 #### 网格和母稿
 
 ```bash

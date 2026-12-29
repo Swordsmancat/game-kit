@@ -1,6 +1,5 @@
 """One local art run per directory. Only completed, independently stored pairs are compared."""
 from datetime import datetime
-from hashlib import sha256
 from pathlib import Path
 import asyncio
 import json
@@ -12,6 +11,8 @@ from PIL import Image, ImageOps
 
 from art_comfy import collect, local_server, upload, execute, download
 from art_compare import compare
+from art_grid import _sha
+from art_plan import read_plan, select
 from art_models import inventory, still_graph
 from art_motion import build_graph, export_motion
 
@@ -38,25 +39,39 @@ def read_run(directory):
     return directory, record
 
 
-def new_run(source, batch, config, out):
+def new_run(source, batch, config, out, *, pilot=False, rest=False, pixel_scale=None):
     root = source.resolve(strict=True)
-    if batch:
+    planned = batch and root.is_file() and root.suffix.lower() == '.json'
+    if planned:
+        if pixel_scale is not None and pixel_scale < 1:
+            raise ValueError('--pixel-scale must be a positive integer')
+        if config['type'] == 'scene':
+            raise ValueError('Sprite plans are for isolated icons and characters, not scenes')
+        root, plan = read_plan(root)
+        config = dict(config, width=config['width'] or 512, height=config['height'] or 512, pixelScale=pixel_scale)
+        items = [{k: v for k, v in item.items() if k in ('name', 'prompt', 'inputSha256')}
+                 for item in select(plan, pilot, rest)]
+    elif pilot or rest or pixel_scale is not None:
+        raise ValueError('--pilot, --rest and --pixel-scale require a sprite plan JSON')
+    elif batch:
         if not root.is_dir():
-            raise ValueError('batch expects an image directory')
+            raise ValueError('batch expects an image directory or sprite plan')
         runs = RUNS.resolve()
         files = sorted(p for p in root.rglob('*') if p.suffix.lower() in EXTENSIONS and p.is_file()
                        and not p.is_symlink() and not p.is_relative_to(runs))
+        items = [dict(name=p.relative_to(root).as_posix()) for p in files]
     else:
-        files = [root] if root.is_file() and root.suffix.lower() in EXTENSIONS else []
+        items = [dict(name=root.name)] if root.is_file() and root.suffix.lower() in EXTENSIONS else []
         root = root.parent
-    if not files:
+    if not items:
         raise ValueError('No PNG, JPEG or WebP images found')
     directory = (out or RUNS / (datetime.now().strftime('%Y%m%d-%H%M%S-%f') + '-' + config['model'])).resolve()
     if directory.exists():
         raise ValueError('Output already exists. Pick a new --out directory or use resume.')
-    if batch and directory.is_relative_to(root) and not directory.is_relative_to(RUNS.resolve()):
+    if batch and directory.is_relative_to(root) and not directory.is_relative_to(RUNS.resolve()) and not (planned and plan.get('singleFile')):
         raise ValueError('Choose --out outside the batch input directory')
-    items = [{'name': p.relative_to(root).as_posix(), 'status': 'pending', 'attempts': []} for p in files]
+    for item in items:
+        item.update(status='pending', attempts=[])
     return directory, {'format': FORMAT, 'inputRoot': str(root), 'settings': config,
                        'model': inventory(config['model']), 'items': items}
 
@@ -81,12 +96,33 @@ def _read_image(path):
         return rgba
 
 
+def _item_config(record, item):
+    config = record['settings']
+    detail = item.get('prompt', '').strip()
+    return dict(config, prompt=f"{config['prompt']} {detail}") if detail else config
+
+
+def _layout(size, config):
+    target = _target(size, config)
+    if 'pixelScale' not in config:
+        return target, None
+    scale = config['pixelScale'] or max(1, min(n // (m + 2) for n, m in zip(target, size)))
+    if any(m * scale > n for n, m in zip(target, size)):
+        raise ValueError(f'Sprite {size} at {scale}x will not fit {target}; refusing to crop')
+    return target, scale
+
+
 def preview(record):
     images, failed = [], []
     for item in record['items']:
         try:
             size = _read_image(_source(Path(record['inputRoot']), item)).size
-            images.append({'name': item['name'], 'input': size, 'target': _target(size, record['settings'])})
+            config = _item_config(record, item)
+            target, scale = _layout(size, config)
+            info = dict(name=item['name'], input=size, target=target)
+            if scale:
+                info.update(pixelScale=scale, prompt=config['prompt'])
+            images.append(info)
         except (OSError, ValueError, Image.DecompressionBombError) as exc:
             failed.append({'name': item['name'], 'error': str(exc)})
     return {'model': record['model'], 'settings': record['settings'], 'images': images, 'failed': failed}
@@ -96,14 +132,15 @@ def _prepare(source, directory, config):
     rgba = _read_image(source)
     rgba.save(directory / 'source.png')
     # Remove invisible RGB. Allow room for limbs to extend when animating.
-    target = _target(rgba.size, config)
-    scale = min(n / m for n, m in zip(target, rgba.size)) * (.82 if config.get('action') else 1)
+    target, pixel_scale = _layout(rgba.size, config)
+    scale = pixel_scale or min(n / m for n, m in zip(target, rgba.size)) * (.82 if config.get('action') else 1)
     if scale != 1:
-        rgba = rgba.resize(tuple(max(1, round(n * scale)) for n in rgba.size), Image.Resampling.LANCZOS)
+        method = Image.Resampling.NEAREST if pixel_scale else Image.Resampling.LANCZOS
+        rgba = rgba.resize(tuple(max(1, round(n * scale)) for n in rgba.size), method)
     rgb = Image.new('RGB', target, 'white')
     rgb.paste(rgba, tuple((n - m) // 2 for n, m in zip(target, rgba.size)), rgba)
     rgb.save(directory / 'reference.png')
-    return target
+    return target, pixel_scale
 
 
 async def _generate(session, folder, config, size, checkpoint, timeout):
@@ -143,6 +180,8 @@ def _source(root, item):
     path = (root / item['name']).resolve(strict=True)
     if not path.is_relative_to(root) or path.suffix.lower() not in EXTENSIONS:
         raise ValueError('Invalid input path in run.json')
+    if 'inputSha256' in item and _sha(path) != item['inputSha256']:
+        raise ValueError('Original sprite changed; create a new plan')
     return path
 
 
@@ -173,19 +212,23 @@ async def _process(session, directory, record, index, item, args):
             _save(directory, record)
 
         try:
-            config = record['settings']
+            config = _item_config(record, item)
             if recover:
-                if sha256((folder / 'source.png').read_bytes()).hexdigest() != attempt['sourceSha256']:
+                if _sha(folder / 'source.png') != attempt['sourceSha256']:
                     raise ValueError('Source snapshot changed. Cannot resume this prompt.')
                 graph = json.loads((folder / 'workflow.json').read_text(encoding='utf8'))
                 outputs = await collect(session, graph, attempt['promptId'], checkpoint)
             else:
                 path = _source(Path(record['inputRoot']), item)
-                size = _prepare(path, folder, config)
+                size, scale = _prepare(path, folder, config)
+                if scale:
+                    attempt['pixelScale'] = scale
                 attempt['size'] = size
-                attempt['sourceSha256'] = sha256((folder / 'source.png').read_bytes()).hexdigest()
+                attempt['sourceSha256'] = _sha(folder / 'source.png')
                 outputs = await _generate(session, folder, config, size, checkpoint, args.timeout)
             await _download(session, folder, config, attempt, outputs)
+            if 'pixelScale' in attempt:
+                attempt['resultSha256'] = _sha(folder / 'result.png')
             attempt.update(state='done')
             attempt.pop('error', None)
             item.update(status='done', source=f'{folder.name}/source.png', result=f'{folder.name}/result.png')

@@ -9,14 +9,20 @@ import subprocess
 import sys
 
 import art_chroma
+import art_concept
+import art_continuity
 import art_cut
 import art_damage
+import art_finish
 import art_grid
 import art_matte
+import art_plan
 import art_pose
+import art_retouch
 import art_rooms
 import art_set
 import art_sheet
+import art_sprite_review
 import art_stage
 import art_street
 import art_tiles
@@ -30,11 +36,21 @@ from art_motion import ACTIONS, build_graph
 def arguments():
     parser = argparse.ArgumentParser(prog='gk:art', description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
+    art_plan.register(commands)
+    art_concept.register(commands)
+    art_retouch.register(commands)
+    art_sprite_review.register(commands)
     commands.add_parser('models', help='inspect installed recipes and missing files without loading weights')
     server = commands.add_parser('serve', help='keep a shared offline server open until Ctrl+C')
     server.add_argument('--motion', action='store_true', help='allow the local H3Anim node')
     single = commands.add_parser('enhance', help='create one new still from an existing image')
-    batch = commands.add_parser('batch', help='process an image directory recursively, one file at a time')
+    batch = commands.add_parser('batch', help='process an image directory or a sprite plan with individual prompts')
+    subset = batch.add_mutually_exclusive_group()
+    subset.add_argument('--pilot', action='store_true', help='sprite plan: generate only its representative')
+    subset.add_argument('--rest', action='store_true', help='sprite plan: skip the already reviewed pilot')
+    batch.add_argument('--pixel-scale', type=int, help='sprite plan: integer nearest-neighbor scale, default fit with padding')
+    art_finish.register(commands)
+    art_continuity.register(commands)
     motion = commands.add_parser('animate', help='generate H3Anim frames, APNG, atlas and sheet')
     aseprite = commands.add_parser('aseprite', help='import an animation or PNG into a new editable Aseprite file')
     aseprite.add_argument('source', type=Path, help='animation or offline atlas directory, atlas.json, PNG or APNG')
@@ -118,7 +134,8 @@ def run(args):
         directory, record = read_run(args.run)
     else:
         config = settings(args)
-        directory, record = new_run(args.source, args.command == 'batch', config, args.out)
+        options = {k: getattr(args, k) for k in ('pilot', 'rest', 'pixel_scale')} if args.command == 'batch' else {}
+        directory, record = new_run(args.source, args.command == 'batch', config, args.out, **options)
         if args.dry_run:
             return preview(record)
     import aiohttp

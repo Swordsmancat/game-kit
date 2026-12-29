@@ -12,10 +12,12 @@
  *   node scripts/audit-ui.mjs --url http://localhost:5178 --pixel --click "#btn-build" --click "#btn-tech"
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import { auditUiCraft, waitVisualsReady } from '../packages/cli-guards/src/e2e.ts';
+import { spriteResponseAudit } from './audit-sprite-responses.mjs';
+import { spriteSceneAudit } from './audit-sprite-scene.mjs';
 
 function parseViewport(raw) {
   const m = /^(\d+)x(\d+)$/i.exec(String(raw ?? '').trim());
@@ -62,6 +64,7 @@ async function inspectPlatformFonts(page, forbidSystemFonts) {
     }
   }
 
+  await cdp.detach();
   // Deduplicate CDP issues by family name so output stays readable
   const deduped = [];
   const seen = new Set();
@@ -77,6 +80,47 @@ async function inspectPlatformFonts(page, forbidSystemFonts) {
   };
 }
 
+// Runs in the page. The registry is a private Playwright handle, not a DOM attribute
+// or game global. It follows individual drawers through reordering and class changes.
+async function panelSnapshot([expected], registry) {
+  const panels = document.querySelectorAll('.gk-panel, [class*="drawer"], [class*="modal"], [role="dialog"]');
+  const pending = new Set(panels);
+  if (expected) pending.add(expected);
+  const visible = new Set();
+  if (pending.size) {
+    // Playwright's isVisible alone accepts transparent and offscreen elements.
+    await new Promise(resolve => {
+      const observer = new IntersectionObserver(entries => {
+        for (const { target, intersectionRect } of entries) {
+          if (intersectionRect.width > 0 && intersectionRect.height > 0 &&
+              target.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true })) {
+            visible.add(target);
+          }
+          pending.delete(target);
+        }
+        if (!pending.size) {
+          observer.disconnect();
+          resolve();
+        }
+      });
+      for (const el of pending) observer.observe(el);
+    });
+  }
+  const visiblePanels = [], hiddenPanels = [];
+  for (const el of panels) {
+    let id = registry.ids.get(el);
+    if (!id) {
+      const label = el.id ? `#${el.id}` : el.getAttribute('data-testid') || el.getAttribute('class') || 'dialog';
+      const count = (registry.counts.get(label) ?? 0) + 1;
+      registry.counts.set(label, count);
+      id = registry.prefix + label + (count === 1 ? '' : ` (${count})`);
+      registry.ids.set(el, id);
+    }
+    (visible.has(el) ? visiblePanels : hiddenPanels).push(id);
+  }
+  return { visiblePanels, hiddenPanels, expectedVisible: visible.has(expected) };
+}
+
 export async function runLiveUiAudit(options) {
   const viewport = parseViewport(options.viewport ?? '1440x820');
   const channel = process.env.E2E_CHANNEL ?? 'msedge';
@@ -88,33 +132,35 @@ export async function runLiveUiAudit(options) {
   const clicks = options.clicks ?? [];
   const expectVisible = options.expectVisible ?? [];
   const failOnUncoveredPanels = Boolean(options.failOnUncoveredPanels);
+  if (expectVisible.length > clicks.length || expectVisible.some(sel => sel != null && !sel.trim())) {
+    throw new Error('Each --expect-visible needs a nonempty selector and a corresponding --click');
+  }
+  if (options.spriteBase !== undefined && !options.spriteReview) throw new Error('--sprite-base requires --sprite-review');
+  if ((options.spriteScene !== undefined || options.spritePreview) && !options.spriteReview) {
+    throw new Error('--sprite-scene and --sprite-preview require --sprite-review');
+  }
+  const sprites = options.spriteReview === undefined ? null : spriteResponseAudit(options);
 
   const outDir = options.out ? resolve(options.out) : null;
+  const scene = options.spriteScene === undefined ? null : spriteSceneAudit(options.spriteScene, sprites.urls, clicks.length, outDir);
   if (outDir) mkdirSync(outDir, { recursive: true });
 
-  const browser = await chromium.launch(channel === 'bundled' ? {} : { channel });
+  // A caller can reuse its browser process, never its page, cookies or cache.
+  const browser = options.browser ?? await chromium.launch(channel === 'bundled' ? {} : { channel });
+  let page;
   try {
-    const page = await browser.newPage({ viewport });
-    await page.goto(options.url, { waitUntil: 'domcontentloaded' });
-    await waitVisualsReady(page, { settleMs, throwOnBrokenImages: false });
-
-    const seenVisiblePanels = new Set();
-    const discoverPanels = async () =>
-      page.evaluate(() => {
-        const els = Array.from(
-          document.querySelectorAll('.gk-panel, [class*="drawer"], [class*="modal"], [role="dialog"]'),
-        );
-        return els.map((el, idx) => {
-          const id = el.id ? `#${el.id}` : el.getAttribute('data-testid') || el.className || `panel-${idx}`;
-          const st = getComputedStyle(el);
-          const rect = el.getBoundingClientRect();
-          const visible = st.display !== 'none' && st.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
-          return { id, visible };
-        });
-      });
-
+    page = await browser.newPage({ viewport, ...(options.spritePreview && { serviceWorkers: 'block' }) });
+    await sprites?.start(page);
+    let registry;
+    let documentNumber = 0;
+    page.on('domcontentloaded', () => {
+      documentNumber++;
+      registry = undefined;
+    });
     const states = [];
-    const captureState = async (name, expectedSel = null) => {
+    const uncoveredStates = [];
+    const captureState = async (step) => {
+      const { name, expectVisible: expectedSel } = step;
       const uiCraft = await auditUiCraft(page, {
         requireThemeTokens,
         forbidSystemFonts,
@@ -124,20 +170,17 @@ export async function runLiveUiAudit(options) {
       const { platformFonts, cdpFontIssues } = await inspectPlatformFonts(page, forbidSystemFonts);
       const extraIssues = [];
 
-      const panelSnap = await discoverPanels();
-      for (const p of panelSnap) {
-        if (p.visible) seenVisiblePanels.add(p.id);
-      }
-
-      if (expectedSel) {
-        const isVis = await page.locator(expectedSel).first().isVisible().catch(() => false);
-        if (!isVis) {
-          extraIssues.push({
-            code: 'EXPECTED_PANEL_NOT_VISIBLE',
-            selector: expectedSel,
-            message: `Expected "${expectedSel}" to be visible in state "${name}"`,
-          });
-        }
+      registry ??= await page.evaluateHandle(number => ({
+        ids: new WeakMap(), counts: new Map(), prefix: number > 1 ? `document ${number}: ` : '',
+      }), documentNumber);
+      const { visiblePanels, hiddenPanels, expectedVisible } = await page.locator(expectedSel ?? ':root')
+        .first().evaluateAll(panelSnapshot, registry);
+      if (expectedSel && !expectedVisible) {
+        extraIssues.push({
+          code: 'EXPECTED_PANEL_NOT_VISIBLE',
+          selector: expectedSel,
+          message: `Expected "${expectedSel}" to be visible in the viewport in state "${name}"`,
+        });
       }
 
       let screenshot = null;
@@ -145,9 +188,13 @@ export async function runLiveUiAudit(options) {
         screenshot = join(outDir, `${name}.png`);
         await page.screenshot({ path: screenshot });
       }
+      if (expectedSel && !expectedVisible) uncoveredStates.push({ ...step, reason: 'expectation-unmet' });
       const issues = [...uiCraft.issues, ...cdpFontIssues, ...extraIssues];
+      await scene?.sample(page, states.length);
       states.push({
-        name,
+        ...step,
+        visiblePanels,
+        hiddenPanels,
         screenshot,
         ok: issues.length === 0,
         hasThemeTokens: uiCraft.hasThemeTokens,
@@ -156,23 +203,51 @@ export async function runLiveUiAudit(options) {
       });
     };
 
-    await captureState('initial');
-
-    for (let i = 0; i < clicks.length; i += 1) {
-      const sel = clicks[i];
-      const locator = page.locator(sel).first();
-      await locator.click({ timeout: 5000 });
-      await page.waitForTimeout(200);
-      await captureState(sanitizeStateName(sel, i + 1), expectVisible[i] ?? null);
+    let interrupted = false;
+    try {
+      const response = await page.goto(options.url, { waitUntil: 'domcontentloaded' });
+      if (response && !response.ok()) throw new Error(`Game entry HTTP ${response.status()}`);
+      await waitVisualsReady(page, { settleMs, throwOnBrokenImages: false });
+      await captureState({ name: 'initial' });
+    } catch (error) {
+      uncoveredStates.push({ name: 'initial', reason: 'entry-failed', message: error.message });
+      interrupted = true;
+    }
+    const steps = clicks.map((click, i) => ({
+      name: sanitizeStateName(click, i + 1), click, expectVisible: expectVisible[i] ?? null,
+    }));
+    for (const step of steps) {
+      if (interrupted) {
+        uncoveredStates.push({ ...step, reason: 'skipped' });
+        continue;
+      }
+      let reason = 'click-failed';
+      try {
+        await page.locator(step.click).first().click({ timeout: 5000 });
+        reason = 'capture-failed';
+        await page.waitForTimeout(200);
+        await captureState(step);
+      } catch (error) {
+        uncoveredStates.push({ ...step, reason, message: error.message });
+        interrupted = true;
+      }
     }
 
-    const finalPanels = await discoverPanels();
-    const uncoveredHiddenPanels = finalPanels.filter((p) => !seenVisiblePanels.has(p.id)).map((p) => p.id);
-    const totalIssues =
-      states.reduce((acc, s) => acc + s.issues.length, 0) +
-      (failOnUncoveredPanels ? uncoveredHiddenPanels.length : 0);
+    const seen = new Set(states.flatMap(s => s.visiblePanels));
+    const uncoveredHiddenPanels = [...new Set(states.flatMap(s => s.hiddenPanels))].filter(id => !seen.has(id));
+    const totalIssues = states.reduce((acc, s) => acc + s.issues.length, 0);
+    const spriteReview = await sprites?.finish(page);
+    const unverifiedSprites = spriteReview?.items.some(item => item.status !== 'matched') ?? false;
+    const spriteScene = scene?.finish();
+    const incomplete = uncoveredStates.length > 0 || uncoveredHiddenPanels.length > 0 || unverifiedSprites || Boolean(spriteScene?.incomplete);
     const report = {
-      ok: totalIssues === 0,
+      kind: options.spritePreview ? 'browser-preview' : 'live-browser',
+      acceptance: 'not-evaluated',
+      scope: (options.spritePreview ? 'Local PNG overrides, not deployed assets. ' : '') + (spriteScene
+        ? 'Sampled UI, GET bytes and game-reported texture, mask and picking data. No visual or human acceptance.'
+        : 'Sampled UI states and observed GET bytes only; not proof of sprite rendering or formal acceptance.'),
+      ok: totalIssues === 0 && !interrupted && !unverifiedSprites && spriteScene?.ok !== false && !(failOnUncoveredPanels && incomplete),
+      incomplete,
       url: options.url,
       viewport,
       strictPixel: pixel,
@@ -181,6 +256,9 @@ export async function runLiveUiAudit(options) {
       requireThemeTokens,
       issueCount: totalIssues,
       uncoveredHiddenPanels,
+      uncoveredStates,
+      ...(spriteReview && { spriteReview }),
+      ...(spriteScene && { spriteScene }),
       states,
     };
 
@@ -189,19 +267,25 @@ export async function runLiveUiAudit(options) {
     }
     return report;
   } finally {
-    await browser.close();
+    if (options.browser) await page?.close();
+    else await browser.close();
   }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   const { values } = parseArgs({
     options: {
+      help: { type: 'boolean', short: 'h' },
       url: { type: 'string' },
       viewport: { type: 'string', default: '1440x820' },
       out: { type: 'string' },
       click: { type: 'string', multiple: true },
       'expect-visible': { type: 'string', multiple: true },
       'fail-on-uncovered': { type: 'boolean', default: false },
+      'sprite-review': { type: 'string' },
+      'sprite-base': { type: 'string' },
+      'sprite-preview': { type: 'boolean', default: false },
+      'sprite-scene': { type: 'string' },
       pixel: { type: 'boolean', default: false },
       'require-theme': { type: 'boolean', default: false },
       'forbid-system-fonts': { type: 'boolean', default: false },
@@ -210,11 +294,22 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     },
   });
 
-  if (!values.url) {
-    console.error(
-      'Usage: node scripts/audit-ui.mjs --url <http://localhost:PORT> [--viewport 1440x820] [--pixel] [--require-theme] [--forbid-system-fonts] [--require-pixel-frame] [--click "#btn-build"] [--out test-results/ui-audit]',
-    );
-    process.exit(2);
+  if (values.help || !values.url) {
+    const help = `Usage: node scripts/audit-ui.mjs --url <http://localhost:PORT> [options]
+  --viewport 1440x820  --settle-ms 400  --out <screenshots and ui-audit-report.json directory>
+  --pixel  --require-theme  --forbid-system-fonts  --require-pixel-frame
+  --click <selector>           Repeat for successive states after the initial view.
+  --expect-visible <selector>  Nth expectation checks the first match after the Nth click.
+  --fail-on-uncovered          Fail if a detected panel was never visible in the sampled viewport.
+  --sprite-review <review.json>  Require successful GET bytes matching every offline candidate.
+  --sprite-base <URL-prefix>     Sprite directory relative to --url (default ./sprites/).
+  --sprite-preview               Override only reviewed PNGs on loopback in a new context. Not evidence of deployment.
+  --sprite-scene <scene.json>    Verify poses, alpha overlap and picking via canvas.gameKitSpriteFrame.
+Only the exact origin and path count; query strings are ignored. No extra requests are made.
+A zero issueCount can still be incomplete. Neither a load nor this audit proves rendering or approval.`;
+    if (values.help) console.log(help);
+    else console.error(help);
+    process.exit(values.help ? 0 : 2);
   }
 
   const report = await runLiveUiAudit({
@@ -224,6 +319,10 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     clicks: values.click ?? [],
     expectVisible: values['expect-visible'] ?? [],
     failOnUncoveredPanels: values['fail-on-uncovered'],
+    spriteReview: values['sprite-review'],
+    spriteBase: values['sprite-base'],
+    spritePreview: values['sprite-preview'],
+    spriteScene: values['sprite-scene'],
     pixel: values.pixel,
     requireTheme: values['require-theme'],
     forbidSystemFonts: values['forbid-system-fonts'],
@@ -231,5 +330,5 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     settleMs: Number(values['settle-ms']),
   });
   console.log(JSON.stringify(report, null, 2));
-  process.exit(report.ok ? 0 : 1);
+  process.exitCode = report.ok ? 0 : 1;
 }

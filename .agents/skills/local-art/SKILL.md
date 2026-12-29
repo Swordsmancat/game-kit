@@ -12,6 +12,20 @@ description: 在 game-kit 或外部项目用本地 ComfyUI 离线生图、以图
 - `ready` 只表示找到了配方所需的本机文件。缺失时列出具体文件和已有候选。不要静默改用云端、下载大权重或改变画风。若用户只问流程，读现有记录即可。
 - 改项目美术时，从正常入口看真实游戏。用同机位常态和繁忙时的一帧定位最值得改的素材。先排除采样、遮挡与光照问题。取独立原图做参考，避免把界面、字和效果烘进场景。原尺寸太小可提供放大稿，保持画面比例和透明边界。首次只试一个重点对象，比较时固定背景、视角和显示大小。
 
+## 批量重绘前，先比一件
+
+- 明确像素画风的独立 PNG：`npm run gk:art -- plan public/sprites` 只读，不推理。限本批目录，按实际情况加 `--bible art/visual-bible.json`、`--pilot wolf/idle.png`。默认优先提示浅色易损件；实际主角、常见和难处理的不一致时，指定最能改变决定的一件。已有脚本能处理就不要重写。
+- 加 `--out work/plan.json` 留源图摘要，可在各 `items` 填独立 `prompt`。动态角色按实际播放顺序加 `--sequence walk wolf/walk0.png wolf/walk1.png --loop walk`，另列待机切行走等实际边。升级形态、方向分别列，不按文件名猜动作。静帧不需要序列。
+- 已有改稿：`finish work/plan.json --pilot --candidates edits --out work/first`。需要本地推理才用 `batch work/plan.json --pilot --type character --dry-run`，确认配方、授权和模型后去掉 `--dry-run` 加 `--out work/one`，再 `finish work/plan.json --pilot --run work/one --out work/first`。生成默认还原原稿画布与透明度，核对浅色边、被截留的轮廓与落脚，不把保留遮罩说成原始模型输出没变化。
+- 按项目约定审稿后，同配方 `batch` 把 `--pilot` 换成 `--rest`、输出换成 `work/rest`，用 `finish work/plan.json --run work/one --run work/rest --out work/review`。可用 `--palette` 指定母稿或角色色板。手工改稿用同路径的 `--candidates edits` 代替两处 `--run`。新稿保留在 `sprites/`；不自动覆盖、批准或重跑。
+- `continuity work/plan.json --candidates work/review/sprites --out work/poses` 对比明确声明的姿态与接缝。缺帧先补齐；只有待机换了、其他帧未变时复看实际切换，局部偏色用 `chroma`，图集时序用 `transitions`。`review.json` 和拼板仅是离线材料。授权接入后通过项目正常入口，用 `gk:audit-ui -- --url <URL> --sprite-review work/review/review.json` 核对响应字节，再查真实绘制、遮挡、命中与原速动作。读 `incomplete`，不能用已下载或 UI 零违规宣称整体验收。
+
+## 概念图缩小、局部修稿与实机试装
+
+- `grid` 看到 `unresolved` 或 `master` 为空就保留诊断。已有透明插画可用 `concept hero.png --height 34 56 --palette approved.png --palette actor.json --outline 211B35 --out work/compare`。高度包含一圈可选描边。色板按输入继承，描边须已在其中。无透明度时先核对 `matte`，明确纯色底可加 `--key`。比较 `comparison*.png` 的原尺寸、放大和标记图，众数可能吃掉眼神和羽片。
+- `retouch work/compare/sprites/mode/34.png --palette work/compare/palette.json --region eye 8 6 4 3 --protect pupil 9 7 1 1 --out work/area`。用本图的实际坐标。只改 `selection.json` 的 `runs`，或回传等大 PNG，执行 `retouch --selection work/area/selection.json --patch edited.png --out work/revised`。改剪影需显式 `--redraw`。对照 `difference.png`、`revision.json`、`review.json` 和真实命中。区域变化或 `STALE` 重新取框，保护冲突不要擅自取消保护。
+- 用 `sprite-review --sprite hero_walk.png work/revised/sprites/34.png --palette work/compare/palette.json --out work/actor` 明确游戏相对路径，多帧重复 `--sprite`。对有审稿接口的游戏，`gk:audit-ui` 配合 `--sprite-review work/actor/review.json --sprite-scene scene.json`。本机 `--sprite-preview` 仅用于独立浏览器临时试装，不能证明正式资源已更新。看 `spriteScene.gaps`、`violations`、`unplanned`，未测不算通过。格式见框架 `tools/asset-pipelines/README.md` 的「概念图转原生像素角色」。
+
 ## 现成素材与离线制作
 
 直接用项目 `gk:art` 或上面的 Python 路径，命令带 `--help` 查参数。当前 Python 需 Pillow、NumPy、SciPy，地图还用框架 Node 依赖。无需先检查权重。完整示例见框架 `tools/asset-pipelines/README.md` 的「离线角色与地图」。每次输出到新目录。

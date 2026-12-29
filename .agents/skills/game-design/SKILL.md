@@ -15,7 +15,7 @@ description: >-
 
 ## 先判断用户要做的决定
 
-- **本地生图或优化既有素材**。需要实际使用本机模型时读 [local-art](../local-art/SKILL.md)。先对照项目真实画面，再用独立素材生成候选。该工具同时支持像素与非像素项目。
+- **本地生图或优化既有素材**。准备批量重绘时，不等用户点名工具：在真实画面中先排除缩放、采样和遮挡，再查现有导出与[本地制作入口](../local-art/SKILL.md)。已定像素 PNG 可用 `npm run gk:art -- plan <目录>` 只读挑一件代表作，核对轮廓、支点与连续动作后再扩量。已有工艺能解决就沿用；非像素不套网格，实际使用本机模型先读 `local-art`。
 
 - **只改画面或界面**。保留已定玩法，直接选[美术统筹](./references/art-direction.md)、[整屏 UI](./references/art-ui.md)或[技术审稿](./references/art-tech-review.md)。已定像素画风的单体制作直达 [pixel-art](../pixel-art/SKILL.md) 或 [pixelfx](../pixelfx/SKILL.md)，无需重新立项。
 - **玩法和表现互相影响**。例如「看不懂能否反击」，同一位主笔从可见线索、输入机会追到命中和下一次决策。先对照同一局面下的成功与错过，按最早偏离处选[战斗](./references/combat-feel.md)或[动作与声音](./references/art-motion-audio.md)。涉及多方制作，先约定[同一段体验如何交接](./references/production.md#写给制作者的交接)。

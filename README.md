@@ -16,6 +16,8 @@ game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏
 | 选择像素渲染路线 | 固定机位素材 `npm run pixel:b`；三维交互场景 `npm run pixel:world` | 现有 PixiJS 二维舞台保留。三维项目可选 `--plugins audio,pixel-world`。见[相机、光照、地形、植被和动画接入](packages/plugin-pixel-world/README.md) |
 | 已有游戏接入，不重建工程 | `npm run sdk:adopt -- --project E:\games\my-game --version 0.2.0 --pkgs dev-console` 默认只预览 | 选择已打包版本。确认差异后追加 `--apply`，安装另加 `--install`。[适配器、脚本、回退与技能同步](docs/plans/external-game-consumption.md#已有项目接入与回退) |
 | 建框架内实验/模板项目 | `npm run new:game -- ember-tactics --dev-tools`；不需要开发桥时省略末项 | 共享音轨、手感、界面等按需[组合插件](docs/ARCHITECTURE.md)；抖音另用 [douyin-game](templates/douyin-game/package.json) |
+| 统一已有像素素材 | `npm run gk:art -- plan <PNG或目录>` 只读，先选代表作，不启动模型 | [试稿、批量归格、跨帧和实际加载](tools/asset-pipelines/README.md#既有像素精灵改版)。原图清楚但实机糊先查采样与缩放 |
+| 概念图转小角色、局部返修 | `npm run gk:art -- concept <母图> --height 34 56 --palette <角色色板> --out work/compare` | [原尺寸对照、保护区、重绘与实际选帧](tools/asset-pipelines/README.md#概念图转原生像素角色)，离线出候选，正式资源保持原样 |
 | 做资产 | [离线管线](tools/asset-pipelines/README.md) · [自制特效移仓与重建](tools/asset-pipelines/README.md#仓外起稿移仓与离线复验) | `pixelfx:verify -- --project ... --provenance ...` 默认只读。查手写源码时限定 `packages/*/src`、排除 `generated/`；特效创作再查 `plugin-pixelfx/vendor/` |
 | 验证渠道 | `npm run verify:p3`，按 [交付记录](docs/RELEASE_DELIVERY_RECORD.md) 查看各渠道目录、摘要与限制 | 正式发行另验签名、升级和在线能力 |
 
