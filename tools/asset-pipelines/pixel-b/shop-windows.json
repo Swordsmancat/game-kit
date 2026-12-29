@@ -1,0 +1,12 @@
+{
+  "kind": "pixel-b/edits-v2",
+  "variants": [
+    {
+      "id": "windows",
+      "title": "只提亮夜间长窗",
+      "scope": {"part": "windows", "period": "night"},
+      "parts": {"windows": {"night": {"brightness": 1.25}}},
+      "protect": ["roof", "books", "foliage", "moon", "stone"]
+    }
+  ]
+}

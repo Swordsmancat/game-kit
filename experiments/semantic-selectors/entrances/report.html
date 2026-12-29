@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨建筑夜间入口选区 · 只读核对</title>
+<style>
+:root{color-scheme:dark;--bg:#10141f;--panel:#1a2030;--line:#343f56;--ink:#f0f4fc;--dim:#b6c2d7;--mint:#64ebc4;--rose:#ff709d;--gold:#ffca66;--ref:#92bbff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,'Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{max-width:1536px;margin:auto;padding:22px clamp(12px,2vw,28px) 40px}
+header,.row,nav,.legend,.links,footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+header,.row,footer{justify-content:space-between}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1{font-size:clamp(23px,2.3vw,30px);line-height:1.3}
+h2{font-size:18px}
+h3{font-size:16px}
+a{color:var(--mint);text-underline-offset:3px}
+p,small,footer,.legend,dt,.muted{color:var(--dim)}
+small,footer,.legend,.links,dt,details{font-size:13px}
+code,pre,#batch{font:13px/1.6 Consolas,monospace}
+#batch{color:var(--mint);letter-spacing:.05em}
+#verdict{margin:8px 0 4px;color:var(--ink);font-size:16px;font-weight:600}
+section,.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0}
+section{padding:14px 16px;margin:14px 0}
+nav{gap:4px}
+button{cursor:pointer;color:var(--dim);background:var(--bg);border:1px solid var(--line);border-radius:6px;font:inherit;padding:5px 10px}
+button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:#08261e;font-weight:650}
+button:hover,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#query{flex:1 1 auto}
+#query button{padding:7px 14px;font-size:15px}
+#intent{margin:8px 0 12px;color:var(--ink)}
+#toolbar{border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+#hint{font-size:13px}
+.legend{gap:5px 14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:2px}
+#guide{margin-bottom:9px}
+#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{overflow:hidden}
+figcaption,.stats{padding:10px 12px}
+.bad{color:var(--rose)}
+.missing{color:var(--gold)}
+.good{color:var(--mint)}
+.stage{position:relative;overflow:auto;width:100%;background:#111824;max-height:528px;scrollbar-color:#596882 #111824}
+.stage:has(p){height:352px}
+.stage p{position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center}
+canvas{display:block;margin:auto;width:var(--native);height:auto;image-rendering:pixelated}
+#cards[data-zoom="fit"] canvas{width:min(100%,var(--native))}
+#cards[data-zoom="2"] canvas{width:calc(var(--native) * 2)}
+#cards:not([data-zoom="2"]) .stage{max-height:var(--native-height,528px)}
+.totals{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 10px}
+dl{display:grid;grid-template-columns:repeat(4,1fr);padding:8px 0;text-align:center}
+dd{font-size:18px;font-weight:650}
+.links{border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:600}
+summary:hover{color:var(--mint)}
+.stats details{margin-top:9px}
+.facts{display:flex;gap:4px 10px;flex-wrap:wrap;color:var(--dim);margin-top:6px}
+.facts span{padding:2px 6px;background:var(--bg);border-radius:4px}
+.scroll{overflow:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 14px 6px 0;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:500}
+td:last-child,th:last-child{padding-right:0}
+#tracking td span{display:inline-block;min-width:3.2em}
+#tracking tr[aria-current=true] th{color:var(--mint);font-weight:700}
+#checks td{white-space:normal;vertical-align:top}
+#checks td:first-child{min-width:8em}
+#checks code{color:var(--ref)}
+#issues{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+#issues:empty{display:none}
+#issues button{color:var(--gold)}
+#rule{margin-top:10px}
+pre{background:var(--bg);padding:10px;white-space:pre-wrap;margin:8px 0 0}
+@media(max-width:980px){main{max-width:690px;padding-top:14px}#cards{grid-template-columns:minmax(0,1fr)}section{padding:12px}#query{flex-basis:100%}#query button{flex:1 1 0;padding:6px 3px;font-size:14px}nav{gap:3px}button{padding:6px 8px}#mode button{padding:6px 7px}.stage{aspect-ratio:auto;min-height:100px}.stage:has(p){height:240px}#cards:not([data-zoom="fit"]) .stage{max-height:65vh}}
+</style>
+<main>
+  <header>
+    <div><div id="batch"></div><h1></h1></div>
+    <nav aria-label="核对记录"><a href="#tracking">换窗前后</a><a href="#checks">保护与拒绝检查</a><a href="evidence.json">完整记录 JSON</a></nav>
+  </header>
+  <p id="verdict"></p>
+  <p>参照取自书店留存选区和礼堂试作可受光面，剔除横档与珊瑚饰件。误选和漏选按可选范围统计，同色未改动的像素也计入。三项规则只选夜间。</p>
+  <section id="viewer" aria-label="选区对照">
+    <div class="row">
+      <nav id="query" aria-label="选择任务"></nav>
+      <nav id="density" aria-label="像素密度"><button data-key="16">16 px/m</button><button data-key="24">24 px/m</button></nav>
+      <nav id="period" aria-label="时段"><button data-key="night">夜间</button><button data-key="day">白天</button></nav>
+    </div>
+    <p id="intent"></p>
+    <div class="row" id="toolbar">
+      <nav id="mode" aria-label="显示内容"><button data-key="diff">核对差异</button><button data-key="overlay">叠加选区</button><button data-key="mask">仅选区</button><button data-key="expected">参照范围</button><button data-key="base">底图</button></nav>
+      <nav id="zoom" aria-label="查看倍率"><button data-key="fit">整图</button><button data-key="1">1×</button><button data-key="2">2×</button></nav>
+    </div>
+  </section>
+  <div class="row" id="guide"><div class="legend" id="legend"></div><p id="hint" aria-live="polite"></p></div>
+  <div id="cards"></div>
+  <section id="tracking">
+    <div class="row"><h2>礼堂中窗加宽前后</h2><small>夜间 · 原窗 → 宽窗</small></div>
+    <p>玻璃、窗侧和窗台只统计中窗。每格列出新增（+）和移出（−）的像素数，其他两窗及入口应均为零。</p>
+    <div class="scroll"><table aria-label="礼堂换窗前后选区增减像素"><thead><tr><th>密度</th><th>玻璃</th><th>窗侧</th><th>窗台</th><th>其他两窗</th><th>入口</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section id="checks">
+    <div class="row"><h2>范围保护与拒绝检查</h2><a href="evidence.json">查看原始记录</a></div>
+    <p id="summary"></p>
+    <div id="issues"></div>
+    <div class="scroll"><table aria-label="标注、锚点、规则与旧预览检查"><thead><tr><th>检查项</th><th>返回码</th><th>判定依据</th></tr></thead><tbody></tbody></table></div>
+    <details id="rule"><summary></summary><pre></pre></details>
+  </section>
+  <footer><span>计数单位为像素。保护区命中可能与误选重合，不能直接相加。</span><a href="#viewer">返回对照</a></footer>
+</main>
+<script type="application/json" id="evidence">/*EVIDENCE*/</script>
+<script>
+'use strict';
+const study = JSON.parse(document.getElementById('evidence').textContent);
+const $ = selector => document.querySelector(selector);
+const state = {query:'glass', density:'16', period:'night', mode:'diff', zoom:'fit'};
+const periods = {day:'白天', night:'夜间'};
+const legends = {
+  diff:[['mint','正确命中'],['rose','误选 · 仅规则选中'],['gold','漏选 · 仅参照包含']],
+  overlay:[['mint','规则选中，包含可能的误选']],
+  mask:[['ink','白色为规则选区，黑色为范围外']],
+  expected:[['ref','独立参照范围']], base:[['','原始底图，无选区标色']]
+};
+const colors = getComputedStyle(document.documentElement);
+const num = new Intl.NumberFormat('zh-CN').format;
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function button(label, key) {
+  const node = element('button', label);
+  node.dataset.key = key;
+  return node;
+}
+$('h1').textContent = document.title = study.title;
+$('#batch').textContent = `只读验证  /  ${study.batch}`;
+$('#verdict').textContent = study.verdict;
+for (const q of study.queries) $('#query').append(button(q.label, q.id));
+for (const row of study.tracking) {
+  const tr = element('tr');
+  tr.dataset.density = row.density;
+  tr.append(element('th', `${row.density} px/m`));
+  for (const key of ['glass','side','sill','other','entry']) {
+    const {gained,lost} = row[key];
+    const cell = element('td');
+    cell.append(element('span', `+${num(gained)}`, gained ? 'good' : 'muted'), element('span', `−${num(lost)}`, lost ? 'missing' : 'muted'));
+    tr.append(cell);
+  }
+  $('#tracking tbody').append(tr);
+}
+for (const check of study.checks) {
+  const tr = element('tr'), code = element('td');
+  code.append(element('code', check.code));
+  tr.append(element('td', check.name), code, element('td', check.detail));
+  $('#checks tbody').append(tr);
+}
+let discrepancies = 0, protectedHits = 0, dayHits = 0;
+for (const frame of study.frames) {
+  for (const q of study.queries) {
+    const item = frame.items[q.id];
+    const dayHit = frame.period === 'day' && item.count;
+    if (item.extra || item.missed) discrepancies++;
+    if (item.protected) protectedHits++;
+    if (dayHit) dayHits++;
+    if (!(item.extra || item.missed || item.protected || dayHit)) continue;
+    const jump = element('button', `${frame.label} · ${frame.density} px/m · ${periods[frame.period]} · ${q.label}`);
+    jump.onclick = () => {
+      Object.assign(state, {query:q.id, density:String(frame.density), period:frame.period, mode:'diff', zoom:'fit'});
+      render();
+      $('#viewer').scrollIntoView();
+    };
+    $('#issues').append(jump);
+  }
+}
+$('#summary').textContent = `全部 ${study.frames.length * study.queries.length} 组对照中，${discrepancies} 组有误选或漏选，${protectedHits} 组命中保护区，${dayHits} 组在白天有选区。`;
+
+// Local file images can taint a canvas. Binary masks need only compositing, never pixel readback.
+const layer = document.createElement('canvas');
+const ink = layer.getContext('2d');
+function paint(canvas, base, actual, expected, mode) {
+  const {naturalWidth:w, naturalHeight:h} = base;
+  if ([actual,expected].some(img => img && (img.naturalWidth !== w || img.naturalHeight !== h))) {
+    throw new Error('掩膜与底图尺寸不同，无法逐像素对照。');
+  }
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (mode === 'base' || mode === 'mask') {
+    ctx.drawImage(mode === 'base' ? base : actual, 0, 0);
+    return;
+  }
+  if (layer.width !== w) layer.width = w;
+  if (layer.height !== h) layer.height = h;
+  ctx.fillStyle = '#111824';
+  ctx.fillRect(0,0,w,h);
+  ctx.globalAlpha = .72;
+  ctx.drawImage(base,0,0);
+  ctx.globalAlpha = 1;
+  function mask(image, operation) {
+    ink.globalCompositeOperation = operation;
+    ink.drawImage(image,0,0);
+  }
+  function fill(color, operation) {
+    ink.globalCompositeOperation = operation;
+    ink.fillStyle = color;
+    ink.fillRect(0,0,w,h);
+  }
+  function tint(color) {
+    fill(colors.getPropertyValue('--'+color).trim(), 'multiply');
+    ctx.drawImage(layer,0,0);
+  }
+  // Clear the union on the base, then add disjoint, solid-color pixel sets.
+  const selected = mode === 'expected' ? expected : actual;
+  mask(selected, 'copy');
+  if (mode === 'diff') mask(expected, 'lighten');
+  fill('#fff', 'difference');
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(layer,0,0);
+  ctx.globalCompositeOperation = 'lighter';
+  mask(selected, 'copy');
+  if (mode === 'diff') mask(expected, 'darken');
+  tint(mode === 'expected' ? 'ref' : 'mint');
+  if (mode === 'diff') {
+    mask(expected, 'copy');
+    fill('#fff', 'difference');
+    mask(actual, 'darken');
+    tint('rose');
+    mask(actual, 'copy');
+    fill('#fff', 'difference');
+    mask(expected, 'darken');
+    tint('gold');
+  }
+}
+async function image(path) {
+  const img = new Image();
+  img.src = path;
+  await img.decode();
+  return img;
+}
+let generation = 0;
+async function draw(stage, frame, item, label, mode, ticket) {
+  const status = element('p','读取原尺寸图像…');
+  stage.append(status);
+  try {
+    const [base,actual,expected] = await Promise.all([
+      image(frame.image),
+      mode !== 'base' && mode !== 'expected' ? image(item.mask) : null,
+      mode === 'expected' || mode === 'diff' ? image(item.expected) : null
+    ]);
+    if (ticket !== generation) return;
+    const canvas = element('canvas');
+    paint(canvas, base, actual, expected, mode);
+    canvas.setAttribute('aria-label',label);
+    stage.style.setProperty('--native', `${canvas.width}px`);
+    stage.style.setProperty('--native-height', `${canvas.height}px`);
+    stage.replaceChildren(canvas);
+    center(stage);
+  } catch (error) {
+    if (ticket !== generation) return;
+    status.className = 'bad';
+    status.textContent = `无法显示对照图。${error.message}`;
+  }
+}
+function center(stage) {
+  stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+  stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
+}
+function facts(label, items) {
+  const panel = element('details'), list = element('div', undefined, 'facts');
+  for (const value of items) list.append(element('span',value));
+  panel.append(element('summary',`${label} · ${items.length}`), list);
+  return panel;
+}
+function card(frame, query) {
+  const item = frame.items[query.id], valid = item.count - item.extra;
+  const figure = element('figure',undefined,'card');
+  figure.dataset.key = frame.key;
+  const caption = element('figcaption',undefined,'row');
+  const issues = [];
+  if (item.extra || item.missed) issues.push('有差异');
+  if (item.protected) issues.push('触及保护区');
+  if (frame.period === 'day' && item.count) issues.push('白天非空');
+  caption.append(element('h3',frame.label), element('small',issues.join(' · ') || (item.count ? '与参照一致' : '双方均为空'), issues.length ? 'bad' : 'muted'));
+  const stage = element('div',undefined,'stage');
+  stage.tabIndex = 0;
+  const label = `${frame.label} · ${query.label} · ${periods[frame.period]} · ${frame.density} px/m · ${$('#mode [aria-pressed=true]').textContent}`;
+  stage.setAttribute('aria-label',label);
+  const stats = element('div',undefined,'stats'), totals = element('div',undefined,'totals');
+  totals.append(element('b',`选中 ${num(item.count)} px`),element('span',`参照 ${num(valid + item.missed)} px`,'muted'));
+  const counts = element('dl');
+  for (const [name,value,color] of [['正确命中',valid,'good'],['误选',item.extra,'bad'],['漏选',item.missed,'missing'],['保护区内',item.protected,'bad']]) {
+    const pair = element('div');
+    pair.append(element('dt',name), element('dd',num(value),value ? color : 'muted'));
+    counts.append(pair);
+  }
+  const links = element('div',undefined,'links');
+  for (const [name,src] of [['底图',frame.image],['选区 PNG',item.mask],['参照 PNG',item.expected]]) {
+    const link = element('a',name);
+    link.href = src;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    links.append(link);
+  }
+  stats.append(totals, counts, links);
+  if (item.reasons.length) stats.append(facts('命中理由',item.reasons.map(r => `${r.label} · ${num(r.count)} px`)));
+  else stats.append(element('small','无命中理由记录'));
+  if (frame.anchors.length) stats.append(facts('锚点与宽度',frame.anchors.map(a => `${a.label} · 宽 ${a.width.toFixed(3)} m`)));
+  else stats.append(element('small','无锚点记录'));
+  if (frame.period === 'night') {
+    const diff = [...Object.entries(item.extraByNode).map(([k,v]) => `多选 ${k} · ${num(v)} px`),
+      ...Object.entries(item.missedByNode).map(([k,v]) => `漏选 ${k} · ${num(v)} px`)];
+    if (diff.length) stats.append(facts('按构件定位差异',diff));
+    stats.append(element('small',`参照内实际改色 ${num(item.changedInReference)} px，其中漏选 ${num(item.missedChanges)} px。`));
+  }
+  figure.append(caption,stage,stats);
+  draw(stage,frame,item,label,state.mode,generation);
+  return figure;
+}
+function render(zoomOnly = false) {
+  for (const group of Object.keys(state)) {
+    for (const btn of $('#'+group).children) btn.setAttribute('aria-pressed',btn.dataset.key === state[group]);
+  }
+  const cards = $('#cards');
+  cards.dataset.zoom = state.zoom;
+  $('#hint').textContent = `${state.density} px/m · ${periods[state.period]} · ${state.zoom === 'fit' ? '整图适配，1× 查看原尺寸' : state.zoom+'×，可滚动查看局部'}`;
+  if (zoomOnly) {
+    cards.querySelectorAll('.stage').forEach(center);
+    return;
+  }
+  generation++;
+  const query = study.queries.find(q => q.id === state.query);
+  $('#intent').textContent = query.description;
+  $('#rule summary').textContent = `查看规则 · ${query.label}`;
+  $('#rule pre').textContent = JSON.stringify(query.rule,null,2);
+  $('#legend').replaceChildren(...legends[state.mode].map(([color,text]) => {
+    const item = element('span',text);
+    if (color) {
+      const dot = element('i');
+      dot.style.background = `var(--${color})`;
+      item.prepend(dot);
+    }
+    return item;
+  }));
+  for (const tr of $('#tracking tbody').rows) tr.setAttribute('aria-current',tr.dataset.density === state.density);
+  const frames = study.frames.filter(f => f.density === Number(state.density) && f.period === state.period);
+  cards.replaceChildren(...['book','normal','wide'].map(key => card(frames.find(f => f.key === key),query)));
+}
+for (const group of Object.keys(state)) {
+  $('#'+group).onclick = e => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.dataset.key === state[group]) return;
+    state[group] = btn.dataset.key;
+    render(group === 'zoom');
+  };
+}
+render();
+</script>
+</html>

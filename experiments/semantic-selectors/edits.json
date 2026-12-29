@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "lamp": {
+    "period": "night",
+    "field": "color",
+    "color": [96, 208, 255],
+    "protect": [12]
+  },
+  "roof": {
+    "part": "roof",
+    "style": {"tint":"#bd593f", "amount":0.93, "brightness":1.21, "night":{"brightness":1.08}},
+    "protect": ["books", "foliage", "moon", "stone"]
+  },
+  "windows": {
+    "period": "night",
+    "part": "windows",
+    "brightness": 1.25,
+    "protect": ["roof", "books", "foliage", "moon", "stone"]
+  },
+  "globalWindow": 2
+}

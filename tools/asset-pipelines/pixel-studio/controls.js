@@ -43,15 +43,16 @@ export function editor(defaults, key, validate, refresh) {
       state.edit(next);
       state.commit();
     },
-    restore() {
+    async restore(verify) {
       try {
         const stored = localStorage.getItem(key);
         if (stored) {
           const saved = JSON.parse(stored);
           validate(saved);
+          if (verify) await verify(saved);
           value = history[0] = saved;
         }
-      } catch { notify('无法读取本地草稿，已使用默认值。'); }
+      } catch (error) { notify(`本地草稿未载入，已使用默认值。${error.message}`); }
     },
     step(delta) {
       if (!history[index + delta]) return;
@@ -68,7 +69,15 @@ export function editor(defaults, key, validate, refresh) {
   return state;
 }
 
-export function slider(state, parent, label, key, range, step = .01, unit = '%', group) {
+// Lighting is nested in offline and woodland looks, flat in classic Pixel World.
+export const lightingField = {
+  read: (look, key) => (look.lighting ?? look)[key],
+  write: (look, key, value) => look.lighting
+    ? { ...look, lighting:{ ...look.lighting, [key]:value } }
+    : { ...look, [key]:value },
+};
+
+export function slider(state, parent, label, key, range, step = .01, unit = '%', binding) {
   const row = document.createElement('label');
   row.className = 'slider';
   const input = document.createElement('input');
@@ -80,7 +89,8 @@ export function slider(state, parent, label, key, range, step = .01, unit = '%',
   row.append(label, input, count);
   $(parent).append(row);
   state.fields.push(look => {
-    const n = (group ? look[group] : look)[key];
+    const n = binding ? binding.read(look, key) : look[key];
+    if (n === undefined) return;
     input.value = n;
     input.style.setProperty('--at', `${(n-min)/(max-min)*100}%`);
     count.textContent = (unit === '%' ? Math.round(n*100) : n) + unit;
@@ -88,8 +98,8 @@ export function slider(state, parent, label, key, range, step = .01, unit = '%',
   });
   input.oninput = () => {
     const look = state.value;
-    const patch = { [key]: input.valueAsNumber };
-    state.edit(group ? { ...look, [group]: { ...look[group], ...patch } } : { ...look, ...patch });
+    const value = input.valueAsNumber;
+    state.edit(binding ? binding.write(look, key, value) : { ...look, [key]:value });
   };
   input.onchange = state.commit;
   return input;

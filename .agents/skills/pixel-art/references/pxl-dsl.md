@@ -85,6 +85,10 @@ npm run pxl:scene -- art/harbor/scene.mjs
 npm run gk:pxl -- scene art/harbor/scene.mjs
 ```
 
+### 按摆件关系改一组灯
+
+在框架中参考 `tools/asset-pipelines/scene/lamp-edit.json`。沿用同一场景及 `--bible`，先加 `--select <灯光改稿单.json> --out <预览新目录>`，打开 `preview.html`，检查灯位、试色和逐条记录。`anchoredTo` 表示灯绑定的摆件，`supportedBy` 表示摆件的承托面。按灯光记录计数，同点灯不合并。灯潮巷柜台的夜间照明应为 #8、#14、#15，保护只画倒影的 #12。一个主题的灯由全部变体共享，只允许改 `color`。核对范围后用 `--edits <预览新目录>/selection.json --out <交付新目录>`，交回 `preview.html`、`scene.json`、分层和 `receipt.json`。遇到 `STALE` 重新预览，说明差异再提交，保留源码和手修稿。
+
 ### 从一盏桌灯开始
 
 ```js

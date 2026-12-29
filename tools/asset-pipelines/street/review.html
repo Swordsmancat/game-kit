@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>街区踏查</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9dbb8;color:#263f3c;font:16px/1.55 'Microsoft YaHei',sans-serif}main{width:min(1024px,96vw);margin:auto;padding:2vh 0 3vh}
+header,nav,footer,#tools,#goals,#legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,footer{justify-content:space-between}header{padding:0 0 12px;border-bottom:4px double #546353}
+h1{display:flex;align-items:center;gap:14px;margin:0;font:900 clamp(26px,3vw,40px)/1.2 'STSong','SimSun',serif;letter-spacing:.09em;overflow-wrap:anywhere}
+svg{width:48px;height:48px;flex:none;transform:rotate(-7deg)}small{display:block;color:#5b5c43;letter-spacing:.16em;font:700 12px/1.6 Georgia,serif}
+button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:8px 12px;min-height:42px;overflow-wrap:anywhere}
+button:hover{background:#f7edce}button:focus-visible,canvas:focus-visible{outline:3px dashed #ae3e21;outline-offset:2px}button[aria-pressed=true]{background:#224b47;color:#fff3ca;clip-path:polygon(0 4px,4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%)}
+#tools{padding:7px 0;gap:4px}#tools>button:first-of-type{margin-left:auto}#tools button{font-size:15px}nav button{font-weight:bold}
+figure{margin:0;position:relative;background:#193936}canvas{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;image-rendering:pixelated;cursor:crosshair;touch-action:manipulation}
+figcaption{background:#21433e;color:#f8ebc2;padding:8px 12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px}#status{color:#ffde84;font-weight:bold}#legend{font-size:14px;background:#f7edce;padding:5px 8px;gap:16px}#legend[hidden]{display:none}i{display:inline-block;width:11px;height:11px;margin-right:4px}
+#goals{gap:0;align-items:stretch;border-bottom:1px dashed #947953;padding:6px 0}#goals button{flex:1 0 auto;text-align:left;max-width:100%;font-weight:700}#goals button[data-bad]{color:#a13621}#goals b{font:700 15px Georgia,serif;color:#a1412b;margin-right:9px}#goals em{font:13px 'Microsoft YaHei',sans-serif;display:inline-block;margin-left:9px}
+footer{padding:9px 2px;font-size:14px}#summary{font-weight:700}#keys{font-size:13px}#detail{font-size:14px;min-height:1.5em}#coords{font-variant-numeric:tabular-nums}
+@media(max-width:680px){main{padding-top:8px}header{gap:3px}svg{width:38px;height:38px}#keys{font-size:12px}nav{width:100%;gap:2px}button{padding:6px 8px}#tools>button:first-of-type{margin:0}#goals button{flex-basis:50%;font-size:14px}#goals em{font-size:12px}#tools{gap:0}figcaption{font-size:12px}#legend{gap:6px}}
+</style>
+<main>
+<header><h1><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#ad4933" d="M2 4L45 2L46 44L4 46Z"/><g fill="none" stroke="#fbe3a7" stroke-width="2.5"><path d="M9 29H39L34 25V20A10 10 0 0 0 14 20V25ZM24 7V10M21 32Q24 37 27 32M9 37Q14 34 19 37T29 37T39 37"/></g></svg><span><small>FIELD NOTES &nbsp; / &nbsp; 01</small><span id="title"></span></span></h1><div id="keys">方向键 / WASD 行走 · 点击地面寻路 · 点地点试走 · E 互动</div></header>
+<section id="tools"><nav id="variants" aria-label="版本"></nav><button id="terrain" aria-pressed="false">地形</button><button id="debug" aria-pressed="false">调试叠图</button><button id="use">互动</button><button id="reset">回到起点</button></section>
+<figure><canvas id="map" aria-label="可行走的街区地图" tabindex="0"></canvas>
+<figcaption><span id="status" role="status">展开地图…</span><span id="coords"></span></figcaption></figure>
+<div id="legend" hidden><span><i style="background:#932747"></i>足底受阻</span><span><i style="background:#f77a25"></i>断路</span><span><i style="background:#5d33b5"></i>面部遮挡</span><span><i style="background:#e537cb"></i>新增遮挡</span><span><i style="background:#44b892"></i>起点最短路</span>浅线为实体占地</div>
+<section id="goals" aria-label="目的地与起点步数"></section>
+<footer><span id="summary"></span><span id="stats"></span></footer><div id="detail"></div>
+</main>
+<script type="application/json" id="data"><!--SURVEY_DATA--></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), data = JSON.parse($('data').textContent);
+const {scale,step,origin,start,grid:[cols,rows],views,maps} = data;
+const canvas=$('map'), ctx=canvas.getContext('2d'), unit=scale*step;
+const dirs=[-1,1,-cols,cols], keys={arrowleft:0,a:0,arrowright:1,d:1,arrowup:2,w:2,arrowdown:3,s:3};
+const coordinate = id => [origin[0]+(id%cols)*step,origin[1]+Math.floor(id/cols)*step];
+const pixel = id => coordinate(id).map(v=>Math.round(v*scale));
+const label = g => g.label || g.id;
+const reasons={'no-standing-room':'互动范围内没有落脚点','blocked-interaction':'互动受到阻挡','disconnected':'路线中断','missing-entity':'目标已移除','outside-board':'目标越界'};
+const hint = kind => ({door:'到达门前',exit:'到达出口',interact:'可以互动'})[kind];
+let view,report,actor,cell,walk,held,queue,direction,distance,selected,raf,showDebug=false,terrainOnly=false;
+function load(src){const im=new Image(); im.src=src; return im.decode().then(()=>im)}
+function button(node,text,fn){const b=document.createElement('button');b.textContent=text;b.addEventListener('click',fn);$(node).append(b);return b}
+function pressed(b,val){b.setAttribute('aria-pressed',String(val))}
+function status(text){$('status').textContent=text}
+function flip(id,update){$(id).onclick=()=>{const on=$(id).getAttribute('aria-pressed')!=='true';pressed($(id),on);update(on);draw()}}
+function reset(){
+  cancelAnimationFrame(raf); walk=null; held=null; queue=[];selected=null;cell=start;direction=3;distance=0;
+  status(report.spawnClear?'点击地图试走，或选一处目的地':'起点被占用，无法出发');
+  draw();
+}
+function choose(index){
+  view=views[index]; report=maps[index];
+  [...$('variants').children].forEach((b,i)=>pressed(b,i===index));
+  $('goals').replaceChildren();
+  report.goals.forEach((g,i)=>{
+    const b=button('goals',label(g),()=>go(i));
+    const no=document.createElement('b');no.textContent=String(i+1).padStart(2,'0');b.prepend(no);
+    const hidden=report.hiddenOnPaths[g.id];
+    const steps=document.createElement('em');steps.textContent=g.reachable?`${g.steps} 步${hidden?' · 遮挡 '+hidden+' 格':''}`:'不可达';b.append(steps);
+    if(!g.reachable)b.dataset.bad='';
+  });
+  const delta=report.changes;
+  const found=report.goals.filter(g=>g.reachable).length;
+  $('summary').textContent=`可达 ${found} / ${report.goals.length}　步长 ${step}　足底半径 ${data.radius}`;
+  $('stats').textContent=`起点连通 ${report.reachableCells} 格 · 遮挡 ${report.hiddenCells} 格`;
+  $('detail').textContent=index?`相对改前　断开 ${delta.lostCells} 格 · 新通 ${delta.gainedCells} 格 · 连接变化 ${delta.changedLinks} 格　共同可达区内，新增遮挡 ${delta.newlyHidden} 格 · 恢复可见 ${delta.newlyVisible} 格`:'地点步数从起点计算。调试叠图可核对足底、通路和前景遮挡。';
+  reset();
+}
+function marker(x,y,color){
+  ctx.fillStyle='#352938';ctx.fillRect(x-4,y-3,9,2);ctx.fillRect(x-4,y+2,9,2);
+  ctx.fillStyle=color;ctx.fillRect(x-3,y-2,7,1);ctx.fillRect(x-3,y+2,7,1);ctx.fillRect(x-4,y-1,1,3);ctx.fillRect(x+4,y-1,1,3);
+}
+function draw(now=performance.now()){
+  if(!view)return;
+  const [bx,by]=coordinate(cell);
+  let x=bx,y=by,progress=0;
+  if(walk){
+    progress=Math.min(1,Math.max(0,(now-walk.start)/walk.ms));
+    const [nx,ny]=coordinate(walk.to);x+=(nx-x)*progress;y+=(ny-y)*progress;
+  }
+  const px=Math.round(x*scale),py=Math.round(y*scale);
+  ctx.drawImage(view.terrain,0,0);
+  if(!terrainOnly)for(const l of view.layers)if(!l.opaque||l.depth<=y)ctx.drawImage(l.image,l.x,l.y);
+  const pose=walk?Math.floor((distance+progress*unit)/4)%4:0;
+  const player=()=>ctx.drawImage(actor,pose*24,direction*28,24,28,px-12,py-26,24,28);
+  player();
+  if(!terrainOnly)for(const l of view.layers)if(l.opaque&&l.depth>y)ctx.drawImage(l.image,l.x,l.y);
+  if(showDebug){
+    ctx.drawImage(view.overlay,0,0);player();
+    ctx.strokeStyle='#fff2a0';ctx.beginPath();ctx.arc(px,py,data.radius*scale,0,Math.PI*2);ctx.stroke();
+    for(const g of report.goals)if(g.at){ctx.strokeStyle=g.reachable?'#266054':'#9a1e29';ctx.beginPath();ctx.arc(...g.at.map(v=>v*scale),g.reach*scale,0,Math.PI*2);ctx.stroke()}
+  }
+  for(const g of report.goals)if(g.at){
+    const [tx,ty]=g.at.map(v=>Math.round(v*scale));
+    if(g.kind==='exit'){
+      ctx.fillStyle='#4b3543';for(let i=0;i<6;i++)ctx.fillRect(tx-i,ty-i,3,i*2+1);
+      ctx.fillStyle=g.reachable?'#fff5a9':'#ff4e46';for(let i=0;i<4;i++)ctx.fillRect(tx-i,ty-i,1,i*2+1);
+    }else marker(tx,ty,g.reachable?'#fff5a9':'#ff4e46');
+  }
+  if(selected!==null&&report.goals[selected].at){const [tx,ty]=report.goals[selected].at;ctx.fillStyle='#fff6a8';for(let i=0;i<4;i++)ctx.fillRect(Math.round(tx*scale)-i,Math.round(ty*scale)-8-i,1+2*i,1)}
+  if(walk){
+    ctx.fillStyle='#283755';for(let i=0;i<queue.length;i+=2){const [u,v]=pixel(queue[i]);ctx.fillRect(u-1,v-1,2,2)}
+    marker(...pixel(queue[0]??walk.to),'#fff8bd');
+  }
+  const coords=`脚点 ${x.toFixed(2)} , ${y.toFixed(2)}`;
+  if($('coords').textContent!==coords)$('coords').textContent=coords;
+}
+function arrive(){
+  const i=view.stops.findIndex(set=>set.has(cell));
+  if(selected!==null&&view.stops[selected].has(cell)){const g=report.goals[selected];status(`${label(g)} · ${hint(g.kind)}，按 E 查看`)}
+  else if(i>=0)status(`${label(report.goals[i])} · 按 E 查看`);
+  else if(selected===null)status('已停步');
+}
+function advance(now){
+  raf=null;
+  if(walk && now-walk.start>=walk.ms){cell=walk.to;distance+=unit;walk=null}
+  if(!walk){
+    let to=queue.pop();
+    if(to===undefined && held!==null){
+      if(!(view.links[cell] & (1<<held))){status('前方无法通行');draw();return}
+      to=cell+dirs[held];
+    }
+    if(to===undefined){arrive();draw();return}
+    direction=dirs.indexOf(to-cell);
+    walk={start:now,to,ms:Math.max(36,1000*step/5.5)};
+  }
+  draw(now);raf=requestAnimationFrame(advance);
+}
+function route(stops){
+  held=null;queue=[];
+  if(!report.spawnClear){status('起点被占用');draw();return}
+  const src=walk?.to??cell, parent=new Int32Array(cols*rows).fill(-1),todo=[src];parent[src]=src;
+  for(let i=0;i<todo.length;i++){
+    let q=todo[i];
+    if(stops.has(q)){
+      while(q!==src){queue.push(q);q=parent[q]}
+      status(selected===null?'沿路线步行':`前往${label(report.goals[selected])}`);
+      if(!walk)advance(performance.now());return;
+    }
+    for(let d=0;d<4;d++)if(view.links[q]&(1<<d)){
+      const n=q+dirs[d];if(parent[n]===-1){parent[n]=q;todo.push(n)}
+    }
+  }
+  status('无法走到这里');draw();
+}
+function go(i){
+  selected=i;const g=report.goals[i];held=null;queue=[];
+  if(!g.reachable){status(`${label(g)} · ${!report.spawnClear?'起点被占用':reasons[g.reason]}`);draw();return}
+  route(view.stops[i]);
+}
+function interact(){
+  const i=selected!==null&&view.stops[selected].has(cell)?selected:view.stops.findIndex(set=>set.has(cell));
+  if(i<0||walk||!report.spawnClear){status('请在目标的互动范围内停下');return}
+  const g=report.goals[i];selected=i;
+  const [x,y]=coordinate(cell);const gap=Math.hypot(x-g.at[0],y-g.at[1]);
+  status(`${label(g)} · ${hint(g.kind)} · 距离 ${gap.toFixed(2)} / ${g.reach}`);draw();
+}
+function init(){
+  document.title=$('title').textContent=data.title;
+  canvas.width=views[0].terrain.width;canvas.height=views[0].terrain.height;ctx.imageSmoothingEnabled=false;
+  maps.forEach((r,i)=>button('variants',r.label,()=>choose(i)));
+  flip('debug',on=>{$('legend').hidden=!on;showDebug=on});flip('terrain',on=>terrainOnly=on);
+  $('reset').onclick=reset;$('use').onclick=interact;
+  canvas.onclick=e=>{
+    const box=canvas.getBoundingClientRect(), zoom=Math.min(box.width/canvas.width,box.height/canvas.height);
+    const x=(e.clientX-box.left-box.width/2)/zoom+canvas.width/2,y=(e.clientY-box.top-box.height/2)/zoom+canvas.height/2;
+    if(x<0||y<0||x>=canvas.width||y>=canvas.height)return;
+    const i=report.goals.findIndex(g=>g.at&&Math.hypot(g.at[0]*scale-x,g.at[1]*scale-y)<10);
+    if(i>=0){go(i);return}
+    selected=null;
+    const col=Math.min(cols-1,Math.max(0,Math.round((x/scale-origin[0])/step)));
+    const row=Math.min(rows-1,Math.max(0,Math.round((y/scale-origin[1])/step)));
+    route(new Set([row*cols+col]));
+  };
+  window.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    const key=e.key.toLowerCase();if(key==='e'){interact();return}
+    if(!Object.hasOwn(keys,key))return;e.preventDefault();if(e.repeat||!report.spawnClear)return;
+    held=keys[key];selected=null;queue=[];status('步行中');if(!walk)advance(performance.now());
+  });
+  window.addEventListener('keyup',e=>{if(keys[e.key.toLowerCase()]===held)held=null});
+  window.addEventListener('blur',()=>held=null);
+  choose(0);
+}
+async function prepare(){
+  actor=await load(data.atlas);
+  await Promise.all(views.map(async v=>{
+    v.links=Uint8Array.from(atob(v.links),c=>c.charCodeAt(0));v.stops=v.stops.map(cells=>new Set(cells));
+    [v.terrain,v.overlay]=await Promise.all([load(v.terrain),load(v.overlay)]);
+    await Promise.all(v.layers.map(async l=>l.image=await load(l.image)));
+  }));
+  init();
+}
+prepare().catch(error=>{status(error.message);console.error(error)});
+</script></html>

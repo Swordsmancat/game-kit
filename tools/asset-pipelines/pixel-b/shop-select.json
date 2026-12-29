@@ -1,0 +1,28 @@
+{
+  "kind": "pixel-b/edits-v2",
+  "variants": [
+    {
+      "id": "terracotta",
+      "title": "陶红瓦 · 只改主屋坡面",
+      "selections": [
+        {
+          "id": "main-slope",
+          "label": "主屋坡面",
+          "rule": {
+            "version": 1,
+            "domain": "pixel-b/v1",
+            "kind": "pixel",
+            "where": {"all": [
+              {"test": ["role", "eq", "mainCover"]},
+              {"any": [{"test": ["material", "eq", "roof"]}, {"test": ["material", "eq", "rooflit"]}, {"test": ["material", "eq", "roofdark"]}]},
+              {"test": ["alignment", "gt", 0.999]},
+              {"not": {"test": ["fill", "eq", true]}}
+            ]}
+          },
+          "style": {"tint": "#bd593f", "amount": 0.93, "brightness": 1.21, "night": {"brightness": 1.08}}
+        }
+      ],
+      "protect": ["books", "foliage", "moon", "stone"]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { Color, Matrix4, ShaderMaterial, Vector2, Vector3, Vector4, type WebGLRenderTarget } from 'three';
+import { Color, Matrix4, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform, type WebGLRenderTarget } from 'three';
 import type { PixelGrade } from './look';
 
 export const PIXEL_LIGHT_LIMIT = 16;
@@ -31,6 +31,15 @@ export interface PixelLighting {
   wind: number;
 }
 
+/** Project GLSL shared by sun shafts and the deferred pass. Positions are in world metres.
+ * transmission(p) attenuates sunlight (0–1); bounce(p,n) adds indirect light before lamps;
+ * aerial(rgb,depth) resolves distant colour at signed depth from the orthographic focus.
+ * The caller owns textures in uniforms. phase is the explicit render clock in seconds. */
+export interface PixelAtmosphere {
+  readonly glsl: string;
+  readonly uniforms?: Record<string, IUniform>;
+}
+
 const quad = /* glsl */ `
 varying vec2 at;
 void main() {
@@ -38,7 +47,7 @@ void main() {
   gl_Position = vec4(position.xy,0.,1.);
 }`;
 
-const sunCode = /* glsl */ `
+const sunCode = (air?: PixelAtmosphere) => /* glsl */ `
 uniform highp sampler2D solarDepth;
 uniform mat4 solarMatrix;
 uniform vec3 sun;
@@ -48,11 +57,12 @@ float visibleSun(vec3 p) {
   vec3 s = (solarMatrix * vec4(p,1.)).xyz*.5+.5;
   if (any(lessThan(s,vec3(0.))) || any(greaterThan(s,vec3(1.)))) return 1.;
   return step(s.z,texture2D(solarDepth,s.xy).r);
-}`;
+}
+${air ? `uniform float phase;\n${air.glsl}` : ''}`;
 
 // Orthographic depth is linear. Resolve once per logical texel, before upscaling.
-const shade = /* glsl */ `
-${sunCode}
+const shade = (ramp = '', air?: PixelAtmosphere) => /* glsl */ `
+${sunCode(air)}
 varying vec2 at;
 uniform sampler2D surfaces, normals;
 uniform highp sampler2D depths;
@@ -63,6 +73,8 @@ uniform vec3 toCamera, skyTint;
 uniform vec4 bulbs[MAX_BULBS], tints[MAX_BULBS];
 uniform int count;
 float cut(float v){ return floor(v*bands+.5)/bands; }
+${ramp && 'uniform sampler2D surfaceTags;'}
+${ramp}
 void main() {
   float z = texture2D(depths,at).r;
   vec3 haze = mix(vec3(.10,.16,.28),vec3(.73,.85,.81),daylight)*skyTint;
@@ -72,7 +84,7 @@ void main() {
   vec3 n = normalize(norm.xyz*2.-1.);
   vec3 p = (toWorld * vec4(vec3(at,z)*2.-1.,1.)).xyz;
   float ndl = max(dot(n,sun),0.);
-  float lit = visibleSun(p + bias*(n + .4*sun));
+  float lit = visibleSun(p + bias*(n + .4*sun))${air ? ' * transmission(p)' : ''};
   float direct = cut(ndl*lit);
   float sky = cut(n.y*.5+.5);
   vec3 fill = mix(vec3(.24,.33,.53),vec3(.54,.64,.74),daylight)*(.64+.36*sky)*skyTint;
@@ -92,6 +104,9 @@ void main() {
     if(abs(gap)<2.85) crease = max(crease,step(.29,curvature)*step(.035,dot(sun,n-other)));
     if(gap < -1.8 && dz > -1.2) occlusion = max(occlusion,.17);
   }
+  ${ramp && `int tag = int(texture2D(surfaceTags,at).r*255.+.5);
+  if (tag != 0) rgb = surfaceRamp(tag,rgb,base.rgb,n,direct,sky,crease);`}
+  ${air ? 'rgb += base.rgb * bounce(p,n);' : ''}
   rgb *= 1.-occlusion*base.a;
   rgb += ink*base.a*crease*direct*vec3(.17,.14,.085)*sunTint;
   vec3 halo = vec3(0.);
@@ -113,32 +128,36 @@ void main() {
   vec3 rim = mix(vec3(.044,.07,.15)*skyTint,rgb*vec3(.85,.66,.53)+vec3(.19,.16,.085)*sunTint,direct);
   rgb = mix(rgb,rim,clamp(edge*base.a*ink,0.,1.));
   rgb = mix(rgb,base.rgb,norm.a) + halo;
+  ${air ? 'rgb = aerial(rgb,(z-.5)*depthSpan);' : ''}
   gl_FragColor = vec4(rgb,1.);
 }`;
 
 // Layer flat sheets at world heights. Clip each sheet against visible geometry and
 // project into the sun map. Hard boundaries follow moving occluders without a blur.
-const shaft = /* glsl */ `
-${sunCode}
+const shaft = (air?: PixelAtmosphere) => /* glsl */ `
+${sunCode(air)}
 uniform highp sampler2D depths;
 uniform vec2 resolution;
 uniform float gain;
 varying vec3 point;
 void main() {
   if(gl_FragCoord.z >= texture2D(depths,gl_FragCoord.xy/resolution).r) discard;
-  float sunlight = visibleSun(point);
+  float sunlight = visibleSun(point)${air ? ' * transmission(point)' : ''};
   gl_FragColor = vec4(gain*sunlight*mix(vec3(.37,.59,1.),vec3(1.,.85,.46),daylight)*sunTint,1.);
 }`;
 
-export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTarget) {
+export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTarget, phase: IUniform<number>,
+  ramp?: string, air?: PixelAtmosphere) {
   const {width, height} = buffer;
   const common = {
+    ...air?.uniforms, ...(air && {phase}),
     depths: { value: buffer.depthTexture }, solarDepth: { value: shadow.depthTexture },
     solarMatrix: {value: new Matrix4()}, sun: {value: new Vector3()}, daylight: {value: 1},
     sunTint: {value: new Color()},
   };
   const uniforms = {
     ...common, surfaces: {value: buffer.textures[0]!}, normals: {value: buffer.textures[1]!},
+    ...(ramp && {surfaceTags: {value: buffer.textures[2]!}}),
     toWorld: {value: new Matrix4()}, toCamera: {value: new Vector3()},
     skyTint: {value: new Color()},
     texel: {value: new Vector2(1/width,1/height)}, ppm: {value: 1}, ink: {value: 1},
@@ -146,7 +165,7 @@ export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTar
     bulbs: {value: Array.from({length: PIXEL_LIGHT_LIMIT}, () => new Vector4())},
     tints: {value: Array.from({length: PIXEL_LIGHT_LIMIT}, () => new Vector4())},
   };
-  const light = new ShaderMaterial({ vertexShader: quad, fragmentShader: shade, uniforms,
+  const light = new ShaderMaterial({ vertexShader: quad, fragmentShader: shade(ramp,air), uniforms,
     defines: { MAX_BULBS: PIXEL_LIGHT_LIMIT }, depthWrite:false, depthTest:false });
   const sheets = new ShaderMaterial({
     uniforms: { ...common, gain: {value: 0}, resolution: {value: new Vector2(width,height)} },
@@ -157,7 +176,7 @@ export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTar
         point = p.xyz;
         gl_Position = projectionMatrix * viewMatrix * p;
       }`,
-    fragmentShader: shaft, depthWrite:false, depthTest:false, transparent:true,
+    fragmentShader: shaft(air), depthWrite:false, depthTest:false, transparent:true,
   });
   const color = new Color(), white = new Color();
   function update(settings: PixelLighting) {

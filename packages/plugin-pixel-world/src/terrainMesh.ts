@@ -11,7 +11,7 @@ export interface PixelTerrainOptions extends PixelTerrainGrid {
 
 export interface PixelTerrain {
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
-  heightAt(x: number, z: number): number | undefined;
+  readonly heightAt: PixelTerrainSurface['heightAt'];
   /** Stage a vertex edit. The visible mesh and sampler stay in sync until rebuild. */
   setHeight(column: number, row: number, height: number): void;
   /** Apply staged edits to the same mesh, regenerating colours, normals and bounds. */
@@ -60,7 +60,7 @@ export function createPixelTerrain(options: PixelTerrainOptions, paint: PixelPai
   mesh.castShadow = mesh.receiveShadow = true;
   return {
     mesh,
-    heightAt: (x, z) => surface.heightAt(x, z),
+    heightAt: (x, z, hit) => surface.heightAt(x, z, hit),
     setHeight(column, row, height) {
       if (!Number.isInteger(column) || column < 0 || column >= grid.columns || !Number.isInteger(row) || row < 0 || row >= grid.rows) {
         throw new RangeError('Terrain vertex outside the grid');

@@ -54,7 +54,7 @@ node scripts/game-kit.mjs content guide spawns --game beacon-run
 
 `content verify` 是只读的开发检查。`environment: "workspace"` 表示规则与浏览器走框架源码别名和隔离的 Vite 配置，哪怕项目自己锁了 SDK。`unchanged` 或 `skipped` 不是执行成功的验收路线。已知目标不用先查 `guide`；只想看核对方式可用 `node scripts/game-kit.mjs content verify --help`。
 
-已接入的可信 Git 项目可以在直接修改后运行一次命令。默认对照该项目在 `HEAD` 下的正式内容文件，以及 `src/` 和 `index.html` 的工作区差异，包含已暂存和未暂存改动及未忽略的新文件。多入口项目在 `verification.files` 登记的其他根目录 HTML 也参与 Git 对照和快照。不会暂存、撤销、提交或改写项目。若只要验证本次改动，编辑前先保存快照，避免把原来就有的变更算进去。
+已接入的可信 Git 项目可以在直接修改后运行一次命令。默认对照该项目在 `HEAD` 下的正式内容文件，以及 `src/` 和 `index.html` 的工作区差异，包含已暂存和未暂存改动及未忽略的新文件。`verification.files` 还可登记其他入口或单个资源，例如 `'docs/plans/riverbend/terrain.webp': ['hunt.terrain']`。这些文件也参加 Git 对照和快照。使用项目内以 `/` 分隔的相对文件名，不能使用通配符、上级路径、目录或链接。命令不会暂存、撤销或提交项目改动。若只要验证本次改动，编辑前先保存快照，避免把原来就有的变更算进去。
 
 ```sh
 node scripts/game-kit.mjs content verify
@@ -79,7 +79,17 @@ node scripts/game-kit.mjs content verify --project .local/direct-price --previou
 
 - 详细结果的 `changes` 按各表的键列出新增、删除和改值，`impact` 包含两版引用影响和计划检查。未限定改动时，仅空白或对象字段顺序不同会返回 `unchanged: true`，不会启动浏览器。`files` 列出内容表之外检测到的源码变化，`reordered` 标记原有行重排。`applied` 为假，直接编辑没有工具事务回执。
 - 灯塔战斗源码触发武器解锁、合法胜法和界面检查，入口和样式按文件选择。商店消费逻辑、存档、入口、图标和声音按文件选取以罗盘为代表的实机路径，存档迁移文件另验旧物品重命名及 v1 到 v2 回写。源码检查覆盖指定行为，无法推断每一行代码的业务意图。
-- 未覆盖的文件、重排或项目会返回非零和 `unverified`，已登记的其他检查仍执行。缺少原稿或数据不合法时先处理诊断。`verification` 含逐项结果与证据，失败后保留本地编辑。仓库根配置、`src/` 外的其他资源及无内容适配器的项目需另行验收。
+- 未覆盖的文件、重排或项目会返回非零和 `unverified`，已登记的其他检查仍执行。缺少原稿或数据不合法时先处理诊断。`verification` 含逐项结果与证据，失败后保留本地编辑。没有登记的根配置和 `src/` 外部资源、无内容适配器的项目需另行验收。
+
+### 保存并复查一次验收
+
+单项目 CLI 可用 `--evidence-dir` 指定尚不存在的目录，放在被验项目的 `src/` 之外。例中使用上面的独立副本和快照。
+
+```sh
+node scripts/game-kit.mjs content verify --project .local/direct-price --previous .local/direct-before.json --evidence-dir .local/price-evidence-01 --view summary
+```
+
+保留整个目录。先读 `report.json` 的 `checks`，按 `evidence` 相对路径打开对应样本，按 `image` 找截图。命令返回的报告路径指向本机新目录，搬移后从新目录读报告。检查未开始就被拒绝，或没有有效改动时，不创建证据目录。执行中断时看已经写入的检查，以及有阶段记录时的 `progress.json`。进度只表示最近一次观测，最终结论以报告为准。耗时中 `playMs` 可包含导航和截图用时，不能将所有分项直接相加。
 
 ### 哪个对象确实验过
 
@@ -95,6 +105,22 @@ node scripts/game-kit.mjs content verify --project .local/direct-price --previou
 例如 `verification: { fields: { goods: { cost: ['purchase'] } }, scope: { purchase: 'target' } }`。项目 `src/dev/content-checks.mjs` 的处理器收到去重后的 `targets`，前置检查也收到相应目标。一次批量读取可核对多件；读取实际成交记录后，对每个对象调用 `observe('成交价', receipt.price, expectedPrice, { target, observed: { table: 'goods', id: receipt.sku } })`。`target` 来自本次目标，`receipt.sku` 必须来自实际收据或规则结果，期望由独立判据给出。不要把请求中的键复制成结果；键值相同不证明来源独立。数字键与文本键不互换。
 
 缺观测或漏一件为 `unverified`；明确买错对象（即使同价）或金额错误为 `failed`。没有逐行目标的纯文件改动应单独登记整体或代表检查。`--view summary` 保留检查范围和逐对象状态；详查 `coverage` 和对应样本见证据文件。[完整商店用例](../tests/projectVerification.test.mjs)。
+
+### 必验阶段、回放偏差与调参对照
+
+项目的 `src/dev/content-checks.mjs` 可导出 `checkpoints`，按检查 ID 给出非空、无重复的 `{ route, stage }` 数组，或用同步函数按本次变更返回数组。用稳定标识关联实测结果。以下是已有购买检查里登记付款阶段的写法。
+
+```js
+const payment = { route: 'shop', stage: 'payment' };
+export const checkpoints = { purchase: [payment] };
+
+// 在 purchase 处理器实际取得收据后调用
+observe('实际扣款', receipt.paid, expectedPrice, { checkpoint: payment });
+```
+
+- `checks[].checkpoints` 列出各路线的必要阶段和样本位置。数值错误为 `failed`，缺少必要观测为 `unverified`，两者都以非零退出。另一条路线同名阶段不能代替。逐行身份仍用 `target` 和 `observed`，可与 `checkpoint` 一起传入。
+- 在 `verification.requires` 声明前置检查。后续处理器用 `resultOf('前置检查 ID')` 取得同次运行中成功的直接前置检查的返回值。复用输入或成交收据，需长期保留的内容另放入 `samples`。在实机处理器调用 `compareInputs({ route, stage }, expected, actual)` 比较两组按顺序记录的值。按路线累计输入序号，`diagnosis` 给出最后通过阶段、最后一致输入及首次偏差。只有显示结果错误时，查看观测标签和样本，不能据此断定输入出错。
+- 项目用 `runtime.oldRules()` 对同一份代码载入旧表。用 `compareRoutes({ baseline, candidate, replay })` 比较两组路线，`replay` 接收旧路线，用新表重放旧输入。每条路线保留 `name`、`seed`、逐级 `decisions` 和可选 `stop`。完整示例见[对照用例](../tests/pairedRoutes.test.mjs)。`comparison.fixed` 表示沿用旧操作的结果，`adaptive` 表示同种子同策略重新决策。完整样本保留首个目标、输入或选牌分歧与指标变化。缺失、不兼容和中断单列，未完成的路线没有最终差值。哪些变化应当拒绝由项目判定。源码同时变化时，需分别取得对应构建才能对比版本。
 
 ### 通过预览提交与撤销
 

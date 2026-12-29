@@ -33,6 +33,9 @@ try {
   const canvas = page.locator('canvas');
   const shot = name=>canvas.screenshot({path:join(out,name+'.png')});
   const hit = id=>page.locator(`#${id}`).click();
+  assert.equal(await page.inputValue('#style'),'classic');
+  assert(!await page.isVisible('#cutout') && !await page.isVisible('#wideRing'));
+  assert(!await page.isVisible('#brass'));
   await hit('pause');
   const day=await shot('day');
   assert.deepEqual(errors,[]);
@@ -81,13 +84,88 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:join(out,'narrow.png')});
   assert(await page.evaluate(()=> document.documentElement.scrollWidth<=innerWidth));
+  // Switch through the shipped control. Keep the clock frozen during every edit/restore pair.
+  await page.setViewportSize({width:1240,height:835});
+  await page.selectOption('#style','woodland');
+  await page.waitForURL(url=>url.searchParams.get('style')==='woodland');
+  await page.waitForFunction(()=>document.querySelector('output').value || document.getElementById('error').textContent);
+  assert.equal(await page.locator('#error').innerText(),'');
+  await hit('pause');
+  const woodland=await shot('woodland-day');
+  const brass=page.locator('#brass');
+  await brass.press('Home');
+  assert(!woodland.equals(await shot('woodland-muted')),'Copper-ring highlights did not respond');
+  await brass.press('End');
+  assert(woodland.equals(await canvas.screenshot()),'Highlight restore changed the pose');
+  for (const value of ['1','-1']) {
+    await page.selectOption('#brush',value);
+    await page.mouse.click(x,y);
+    assert(!woodland.equals(await canvas.screenshot()),`Woodland brush ${value} did not change pixels`);
+    await hit('undo');
+    assert(woodland.equals(await canvas.screenshot()),'Replant or indirect light changed after restoration');
+  }
+  await sun.press('Home');
+  assert(!woodland.equals(await shot('woodland-night')));
+  assert(!await page.isVisible('#cutout') && !await page.isVisible('#wideRing'));
+  await page.selectOption('#style','passage');
+  await page.waitForURL(url=>url.searchParams.get('style')==='passage');
+  await page.waitForFunction(()=>document.querySelector('output').value || document.getElementById('error').textContent);
+  assert.equal(await page.locator('#error').innerText(),'');
+  assert.equal(await page.inputValue('#cue'),'46');
+  const sameScene=await canvas.elementHandle();
+  const passage=await shot('passage-clear');
+  await hit('cutout');
+  assert(!passage.equals(await shot('passage-base')),'Crown toggle did not open the sightline');
+  await hit('cutout');
+  assert(passage.equals(await canvas.screenshot()),'Crown restore changed the pose');
+  await sun.press('Home');
+  const night=await shot('passage-night');
+  assert(!night.equals(passage));
+  await hit('cutout');
+  assert(!night.equals(await shot('passage-night-base')));
+  await hit('cutout');
+  await sun.press('End');
+  await page.selectOption('#cue','143');
+  const wide=await shot('passage-wide');
+  await hit('wideRing');
+  assert(!wide.equals(await shot('passage-thin')),'Secondary line did not change');
+  await hit('wideRing');
+  assert(wide.equals(await canvas.screenshot()),'Secondary line did not restore');
+  assert(await sameScene.evaluate(c=>c.isConnected && document.querySelector('canvas')===c));
+  await page.selectOption('#cue','0');
+  const start=await canvas.screenshot();
+  await page.keyboard.down('KeyD');
+  await page.waitForSelector('#free[aria-pressed="true"]');
+  await page.evaluate(async()=>{for(let i=0;i<7;i++)await new Promise(requestAnimationFrame);});
+  await page.keyboard.up('KeyD');
+  await hit('pause');
+  assert(!start.equals(await shot('passage-free')));
+  await hit('free');
+  assert(start.equals(await canvas.screenshot()),'Free control did not return to the same cue');
+  await hit('replay');
+  await page.waitForFunction(()=>/^F[1-9]/.test(document.querySelector('output').value));
+  await hit('home');
+  assert.equal(await page.inputValue('#cue'),'46');
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:join(out,'passage-narrow.png')});
+  assert(await page.evaluate(()=> document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1240,height:835});
+  await page.selectOption('#style','classic');
+  await page.waitForURL(pathToFileURL(file).href);
+  await page.waitForSelector('#scene canvas');
+  assert(!await page.isVisible('#brass'));
   await page.goto('about:blank');
 
   // Isolate the camera and actual depth occlusion from the moving character and leaves.
   const probe = await build({stdin:{resolveDir:root, contents:`
     export { createGameHost } from '@game-kit/core';
-    export { createPixelWorldPlugin, PIXEL_WORLD_SERVICE } from '@game-kit/plugin-pixel-world';
-    export { BoxGeometry, Mesh, Vector3, Ray } from 'three';`},alias,bundle:true,write:false,format:'iife',globalName:'api'});
+    export { createPixelWorldPlugin, PIXEL_WORLD_SERVICE, createPixelWorld, createPixelTerrain,
+      applyPixelWorldLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2, woodlandTag,
+      createPixelCrownCutout, createPixelGrove, PIXEL_CROWN_FOCUS_LIMIT } from '@game-kit/plugin-pixel-world';
+    export { createGroveWorld } from './packages/plugin-pixel-world/example/grove';
+    export { createPassageWorld } from './packages/plugin-pixel-world/example/passage';
+    export { BoxGeometry, Mesh, Vector3, Ray, GLSL3, OrthographicCamera, PlaneGeometry,
+      ShaderMaterial, WebGLRenderTarget } from 'three';`},alias,bundle:true,write:false,format:'iife',globalName:'api'});
   await page.setContent('<div style="width:320px;height:240px"></div>');
   await page.addScriptTag({content:probe.outputFiles[0].text});
   report.readback=await page.evaluate(async()=>{
@@ -132,8 +210,346 @@ try {
   assert(pickDistance<.09,'Picking does not include the display offset');
   assert(shadows>100,'No projected shadow on the ground');
   assert.equal(error,0);assert.equal(canvases,0);assert.deepEqual(errors,[]);
-  console.log('Pixel world: camera, picking, shadow, lights, rays, wind, poses, terrain, resize and disposal passed.', file);
+  report.woodland=await page.evaluate(verifyWoodland);
+  report.passage=await page.evaluate(verifyPassage);
+  assert.deepEqual(errors,[]);
+  console.log('Pixel world: camera, picking, shadows, lights, poses, terrain, woodland, passage, looks and disposal passed.', file);
 } finally {
   writeFileSync(join(out,'verification.json'),JSON.stringify(report,null,2)+'\n');
   await browser.close();
+}
+
+function verifyWoodland() {
+  const host=document.querySelector('div');
+  const check=(ok,reason)=>{if(!ok) throw new Error(reason);};
+  function rejects(action) {
+    try { action(); } catch(e) { if(e instanceof TypeError || e instanceof RangeError) return; throw e; }
+    throw new Error('Invalid style or lighting was accepted');
+  }
+  const lighting={kind:'pixel-world/v1',daylight:.83,turn:0,height:1,bands:5,ink:.87,rays:.3,
+    sunTint:'#ffffff',sunPower:1,skyTint:'#ffffff',skyPower:1,lampTint:'#ffffff',lampPower:1,exposure:1,saturation:1};
+  const look={kind:'pixel-world/woodland-v1',lighting,brassHighlight:1};
+  api.validatePixelWoodlandLook(look);
+  const passage={...look,kind:'pixel-world/woodland-v2',crownCutout:true,wideRing:false};
+  api.validatePixelWoodlandLookV2(passage);
+  rejects(()=>api.validatePixelWoodlandLook({...look,wideRing:false}));
+  rejects(()=>api.validatePixelWoodlandLook({...look,crownCutout:true}));
+  for (const bad of [look, {...passage,wideRing:1}, {...passage,crownCutout:'true'}, {...passage,wideRing:undefined},
+    {...passage,crownCutout:undefined}, {...passage,brassHighlight:2}, {...passage,lighting:{...lighting,rays:-1}},
+    {...passage,focus:[]}, {...passage,lighting:{...lighting,crownCutout:true}}]) {
+    rejects(()=>api.validatePixelWoodlandLookV2(bad));
+  }
+  for (const bad of [lighting,{...look,tag:'stone'},{...look,brassHighlight:-1},{...look,brassHighlight:NaN},
+    {...look,lighting:{...lighting,brassHighlight:1}},{...look,lighting:{...lighting,bands:.5}}]) {
+    rejects(()=>api.validatePixelWoodlandLook(bad));
+  }
+  rejects(()=>api.createPixelWorld({host,woodland:{brassHighlight:2}}));
+  rejects(()=>api.createPixelWorld({host,woodland:{},atmosphere:{glsl:''}}));
+  check(!host.childElementCount,'Invalid setup left a canvas behind');
+
+  function capture(world,draw) {
+    const gl=world.canvas.getContext('webgl2'), {width,height}=world.canvas;
+    const data=new Uint8Array(width*height*4);
+    draw();
+    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    check(!gl.getError(),'WebGL readback error');
+    return data;
+  }
+  const delta=(a,b)=>{
+    let n=0;
+    for(let i=0;i<a.length;i+=4) if(a[i]!==b[i] || a[i+1]!==b[i+1] || a[i+2]!==b[i+2]) n++;
+    return n;
+  };
+  const {world,grove}=api.createGroveWorld(host,'woodland',look.brassHighlight);
+  const style=world.woodland;
+  api.applyPixelWorldLook(world.lighting,look.lighting);
+  style.setBrassHighlight(.5);
+  rejects(()=>style.setBrassHighlight(Infinity));
+  rejects(()=>api.applyPixelWorldLook(world.lighting,{...lighting,daylight:0,brassHighlight:.5}));
+  check(style.brassHighlight===.5 && world.lighting.daylight===.83,'Invalid edits changed the current selection');
+  const rings=[];
+  world.scene.traverse(m=>{if(m.material?.defines?.SURFACE_TAG===api.woodlandTag.brassRing) rings.push(m);});
+  check(rings.length===3 && rings.every(m=>m.geometry.type==='TorusGeometry'),'Incorrect dial tags');
+  check(rings.some(m=>m.geometry.parameters.tube===.028),'Woodland-v1 changed its secondary ring');
+  world.scene.traverse(m=>check(!m.geometry?.attributes.crownMask,'Woodland-v1 allocated a sightline mask'));
+  // A physical counterexample to colour-based selection: with only the rings hidden,
+  // ordinary brass, stone and the moving actor still render but must not respond.
+  const draws=[];
+  for (const turn of [0,-.77]) {
+    world.view.yaw=.47+turn;
+    grove.ranger.update(.25,false,.25);
+    const snapshot=value=>{style.setBrassHighlight(value);return capture(world,()=>grove.draw(.25));};
+    const original=snapshot(1), muted=snapshot(0), changed=delta(original,muted);
+    check(changed>0 && !delta(original,snapshot(1)),'Ring highlight failed to change or restore');
+    for(const ring of rings) ring.visible=false;
+    check(!delta(snapshot(0),snapshot(1)),'Highlight leaked beyond the rings');
+    for(const ring of rings) ring.visible=true;
+    draws.push({turn,changed});
+  }
+
+  let moved=0;
+  const originalRoots=[];
+  for (const edit of [0,.68,0]) {
+    if (edit) grove.sculpt(-4,2,edit);
+    else if (originalRoots.length) grove.sculpt();
+    const {terrain}=grove, hit={};
+    const {color,normal}=terrain.mesh.geometry.attributes;
+    let count=0;
+    world.scene.traverse(mesh=>{
+      const slope=mesh.geometry?.attributes.rootSlope;
+      if (!slope) return;
+      for(let j=0;j<mesh.count;j++) {
+        const matrix=mesh.instanceMatrix.array, i=j*16;
+        const x=matrix[i+12], y=matrix[i+13], z=matrix[i+14];
+        check(Math.abs(y-terrain.heightAt(x,z,hit))<.0001,'Root detached from terrain');
+        const {firstVertex,u,v}=hit;
+        for (let c=0;c<3;c++) {
+          const k=firstVertex*3+c, t=color.array;
+          const expected=(1-u-v)*t[k]+u*t[k+3]+v*t[k+6];
+          check(Math.abs(mesh.instanceColor.array[j*3+c]-expected)<.0001,'Stale grass tint');
+          check(Math.abs(slope.getComponent(j,c)-normal.array[k])<.0041,'Stale grass normal');
+        }
+        const root=originalRoots[count++];
+        if(!root) originalRoots.push({x,y,z});
+        else {
+          check(x===root.x && z===root.z && (edit || y===root.y),'Seeded planting did not restore');
+          if(edit && y!==root.y) moved++;
+        }
+      }
+    });
+    check(count>0 && count===originalRoots.length,'Missing planting');
+  }
+  check(moved>0,'No roots followed the edit');
+  world.dispose(); world.dispose();
+  check(!host.childElementCount,'Woodland disposal left a canvas');
+
+  // No terrain or plants in either render pass. Only the sampled patch under an
+  // unmarked receiver can explain a colour change when the invisible ground rises.
+  const options={host,width:80,height:60,shadowSize:128,lighting:{rays:0}};
+  const field=api.createPixelWorld({...options,woodland:{}});
+  const terrain=api.createPixelTerrain({columns:2,rows:2,originX:-2,originZ:-2,cellSize:4,
+    heights:[0,0,0,0],topColor:(_x,_z,h)=>h>0 ? 0xff0000 : 0x00ff00},field.paint);
+  field.woodland.planting(terrain);
+  terrain.mesh.visible=false;
+  const block=new api.Mesh(new api.BoxGeometry(2,2,2),field.paint({color:0x909090}));
+  block.position.y=1;
+  field.scene.add(terrain.mesh,block);
+  const read=()=>capture(field,()=>field.render(0));
+  const start=read();
+  let bounce=0;
+  for (const height of [1,0]) {
+    for (let j=0;j<4;j++) terrain.setHeight(j%2,j>>1,height);
+    terrain.rebuild();
+    const pixels=delta(start,read());
+    if(height) bounce=pixels;
+    else check(!pixels,'Restored bounce differs');
+  }
+  check(bounce>0,'Stale or missing terrain bounce');
+
+  // One ordinary summer tree and a custom red tree share a batch. A camera-only
+  // opening must not recolour either tree or depend on its surface tag.
+  block.visible=false;
+  Object.assign(field.view,{x:0,y:2.5,z:0,yaw:0,elevation:.58,pixelsPerMetre:10});
+  const sites={seed:916,trees:[{x:-1.5,z:0},{x:1.5,z:0,color:0xcd5b35}],density:0,
+    bounds:{minX:-2,maxX:2,minZ:-2,maxZ:2},heightAt:terrain.heightAt};
+  const regular=api.createPixelGrove(sites,field.paint,field.woodland.planting(terrain));
+  const sight=api.createPixelCrownCutout(field,terrain);
+  const masked=api.createPixelGrove(sites,field.paint,sight.planting);
+  field.scene.add(regular,masked);
+  masked.visible=false;
+  const untouched=read();
+  regular.visible=false;masked.visible=true;
+  check(!delta(untouched,read()),'Opt-in changed colours before focus');
+  const left={foot:{x:-1.5,y:0,z:-3}}, right={foot:{x:1.5,y:0,z:-3}};
+  sight.setFocus([left]);
+  const opened=read();
+  sight.setFocus([left,right]);
+  const both=read();
+  check(delta(untouched,opened)>0 && delta(opened,both)>0,'Missing focus or custom-colour crown');
+  sight.setFocus([{foot:{x:-1.5,y:6*Math.tan(.58),z:3}}]);
+  check(!delta(untouched,read()),'Removed leaves behind a focus');
+  const outside={x:-7,y:0,z:-3};
+  sight.setFocus([{foot:outside}]);
+  check(!delta(untouched,read()),'A removed focus still affects the picture');
+  sight.setFocus([{foot:outside,bladeTip:{x:-1.5,y:1,z:-3}}]);
+  const bladeOnly=delta(untouched,read());
+  check(bladeOnly>0,'Weapon endpoint did not open a sightline');
+  rejects(()=>sight.setFocus(Array(api.PIXEL_CROWN_FOCUS_LIMIT+1).fill(left)));
+  sight.clear();
+  check(!delta(untouched,read()),'Clear did not restore all crowns');
+  let released=0;
+  sight.planting.cutoutMaterial.addEventListener('dispose',()=>released++);
+  field.scene.remove(masked);
+  masked.traverse(m=>{if(m.isMesh)m.geometry.dispose();});
+  sight.dispose();sight.dispose();
+  field.dispose();
+  check(released===1,'Double release or leak after early sightline disposal');
+
+  const tint={value:.1};
+  const custom=api.createPixelWorld({...options,atmosphere:{uniforms:{tint},glsl:`
+    uniform float tint;
+    float transmission(vec3 p){return 1.;}
+    vec3 bounce(vec3 p,vec3 n){return vec3(tint,0.,0.);}
+    vec3 aerial(vec3 rgb,float depth){return rgb;}`}});
+  const receiver=new api.Mesh(new api.BoxGeometry(2,2,2),custom.paint({color:0x888888}));
+  custom.scene.add(receiver);
+  const before=capture(custom,()=>custom.render(0));
+  tint.value=.8;
+  check(!custom.woodland && delta(before,capture(custom,()=>custom.render(0)))>0,'Custom atmosphere was replaced');
+  custom.dispose();
+  check(!host.childElementCount,'Leaked renderer');
+  return {draws,roots:originalRoots.length,moved,bounce,bladeOnly};
+}
+
+function verifyPassage() {
+  const check=(ok,reason)=>{if(!ok) throw new Error(reason);};
+  const host=document.querySelector('div');
+  host.style.cssText='width:960px;height:540px';
+  const {world,grove}=api.createPassageWorld(host);
+  const {scene,view,canvas,lighting}=world, actor=grove.ranger.root;
+  const gl=canvas.getContext('webgl2'), trees=[], walls=[], rings=[];
+  const pending=new Set();
+  function watch(resource) {
+    if(pending.has(resource)) return;
+    pending.add(resource);
+    resource.addEventListener('dispose',()=>pending.delete(resource));
+  }
+  scene.traverse(m=>{
+    if(!m.isMesh) return;
+    watch(m.geometry); watch(m.material);
+    if(m.isInstancedMesh) watch(m);
+    if(m.geometry.attributes.crownMask) trees.push(m);
+    if(m.geometry.type==='TorusGeometry') rings.push(m);
+    if(m.isInstancedMesh && m.geometry.type==='BoxGeometry' && m.geometry.attributes.surfaceTag) walls.push(m);
+  });
+  const ring=rings.find(m=>m.geometry.parameters.radius===1.05);
+  check(trees.length===2 && walls.length>=2 && ring.geometry.parameters.tube===.028,'Missing dense set or incorrect default ring');
+  const stable=rings.filter(m=>m!==ring).map(m=>[m,m.geometry]);
+  const original=ring.geometry;
+  // Pack the actual solar texels without drawing a second version of the world.
+  const probe=new api.ShaderMaterial({glslVersion:api.GLSL3,uniforms:{caster:{value:null}},
+    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`uniform highp sampler2D caster;
+      out vec4 packedDepth;
+      void main(){
+        uint d=floatBitsToUint(texelFetch(caster,ivec2(gl_FragCoord.xy),0).r);
+        packedDepth=vec4(uvec4(d,d>>8u,d>>16u,d>>24u)&255u)/255.;
+      }`});
+  const quad=new api.Mesh(new api.PlaneGeometry(2,2),probe), camera=new api.OrthographicCamera();
+  quad.frustumCulled=false;
+  const out=new api.WebGLRenderTarget(1,1,{depthBuffer:false});
+  let renderer,map,hide='',surface,logical=false;
+  function read({width,height}) {
+    const bytes=new Uint8Array(width*height*4);
+    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+    return new Uint32Array(bytes.buffer);
+  }
+  function depth() {
+    out.setSize(map.width,map.height);
+    probe.uniforms.caster.value=map.depthTexture;
+    renderer.setRenderTarget(out);
+    renderer.render(quad,camera);
+    const data=read(out);
+    renderer.setRenderTarget(null);
+    return data;
+  }
+  const sunPass=()=>ring.material.uniforms.solarPass.value;
+  scene.onBeforeRender=r=>{
+    const sun=sunPass();
+    if(sun) {renderer=r;map=r.getRenderTarget();}
+    const omit=sun?'':hide;
+    actor.visible=!omit.includes('actor');
+    for (const m of trees) m.visible=!(sun ? hide==='casters' : omit.includes('trees'));
+    for (const m of walls) m.visible=!omit.includes('walls');
+    ring.visible=omit!=='ring';
+  };
+  scene.onAfterRender=r=>{if(logical && !sunPass()) surface=read(r.getRenderTarget());};
+  function shot(frame,omit='',turn=0) {
+    hide=omit;
+    const p=grove.stage(frame);
+    view.yaw+=turn;
+    grove.ranger.update(p.time,p.moving,p.attack);
+    grove.draw(p.time);
+    return logical ? surface : read(canvas);
+  }
+  function delta(a,b) {
+    let n=0;
+    for(let i=0;i<a.length;i++) if(a[i]!==b[i]) n++;
+    return n;
+  }
+  function components(a,b) {
+    const changed=new Set();
+    for(let i=0;i<a.length;i++) if(a[i]!==b[i]) changed.add(i);
+    const w=482; // 480 logical columns and two hidden guard texels
+    let count=0;
+    while(changed.size) {
+      count++;
+      const queue=[changed.values().next().value];
+      changed.delete(queue[0]);
+      for(let j=0;j<queue.length;j++) {
+        for(const d of [1,-1,w,-w,w+1,w-1,-w+1,-w-1]) if(changed.delete(queue[j]+d)) queue.push(queue[j]+d);
+      }
+    }
+    return count;
+  }
+  const set=(crownCutout,wideRing=false)=>grove.setEffects({crownCutout,wideRing});
+  const checks=[];
+  for(const daylight of [.83,0]) {
+    lighting.daylight=daylight; lighting.rays=.30;
+    lighting.sun.set(-.89,.37+daylight*.8,.53-daylight*.98);
+    const base=shot(46), baseDepth=depth();
+    const covered=delta(base,shot(46,'actor'));
+    const open=delta(shot(46,'trees'),shot(46,'trees actor'));
+    set(true);
+    const clear=shot(46), drift=delta(baseDepth,depth());
+    const revealed=delta(clear,shot(46,'actor'));
+    const changed=delta(base,clear);
+    check(open>0 && covered<.1*open && revealed>.96*open && changed<.06*base.length,'Missing or non-local actor rescue');
+    const castPixels=delta(clear,shot(46,'casters')), casterTexels=delta(baseDepth,depth());
+    check(!drift && castPixels>0 && casterTexels>0,'Crown cutout changed shadows or caster control was empty');
+    const pier=omit=>shot(72,omit,-1.99);
+    const behind=delta(pier(''),pier('actor'));
+    const exposed=delta(pier('walls'),pier('walls actor'));
+    const noTrees=delta(pier('trees'),pier('trees actor'));
+    check(behind>0 && behind<.3*exposed && Math.abs(noTrees-behind)<40,'Stone pier lost occlusion');
+    for(const f of [0,28,143]) {
+      const on=shot(f);
+      set(false);
+      check(!delta(on,shot(f)),`Unobstructed F${f} changed`);
+      set(true);
+    }
+    check(!delta(clear,shot(46)),'Camera return changed the sightline');
+    set(false);
+    check(!delta(base,shot(46)),'Clearing focus did not restore F46');
+    checks.push({daylight,covered,open,revealed,changed,shadow:{drift,castPixels,casterTexels},stone:{behind,exposed,noTrees}});
+  }
+  // Compare the camera's pre-light attachment, not colour after the wider
+  // tube casts its own shadow. The actor and all animation clocks are fixed.
+  logical=true;
+  const angles=[];
+  for(let i=-12;i<=12;i++) {
+    const turn=i*.013, hidden=shot(143,'ring',turn);
+    const thin=components(shot(143,'',turn),hidden);
+    angles.push({turn,thin,hidden});
+  }
+  set(false,true);
+  check(!pending.has(original) && ring.geometry.parameters.tube===.037 && stable.every(([m,g])=>m.geometry===g),'Wrong ring replaced or stale geometry');
+  const wideGeometry=ring.geometry;
+  watch(wideGeometry);
+  const turns=angles.map(({turn,thin,hidden})=>({turn,thin,wide:components(shot(143,'',turn),hidden)}));
+  check(turns.every(t=>t.thin && t.wide) && turns.filter(t=>t.wide===1).length>turns.filter(t=>t.thin===1).length,
+    'Wider secondary line did not improve single-component coverage');
+  logical=false;
+  const wide=shot(143);
+  set(true,true);
+  check(ring.geometry===wideGeometry && !delta(wide,shot(143)),'Cutout changed the wide ring or the unblocked frame');
+  set(true,false);
+  check(!pending.has(wideGeometry) && ring.geometry.parameters.tube===.028 && delta(wide,shot(143))>0,'Width undo failed');
+  watch(ring.geometry);
+  for(const m of actor.children) if(m.isSkinnedMesh) watch(m.skeleton.boneTexture);
+  check(!gl.getError(),'Passage GL error');
+  quad.geometry.dispose();probe.dispose();out.dispose();
+  world.dispose();world.dispose();
+  check(!pending.size && !scene.children.length && !host.childElementCount,'Passage leaked scene resources');
+  return {checks,turns,remaining:pending.size};
 }

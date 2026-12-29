@@ -208,7 +208,7 @@ browser('limits a legacy first-row comparison to the route and rejects it as evi
     const result = verify();
     const { checks, coverage } = result.data.verification;
     const purchase = checks.find(check => check.id === 'purchase');
-    expect(samples(purchase)).toMatchObject([{actual:'13', expected:'13'}]);
+    expect(samples(purchase).filter(sample => sample.label === 'paid')).toMatchObject([{actual:'13', expected:'13'}]);
     expect(result.ok).toBe(!scope);
     expect(coverage[0]).toMatchObject({ id:'cabin', results:[
       {id:'purchase', scope:scope ? 'target' : 'route', status:scope ? 'unverified' : 'passed'},

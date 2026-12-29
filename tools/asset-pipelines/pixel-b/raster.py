@@ -118,8 +118,16 @@ def cavity(depth, mask):
 
 
 class Surface:
-    def __init__(self, path):
+    def __init__(self, path, *, with_bounds=False):
         tris, normals, ids, self.names, self.mat, mats = read_scene(path)
+        if with_bounds:
+            # Each mesh contributes one contiguous triangle run, including occluded faces.
+            starts = np.r_[0, np.flatnonzero(ids[1:] != ids[:-1]) + 1]
+            if len(set(self.names)) != len(self.names) or not np.array_equal(ids[starts], np.arange(len(self.names))):
+                raise ValueError('AMBIGUOUS: night anchors require unique, nonempty mesh nodes')
+            low = np.minimum.reduceat(tris.min(axis=1), starts, axis=0)
+            high = np.maximum.reduceat(tris.max(axis=1), starts, axis=0)
+            self.bounds = dict(zip(self.names, zip(low, high)))
         self.labels = ['sky'] + [m['name'] for m in mats]
         self.albedo = np.array([[0,0,0]]+[m['pbrMetallicRoughness']['baseColorFactor'][:3] for m in mats], 'f')
         self.emission = np.array([[0,0,0]]+[m.get('emissiveFactor',[0,0,0]) for m in mats], 'f')

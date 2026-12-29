@@ -45,6 +45,8 @@ class Finish:
     board_width: float
     pigments: tuple = ()
     parts: dict = field(default_factory=dict)
+    night: dict | None = None
+    circuits: dict | None = None
 
     def lamp_light(self, position, normal, ao):
         x,y,z = position

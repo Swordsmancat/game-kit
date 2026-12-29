@@ -10,7 +10,7 @@ import uuid
 
 from PIL import Image, ImageOps
 
-from art_comfy import local_server, upload, execute, download
+from art_comfy import collect, local_server, upload, execute, download
 from art_compare import compare
 from art_models import inventory, still_graph
 from art_motion import build_graph, export_motion
@@ -106,7 +106,7 @@ def _prepare(source, directory, config):
     return target
 
 
-async def _generate(session, folder, config, size, attempt, timeout):
+async def _generate(session, folder, config, size, checkpoint, timeout):
     width, height = size
     inputs = {'seed': config['seed'], 'width': width, 'height': height, 'prompt': config['prompt']}
     name = await upload(session, folder / 'reference.png')
@@ -116,14 +116,19 @@ async def _generate(session, folder, config, size, attempt, timeout):
     else:
         graph = still_graph(config['model'], name, prefix, strength=config['strength'], **inputs)
     (folder / 'workflow.json').write_text(json.dumps(graph, indent=2, ensure_ascii=False), encoding='utf8')
-    job, outputs = await execute(session, graph, timeout)
-    attempt['promptId'] = job
+    _, outputs = await execute(session, graph, timeout, checkpoint=checkpoint)
+    return outputs
+
+
+async def _download(session, folder, config, attempt, outputs):
     if not config.get('action'):
         [image] = next(iter(outputs.values()))
         (folder / 'result.png').write_bytes(await download(session, image))
         return
     frames = {}
     for key, images in outputs.items():
+        if not key.isdecimal():
+            raise ValueError('Expected numeric motion output node id')
         if len(images) != config['frames']:
             raise ValueError(f'Expected {config["frames"]} frames at output {key}, got {len(images)}')
         paths = frames[key] = []
@@ -145,18 +150,44 @@ async def _process(session, directory, record, index, item, args):
     import aiohttp
     for retry in range(args.retries + 1):
         start = time.monotonic()
-        folder = directory / f'{index:04}-{len(item["attempts"]) + 1}'
-        folder.mkdir()
-        attempt = {'folder': folder.name}
-        item['attempts'].append(attempt)
+        attempts = item['attempts']
+        previous = attempts[-1] if attempts else {}
+        recover = previous.get('state') in ('submitted', 'unknown', 'downloading') or (
+            'state' not in previous and 'promptId' in previous)
+        if recover:
+            attempt = previous
+            folder = directory / f'{index:04}-{len(attempts)}'
+            if (attempt['folder'] != folder.name or folder.is_symlink() or folder.resolve() != folder
+                    or any(p.is_symlink() or (p.is_file() and p.stat().st_nlink > 1) for p in folder.iterdir())):
+                raise ValueError('Unsafe recovery directory')
+        else:
+            folder = directory / f'{index:04}-{len(attempts) + 1}'
+            folder.mkdir()
+            attempt = {'folder': folder.name, 'state': 'unsent'}
+            attempts.append(attempt)
         item['status'] = 'pending'
         _save(directory, record)
+
+        def checkpoint(job, state):
+            attempt.update(promptId=job, state=state)
+            _save(directory, record)
+
         try:
-            path = _source(Path(record['inputRoot']), item)
-            size = _prepare(path, folder, record['settings'])
-            attempt['size'] = size
-            attempt['sourceSha256'] = sha256((folder / 'source.png').read_bytes()).hexdigest()
-            await _generate(session, folder, record['settings'], size, attempt, args.timeout)
+            config = record['settings']
+            if recover:
+                if sha256((folder / 'source.png').read_bytes()).hexdigest() != attempt['sourceSha256']:
+                    raise ValueError('Source snapshot changed. Cannot resume this prompt.')
+                graph = json.loads((folder / 'workflow.json').read_text(encoding='utf8'))
+                outputs = await collect(session, graph, attempt['promptId'], checkpoint)
+            else:
+                path = _source(Path(record['inputRoot']), item)
+                size = _prepare(path, folder, config)
+                attempt['size'] = size
+                attempt['sourceSha256'] = sha256((folder / 'source.png').read_bytes()).hexdigest()
+                outputs = await _generate(session, folder, config, size, checkpoint, args.timeout)
+            await _download(session, folder, config, attempt, outputs)
+            attempt.update(state='done')
+            attempt.pop('error', None)
             item.update(status='done', source=f'{folder.name}/source.png', result=f'{folder.name}/result.png')
         except (aiohttp.ClientConnectionError, ConnectionError, TimeoutError) as exc:
             item['status'] = 'failed'
@@ -168,7 +199,7 @@ async def _process(session, directory, record, index, item, args):
             item['status'] = 'failed'
             attempt['error'] = str(exc)
         finally:
-            attempt['seconds'] = round(time.monotonic() - start, 3)
+            attempt['seconds'] = round(attempt.get('seconds', 0) + time.monotonic() - start, 3)
             _save(directory, record)
         break
 

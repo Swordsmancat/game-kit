@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>语义选择 · 灯潮巷与月叶书店</title>
+<style>
+:root {color-scheme:dark;--bg:#10141f;--panel:#1a2030;--line:#323b50;--ink:#edf2fa;--dim:#adb9ce;--green:#6aebc6;--red:#ff8792;--gold:#ffd17c}
+* {box-sizing:border-box}
+body {margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 system-ui,'Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums}
+main {max-width:1260px;margin:auto;padding:32px 24px 60px}
+header,.row,nav {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header {margin-bottom:22px;align-items:end}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(24px,3vw,34px);line-height:1.4}
+h2 {font-size:21px}
+small,p,footer {color:var(--dim)}
+small {font-size:13px}
+b {font-weight:650}
+strong,a {color:var(--green)}
+a {text-underline-offset:4px}
+a:hover {color:white}
+code,pre,.eyebrow {font:13px/1.65 Consolas,monospace}
+.eyebrow {letter-spacing:.08em;color:var(--green);font-weight:bold}
+code {overflow-wrap:anywhere}
+article,section {border:1px solid var(--line);background:var(--panel);border-radius:12px;min-width:0}
+section {margin-top:18px;padding:18px 20px}
+.cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.pad {padding:15px 18px}
+.intro {padding-bottom:12px}
+.intro p {margin-top:4px}
+nav {justify-content:start;gap:6px;margin-top:12px}
+button {font:inherit;font-size:13px;cursor:pointer;border:1px solid var(--line);padding:5px 12px;background:#111828;color:var(--dim);border-radius:6px}
+button[aria-pressed=true] {color:#0b2422;background:var(--green);border-color:var(--green);font-weight:650}
+button:focus-visible,button:hover {outline:2px solid var(--ink);outline-offset:1px}
+button[data-value=wrong][aria-pressed=true],#light-options button:not(:first-child)[aria-pressed=true] {background:var(--red);border-color:var(--red);color:#310f1e}
+.stage {background:#101624;position:relative;aspect-ratio:320/224;overflow:hidden;border-block:1px solid var(--line)}
+.stage img {image-rendering:pixelated;width:100%;height:auto;display:block}
+.stage svg,.stack,.stack img+img {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stack {inset:auto 12% 0;width:76%;height:auto}
+.stack img+img {height:auto}
+.stack img[hidden],svg[hidden] {display:none}
+.tools {display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;align-items:center;min-height:46px;margin-bottom:5px}
+.tools nav {margin:0}
+.tools button {padding:3px 9px}
+.numbers {display:flex;gap:16px;color:var(--dim);font-size:13px;align-items:baseline;flex-wrap:wrap}
+.numbers b {color:var(--ink);font-size:21px;margin-left:4px}
+.numbers b.extra {color:var(--red)}
+.numbers b.miss {color:var(--gold)}
+.caption {min-height:3.5em;margin:8px 0;color:var(--ink)}
+details {border-top:1px solid var(--line);margin-top:11px;padding-top:9px}
+summary {cursor:pointer;font-weight:600}
+summary:hover {color:var(--green)}
+table {border-collapse:collapse;width:100%;white-space:nowrap;text-align:left;font-size:13px}
+td,th {padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}
+th {font-weight:500;color:var(--dim)}
+.scroll {overflow:auto;margin:8px 0}
+pre {white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:8px;padding:10px;color:var(--dim)}
+.links {display:flex;gap:15px;flex-wrap:wrap;font-size:13px}
+.sectionTitle {margin-bottom:7px}
+footer {margin-top:16px}
+footer p {margin:5px 0}
+#markers text {font:bold 8px Consolas,monospace}
+#points circle {stroke-width:1.5}
+#points {filter:drop-shadow(0 1px 1px black)}
+@media(max-width:950px){
+  main {max-width:680px;padding:18px 12px}
+  .cards {grid-template-columns:minmax(0,1fr)}
+  header {align-items:start}
+  section,.pad {padding:13px}
+  .caption {min-height:auto}
+  button {padding:6px 9px}
+  .numbers {gap:10px}
+}
+</style>
+<main>
+<header><div><div class="eyebrow" id="batch"></div><h1>语义选择 · 只读验证</h1></div><div><strong id="summary"></strong><p>切换反例，查看误选与漏选落在哪里。</p></div></header>
+<div class="cards">
+<article>
+<div class="pad intro"><div class="row"><h2>灯潮巷</h2><small>夜间 · 光源记录</small></div>
+<p>找出柜台上摆件绑定的照明记录，排除只有倒影的记录。</p>
+<nav id="light-options" aria-label="光源选择方式"><button data-value="actual">按关系与功率</button><button data-value="onlyPair">只找同坐标</button><button data-value="omitPower">忽略功率</button></nav></div>
+<div class="stage"><img src="night.png" width="320" height="224" alt="灯潮巷夜景，标注指向柜台附近的三条照明记录和一条倒影记录"><svg viewBox="0 0 320 224" id="markers"></svg></div>
+<div class="pad"><div class="tools"><small id="lamp-view"></small><button id="toggle" aria-pressed="true">显示标注</button></div>
+<div class="numbers" id="lamp-count" aria-live="polite"></div><p id="lamp-explain" class="caption"></p>
+<div class="links"><a href="night.png">正常合成图</a><a href="lights.json">灯光报告</a></div>
+<details><summary>逐条核对绑定、承托和功率</summary><div class="scroll"><table><thead><tr><th>编号</th><th>摆件</th><th>承托</th><th>功率</th><th>倒影</th><th>当前判断</th></tr></thead><tbody id="lights"></tbody></table></div><p>编号从 0 开始，仅对应本次夜间清单。</p></details>
+<details><summary>规则与变体结果</summary><p id="moves"></p><pre id="lamp-rule"></pre></details></div>
+</article>
+<article>
+<div class="pad intro"><div class="row"><h2>月叶书店</h2><small>正交投影 · 可见像素</small></div>
+<p>只取主坡瓦面，排除屋脊、肋条、檐口、招牌小屋顶和补点。</p>
+<nav id="roof-options" aria-label="屋面选择方式"><button data-value="selected">主坡选区</button><button data-value="wrong">只看材质</button><button data-value="points">独立标定</button><button data-value="raw">原图</button></nav></div>
+<div class="stage"><div class="stack"><img id="image" alt="月叶书店的等距投影"><img id="overlay" alt="选区叠加"><svg id="points" hidden></svg></div></div>
+<div class="pad"><div class="tools">
+<nav id="model" aria-label="模型"><button data-value="shop">原坡</button><button data-value="steep">陡坡</button></nav>
+<nav id="period" aria-label="时段"><button data-value="day">白天</button><button data-value="night">夜间</button></nav>
+<nav id="density" aria-label="像素密度"><button data-value="16">16 px/m</button><button data-value="24">24 px/m</button></nav></div>
+<div class="numbers" id="roof-count" aria-live="polite"></div><p class="caption" id="roof-explain"></p>
+<div class="links"><a id="raw">原图</a><a id="mask">选区掩膜</a><a id="diff">全图差分</a><a id="wrong">反例掩膜</a><a href="roof.json">书店报告</a></div>
+<details><summary>标定点与排除依据</summary><div class="scroll"><table><thead><tr><th>位置</th><th>像素 x,y</th><th>节点</th><th>材质</th><th>点积</th><th>选中</th></tr></thead><tbody id="samples"></tbody></table></div><p>室外轮廓补点即使有颜色也排除。坐标原点在左上角。</p></details>
+<details><summary>规则、视图与开销</summary><p id="roof-view"></p><div class="scroll"><table><thead><tr><th>阶段</th><th>耗时 ms</th><th>峰值 MiB</th></tr></thead><tbody id="costs"></tbody></table></div><p>单次开启 tracemalloc 的观测，PNG 含写盘。投影由同一模型的各帧共用。峰值为跟踪分配量，不代表进程总内存。</p><pre id="roof-rule"></pre></details>
+</div></article>
+</div>
+<section><div class="row sectionTitle"><h2>合并评审</h2><a href="evidence.json">输入版本、机位与文件摘要</a></div>
+<p id="rebuild"></p><p>两端共用组合条件与诊断样例。关系遍历留在场景端，整图比较留在 NumPy 端。这里没有改稿、提交、撤销或实时性能验收。</p>
+<details><summary>边界样例与错误位置</summary><div class="scroll"><table><thead><tr><th>样例</th><th>JS 与 NumPy 结果</th><th>未知序号或报错位置</th></tr></thead><tbody id="cases"></tbody></table></div></details>
+<details><summary>数据变化与失败诊断</summary><div class="scroll"><table><thead><tr><th>输入变化</th><th>结果</th><th>原因</th></tr></thead><tbody id="checks"></tbody></table></div></details>
+</section>
+<footer><p>在仓库根目录用新的批号复跑，报告位于 <code>test-results/semantic-selectors/批号/index.html</code>。</p><code>python experiments/semantic-selectors/run.py replay-01</code></footer>
+</main>
+<script>
+const {meta,contract,lights,roof,samples} = /*EVIDENCE*/;
+const el = id => document.getElementById(id);
+const format = n => n.toLocaleString('zh-CN');
+const ids = list => list.map(i=>`#${i}`).join('、') || '空集';
+const labels = {main:'主坡',ridge:'屋脊',eave:'檐口',rib:'肋条',signRoof:'招牌小屋顶',window:'花窗',fill:'补点'};
+function rows(name, data) {
+  el(name).replaceChildren(...data.map(values=>{
+    const tr=document.createElement('tr');
+    for(const value of values) tr.insertCell().textContent=value ?? '—';
+    return tr;
+  }));
+}
+function counts(name, expected, actual, extra, missed) {
+  el(name).innerHTML = [['预期',expected],['实际',actual],['误选',extra,'extra'],['漏选',missed,'miss']].map(([label,n,tone])=>
+    `<span>${label}<b class="${n && tone || ''}">${format(n)}</b></span>`).join('');
+}
+const state={};
+function group(name, render) {
+  const buttons=el(name).querySelectorAll('button');
+  function set(active) {
+    for (const b of buttons) b.setAttribute('aria-pressed',b===active);
+    state[name]=active.dataset.value;
+  }
+  set(buttons[0]);
+  for (const b of buttons) b.onclick=()=>{set(b); render()};
+}
+el('batch').textContent = `S0–S3  /  ${meta.batch.toUpperCase()}  /  V${contract.version}`;
+el('summary').textContent = `${meta.sharedCases} 个共享样例一致 · ${roof.frames.length} 帧全图差分为零`;
+el('rebuild').textContent = `正常入口重建后，${meta.unchanged.byteIdentical} 个文件逐字节一致，部件查询与改稿回执内容一致。`;
+const checks=lights.checks;
+const lightRules={actual:lights.rule,onlyPair:{on:'lamp',center:[117,115]},omitPower:{...lights.rule,where:lights.rule.where.all[1]}};
+el('lamp-view').textContent=`${lights.rule.domain} · ${lights.view.id.slice(0,10)}`;
+el('moves').textContent=`换月窗后仍选中 ${ids(checks.moon.yes)}。台灯右移 4 像素后仍选中 ${ids(checks.moved.yes)}。把承托改为码头后命中 ${checks.quay.yes.length} 条，仍能按 ID 找到 ${checks.quay.placements.join()}。`;
+function drawLights(){
+  const mode=state['light-options'];
+  el('lamp-rule').textContent=(mode==='onlyPair'?'固定坐标反例，独立于查询契约\n':'')+JSON.stringify(lightRules[mode],null,2);
+  const current=mode==='actual'?{yes:lights.yes,extra:[],missed:[]}:checks[mode];
+  counts('lamp-count',meta.nightExpected.length,current.yes.length,current.extra.length,current.missed.length);
+  const text={actual:'同一锚点的 #14 和 #15 半径不同。#8 在柜台下方，仍由台灯照明。#12 只画倒影。',onlyPair:'只找中心重合的两条记录，漏掉下方的 #8。它的照明功率为 0.31。',omitPower:'只查柜台承托关系，多选了 #12。它有倒影，照明功率为零。'};
+  el('lamp-explain').textContent=`${ids(current.yes)}。${text[mode]}`;
+  const callouts={8:[57,175],12:[55,83],14:[161,78],15:[187,135]};
+  el('markers').innerHTML=lights.rows.filter(r=>r.index in callouts).map(({index:i,x,y})=>{
+    const [u,v]=callouts[i], error=current.extra.includes(i), missing=current.missed.includes(i), yes=current.yes.includes(i);
+    const color=error?'#ff8792':missing?'#ffd17c':yes?'#6aebc6':'#d2d9ea';
+    const mark=error?'+':missing?'−':yes?'':'×';
+    return `<g><path d="M${u},${v}L${x},${y}" stroke="#10141f" stroke-width="2.5"/><path d="M${u},${v}L${x},${y}" stroke="${color}"/><circle cx="${x}" cy="${y}" r="1.7" fill="${color}" stroke="#10141f"/><rect x="${u-14}" y="${v-7}" width="28" height="14" rx="3" fill="#10141f" stroke="${color}"/><text x="${u}" y="${v+2.6}" text-anchor="middle" fill="${color}">${mark}#${i}</text></g>`;
+  }).join('');
+  rows('lights', lights.rows.map(r=>[r.index,r.on,r.support,r.power,r.reflect,(current.extra.includes(r.index)?'误选 · ':current.missed.includes(r.index)?'漏选 · ':r.selected?'命中 · ':'排除 · ')+r.reason]));
+}
+el('toggle').onclick=()=>{
+  const visible=el('toggle').getAttribute('aria-pressed')!=='true';
+  el('toggle').setAttribute('aria-pressed',visible);
+  el('markers').toggleAttribute('hidden',!visible);
+};
+function drawRoof(){
+  const {model,period,density}=state, key=`${model}-${density}`, mode=state['roof-options'];
+  const f=roof.frames.find(r=>r.model===model && r.period===period && r.density===+density);
+  const wrong=mode==='wrong', points=mode==='points';
+  el('image').src=f.image;
+  for(const name of ['raw','mask','diff','wrong']) el(name).href=name==='raw'?f.image:f[name];
+  el('overlay').hidden=mode==='raw';
+  el('overlay').src=`${key}-${wrong?'errors':'selected'}.png`;
+  const svg=el('points');
+  svg.toggleAttribute('hidden',!points);
+  svg.setAttribute('viewBox',`0 0 ${20*density} ${22*density}`);
+  svg.innerHTML=roof.samples[key].map(({sample,xy:[x,y]})=>`<circle cx="${x+.5}" cy="${y+.5}" r="${density/5}" fill="#111726" stroke="${sample==='main'?'#6aebc6':'#ffd17c'}"><title>${labels[sample]} (${x},${y})</title></circle>`).join('');
+  counts('roof-count',f.expected,wrong?f.selected+f.extra-f.missed:f.selected,wrong?f.extra:0,wrong?f.missed:0);
+  const s=samples[key];
+  const text={selected:`绿色为命中像素。与原选坡逐像素相同，昼夜选区一致。${s.yes.length} 个正样本全中，${Object.keys(s.no).length} 个反样本全部排除。`,
+    wrong:`红色为多选区域。只查瓦片材质会选中${f.errors.map(k=>labels[k]).join('、')}等非目标面。`,
+    points:'绿圈为应选点，金圈为排除点。两类坐标均在求值前按模型构件和未上色的投影信息标定。',
+    raw:'当前隐藏叠加层，数字仍是主坡查询结果。下载原尺寸掩膜可检查每个逻辑像素。'};
+  el('roof-explain').textContent=text[mode];
+  const view=f.view.split('@');
+  el('roof-view').textContent=`${roof.rule.domain} · ${view[0]} · ${view[1].slice(0,10)} · 坡高 ${meta.pitch[model].rise} m，水平长度 ${meta.pitch[model].run} m`;
+  const costs=roof.measurements[key];
+  rows('costs',[['表面投影',roof.projections[model].surface],['密度采样',costs.grid],['原选坡',costs.reference],['本次查询',costs[period].query],['PNG 写出',costs[period].png]].map(([stage,m])=>[stage,m.ms.toFixed(3),(m.peakBytes/1048576).toFixed(2)]));
+  rows('samples',roof.samples[key].map(r=>[labels[r.sample],r.xy.join(','),r.node,r.material,r.alignment.toFixed(4),(wrong?r.wrong:r.selected)?'是':'否']));
+  el('roof-rule').textContent=JSON.stringify(wrong?roof.wrongRule:roof.rule,null,2);
+}
+group('light-options',drawLights);
+for(const id of ['roof-options','model','period','density'])group(id,drawRoof);
+drawLights(); drawRoof();
+rows('cases',lights.cases.map(c=>[c.id,c.error??ids(c.yes),c.error?lights.diagnostics[c.id].path:ids(c.unknown)]));
+const r=roof.checks['steep-24'];
+rows('checks',[
+ ['灯光记录逆序',ids(checks.reordered.sourceIndices),'映射回原序号，保留同一摆件的多条记录'],
+ ['同一条记录既照明又画倒影',checks.witness.same.join('、'),checks.witness.reason],
+ ['承托引用不存在',checks.danglingSupport.code,checks.danglingSupport.path],
+ ['灯光缺功率',checks.missingPower.error.code,`取反后仍未知 ${ids(checks.missingPower.negated.unknown)}`],
+ ['换窗后复用旧选区',checks.stale.moon.code,'变体已变化'],
+ ['陡坡 24 · 节点重排',`${r.remapDifference} 像素差异`,'投影后重排节点表，同步重映射引用'],
+ ['陡坡 24 · 屋脊同色',`${r.sameRGB.selected} 像素误选`,'副本上的屋脊与瓦片共用 RGB'],
+ ['缺屋坡参数',r.missingPitch.code,r.missingPitch.path],
+ ['缺一个像素的法线',r.missingNormal.diagnostic.code,`未知 ${r.missingNormal.unknown} 像素`],
+ ['跨密度复用',r.staleDensity.code,'旧选区与视图不匹配']]);
+</script>
+</html>

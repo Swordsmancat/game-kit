@@ -1,0 +1,23 @@
+{
+  "columns": ["on", "support", "offset", "power", "reflect", "radius", "decision"],
+  "night": [
+    ["window",null,[0,0],0.39,0,[48,48],"unmounted"],
+    ["atelier",null,[-76,-60],0.43,0,[20,20],"unmounted"],
+    ["atelier",null,[19,-32],0.34,0,[21,21],"unmounted"],
+    ["atelier",null,[42,-44],0.37,0,[18,18],"unmounted"],
+    ["atelier",null,[29,-101],0.38,0,[15,15],"unmounted"],
+    ["greenhouse",null,[10,-29],0.28,0,[36,36],"unmounted"],
+    ["greenhouse",null,[39,-45],0.21,0,[34,34],"unmounted"],
+    ["streetlamp","quay",[7,6],0.38,0,[29,29],"quay"],
+    ["lamp","countertop",[-5,23],0.31,0,[24,24],"select"],
+    ["wares",null,[-18,-16],0.46,0,[15,15],"unmounted"],
+    ["gate",null,[-22,-53],0.54,0.55,[16,17],"unmounted"],
+    ["messenger","quay",[1,-6],0.21,0,[23,12],"quay"],
+    ["lamp","countertop",[-2,-5],0,0.82,[1,1],"reflection"],
+    ["greenhouse",null,[35,-45],0,0.39,[1,1],"reflection"],
+    ["lamp","countertop",[0,-5],0.74,0,[24,25],"select"],
+    ["lamp","countertop",[0,-5],0.43,0,[7,8],"select"],
+    ["streetlamp","quay",[0,-40],0.74,1,[24,25],"quay"],
+    ["streetlamp","quay",[0,-40],0.43,0,[7,8],"quay"]
+  ]
+}

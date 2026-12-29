@@ -30,6 +30,8 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 | 要做的资产 | 首选轨道 | 原因与工具 |
 | --- | --- | --- |
 | 固定机位街景、室内陈设、等距建筑群，需要昼夜、换件、表面遮挡或分层手修 | **轨道 A · `pxl scene` + Codixel** | 先用材质角色画分件，再按锚点放置。由遮挡顺序生成受影面与可见水面，整景、单件和遮罩同机位对照，交付可编辑的 Aseprite 工程。 |
+| 直出图网格、去底切图、角色动作选帧与返修 | **`gk:art` 离线制作** | 见 `local-art` 的「现成素材与离线制作」。`grid` 查格距，`sheet` 查跨格，`matte` 查浅色误删，`chroma` 查局部闪色。`cut` 和 `repair` 保留选帧与原层，`pose` 看关键帧和握点。`set` 选稿后按项目规则用 `transitions` 复看切出、打断和回接。 |
+| 多向分件、损坏组合、拼图与场景预检 | **`gk:art` 离线制作** | `turn` 出多向分件，`damage` 组合局部损坏稿，`tiles` 生成地块与查缝。`street` 验脚印与遮挡，`rooms` 验跨图通路，`stage` 验画幅、视差和角色站位。实际投影、碰撞与 HUD 仍需实机复查。 |
 | 道具、图标、装备、地块/Tileset、建筑、小/中尺寸角色（≤64px）、普通多层场景、切线空间法线图（`_n.png`） | **轨道 A：`pxl` DSL** | `.px.js` 声明式复用（`mx` 镜像、自动描边、`base+swap`、`_parts`、`tilemap`/`scatter`、补丁帧 `anim`）、低 Token `pxl ascii` 坐标调试与 `pxl serve` 实时监工 |
 | **UI 器物资产**（九宫格边框、按钮常态/悬停/按下、16×16 或 24×24 像素货币/造物图标、进度条槽、木牌/玉简角标） | **轨道 A：`pxl` DSL + `compile_visual_bible.py`** | 用 `.px.js` 绘制真实九宫格像素框（标注不可拉伸四角 `slice_px`）与配套图标，严禁在像素游戏里回退到纯 CSS `1px solid` 盒子或 Unicode 字符图标。**整数倍率对齐**：`ui_chrome.frame_scale` 须与点阵字缩放一致（如 12px 字库按 24px 渲染时设 `frame_scale: 2`，避免 1× 极细边框 mixel） |
 | **高精手绘感大场景 / 透明天空多层景深 / 英雄级有机地标**（对标 *Eastward*、*Dave the Diver*、*The Last Night* 质感） | **轨道 D：高精/AI 母图 + `forge_hd_pixel.py`（`npm run pixel:forge-hd` / `gk:forge-pixel`）** | 切勿硬用 `.px.js` 手敲数百行代码去拼复杂山水/重檐古建/繁茂古树。用统一色调品红底（`#FF00FF`）母图走 `forge_hd_pixel.py` 一步完成暖色安全抠图、LANCZOS 下采样再硬二值化、可选 OKLab 统一色板、自动烘焙切线空间 `_n.png` 与暖/冷光 `_emissive.png` 三通道，再进 `pixel-stage` 做 2D 实时受光 |
@@ -52,7 +54,19 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 2. 写小改稿单 `{"variants":[{"id":"clay","title":"陶红瓦","parts":{"roof":{"tint":"#b85842","amount":0.9},"windows":{"night":{"brightness":1.1}}},"protect":["foliage","books"]}]}`。可按目标调 `brightness/saturation/contrast`（倍率 0–2）；`tint` 保明暗，`amount` 为 0–1；`day/night` 仅覆盖该时段；`lighting` 的 `sun/shadow/lamps/windows` 为全局 0–2，别用全局改局部。`protect` 发生实际改动就报错，不能为了通过擅自删保护目标。明确要求给一稿就只交一稿，方向开放可做两三个有实质区别的版本。
 3. `npm run --silent pixel:b -- --edits <改稿单.json> --out <新目录>`。看 `compare.png`、目标尺寸透明图和返回的 `changes`（四帧按部件统计），核查未要求的部件、时段没有变化；不以像素数量判断审美。交付可直看的图、`review.json` 和选稿目录的 `look.json`，说明实际改变与保留项。用户说「第二版再亮一点」就用该稿 `--look` 再改，未确认不替换原资产。
 
-需要交互查看时 `npm run pixel:studio -- --review <review.json>`（仓外 `gk:pixel-studio`）。Pixel World 仍可手调，实时配方用 `applyPixelWorldLook(world.lighting, look)`。两类配方不可混用，不能拿网页草稿当源文件。见 `tools/asset-pipelines/README.md` 的「方案 B 由 AI 改稿」。
+**只改部件的一部分或限定时段时**，用仓库中支持选区的入口。保留改稿单的 `source`、`rule` 和完整起始 `--look`。参照 `tools/asset-pipelines/pixel-b/shop-select.json` 写 `pixel-b/edits-v2`，指定选区 `id/label/rule/style`，或参照 `shop-windows.json` 用 `scope` 限定部件和时段。先 `npm run pixel:b -- --select <改稿单.json> --out <预览新目录>`，核对两档昼夜、掩膜和候选。再沿用同一组输入，执行 `--edits <预览新目录>/selection.json --out <交付新目录>`。保留 v2 配方与报告。`STALE` 需重新预览并说明差异，空选区、重叠、越界或保护冲突要解决原因。不可删除保护项、降级版本、跨稿复用掩膜或扩大到整个部件来通过检查。见 `tools/asset-pipelines/README.md` 的「只改选区，保留上轮选稿」。
+
+**局部夜灯**。需要书店或礼堂暖窗时，查 `--inspect` 的 `presets`。用 `pixel-b/edits-v2` 引用原样 `pixel-b/night-v1` 规则，`style:{}` 即启用该区画法。优先从 `tools/asset-pipelines/pixel-b/shop-night.json` 或配套标注的 `hall-night.json` 起稿。只调玻璃时参照 `night-glass.json`，从已选 `--look` 单改 `night-glass` 的 `style.night`，保留已有窗侧和入口落光。不改屋面、不用全局亮度代替。没有匹配的开口标注先报告，换模型须重新预览。
+
+**原色板内改稿**。要求保留 64 色或已有色阶表时，用 `--look` 加 `--inspect` 读 `palette`、两档 `slots` 和 `ramps`。参照 `tools/asset-pipelines/pixel-b/night-ramps.json`，把命名选区的 `style.night.ramp` 写成原色号到目标色号的表，例如 `{"61":46}`。只写需要替换的色号，不按 RGB 扫全图。相同时段的自由调色若触发 `PALETTE`，报告冲突，保留其他区域和原稿。续改同一选区带齐需要保留的映射和其他时段。沿用预览、提交和重出流程，按建筑档核对用色与孤点。调色台「局部改稿 → 分区色阶」可复查或手调。
+
+**独立橱窗与整店打烊**。钟表铺用 `pixel:b -- --clock --inspect` 或 `pixel:studio -- --clock`；仓外用相应 `gk:` 命令。按 `pixel-b/circuits-v1` 的 `power-*` 设 `style.night.power`，只改中窗颜色用 `glass-middle` 的 `style.night.ramp`。断电时保留玻璃样式，三窗全关不等于门灯关闭。先用同源 `--select`、`--edits`，再 `--look <选稿> --street --out <新目录>` 复查白天、黄昏、夜间和门廊遮挡。不要把书店或整条街的配方当作单窗配方。见 `tools/asset-pipelines/README.md` 的「末班灯街」。
+
+需要交互查看时 `npm run pixel:studio -- --review <review.json>`（仓外 `gk:pixel-studio`）。两类配方不可混用，不能拿网页草稿当源文件。见 `tools/asset-pipelines/README.md` 的「方案 B 由 AI 改稿」和「局部夜灯」。
+
+**实时 W3 穿林日色**。`pixel:world` 的示例地址加 `?style=woodland`，调色台选「Pixel World → W3 穿林日色」。原版 `pixel-world/v1` 只用 `applyPixelWorldLook(world.lighting, look)`；`pixel-world/woodland-v1` 先 `validatePixelWoodlandLook(look)`，按 `packages/plugin-pixel-world/README.md` 启用 `woodland`，传入 `look.brassHighlight`，再应用 `look.lighting`。仅收铜环高光用 `world.woodland.setBrassHighlight` 调整 `woodlandTag.brassRing`，不换石拱、角色材质或降低全景亮度。改坡后重建地形并重种受影响的植被；同姿势与转镜分别检查，旧项目不要默认启用。
+
+**林下追光**。`?style=passage` 或调色台「林下追光」查看 `pixel-world/woodland-v2`。使用 `validatePixelWoodlandLookV2` 校验，保留完整 `lighting`、`brassHighlight` 和独立的 `crownCutout`、`wideRing`。用 `createPixelCrownCutout` 的种植参数和世界坐标脚点、剑尖跟随角色；只处理树冠，不透实墙，不改太阳阴影。`createPixelSecondaryRing` 改日晷副环管径，不是调曝光。先按「穿枝」「回望」分别核对，再原速复看转镜。
 
 以本作 `visual-bible.json` 管理材质色阶和关键预警色。可以按角色取子集，不要把各自独立量化的参考图直接拼在一起。换色无法修正视角和体积差异。轨道 A 先生成色板，在 `.px.js` 中 `include("./palette.px.js")`。轨道 B 用[共享色板示例](./references/codixel-ref-and-rig.md)或 `unify_2d_assets.py`。轨道 C 按同一规范构造 `PixelPalette`。
 

@@ -12,6 +12,24 @@ description: 在 game-kit 或外部项目用本地 ComfyUI 离线生图、以图
 - `ready` 只表示找到了配方所需的本机文件。缺失时列出具体文件和已有候选。不要静默改用云端、下载大权重或改变画风。若用户只问流程，读现有记录即可。
 - 改项目美术时，从正常入口看真实游戏。用同机位常态和繁忙时的一帧定位最值得改的素材。先排除采样、遮挡与光照问题。取独立原图做参考，避免把界面、字和效果烘进场景。原尺寸太小可提供放大稿，保持画面比例和透明边界。首次只试一个重点对象，比较时固定背景、视角和显示大小。
 
+## 现成素材与离线制作
+
+直接用项目 `gk:art` 或上面的 Python 路径，命令带 `--help` 查参数。当前 Python 需 Pillow、NumPy、SciPy，地图还用框架 Node 依赖。无需先检查权重。完整示例见框架 `tools/asset-pipelines/README.md` 的「离线角色与地图」。每次输出到新目录。
+
+- `grid hero.png --out master` 查叠格、1× 轮廓和同框标尺。已知原生画稿指定 `--pitch 1 1`。拟合不稳保留原图。整段同画布用 `--grid-from master/grid.json`，可用 `--palette` 指定视觉母版或母稿。
+- `sheet strike.png --cols 4 --rows 3 --key FFFFFF --out slices` 检查原表跨格、触边、空帧和碎片。透明稿省略 `--key`。先看 `overlay.png`，归属含糊时填写 `assignments.json`，用 `--fix` 在新目录重出。`--timing` 保留时长，`--align` 只复用历史整帧平移，结果可交 `cut`。
+- `matte hero.png --out keys` 按透明母稿排除冲突底色。彩底给 `--key magenta|green|blue`，白底务必 `--key white --mask 既有透明版`。先看 `checks/` 深浅底，核对后用 `--protect 帧 X Y W H` 保护发丝和高光、`--hole 帧 X Y` 清封闭白底。已有透明帧用 `--key alpha`；`--stabilize` 仅供对照。
+- `chroma run --parts parts.json --out colors` 先查指定遮罩或取样框的 OKLab 偏色。`frames` 逐帧改选区，`exclude` 排除受击闪白、换装等有意变化。只在确认后加 `--apply` 另出候选，严格像素稿带 `--palette`，回看变色位置、越板和明度变化。
+- `cut <atlas或动画> --direction right --gait --out run` 先看原速、首尾与支撑脚。`--select` 手选输入帧。`--contact 9@360` 让播放位置 9 落在 360 ms。`--hold` 锁持续时间，所有位置从 0 起。手工核对小道具，空告警不保证正常。
+- `repair run --frame 14 --roi 103,52,11,10 --out review` 只示范选区格式。按实际帧查看相邻放大，再传 `--selection review/selection.json --patch region.png` 回贴到新的 `--out`。默认替换含透明，叠画用 `--overlay`。选稿变更重取框。
+- `pose --example knight` 给出可改的 `plan.json`。先关键姿态再按 `between` 补画，`--plan` 生成相邻参考、临时色和握点指引，`--returns` 收回独立 PNG。外部生成需遵守用户的工具与授权选择。`turn --example guard` 或 `cart` 看八向人物、推车和拆件，改 `model.json` 后可用 `--model` 重出。`street` 生成可行走的小街区，`--before`、`--plan`、`--after` 检查选择器地图的改动。以上命令加 `--out <新目录>`。
+- `set actor.json --master master/grid.json --add run --pick fixed --out pack` 关联候选和选稿。只导出显式选择，开 `pack/index.html` 看原速和目标尺寸。切换候选、时序或修补后检查 `currentPackage`。仅凭已有授权和实际证据记录用户选择或实机结论，不把机器检查、代理偏好和人审混在一起。
+- `transitions pack --plan rules.json --out joins` 只查游戏允许的切换。方案写 `tickHz`、`moves` 和 `edges`。例如 `{"from":"run","to":"attack","exits":[0,9],"entries":[0]}` 选最后可见的跑步帧，也可用 `windowTicks:[首步,结束步)` 指定可取消窗口。用 `index.html` 切路径、到切换点、倒退一步看原速和叠图。点位缺失不推断，不为对齐动作改游戏命中规则。
+- `damage --example cart --out damage` 生成破灯、裂篷、断轮的组合。用 `--plan` 换成同画布的完好稿和逐件损坏稿。检查正反序、冲突区、透明断口和暴露的内层；重叠冲突给优先级或联合稿。单方向对照不代表全部方向。
+- `rooms --example ferry --out rooms` 从双地图开始，改 `plan.json` 后用 `--plan` 检查世界坐标、门宽、材质和出口。看 `rooms.png`，区分拓扑相连和按真实足底扫掠能通过。
+- `tiles --example --out river` 生成共享角点的不透明地块。按 `plan.json` 改材质、变体和角点。`--plan river/plan.json --atlas edited.png` 复查手绘地块，先看 `scene.png`，再看 `review.png` 和 `report.json`。
+- `stage --example --out quay` 生成多层与窄屏遮挡反例。将实际二维镜头范围、缩放、目标画幅、HUD、脚印和禁区写入 `--plan`。看每个画幅最不利的 `view-N-check.png`，另存候选位置后再验。不可自动改游戏碰撞或缩小敌人。
+
 ## 按需求选命令
 
 ```bash
@@ -29,16 +47,20 @@ npm run gk:art -- compare
 - 默认 `krea2-turbo` 适合保留结构的小改动，8 步。`krea2-raw` 用于慢速细节对照，52 步。两者及 M_Pixel 的 `--strength` 取值大于 0 且不超过 1。人物和图标默认 0.35，场景 0.45。改动过大时调低，按真实观感决定。`flux2-klein` 用参考条件进行语义编辑，4 步，不接受强度。`m-pixel` 为 DreamShaper 8 加 M_Pixel，另有 `m-pixel-aom`、`m-pixel-counterfeit`、`m-pixel-meina`。这些仅用于像素风比较，采用单次采样。
 - 若画面含可走平台、墙体或可交互物，优先只重绘独立远景，保留前景与碰撞对应的原图层。合并图试稿先叠回原版检查接触边、出口和遮挡。试片中场景强度 0.45 曾让整段栈桥消失。发现漂移时分层或减小强度重做，不为迁就生成图改碰撞。
 - `animate` 使用 MiniMax H3 FL2VA 和 H3Anim。传一张完整单人图，保留运动空间。`run`、`idle` 默认 73 帧循环，`attack` 默认 56 帧播放一次。默认 512 方图，宽高至少 256 且是 32 倍数。帧数取 `5 + 17k`，24 fps。短试片可用 256 方图和 22 帧。5 帧仅够验证接口，可能看见手臂重影和不完整的步态。全序列原速查看落脚、持械手、攻击时刻、首尾衔接和深浅底遮罩，不自动猜选帧或实际命中点。
-- H3 即使只生成 5 帧也要载入完整模型。本机 RTX 5060 Ti 16 GB 上一次 256 方图、5 帧试跑耗时约 521 秒。CLI 的 `--timeout` 默认每项 1800 秒。给外层执行器留出服务启动和导出时间，避免它先杀掉任务。`resume` 以单项为单位重新生成，不会从中断的采样步继续。
+- H3 即使只生成 5 帧也要载入完整模型。本机 RTX 5060 Ti 16 GB 上一次 256 方图、5 帧试跑耗时约 521 秒。CLI 的 `--timeout` 默认每项 1800 秒。给外层执行器留出服务启动和导出时间，避免它先杀掉任务。`resume` 不会从中断的采样步继续。
 - 从零起稿可在常驻服务运行时调用框架的 `python tools/asset-pipelines/hd_pixel.py generate "..." --out <全新文件名>.png`，该入口固定用 Klein。不要覆盖已有文件。
 
 ## 转入 Aseprite
+
+`sheet`、`matte`、`chroma --apply`、`cut`、`repair` 和完整的 `pose` 输出中有 `atlas.json` 的目录都可直接导入。逐帧毫秒数优先。带返修时隐藏 `Source` 留底，显示 `Base` 和 `Repair`，回读时分别检查原层与合成层。
 
 `aseprite` 读取已完成的 `animate` 目录、该动作的 `atlas.json` 或单个 PNG / APNG。需要 Pillow 和本机 Aseprite，可用 `ASEPRITE_BIN` 指定，无需模型服务。`--out` 为全新 `.aseprite` 文件，目录须支持硬链接。默认标签取清单动作名或图片文件名主干。APNG 跳过静态封面，保留重复帧和累计时长。`Source` 存原件，局部改图优先另建层。
 
 使用 MCP Live 时先核对当前会话、文档路径与修订号。小范围预览需指定帧和画布坐标。确认整帧与局部一致后再批量修改，另存副本。撤销针对最近一次操作，遇到人工编辑先重新读取状态。回读工程时核对标签、每帧毫秒数、选区外与未改帧。PixelForge-H3 可供统一色板和导出，先保留未稳帧版本。快速动作要先看腿、武器和围巾，联动遮罩的稳帧可能删掉只占一帧的轮廓。
 
 ## 服务、批量和失败恢复
+
+计划中断恢复时用常驻服务，退出自启隔离进程会清除临时输出。任务号在提交前落盘。对已提交、结果未知或下载未完成的项，`resume` 先查原端口的队列与历史。能恢复就下载到原尝试目录，`unknown` 保留任务号，不自动重复推理。未发送或明确失败的项可以重新制作。
 
 默认只访问 `127.0.0.1:8195`，端口空闲时命令自行启动隔离进程，完成后关闭，批量共用一次。反复试图可在独立终端 `npm run gk:art -- serve --motion`，需要动画才开 `--motion`，操作完成后在该窗口按 Ctrl+C 退出。不要终止别人启动的服务。端口冲突时给服务和命令都加同一 `--port 8196`。显存不足先减尺寸、帧数，串行处理，必要时新开 `--low-vram` 服务或直接给制作命令加该参数。它关闭节点缓存并启用低显存模式，速度可能下降。已有服务不会自动切配置。
 

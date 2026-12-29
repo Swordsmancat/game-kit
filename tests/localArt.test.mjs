@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
+import { frameAt, swingTime, walkPhase } from '../tools/asset-pipelines/art_playback.mjs';
 
 const cli = resolve(import.meta.dirname, '../tools/asset-pipelines/local_art.py');
 const python = process.platform === 'win32' ? 'python' : 'python3';
@@ -14,6 +15,69 @@ function workspace() {
   const pil = code => execFileSync(python, ['-c', `from PIL import Image\n${code}`], options);
   return { cwd, cmd, pil };
 }
+
+it('advances only by resolved travel and aligns the pictured contact even on a miss', () => {
+  const move = { durationMs: 600, events: [{ name: 'contact', index: 1, timeMs: 360 }],
+    frames: [{ startMs: 0 }, { startMs: 360 }, { startMs: 440 }] };
+  let phase = walkPhase(0, 12, 48);
+  expect(phase).toBe(.25);
+  phase = walkPhase(phase, 24, 48);
+  expect(phase).toBe(.75);
+  expect(walkPhase(phase, 0, 48)).toBe(.75);
+  expect(walkPhase(phase, 20, 48, true)).toBe(.75);
+  expect(walkPhase(phase, 12, 48)).toBe(0);
+  expect(walkPhase(phase, 1, null)).toBeNull();
+  const sample = (elapsed, cancel) => frameAt(move, swingTime(move, elapsed, 400, 160, cancel));
+  expect([sample(159), sample(160), sample(239), sample(240), sample(400)]).toEqual([0, 1, 1, 2, 2]);
+  expect(sample(160, true)).toBeNull();
+  expect(swingTime({ ...move, events: [] }, 160, 400, 160)).toBeNull();
+  expect(frameAt({ ...move, loop: true }, 600)).toBe(0);
+});
+
+it('keeps old exports but invalidates selection evidence on retime or changed pixels', () => {
+  const { cwd, cmd, pil } = workspace();
+  mkdirSync(join(cwd, 'raw'));
+  pil(`for i, c in enumerate(['red', 'green', 'blue']): Image.new('RGBA',(16,16),c).save(f'raw/{i}.png')`);
+  const run = (...args) => {
+    const result = cmd(...args);
+    expect(result.status, result.stderr).toBe(0);
+    return JSON.parse(result.stdout);
+  };
+  run('cut', 'raw', '--out', 'first', '--action', 'strike', '--contact', '1@80', '--duration-ms', '200');
+  run('cut', 'raw', '--out', 'second', '--action', 'strike', '--contact', '1@120', '--duration-ms', '200');
+  const set = (...args) => run('set', 'actor.json', ...args);
+  const old = set('--master', 'raw/0.png', '--pick', 'first', '--add', 'second', '--out', 'old');
+  expect(old.currentPackage).toBe(join(cwd, 'old'));
+  const oldMove = JSON.parse(readFileSync(join(cwd, 'old/moves.json'), 'utf8')).moves[0];
+  expect(oldMove.frames[1].startMs).toBe(80);
+  expect(oldMove.frames.at(-1).startMs + oldMove.frames.at(-1).durationMs).toBe(200);
+  expect(oldMove.events[0].timeMs).toBe(80);
+  set('--record', 'agent', '--revision', old.revision, '--note', 'reviewed 80 ms version');
+  const changed = set('--pick', 'second');
+  expect(changed).toMatchObject({ currentPackage: null, previousPackages: [old.currentPackage], evidence: [] });
+  expect(cmd('set', 'actor.json', '--out', 'blocked', '--revision', old.revision).status).toBe(2);
+  expect(set('--out', 'new').currentPackage).toBe(join(cwd, 'new'));
+  pil(`Image.new('RGBA',(16,16),'orange').save('second/frames/0001.png')`);
+  expect(set().currentPackage).toBeNull();
+  expect(cmd('set', 'actor.json', '--out', 'blocked').status).toBe(2);
+  expect(readdirSync(cwd)).not.toContain('blocked');
+  expect(pil(`print(Image.open('old/move-00.png').getpixel((17, 1)))`).trim()).toBe('(0, 128, 0, 255)');
+});
+
+it('rejects mixed atlas clocks and out-of-tree repair layers before launching the editor', () => {
+  const { cwd, cmd, pil } = workspace();
+  mkdirSync(join(cwd, 'cut'));
+  pil(`Image.new('RGBA',(4,4),'yellow').save('cut/1.png')`);
+  const meta = { frames: 2, fps: 24, action: 'run', loop: true, cell_width: 4, cell_height: 4 };
+  function check(frame) {
+    const frames = [{ rgba: '1.png', durationMs: 81 }, frame];
+    writeFileSync(join(cwd, 'cut/atlas.json'), JSON.stringify({ meta, frames }));
+    return cmd('aseprite', 'cut', '--out', 'new.aseprite').stderr;
+  }
+  expect(check({ rgba: '1.png' })).toMatch(/durationMs/);
+  expect(check({ rgba: '1.png', durationMs: 22, baseRgba: '../other.png' })).toMatch(/run-relative/);
+  expect(readdirSync(cwd)).toEqual(['cut']);
+});
 
 it('preflights nested same-name icons without a server, reports bad images, and refuses output over sources', () => {
   const { cwd, cmd, pil } = workspace();

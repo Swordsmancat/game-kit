@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>夜窗与入口 · 受光选区改稿对照</title>
+<style>
+:root{color-scheme:dark;--bg:#10141d;--panel:#191f2c;--stage:#0c111b;--line:#353f51;--text:#f0f3fa;--dim:#b3bfd1;--mint:#64ebc4;--gold:#ffbd33;--warn:#ff95a7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,'Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1512px;margin:auto;padding:20px 26px 44px}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(23px,2.2vw,31px);letter-spacing:.03em}
+h2{font-size:18px}h3{font-size:15px}
+p,small,summary,footer{color:var(--dim)}small,footer,.links{font-size:13px}
+a{color:var(--mint);text-underline-offset:4px}a:hover{color:white}
+code,#batch{font:13px/1.6 Consolas,monospace;color:var(--mint);overflow-wrap:anywhere}
+header,.row,nav,.links,.stats,figcaption,footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+header,.row,figcaption,footer{justify-content:space-between}
+header{margin-bottom:12px}section{margin-top:16px}nav{gap:5px}
+.box{padding:15px 17px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+button{font:inherit;color:var(--dim);cursor:pointer;background:var(--stage);border:1px solid var(--line);border-radius:7px;padding:5px 12px;min-height:34px}
+button:hover{color:white;border-color:var(--dim)}:focus-visible{outline:2px solid white;outline-offset:2px}
+button[aria-pressed=true]{color:#0e2223;font-weight:650;background:var(--mint);border-color:var(--mint)}
+[data-key=scope][aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+#step{margin-top:12px}#step button{flex:auto;padding:7px 9px}
+#intent{margin-top:9px}#intent b{color:var(--text)}
+#toolbar{margin:14px 0 9px}#zoom{margin-left:auto}
+#panels,.windows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+figcaption{padding:8px 12px;border-bottom:1px solid var(--line);gap:4px 8px}figcaption a{font-size:13px}
+.stage,.crop{background:var(--stage)}
+.stage{display:flex;width:100%;aspect-ratio:10/11;max-height:55vh;overflow:auto;scrollbar-color:#50627a var(--stage)}
+img{display:block;image-rendering:pixelated}
+.stage img{flex:none;margin:auto}
+[data-zoom=fit] .stage img{width:100%;height:100%;object-fit:contain}
+#panelTitle,.diff{color:var(--mint)}[data-mode=scope] #panelTitle,.scope{color:var(--gold)}
+#stats{margin-top:10px}.stats{gap:4px 20px;color:var(--dim)}.stats b{color:var(--text);font-size:16px;margin-left:5px}.stats .diff b,.stats .scope b{color:inherit;font-size:20px}
+.warn,.stats b.warn{color:var(--warn)}
+#note{margin:4px 0 8px}
+.windows{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.crop{position:relative;height:clamp(210px,22vw,330px);overflow:hidden}
+.crop img{position:absolute;left:50%;top:50%;transform:translate(-37%,-65%)}
+[data-target=entry] .crop img{transform:translate(-73%,-83%)}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px;text-align:left}
+th,td{padding:8px 14px 8px 0;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:500;white-space:nowrap}
+#tracking td{white-space:nowrap}#tracking tr.active td{color:var(--mint)}
+#checks td{overflow-wrap:anywhere}#checks td:first-child{min-width:8em}#checks td:last-child{min-width:14em}
+#checks code{color:var(--text)}#matrix td{white-space:nowrap}summary{cursor:pointer;margin-top:12px}summary:hover{color:var(--text)}
+#zoom [data-key=fit]{order:-1}#tracking .windows + .row{margin-top:9px}
+footer{margin-top:16px}
+@media(max-width:900px){
+ main{padding:14px 12px 32px}.box{padding:11px}button{padding:5px 8px}
+ #step{display:grid;grid-template-columns:1fr 1fr}#step button{height:100%}
+ #panels{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#panels figure:last-child{grid-column:1/-1}
+ [data-zoom=fit] figure:last-child .stage{aspect-ratio:20/11}
+ #panels:not([data-zoom=fit]){grid-template-columns:minmax(0,1fr)}
+ .stage{max-height:60vh}#toolbar{gap:8px}figcaption{padding:6px 8px}#zoom{margin-left:0}
+}
+@media(max-width:580px){
+ #model,#step,#model button,#step button{flex:auto}#step button{font-size:13px;padding:5px}
+ #settings,#toolbar{gap:8px 4px}nav{gap:4px}header{gap:6px}.links{gap:6px 12px}
+ button{font-size:13px;min-height:37px}#zoom button{padding-inline:7px}#toolbar small{width:100%}
+ h3{font-size:13px}.windows{gap:6px}.crop{height:250px}.stats{gap:2px 12px}
+ #tracking th,#tracking td{padding-right:10px}#tracking .row nav{flex:auto}#tracking button{flex:auto}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><div id="batch"></div><h1>夜窗与入口 · 改稿对照</h1></div>
+ <nav class="links"><a href="#tracking">中窗加宽</a><a href="#checks">撤销与旧预览</a><a href="craft.json">像素工艺</a><a href="evidence.json">逐帧记录</a></nav>
+</header>
+<p>只调整夜间选区内的色彩与暖感，光源参数保持原样。玻璃稿和入口稿分别从已选夜景起稿，续改时保留上一步的配色。</p>
+<section id="controls" class="box" aria-label="审稿条件">
+ <div class="row" id="settings"><nav id="model" aria-label="建筑"></nav><nav id="period" aria-label="时段"></nav><nav id="density" aria-label="像素密度"></nav><nav id="version" aria-label="着色方式"></nav></div>
+ <nav id="step" aria-label="改稿步骤"></nav>
+ <p id="intent" aria-live="polite"></p>
+ <p id="quality"></p>
+</section>
+<div class="row" id="toolbar">
+ <nav id="mode" aria-label="标记图"></nav>
+ <nav id="zoom" aria-label="倍率"></nav>
+ <nav id="focus" aria-label="放大定位"><button data-key="window">定位窗面</button><button data-key="entry">定位入口</button></nav>
+</div>
+<div id="panels">
+ <figure><figcaption><h3 id="from"></h3><a id="beforeLink">PNG</a></figcaption><div class="stage" tabindex="0"><img id="before" alt="本步起点"></div></figure>
+ <figure><figcaption><h3>改后 · 本步成稿</h3><a id="afterLink">PNG</a></figcaption><div class="stage" tabindex="0"><img id="after" alt="本步成稿"></div></figure>
+ <figure><figcaption><h3 id="panelTitle"></h3><a id="markLink">PNG</a></figcaption><div class="stage" tabindex="0"><img id="mark" alt="选区标记"></div></figure>
+</div>
+<div class="row" id="stats">
+ <div class="stats" id="counts" aria-live="polite"></div>
+ <div class="links"><a id="look">本稿配方</a><a id="review">本轮审稿记录</a></div>
+</div>
+<p id="note"></p>
+<section class="box" id="tracking">
+ <div class="row"><h2>礼堂中窗加宽 · 夜间实改跟踪</h2><nav id="trackStep" aria-label="换窗对照部位"></nav></div>
+ <p>宽窗版重新预览后沿用同一改稿要求。两图分别对照各自的改前稿，青绿标出本步改色。表中按原窗到宽窗的方向统计新增和移出的改色像素。</p>
+ <div class="windows">
+  <figure><figcaption><h3>原窗</h3><a id="normalLink">完整差分</a></figcaption><div class="crop"><img id="normal" alt="原窗版夜间实改局部"></div></figure>
+  <figure><figcaption><h3>宽窗</h3><a id="wideLink">完整差分</a></figcaption><div class="crop"><img id="wide" alt="宽窗版夜间实改局部"></div></figure>
+ </div>
+ <div class="row"><small id="trackCaption"></small><nav id="trackDensity" aria-label="换窗对照密度"></nav></div>
+ <div class="scroll"><table><thead><tr><th>密度</th><th>中窗玻璃</th><th>中窗窗侧与窗台</th><th>入口</th><th>另两窗</th></tr></thead><tbody></tbody></table></div>
+</section>
+<section class="box" id="checks">
+ <div class="row"><h2>撤销与旧预览</h2><a href="evidence.json">技术验证 JSON</a></div>
+ <p id="coverage"></p>
+ <p>按上一步配方重新出图，核对能否恢复到本步起点。下表反例只针对正式工具。换模型后需重新预览。</p>
+ <div class="scroll"><table><thead><tr><th>反例</th><th>返回代码</th><th>说明</th></tr></thead><tbody></tbody></table></div>
+ <details><summary>逐帧检查改色、保护与撤销</summary><div class="scroll"><table id="matrix"><thead><tr><th>点击回看</th><th>步骤</th><th>实改</th><th>允许</th><th>越界</th><th>透明度变化</th><th>保护区变化</th><th>撤销差异</th></tr></thead><tbody></tbody></table></div></details>
+</section>
+<footer>仅供固定机位下的改稿审阅。像素数用于检查修改范围，配色取舍请看改前与改后的原图。<a href="#controls">回到审稿区</a></footer>
+</main>
+<script id="data" type="application/json">/*EVIDENCE*/</script>
+<script>
+'use strict';
+const $ = selector => document.querySelector(selector);
+const data = JSON.parse($('#data').textContent);
+const format = new Intl.NumberFormat('zh-CN').format;
+const periods = {night:'夜间', day:'白天'};
+const densities = {16:'16 px/m', 24:'24 px/m'};
+const modes = {diff:'实际变化', scope:'允许范围'};
+const origins = {glass:'已选原稿', entry:'已选原稿', warm:'玻璃稿', side:'玻璃＋入口稿'};
+const steps = Object.fromEntries(['glass','entry','warm','side'].map(id => [id, data.frames.find(f => f.step === id).title]));
+const models = Object.fromEntries(['book','normal','wide'].map(id => [id, data.frames.find(f => f.key === id).label]));
+const versions = {studio:'正式工具试色', bounded:'原色板实验'};
+const state = {model:'book', step:'glass', density:'24', period:'night', mode:'diff', zoom:'fit', version:'studio'};
+let trackStep = 'glass';
+let focus = 'window';
+function element(tag, text) {
+ const el = document.createElement(tag);
+ el.textContent = text;
+ return el;
+}
+function buttons(id, choices, select) {
+ for (const [key, label] of Object.entries(choices)) {
+  const button = element('button', label);
+  button.dataset.key = key;
+  button.onclick = () => select(key);
+  $('#'+id).append(button);
+ }
+}
+function press(id, value) {
+ for (const b of $('#'+id).children) b.setAttribute('aria-pressed', b.dataset.key === value);
+}
+function selected(f) {
+ return state.version === 'bounded' ? {...f, ...f.bounded} : f;
+}
+function frame(key, step, period) {
+ return selected(data.frames.find(f => f.key === key && f.step === step && f.period === period && f.density === Number(state.density)));
+}
+function showImage(id, src, label) {
+ const image = $('#'+id);
+ image.alt = label;
+ if (image.getAttribute('src') !== src) image.src = src;
+ $('#'+id+'Link').href = src;
+}
+function renderTracking() {
+ press('trackStep', trackStep);
+ press('trackDensity', state.density);
+ $('.windows').dataset.target = trackStep;
+ for (const key of ['normal', 'wide']) {
+  const f = frame(key, trackStep, 'night');
+  showImage(key, f.diff, `${f.label} · ${f.title} · 夜间实际变化`);
+  $('#'+key).width = f.density * 20 * 2;
+ }
+ $('#trackCaption').textContent = `${steps[trackStep]} · ${densities[state.density]} · 2× 局部　表格单位为像素（＋新增 / −移出）`;
+ for (const row of $('#tracking tbody').rows) row.classList.toggle('active', row.dataset.density === state.density);
+}
+function showMark(f) {
+ const actual = state.mode === 'diff';
+ const count = actual ? f.changed : f.allowed;
+ $('#panels').dataset.mode = state.mode;
+ $('#panelTitle').textContent = `${modes[state.mode]} · ${format(count)} px`;
+ showImage('mark', f[state.mode], `${f.label} · ${f.title} · ${modes[state.mode]}`);
+ $('#note').textContent = (state.period === 'day' ? '白天用作对照，预期没有夜间改色。' : '') +
+  (actual ? '青绿标出相对本步起点有色差的像素。' : '金黄标出本步允许改色的位置，范围内的像素也可能保持原色。') +
+  (state.zoom === 'fit' ? '切到 1× 查看原始像素。' : '滚动任一张图可同步查看三图的同一位置。');
+}
+const stages = [...document.querySelectorAll('.stage')];
+for (const source of stages) source.onscroll = () => {
+ for (const target of stages) {
+  if (target.scrollLeft !== source.scrollLeft) target.scrollLeft = source.scrollLeft;
+  if (target.scrollTop !== source.scrollTop) target.scrollTop = source.scrollTop;
+ }
+};
+function position() {
+ const [x,y] = focus === 'entry' ? [.73,.83] : state.model === 'book' ? [.69,.71] : [.37,.65];
+ for (const stage of stages) {
+  stage.scrollLeft = stage.scrollWidth * x - stage.clientWidth / 2;
+  stage.scrollTop = stage.scrollHeight * y - stage.clientHeight / 2;
+ }
+}
+function render() {
+ const f = frame(state.model, state.step, state.period);
+ for (const key of Object.keys(state)) press(key, state[key]);
+ $('#step [data-key=side]').hidden = state.model === 'book';
+ const start = origins[f.step];
+ $('#intent').replaceChildren(element('b', `${f.label} · ${periods[f.period]} · ${densities[f.density]}`),
+  `　${start} → ${f.title}` + (f.key === 'wide' ? '。已在宽窗模型上重新预览。' : ''));
+ $('#from').textContent = '改前 · ' + start;
+ showImage('before', f.before, `${f.label} · ${start}`);
+ showImage('after', f.after, `${f.label} · ${f.title}`);
+ showMark(f);
+ const bounded = state.version === 'bounded';
+ const total = data.frames.length;
+ const passed = bounded ? data.summary.boundedPassed : data.summary.craftPassed;
+ const detail = bounded ? '仅导出实验 PNG，按原色板换色。' : '正式预览与提交稿。';
+ const status = f.issues.length ? '本图超过 64 色上限' : '本图通过工艺检查';
+ $('#quality').classList.toggle('warn', !!f.issues.length);
+ $('#quality').textContent = `${detail}本图 ${f.colors} 色，${status}。本组通过 ${passed} / ${total} 张。`;
+ $('#look').href = bounded ? 'ramps.json' : f.look;
+ $('#look').textContent = bounded ? '实验色阶表' : '本稿配方';
+ $('#review').href = bounded ? 'craft.json' : f.review;
+ $('#review').textContent = bounded ? '工艺检查' : '本轮审稿记录';
+ $('#counts').replaceChildren();
+ for (const [key, label] of Object.entries(metrics)) {
+  const item = element('span', label);
+  const count = element('b', format(f[key]));
+  if (key === 'changed' || key === 'allowed') item.className = key === 'changed' ? 'diff' : 'scope';
+  else if (f[key]) count.className = 'warn';
+  item.append(count);
+  $('#counts').append(item);
+ }
+ $('#panels').dataset.zoom = state.zoom;
+ for (const stage of stages) {
+  const img = stage.querySelector('img');
+  const scale = state.zoom === 'fit' ? 1 : Number(state.zoom);
+  img.width = f.density * 20 * scale;
+  img.height = f.density * 22 * scale;
+ }
+ position();
+ renderTracking();
+}
+function change(key, value) {
+ state[key] = value;
+ if (key === 'version') renderMatrix();
+ if (state.model === 'book' && state.step === 'side') state.step = 'warm';
+ if (key === 'step' || key === 'model') focus = ['entry','warm'].includes(state.step) ? 'entry' : 'window';
+ render();
+}
+$('#batch').textContent = '受光选区验证 / ' + data.batch;
+for (const [key, choices] of Object.entries({model:models, period:periods, density:densities, step:steps, version:versions, zoom:{fit:'整图',1:'1×',2:'2×'}})) {
+ buttons(key, choices, value => change(key, value));
+}
+buttons('mode', modes, value => {
+ state.mode = value;
+ press('mode', value);
+ showMark(frame(state.model, state.step, state.period));
+});
+for (const b of $('#focus').children) b.onclick = () => {
+ focus = b.dataset.key;
+ change('zoom','2');
+};
+buttons('trackStep', {glass:'中窗玻璃', side:'窗侧与窗台', entry:'入口'}, value => {
+ trackStep = value;
+ renderTracking();
+});
+buttons('trackDensity', densities, value => change('density', value));
+for (const t of data.tracking) {
+ const row = $('#tracking tbody').insertRow();
+ row.dataset.density = t.density;
+ row.insertCell().textContent = densities[t.density];
+ for (const {gained, lost} of [t.glass,t.side,t.entry,t.other]) {
+  row.insertCell().textContent = `+${format(gained)} / −${format(lost)}`;
+ }
+}
+const metrics = {changed:'实改', allowed:'允许', outside:'越界', alpha:'透明度变化', protected:'保护区变化', undo:'撤销差异'};
+const errors = ['outside','alpha','protected','undo'];
+for (const c of data.checks) {
+ const row = $('#checks > .scroll tbody').insertRow();
+ row.insertCell().textContent = c.name;
+ row.insertCell().append(element('code', c.code));
+ row.insertCell().textContent = c.detail;
+}
+function renderMatrix() {
+ const frames = data.frames.map(selected);
+ const totals = errors.map(k => `${metrics[k]} ${frames.filter(f => f[k] !== 0).length} 帧`);
+ $('#coverage').textContent = `${versions[state.version]}共 ${frames.length} 帧，${totals.join('，')}。输入文件 ${data.summary.inputs} 个，反例 ${data.checks.length} 项。`;
+ $('#matrix tbody').replaceChildren();
+ for (const f of frames) {
+ const row = $('#matrix tbody').insertRow();
+ const button = element('button', `${f.label} · ${f.density} · ${periods[f.period]}`);
+ button.onclick = () => {
+  Object.assign(state, {model:f.key, density:String(f.density), period:f.period, mode:'diff', zoom:'fit'});
+  change('step', f.step);
+  $('#controls').scrollIntoView();
+ };
+ row.insertCell().append(button);
+ row.insertCell().textContent = f.title;
+ for (const key of Object.keys(metrics)) {
+  const cell = row.insertCell();
+  cell.textContent = format(f[key]);
+  if (errors.includes(key) && f[key]) cell.className = 'warn';
+ }
+ }
+}
+renderMatrix();
+render();
+</script>
+</body>
+</html>

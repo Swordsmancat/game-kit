@@ -7,6 +7,7 @@
 - 固定机位用离线 **B**。在框架根目录运行 `npm run pixel:b`，新建的仓外 SDK 游戏运行 `npm run gk:pixel-b`。使用 Python、Pillow、NumPy、SciPy，无需运行三维编辑器。默认使用 [月叶书店](pixel-b/shop.glb) 与 [材质配方](pixel-b/shop.json)，在 `.local/pixel-b/` 生成 16、24 像素／米的日夜透明 PNG，锚点为 `(160,272)` 与 `(240,408)`。已有同名输出会被替换。
 - `npm run pixel:b -- --model art/hall.glb --recipe art/hall.json --out .local/hall` 适用于兼容书店命名和缓冲布局的 Sculta 0.5.1 米制、Y 向上建筑。配方控制主坡、窗饰、灯位、门板和材质色阶。渲染保留原来的 45° 方位、30° 俯角及取景范围。未分区的普通 GLB 要先做适配，不能仅改名。日夜 PNG 已烘焙光照。
 - 需要实时镜头和跨物体投影时，在框架根目录 `npm run pixel:world`。见 [实时像素世界](../../packages/plugin-pixel-world/README.md)。此路线直接用三维几何，不依赖 B 的输出或 Python。
+- 两套选稿都需显式开启：固定角度选[局部夜灯](#局部夜灯)，实时镜头选 [W3 穿林日色](../../packages/plugin-pixel-world/README.md#可选画法穿林日色)。不改旧项目、不把已经烘焙的夜景再次当作未受光底色。
 
 ### 方案 B 由 AI 改稿
 
@@ -26,18 +27,92 @@ npm run pixel:b -- --look .local/pixel-b/round-1/indigo/look.json --out .local/p
 - `lighting` 局部填写全局 `sun` 直射、`shadow` 接触暗部、`lamps` 夜间灯照、`windows` 夜间窗光扩散（0–2 倍）。改窗玻璃颜色用 `parts.windows`，不要用全局窗光。`protect` 列出不得改变的部件 ID；任一帧误改、透明轮廓变化、目标不可见或整稿无像素变化则拒绝交付。其他部件是否合意仍看图与 `changes`，不会自动评分。
 - 改稿目录须新建或为空，避免覆盖上一轮。`compare.png` 为 16 px/m 昼夜对照；`base/` 与各稿目录有两档日夜透明图和完整 `look.json`；`review.json` 带全套配方与四张图相对本轮原稿的分部件改动像素数，调色台核对模型与材质文件后载入。旧 `pixel-b/v1` 配方仍能复用。命令成功返回 JSON，参数或保护检查失败返回非零退出码和错误说明。
 
+### 只改选区，保留上轮选稿
+
+在框架根目录运行。下例先改书店主坡瓦色，再从陶红稿出发只提亮夜间长窗。每个 `--out` 使用不同的新目录。`--select` 生成预览和 `selection.json`。核对目标、范围、候选与保护项，确认后把这份文件交给 `--edits`。两步使用相同的模型、材质和起始 `--look`。示例均可复制后另存改写。
+
+```bash
+npm run pixel:b -- --select tools/asset-pipelines/pixel-b/shop-select.json --out .local/slope-check
+npm run pixel:b -- --edits .local/slope-check/selection.json --out .local/slope
+npm run pixel:studio -- --review .local/slope/review.json
+```
+
+```bash
+npm run pixel:b -- --look .local/slope/terracotta/look.json --select tools/asset-pipelines/pixel-b/shop-windows.json --out .local/window-check
+npm run pixel:b -- --look .local/slope/terracotta/look.json --edits .local/window-check/selection.json --out .local/window
+npm run pixel:b -- --look .local/window/windows/look.json --out .local/window-replay
+```
+
+- 预览目录每稿下有 `scope-*.png` 和 `proposal-*.png`。前者用金色标出允许改动的范围，后者是未叠标记的试色图。`selection.json` 逐帧列出命中、实际变化和越界数，提交成功后也会保留一份。只改夜窗时，白天的范围图无金色，试色图等于起始稿。
+- [主坡稿](pixel-b/shop-select.json)使用 `pixel-b/edits-v2`。`selections` 中每项有稳定 `id`、显示名 `label`、只读 `rule` 和沿用部件参数的 `style`。主坡取可见主屋覆面、三种瓦材、与指定坡向同向的非补边像素。它比 `parts.roof` 更窄，排除了屋脊、肋条和招牌小屋顶。当前按随附书店模型和材质配方的文件摘要开放此映射。每档重新计算，1–16 个选区必须有命中且不能重叠。同一 `id` 续改时保留原规则，完整替换该选区的样式。
+- [夜窗续改](pixel-b/shop-windows.json)用 `scope.part` 和 `scope.period` 限定实际允许变化的像素。玻璃亮度设为 `1.25`，白天及窗外不变。全局 `lighting.windows` 还会照亮附近石墙，越界会报 `SCOPE`。`protect` 始终逐帧检查。
+- [查询契约](selection/contract.json)中的 `version` 和 `domain` 表示规则语法和领域词表。带选区的 `pixel-b/v2` 配方保存规则、样式和源文件摘要，`pixel-b/review-v2` 保存本轮原稿与各候选。原有 v1 配方和报告仍可使用。旧工具无法识别 v2 时请使用本仓库的正式入口，勿删字段或改版本号。`STALE` 表示来源或预览内容已变，保留原稿，用新的输出目录重新预览并核对差异。不要修改 `selection.json` 或跨稿复制掩膜。
+- 在调色台的「局部改稿」中选「主屋坡面」，点「看范围」会淡化范围外的像素。切换日夜与密度检查底栏像素数。复制改稿单会附上目标规则。单纯查看范围不会改写旧配方。选中稿件后可撤销、导出配方或保存无标记的原尺寸 PNG。高级手调的共享色板和受光始终影响整栋。
+
+### 局部夜灯
+
+**点亮整组和只调整玻璃是两次不同的操作。** [书店夜灯](pixel-b/shop-night.json)在原来的夜景上点亮长窗、横档、窗侧与入口近阶，保留屋顶、原灯具和白天。下例再用[玻璃续改](pixel-b/night-glass.json)把玻璃亮度调到 112%，不重画窗外的落光。每次预览后先核对 `scope-*` 和 `proposal-*`，再提交。两轮都留下原稿，想恢复就用上轮 `look.json` 重出图。
+
+```bash
+npm run pixel:b -- --select tools/asset-pipelines/pixel-b/shop-night.json --out .local/night-check
+npm run pixel:b -- --edits .local/night-check/selection.json --out .local/night
+npm run pixel:b -- --look .local/night/lit/look.json --select tools/asset-pipelines/pixel-b/night-glass.json --out .local/glass-check
+npm run pixel:b -- --look .local/night/lit/look.json --edits .local/glass-check/selection.json --out .local/glass
+npm run pixel:studio -- --review .local/glass/review.json
+```
+
+- `--inspect` 返回 `presets`。只用当前模型列出的 `pixel-b/night-v1` 规则、原 ID 和 `pixel-b/edits-v2` 格式；`style:{}` 表示启用该区画法，并非空操作。`night-glass` 为玻璃，`night-trim` 为书店横档和饰件，`night-returns` 为窗侧与窗台，`night-entry` 为门口与近阶。只用 `night-glass` 就不会另加落光。白天掩膜为空，样式用 `night` 或共享值，不写 `day`。规则与改稿单不可改用旧 `pixel-b/v1`。
+- [礼堂夜灯](pixel-b/hall-night.json)在第一轮代替 `shop-night.json`。所有命令（含调色台）另加 `--model art/academy.glb --recipe tools/asset-pipelines/pixel-b/hall.json`，路径换成自己导出的配套模型。原窗和加宽窗可用同一份[礼堂标注](pixel-b/hall.json)，但必须各自从模型重新预览，不能跨用稿件。GLB 不随这份示例配方分发。仅支持与书店或礼堂同构的米制构件：正 X 双窗或正 Z 排窗、正 X 入口。`night` 标注声明开口朝向、窗组、窗台、门洞和平台；实际落光还取决于开口宽度、面向、距离和已有灯光。未标注时不要按亮度、截图坐标或整阶材质替代。
+- 在调色台点「局部夜灯 → 全部点亮」或单独选受光区。点亮后可调玻璃亮度，用「看范围」检查已启用的区域。再点单区可还原该区，撤销可找回它的自定义样式。「对照原版」不改配方。浏览器只改草稿；需要带保护项和范围校验的交付仍用命令行预览、提交。
+
+### 原色板内的分区色阶映射
+
+需要限制用色时，在「方案 B → 局部夜灯」点「全部点亮」，再点「套用 3 区色阶预设」，给玻璃、入口及窗侧分别换色。只想改一处，就在「局部改稿」下拉框选已点亮的区域，点「分区色阶」里的单区预设。打开「从 64 色板指定替换」，选择原色号，再点目标色格。列表只显示当前图中选区用到的色号。点回原色取消这一格的替换，「还原本区用色」清除该区当前时段的调色，保留夜灯。撤销可取回套用前的样式。导出的配方可继续改稿或交给 `--look` 重出图。
+
+以下命令沿用上节选好的 `.local/night/lit/look.json`。[分区示例](pixel-b/night-ramps.json)给出三份**独立**候选，任选一稿，也可以把多个目标放入同一稿的 `selections`。续改时只提交这次要改的选区，其他选区沿用上一步。换礼堂模型时沿用上节的 `--model`、`--recipe` 和对应起稿。
+
+```bash
+npm run --silent pixel:b -- --look .local/night/lit/look.json --inspect
+npm run pixel:b -- --look .local/night/lit/look.json --select tools/asset-pipelines/pixel-b/night-ramps.json --out .local/ramp-check
+npm run pixel:b -- --look .local/night/lit/look.json --edits .local/ramp-check/selection.json --out .local/ramp
+npm run pixel:studio -- --review .local/ramp/review.json
+npm run pixel:b -- --look .local/ramp/glass/look.json --out .local/ramp-replay
+```
+
+- `--inspect` 列出当前稿 `palette`、可用示例 `ramps` 和已有选区的 `slots["16"|"24"]["day"|"night"][选区ID]`。两档可能用到不同色号。先选对象，再看它受光后的原色号。颜色相同的其他部件不会跟着换色。
+- 在 `pixel-b/edits-v2` 的选区内写 `"style":{"night":{"ramp":{"60":45,"61":46}}}`。键为无前导零的十进制色号字符串，值为整数，均在 0–63 内。每格只映射一次，未列出的原色号保持原样。可用 `style.ramp` 共用整表，`day.ramp` 或 `night.ramp` 整表覆盖该时段。夜灯只在夜晚生效。续改同一选区会完整替换它的样式，需带上想保留的时段和色号。
+- 对使用映射的时段，整张图只取当前配方的 64 个色格。`PALETTE` 指出同一时段仍有自由调色的选区或部件。可以在一次改稿中把冲突选区一起换为色阶表，或先从没有冲突的稿件起步。不要为了限色重绘选区外的像素。夜间映射启用时玻璃亮度滑条锁定。高级手调里的共享色板、受光仍作用于整栋。旧稿不指定 `ramp` 时沿用原画法。
+
+### 末班灯街：橱窗、门灯与整店打烊
+
+`npm run pixel:studio -- --clock`（仓外 `npm run gk:pixel-studio -- --clock`）打开铜摆钟表铺。三个橱窗、门灯与入口可分别开关。三个橱窗全灭时，入口和路面仍有光；「整店打烊」才切断四区供电。点「局部改稿 → 中橱窗玻璃 → 套用薄荷青」，再打烊、重新营业，玻璃会恢复选定颜色。「单看钟表铺」导出透明建筑，街景视图导出整幅。书店、街面和建筑各自取色，不把街景再当成建筑底色。
+
+```bash
+npm run pixel:b -- --clock --inspect
+npm run pixel:b -- --clock --select tools/asset-pipelines/pixel-b/clock-power.json --out .local/clock-check
+npm run pixel:b -- --clock --edits .local/clock-check/selection.json --out .local/clock-review
+npm run pixel:studio -- --clock --review .local/clock-review/review.json
+npm run pixel:b -- --clock --look .local/clock-review/closed/look.json --street --out .local/clock-closed
+```
+
+- [关灯](pixel-b/clock-power.json)含整店和逐窗四个候选。使用 `--inspect` 返回的 `pixel-b/circuits-v1` 规则及 ID，`style.night.power` 必须为布尔值。按需组合 `power-left/middle/right/entry`。玻璃用 `glass-left/middle/right` 的 `style.night.ramp`，与开关分开保存。断电时玻璃改色休眠，不要借全局 `lamps` 或 `windows` 假装熄灯。白天不受夜间开关影响。
+- [重新营业](pixel-b/clock-open.json)、[中窗改色](pixel-b/clock-mint.json)、[还原中窗颜色](pixel-b/clock-restore.json)沿用同一预览和提交流程。续改必须在两条命令中都加同一 `--look`，每步用新目录。复用旧稿时保留完整 `source`、规则和其他选区。
+- 直接 `--clock --out <目录>` 生成 16／24 px/m 日夜透明图。另加 `--street` 在新目录一起生成昼、黄昏、夜间合图，和营业时的受光参考图 `street-receivers-*`（金：入口，橙：路面，青：中窗，紫：前景，蓝：被遮挡的台阶）。黄昏是由同组日夜稿混色的固定时段。单独渲染，不与预览或提交合用。街道与书店按配套[钟表铺模型](pixel-b/clock.glb)及[材质标注](pixel-b/clock.json)布局；其他建筑要自己声明三组侧窗、正门、灯芯、遮挡件和受光面，不能照搬钟表铺街面。
+
 ### 手动调色与布光
 
 `npm run pixel:studio`（新建的仓外 SDK 项目用 `npm run gk:pixel-studio`），按终端地址打开 [调色台](http://127.0.0.1:5198/)。仅监听本机，使用前需要安装框架开发依赖。`-- --port 5200` 可改端口。两个页签使用不同配方，草稿自动保存在当前浏览器、当前地址；切换模型时 B 按模型和材质配方路径独立保存。要跨项目或跨浏览器复用请导出 JSON。撤销 / 重做支持 Ctrl+Z / Ctrl+Shift+Z。对照原版时保留当前构图并锁住调节区，返回调整后再导出。全部还原也可撤销。
 
-- **方案 B**：首次计算需 Python、NumPy、Pillow、SciPy。优先用上面的 AI 改稿流程。需要手动精修时，展开「高级手调」，点建筑取色或直接选 64 色板。点色块或输入六位 HEX；整排联动对八个颜色加相同 RGB 差值，超出范围会截断。共享色格会影响多个部件，局部改稿在此基础上计算。保存 PNG 是当前密度、当前时段的原尺寸透明图，不带预览底色或选区标记。导出的 `pixel-b-look.json` 是颜色与光照参数，不含模型、材质结构、时段或密度。下面两条命令使用同一模型与材质，后一条按配方重出四张图：
+- **方案 B** 首次计算需 Python、NumPy、Pillow、SciPy。优先用上面的 AI 改稿流程。需要手动精修时，展开「高级手调」，点建筑取色或直接选 64 色板。点色块或输入六位 HEX。整排联动对八个颜色加相同 RGB 差值，超出范围会截断。共享色格会影响多个部件，局部改稿在此基础上计算。保存 PNG 是当前密度、当前时段的原尺寸透明图，不带预览底色或选区标记。导出的 `pixel-b-look.json` 包含颜色与光照参数，v2 另存选区与来源，不含模型文件或固定密度。下面两条命令使用同一模型与材质，后一条按配方重出四张图。
 
   ```bash
   npm run pixel:studio -- --model art/hall.glb --recipe art/hall.json
   npm run pixel:b -- --model art/hall.glb --recipe art/hall.json --look art/pixel-b-look.json --out .local/hall-tuned
   ```
 
-- **[Pixel World](http://127.0.0.1:5198/#world)**：直接打开此页签不启动 Python。需要 WebGL 2。用同一机位检查日照、投影、直射光、环境光和局部灯色，播放查看运动。PNG 是当前显示画布截图，配方可以[应用到游戏场景](../../packages/plugin-pixel-world/README.md#复用调色台配方)。
+- **[Pixel World](http://127.0.0.1:5198/#world)**：直接打开此页签不启动 Python。需要 WebGL 2。选「W3 穿林日色」后调整「铜环高光」，切换光色预设时保留画法与高光。画法切换保留当前镜头与时刻。PNG 是当前画布截图。原版导出 [`pixel-world/v1`](../../packages/plugin-pixel-world/README.md#复用调色台配方)，W3 导出 [`pixel-world/woodland-v1`](../../packages/plugin-pixel-world/README.md#可选画法穿林日色)，包含 `lighting` 与 `brassHighlight`，不含镜头、动作和物件布局。
+- **[林下追光](../../packages/plugin-pixel-world/README.md#可选画法林下追光)**：在实时页选择密林路线，「穿枝」查看角色与前景，「回望」查看铜环副线。`pixel-world/woodland-v2` 另存 `crownCutout` 和 `wideRing`，布尔值互相独立，不把动作进度或角色坐标写入画法。原版对照保留同一密林布局和姿势，关闭两项并恢复基础光照。只比较一项时单点对应开关。要自己走动和挥剑，用 `pixel:world` 的 `?style=passage`。
+- `npm run verify:pixel-studio` 用系统 Edge 在独立调色台验证两页。默认占用本地端口 5278、5279（可设 `STUDIO_TEST_PORT` 和其后一端口），对照稿与截图在 `test-results/pixel-studio/`。实时示例的地形、动作与资源释放另用 `npm run verify:pixel-world`。
 
 ## 1. Visual Bible 单一事实源编译器 (`compile_visual_bible.py`) + 3 套视觉母版 (`presets/`)
 
@@ -259,6 +334,19 @@ npm run pxl:scene -- art/harbor/scene.mjs --out .local/pxl-previews/harbor-v1
 
 [场景配方与最小样例](../../.agents/skills/pixel-art/references/pxl-dsl.md#5-分层场景与改稿)说明如何接入 `--bible`、按材质换色、换件对齐、指定台面投影和可见水面。打开输出的 `preview.html` 查看原色、光照、单件、遮罩和变体差异。每个主题与变体保留一份分层原色 `.aseprite`，写后回读验证，无需安装编辑器。手修时请保留源稿副本。
 
+#### 只改柜台摆件的夜灯
+
+改稿单的 `rule` 可直接填[选择表达式](../../packages/plugin-selector/README.md)，例如 `select light where power > 0 and some anchoredTo(some supportedBy(id == "countertop"))`。使用 JSON 时转义内部双引号。预览会把表达式保存为结构化规则，原有规则仍然可用。先运行 `npm run --silent selector -- --schema tools/asset-pipelines/selection/contract.json --domain pxl-scene/v1 --describe` 查看当前场景词表。
+
+```bash
+npm run pxl:scene -- --example tidemill --select tools/asset-pipelines/scene/lamp-edit.json --out .local/lamp-check
+npm run pxl:scene -- --example tidemill --edits .local/lamp-check/selection.json --out .local/lamp
+```
+
+[灯光改稿单](scene/lamp-edit.json)通过 `anchoredTo` 找到灯绑定的摆件，通过 `supportedBy` 找到其承托面 `countertop`，再要求 `power > 0`。打开第一步的 `preview.html`，用「标记灯位」和「试改色」查看两种变体，再次点击回到原灯光。展开「规则与全部记录」核对逐条件结果。夜间命中零基序号 8、14、15，两条同位记录分别保留。第 12 条只画倒影，受保护。`unique: true` 要求只命中一条。
+
+当前只允许改一个主题的 `light.color`，该主题所有变体共用同一批记录。`selection.json` 绑定场景来源、规则、各变体命中与候选像素。提交重算并比对，过期时请重新预览。成功在新目录写入改色后的 `scene.json`、`lit.png`、预览和 `receipt.json`，保留原色与可回读分层。原始场景模块不变。自有场景把两条命令中的 `--example tidemill` 都换成同一个受信的 `scene.mjs`，有 `--bible` 时两步都带上。
+
 ## 10. 本地 Aseprite（+ Retro Diffusion 本地插件 / 手修）批导与三通道烘焙 (`sync_aseprite.py`)
 
 将本地 Aseprite（含 Steam 版，自动探测或通过 `ASEPRITE_BIN` / `--aseprite` 指定）直接接入 `game-kit` 像素产线（仅依赖 Python 标准库 + Pillow）：
@@ -309,6 +397,177 @@ aseprite -b courier.aseprite --script-param out=brass.aseprite \
 python tools/asset-pipelines/krita_layers.py --out harbor.kra sky.png cliffs.png water.png wharf.png
 ```
 
+### 离线角色与地图
+
+在框架或已配置 `gk:art` 的游戏根目录运行。以下离线命令使用当前 Python，推荐 3.13，安装 Pillow、NumPy、SciPy。`street` 还需要框架的 Node 依赖。无需 ComfyUI、权重和网络。除角色目录清单外，`--out` 都要指向新位置。查看 `npm run gk:art -- <命令> --help`。所有示例以本地有使用权的素材为输入，位置从 0 起。
+
+#### 网格和母稿
+
+```bash
+npm run gk:art -- grid hero.png --key FFFFFF --out work/master
+npm run gk:art -- grid hero-side.png --grid-from work/master/grid.json --key FFFFFF --palette work/master/master.png --out work/side
+```
+
+用 `overlay.png` 和 `difference.png` 查边界和取样偏差。`estimated` 是候选，`unresolved` 保留输入，不出母稿。检查 `master.png` 的眼、镜片、手和道具开口。已知倍率可用 `--pitch 6 4 --phase 0 0`，原生稿用 `--pitch 1 1`。`--key` 只去边界连通的近似底色。用 `--stance 顶边Y 原点X 脚底下边界Y` 指定 1× 站姿，`ruler.png` 供同框起稿。只有同画布、同格距和原点才用 `--grid-from`，颜色可取母稿 PNG 或 Visual Bible。整段动作保留起跳、蹲伏和武器运动空间。
+
+#### 从原表取整帧
+
+```bash
+npm run gk:art -- sheet strike.png --cols 4 --rows 3 --key FFFFFF --out work/slices
+npm run gk:art -- cut work/slices --action strike --fps 12 --out work/strike
+```
+
+按行读单张 PNG（每通道最多 8 位）。默认用透明度；`--key` 与 `--key-point` 同 `grid`。不等宽时用 `--x-edges`、`--y-edges` 列出含 0 和图像宽高的全部分界。`overlay.png` 橙色表示跨格、红色待定、粉色触原图边缘、黄色碎片、紫色手调。跨界按八连通部件的前景归属扩展统一画布，不强行缩放或居中，碎片默认保留，出画内容无法补回。`report.json` 看 `overhang`、格外 `outsidePixels`、格内混入 `foreignPixels` 与空帧。
+
+若 `status` 为 `needs-assignment`，先不出帧。保留 `assignments.json` 修订，在 `assign` 里写 `{"component":1,"frame":0}` 指派整件，`frame:null` 丢弃；粘连部件可分多条附 `box:[x,y,w,h]`，须在源图上无重叠地覆盖该件前景。部件从 1 起，帧从 0 起。原命令加 `--fix 已编辑的文件 --out 新目录` 重出。不得跨稿套用。
+
+`--timing` 读 `frames:[{"ms":80},…]` 或 `actions.动作名.frames`，动作名默认文件主干，可传 `--action`。需要复用旧站位时再加 `--align`，顶层给 `cell:[w,h]` 和可选 `pivot`；每帧给 `sourceCrop:[x,y,w,h]` 与 `paste:[x,y]`。只复用平移，不按旧框截断。无时序默认 24 fps，可交给 `cut --fps` 重定。先看原表再决定是否去底，武器形变与切片截断是两类问题。
+
+#### 彩底规划、去底和浅色保护
+
+```bash
+npm run gk:art -- matte hero.png --out work/keys
+npm run gk:art -- matte green-frames --key green --out work/green
+npm run gk:art -- matte white-frames --key white --mask old-rgba --out work/inspect-mask
+npm run gk:art -- matte white-frames --key white --mask old-rgba --protect 0 53 21 5 7 --hole 0 64 52 --out work/restored
+npm run gk:art -- matte work/restored --key alpha --stabilize --out work/stable
+```
+
+先用透明母稿看 `keys.png` 的品红、绿、蓝三底风险。`unsuitable` 时别强行选色。实拍或生成的纯彩底指定 `magenta|green|blue`，清键色并反解窄边混色。`white` 不猜白发与背景，须给同尺寸、同序的 `--mask`；默认沿用旧 RGBA，用 `--mask-channel alpha|gray` 则保留原 RGB。`alpha` 检查已有透明稿。出画内容无法靠扩框修复。
+
+每个 `checks/NNNN.png` 上排为原图、基线与结果深底，下排为变化、基线与结果浅底。红减、青增、黄浅边、紫疑似误删。白底还提示两侧有前景的短浅色缺口，可能是发丝，也可能本就要留空。看 `matte.json` 的触边、空隙、透明度突变及 `pockets.largest`。核过图再按真实位置重复传 `--protect 帧 X Y W H` 恢复原稿、`--clear 帧 X Y W H` 清空，或 `--hole 帧 X Y` 清白底封闭区。`--stabilize` 仅减弱近静止区域的孤立半透明尖峰，不跨过可见阈值，不补单帧靴尖。原速复查遮罩，不把统计当成修好。
+
+#### 动作审片和返修
+
+```bash
+npm run gk:art -- cut frames/run --action run --reference hero.png --direction right --gait --out work/run
+npm run gk:art -- cut frames/attack --action attack --no-loop --select 0,4-18,22 --mark windup@3 --contact 9@360 --hold 16@130 --duration-ms 800 --out work/attack
+npm run gk:art -- repair work/run --frame 14 --roi 103,52,11,10 --out work/inspect
+npm run gk:art -- repair work/run --selection work/inspect/selection.json --patch jaw.png --overlay --out work/fixed
+npm run gk:art -- aseprite work/fixed --out work/fixed.aseprite
+```
+
+`cut` 读 `atlas.json`、帧目录、PNG/APNG、GIF、WebP。从 0 计数，`--select` 指输入位置，范围含两端，可重复。`--mark`、`--contact`、`--hold` 和 `repair --frame` 指选择后的播放位置。接触给出帧首时刻，停帧给出持续毫秒。总长必须容纳停顿及其余帧。`--gait` 只适合侧向原地走跑，步幅为同侧脚完整周期的原画布像素。没有完整证据时保留原序，请手选。原速看 `result.apng`，用 `sequence.png`、`legs.png`、`seam.png`、`diff-sheet.png` 和 `review.json` 查源帧、脚底与突变。局部异常可能漏报，检查转身遮手、工具开口和轮廓。
+
+选框是左上角 `x,y,w,h`，示例要求有第 15 帧且框在画布内。核对 `neighbors.png`，原尺寸补丁默认替换含透明区域，叠画用 `--overlay`。改过源稿或播放选择后重新取框。回看 `repair.png`。图集帧的 `durationMs` 优先，旧图集按 fps 累计取整。返修稿导入 Aseprite 后 `Source` 隐藏留底，`Base` 与 `Repair` 合成可见画面，支持擦除和半透明。不要同时显示原层。普通导入仍为 `Source` 单层。
+
+`pose` 的手部和武器局部返稿也保留第一版还原颜色后的原层。多次局部改稿沿用该层，整帧重绘从新图开始。`--key-point X Y` 可在 `grid --key` 时重复指定封闭背景的取样起点，先核对局部再用，白色高光可能与底色相同。
+
+#### 局部颜色稳定
+
+```bash
+npm run gk:art -- chroma work/run --parts parts.json --out work/colors
+npm run gk:art -- chroma work/run --parts parts.json --apply --palette work/master/master.png --out work/recolored
+```
+
+`parts.json` 示例：`{"parts":{"glove":{"box":[73,45,12,11],"frames":{"1":{"mask":"glove-1.png"},"2":null}}},"exclude":{"4":"flash"}}`。固定框只取区域，不会跟踪部件。用透明或灰度遮罩、逐帧 `frames` 覆盖框，缺少选区或 `null` 跳过；可见选区不可重叠。外部图相对清单。可加顶层 `master` 与对应部位 `reference` 框或遮罩，以母图为色度基准。刻意闪白、刀光、换装在顶层或部位 `exclude` 指出帧号和原因。
+
+默认仅出 `chroma.json` 与 `part-00.png` 等预览。查 `dispersion`、`maxJump` 与 `--jump`（默认 OKLab 色度差 0.025）标出的相邻突变。`--apply` 只改相邻片段内位置、透明度和明暗相近的局部，保留明度，必要时降低色度；指定角色 Visual Bible 或 PNG 色板后，吸附可能改变明度。看 `before` / `after`、最大明度误差、越板数和改变位置。改色与遮罩候选可继续交给 `cut`、`repair`、`set` 和 `aseprite`，保持时序与已有底稿。
+
+#### 从关键姿态起稿
+
+```bash
+npm run gk:art -- pose --example knight --out work/knight
+npm run gk:art -- pose --plan work/knight/plan.json --returns painted --out work/polish
+npm run gk:art -- turn --example guard --views 8 --out work/guard
+npm run gk:art -- turn --example cart --views 16 --out work/cart
+npm run gk:art -- turn --model work/cart/model.json --views 8 --out work/cart-8
+```
+
+`pose` 的 `plan.json` 记录画布、各关键姿态 `keys`、关节、`grip`、`tip` 和 `durationMs`。`between` 中的 `t` 决定姿态插入点，武器端点沿握点的极坐标弧线引导，可显式覆盖关节。删掉待补绘帧的 `rgba` 后用 `--plan` 出指引。看 `prompts.json`、前后姿态与 `guides/`，按约定文件名提供独立 PNG。临时肢体色必须避开成品色。放大手稿只回贴遮罩内。缺图时只出工作稿，齐全后才输出图集与原速动画。从 `signals.png`、`hands.png`、`trajectory.png` 检查颜色、握持和轨迹。工具不调用图像模型。
+
+`turn` 从同一份关节、分件几何和材质生成各角度，`--detach` 可重复指定碎件名。`turn.json` 记录角度、支点、投影关节和分件索引。行按从南向东的角度，列按动作帧。`sprite_n.png` 法线轴为右、上、向相机。按 `owners.png` 的可见像素归属复合，独立件含被其他部件遮住的表面。检查 `views.png`、`turn.apng`、有动作时的 `action.apng` 和拆件时的 `break.apng`。
+
+#### 组合受损外观
+
+```bash
+npm run gk:art -- damage --example cart --out work/damage
+npm run gk:art -- damage --plan work/damage/plan.json --out work/rebuilt
+```
+
+看 `preview.png` 里的完整邮车与破灯、裂篷、断轮组合。样例用 `turn` 邮车的一处视角，其他方向和动作需另画。`plan.json` 可改：`base` 指完整 PNG，`parts` 把部件名映射到**同一画布上仅该件损坏**的整张 PNG，路径相对清单。`states` 列额外组合，如 `[["lamp","wheel"]]`，省略时追加全损。不会穷举所有子集。
+
+同一像素有不同改法时，写 `priority` 依次列全体部件（低到高），或给 `joints:[{"parts":["lamp","wheel"],"image":"both.png"}]` 指明这组的最终整图。联合稿可恢复底色或擦除。`report.json` 列差分、重叠、冲突与正反序差异。重建任意状态：从完好稿起，依次取 `patches` 中 `parts` 全已损坏的项，在 `xywh` 内按 `mask` 白区直接替换 `image` 的 RGBA，不能用普通半透明叠加。
+
+#### 选稿、审片和游戏时序
+
+```bash
+npm run gk:art -- set work/actor.json --master work/master/grid.json --add work/run --pick work/fixed --pick work/attack --out work/pack
+npm run gk:art -- set work/actor.json
+npm run gk:art -- set work/actor.json --pick work/run --out work/alternate
+```
+
+每个角色一份本地清单，含绝对路径，不随游戏发布。`--master` 也可用单帧 PNG。`--add` 仅登记，`--pick` 以动作和朝向为键换稿。换母稿清空选择。选稿和输出保留历史，源或当前包改变后 `currentPackage` 为空。只有有依据时才用 `--record agent|user|runtime --revision <当前摘要> --note "范围、结论和证据来源"`，各类记录独立。机器检查不代表画面或玩法验收。
+
+打开包内 `index.html`，按目标画格高度、原速和浅深底审片。`moves.json`、PNG 图集和 `art_playback.mjs` 可供游戏表现层使用。`walkPhase` 输入碰撞后实际路程，先换算到源格像素，撞墙传 0，瞬移设 `teleported`。`swingTime` 让标记的接触姿态对齐规则给出的时刻，挥空沿用同一时间，取消或无标记返回 `null`。`frameAt` 按逐帧起点查位置。命中反馈只读规则事件。网页循环复看，游戏遵循清单 `loop`。页面和数学测试都不能代替目标游戏验收。
+
+#### 动作切换和中断
+
+用 `set` 选出的包和**项目允许**的切换表。例如已有向右的跑步和挥击，把下例存为 `work/rules.json`，按游戏改频率、位置、事件和窗口：
+
+```json
+{
+  "tickHz": 60,
+  "moves": {
+    "run": {"direction":"right"},
+    "attack": {"eventTicks":{"contact":22}}
+  },
+  "edges": [
+    {"from":"run", "to":"attack", "exits":[0,9], "entries":[0]},
+    {"name":"接触前取消", "from":"attack", "to":"run", "windowTicks":[5,22], "entries":[0,9]}
+  ]
+}
+```
+
+```bash
+npm run gk:art -- transitions work/pack --plan work/rules.json --out work/joins
+```
+
+- `moves` 的键默认是动作名，可用 `action` 指定实际名称，多个方向要选 `direction`。`tickHz` 必填。`eventTicks` 只比对游戏给的步号。画面按原时长采样，第一步为 0。`report.json` 列出首次采到的步号与偏差、漏采姿势和缺标事件。循环取第一轮。不会把接触当命中。
+- `exits` 是最后看见的播放位置，`"*"` 枚举全部能看见的位置；或用 `windowTicks:[首步,结束步)` 指定可切换的步号。第 t 步切换，旧动作只放到 t−1。相同帧对保留窗口内最晚一次。`entries` 从指定姿态帧首开始，默认 `[0]`。受击打断填真实受击动作和允许窗口，不要把受击一律当取消。
+- 同画布默认共用左上角。不同时为两者指定 `pivot:[x,y]` 对齐。`offset:[dx,dy]` 为这条边带来的新动作位移，单位为原图像素。默认查脚底、脚跟、脚尖、握点和端点，可在方案顶层写 `"points":["heel","grip","tip"]`。读每帧 `points`，或在动作项中按位置补标 `"points":{"0":{"grip":[42,29]}}`。缺点位标为未测，不从包围框猜。每条边按最大已测点位移选代表，无标注时用预乘色与透明度的缩图差；各点分别最差的帧对见 `worst`。跳变可能是刻意的。
+- 打开 `index.html` 切路径与帧对、原速看前后片段，按「到切换点」再退一步检查，叠图只用来诊断。每条边另有代表帧对的 PNG 和 APNG。输出的 `plan.json` 锁定选稿修订；换稿后核对点位和窗口再换修订。具体游戏仍需按实际移动、重定时和事件实机复验。
+
+#### 通行与编辑后果
+
+```bash
+npm run gk:art -- street --out work/ferry
+npm run gk:art -- street --before work/ferry/before.json --plan work/ferry/plan.json --after work/ferry/candidate-1.json --after work/ferry/candidate-2.json --out work/check
+```
+
+首条生成可改的街区与地形配置。`--after` 也接受同一改前版本的 `selector-map` 编辑预览。`--radius` 可覆盖足底半径。用 `index.html` 键盘或点击走动，切换候选与调试图。`report.json` 分开给出各目标、路径和遮挡变化。检查范围为指定起点、采样间距和圆脚印下的四向俯视通行，不外推到跳跃和其他碰撞规则。
+
+#### 跨房间通行
+
+```bash
+npm run gk:art -- rooms --example ferry --out work/rooms
+npm run gk:art -- rooms --plan work/rooms/plan.json --out work/recheck
+```
+
+`rooms` 每项填 `id`、世界坐标 `origin`、`map`、`plan` 和 `doors`。地图及 `street` 计划可内嵌或给相对路径。共用半径、步长和同一套采样格。门用相同 `id` 配对，`side` 为 `east|west|north|south`，`start` 从本房间边缘左或上量起，另填 `width` 与全宽地面 `material`。单端 `external:true` 只能通向图外，验证足底能完全出去，不借图外绕墙。
+
+看 `rooms.png` 和 `report.json`。`topologyConnected` 只表示房间按匹配门相连，`navigationConnected` 才查实际脚印。门的 `matched`、`clearLanes`、`passable`、`reachable` 分别为契合、扫过门槛的通道数、两侧出生点能否经此门互通、从首房间出生点能否抵达并跨过门槛。门后有墙或通道变窄可能使两种连通结论不同。房内互动点仍交 `street` 单测。
+
+#### 镜头、视差和战斗站位
+
+```bash
+npm run gk:art -- stage --example --out work/quay
+npm run gk:art -- stage --plan work/quay/plan.json --out work/framing
+```
+
+示例刻意让窄屏按钮遮住铜铃蟹。替换相对路径 PNG，用 `camera.x/y/zoom` 三组数组给出镜头中心和缩放样本（含极值），逐个组合检查。`views` 给每种输出 `size`、基础倍率 `scale` 与屏幕像素 `hud`。`layers` 从远到近，`origin` 是图像左上角世界位置，`parallax` 为双轴视差系数，`pixelSize` 为每源像素对应的世界尺寸，`repeat` 和 `cover` 取 `none|x|y|xy`。`ground` 与 `forbidden` 为世界矩形；角色 `box` 与 `footprint` 相对 `at`。矩形均为 `[x,y,w,h]`，不含右下边。
+
+看每个画幅最不利样本的 `view-N.png` 和 `view-N-check.png`。`report.json` 给出各层原图补边量、露底、预乘 RGBA 重复边差异、像素倍率、角色裁切与 HUD 遮挡、落脚和禁区。`layout.suggestedAt` 每次只移动一人、固定其他人；`null` 表示没找到合适整数站位。另存候选计划复查，不改游戏规则。只覆盖这些二维镜头，矩形含透明边；接缝提示和 HUD 交叠仍要回实际投影复看。
+
+#### 地形拼接与手绘复查
+
+```bash
+npm run gk:art -- tiles --example --out work/river
+npm run gk:art -- tiles --plan work/river/plan.json --atlas work/river/atlas.png --out work/check-tiles
+```
+
+`plan.json` 的 `corners` 每字符代表一个顶点材质，比成图多一行一列。设材质色阶、岸线、种子、格宽和 `variants`。`coverage: all` 出全部组合，`used` 只出图中用到的组合。`topology.json` 按西北、东北、东南、西南列角点与地块 ID、变体、矩形和摆放。共边取决于共享角点，变体只改内部。原尺寸看 `scene.png`。手改不透明图集后保持布局，用 `--atlas` 查 `review.png` 红标与 `report.json` 的坏边、断岸、透明缺口及亮度差。主动重画岸线也会提示。此检查不代替碰撞验收。
+
 ### 本地模型
 
 在框架或已接入 `gk:art` 的外部游戏根目录运行。命令从框架的 `.local/hd-pixel/` 或 `GAME_KIT_ART_HOME` 读取已有 ComfyUI 0.50.0、隔离 Python 3.13 环境（含 Pillow、aiohttp）和本地模型。无需将模型随游戏分发。`models` 只检查本地文件，无需启动服务。用法、模型差异、授权注意事项和换模型步骤见 [local-art](../../.agents/skills/local-art/SKILL.md)。
@@ -328,6 +587,8 @@ npm run gk:art -- aseprite run.png --tag run --out .local/art/run.aseprite
 制作默认自动启停离线服务。常驻时在另一个窗口用 `npm run gk:art -- serve`，动画加 `--motion`，按 Ctrl+C 结束。`--low-vram` 用于新起服务。默认端口为 8195。`--out` 指定一个新目录。`compare` 默认取当前项目 `.local/art/` 的最新批次。可传制作目录给 `compare` 或 `resume`，后者按 `run.json` 原参数只重做未完成项。源图不覆盖，动画和单图都需要另行确认游戏内效果。退出码 0 表示操作完成，1 表示有失败项，2 表示命令或环境错误。
 
 `aseprite` 离线导入已完成的 `animate` 目录、该动作的 `atlas.json` 或单个 PNG / APNG。只需 Python、Pillow 与本机 Aseprite，可用 `ASEPRITE_BIN` 指定程序。`--out` 必须是新的 `.aseprite` 文件。动画清单按 `action` 命名标签，图片默认用文件名，可用 `--tag` 指定。保留 `Source` 图层，返修时另起一层。使用上文的 `aseprite:sync` 回导到独立目录后检查帧序、时长和透明边缘。
+
+`run.json` 在提交前保存任务号。`resume` 对已提交、回执不明或下载中断的项先查原服务历史和队列，已完成时取回结果，不自动重发。查不到时留作 `unknown`。自行启动的隔离服务退出后临时历史与输出可能已清理。长任务需要跨进程取回时先启动常驻 `serve`，在同一端口恢复。确认需要重新生成时另开批次。
 
 SDK 新项目随附脚本。旧脚手架项目显式升级可补齐缺失命令。已有游戏通过 `sdk:adopt` 自选脚本时可加 `--scripts art`。`sdk:sync-skills` 仅同步技能，未接入脚本时可在游戏根目录用 Python 直接调用框架的 `tools/asset-pipelines/local_art.py`。
 

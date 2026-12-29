@@ -1,0 +1,12 @@
+{
+  "kind": "pixel-b/edits-v2",
+  "variants": [{
+    "id": "lit", "title": "夜窗与入口暖光",
+    "selections": [
+      {"id": "night-glass", "label": "夜窗玻璃", "rule": {"version": 1, "domain": "pixel-b/night-v1", "kind": "pixel", "where": {"test": ["receiver", "eq", "glass"]}}, "style": {}},
+      {"id": "night-returns", "label": "窗侧与窗台落光", "rule": {"version": 1, "domain": "pixel-b/night-v1", "kind": "pixel", "where": {"test": ["receiver", "eq", "returns"]}}, "style": {}},
+      {"id": "night-entry", "label": "门框、门底与近阶落光", "rule": {"version": 1, "domain": "pixel-b/night-v1", "kind": "pixel", "where": {"test": ["receiver", "eq", "entry"]}}, "style": {}}
+    ],
+    "protect": ["roof", "clock", "tower", "rose", "lamps", "lanterns", "hardware"]
+  }]
+}

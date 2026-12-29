@@ -1,0 +1,13 @@
+{
+  "kind": "pixel-b/edits-v2",
+  "variants": [{
+    "id": "open", "title": "恢复营业",
+    "selections": [
+      {"id": "power-left", "label": "左橱窗供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "left"]}}, "style": {"night": {"power": true}}},
+      {"id": "power-middle", "label": "中橱窗供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "middle"]}}, "style": {"night": {"power": true}}},
+      {"id": "power-right", "label": "右橱窗供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "right"]}}, "style": {"night": {"power": true}}},
+      {"id": "power-entry", "label": "门灯与入口供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "entry"]}}, "style": {"night": {"power": true}}}
+    ],
+    "protect": ["roof", "tower", "dial", "chimney"]
+  }]
+}

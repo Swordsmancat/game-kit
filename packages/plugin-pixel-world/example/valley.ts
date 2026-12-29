@@ -1,8 +1,12 @@
 import {
-  BoxGeometry, Color, DodecahedronGeometry, Group, InstancedMesh, Mesh, Object3D, PlaneGeometry, TorusGeometry,
-  type BufferGeometry,
+  BoxGeometry, Color, DodecahedronGeometry, Group, InstancedBufferAttribute, InstancedMesh, Mesh, Object3D, PlaneGeometry, TorusGeometry,
+  type BufferGeometry, type Matrix4,
 } from 'three';
-import { createPixelGrove, createPixelTerrain, type PixelGroveTree, type PixelLight, type PixelWorld } from '@game-kit/plugin-pixel-world';
+import { createPixelGrove, createPixelSecondaryRing, createPixelTerrain, woodlandTag, type PixelGroveTree, type PixelLight, type PixelPlanting, type PixelTerrain, type PixelWorld } from '@game-kit/plugin-pixel-world';
+
+export type ValleyPlanting = (terrain: PixelTerrain) => PixelPlanting;
+export const valleyTag = {stone: woodlandTag.stone, brass: woodlandTag.brass, leaf: woodlandTag.leaf} as const;
+type Tint = number | {hex: number, tag: number};
 
 const n = 81, cell = .55, extent = (n-1)*cell/2;
 const pathX = (z: number) => -1.3 + 1.85*Math.sin((z+2)*.39);
@@ -37,7 +41,7 @@ for (let i=0;i<29;i++) {
   trees.push({x:Math.cos(a)*(13+i%3),z:Math.sin(a)*(13+i%4),scale:1+(i%5)*.19});
 }
 
-export function createValley(world: PixelWorld) {
+export function createValley(world: PixelWorld, plant?: ValleyPlanting) {
   const {scene, paint} = world;
   const heights = Float32Array.from({length:n*n},(_,i) => hill((i%n)*cell-extent,Math.floor(i/n)*cell-extent));
   const terrain = createPixelTerrain({columns:n,rows:n,heights,cellSize:cell,originX:-extent,originZ:-extent,rampThreshold:.36,topColor},paint);
@@ -46,11 +50,13 @@ export function createValley(world: PixelWorld) {
   water.position.set(7.4,-.32,2.9);
   scene.add(water);
 
+  const planting = (plant ?? world.woodland?.planting)?.(terrain);
+  const tagged = !!planting?.leafTag;
   function grow() {
     return createPixelGrove({seed:327,trees,bounds:{minX:-15,maxX:15,minZ:-15,maxZ:15},density:7.2,
       heightAt: (x,z)=>terrain.heightAt(x,z),
       mask:(x,z) => pond(x,z)<1.03 || (Math.abs(x-pathX(z))<1.18 && z>-6) ? 0 : .19+.76*moss(x,z),
-    },paint);
+    },paint,planting);
   }
   let grove = grow();
   scene.add(grove);
@@ -59,13 +65,15 @@ export function createValley(world: PixelWorld) {
   const lamps: PixelLight[] = [];
   const transform = new Object3D(), color = new Color();
   const box = new BoxGeometry(), rock = new DodecahedronGeometry(1);
-  const batches = new Map<BufferGeometry,{matrix:ReturnType<typeof transform.matrix.clone>,color:number}[]>();
-  function block(x:number,y:number,z:number,w:number,h:number,d:number,tint:number,angle=0,shape:BufferGeometry=box) {
+  const batches = new Map<BufferGeometry,{matrix:Matrix4,color:Tint}[]>();
+  function block(x:number,y:number,z:number,w:number,h:number,d:number,tint:Tint,angle=0,shape:BufferGeometry=box) {
     transform.position.set(x,y,z); transform.rotation.set(0,0,angle); transform.scale.set(w,h,d); transform.updateMatrix();
     const batch = batches.get(shape) ?? [];
     batch.push({matrix:transform.matrix.clone(),color:tint}); batches.set(shape,batch);
   }
-  const brass=0xe8ae46, stone=0xb1a596, shade=0x686076, bright=0xe5d9b2, slate=0x26545a;
+  const brass={hex:0xe8ae46,tag:valleyTag.brass}, stone={hex:0xb1a596,tag:valleyTag.stone};
+  const shade={hex:0x686076,tag:valleyTag.stone}, bright={hex:0xe5d9b2,tag:valleyTag.stone}, slate=0x26545a;
+  const bankLight={hex:0x93a39a,tag:valleyTag.stone}, bankDark={hex:0x767f79,tag:valleyTag.stone};
   const flame = paint({color:0xffda75,emissive:1});
   const flameGeometry = new DodecahedronGeometry(.18);
   function lantern(x:number,y:number,z:number) {
@@ -106,9 +114,13 @@ export function createValley(world: PixelWorld) {
   block(cx,5.33,cz,.055,1.91,.055,brass);
   const dial = new Group(); dial.position.set(cx,3.7,cz);
   scene.add(dial);
-  for (const [r,w,hue] of [[1.21,.061,0xffc548],[1.05,.028,0xffe195],[.52,.076,0xffbb48]] as const) {
-    dial.add(new Mesh(new TorusGeometry(r,w,6,48),paint({color:hue,emissive:.62})));
+  function brassRing(color: number) {
+    return paint({color,emissive:.62,
+      surfaceTag: world.woodland ? woodlandTag.brassRing : tagged ? valleyTag.brass : undefined});
   }
+  dial.add(new Mesh(new TorusGeometry(1.21,.061,6,48),brassRing(0xffc548)));
+  const secondary = createPixelSecondaryRing(brassRing(0xffe195));
+  dial.add(secondary.mesh, new Mesh(new TorusGeometry(.52,.076,6,48),brassRing(0xffbb48)));
   const sunGem = new Mesh(rock, flame);
   sunGem.scale.set(.27,.42,.21); dial.add(sunGem);
   for(let j=0;j<12;j++) {
@@ -127,17 +139,23 @@ export function createValley(world: PixelWorld) {
   for(let i=0;i<62;i++) {
     const a=i*2.4, x=7.5+Math.cos(a)*(5.1+i%3*.13), z=2.8+Math.sin(a)*3.43;
     const y=terrain.heightAt(x,z)!;
-    if(y>=0 && i%5!==0) block(x,y,z,.3+.09*(i%3),.25+.12*(i%4),.38,i%2?0x93a39a:0x767f79,a,rock);
+    if(y>=0 && i%5!==0) block(x,y,z,.3+.09*(i%3),.25+.12*(i%4),.38,i%2?bankLight:bankDark,a,rock);
     if(y<0) block(x-.4,-.3,z,.24,.037,.21,0x80ad48,0,rock);
   }
   for (let j=0;j<40;j++) {
     const z=.93+(j%15)*.61,x=pathX(z)+.78*Math.sin(j*13);
     block(x,.009,z,.14+(j%4)*.09,.016,.08+(j%3)*.05,j%2?0xe4c986:0xaf9658);
   }
-  const masonry=paint({grain:.81,ink:.81});
+  const masonry=paint({grain:.81,ink:.81,surfaceTag:tagged ? 'attribute' : undefined});
   for(const [shape,items] of batches) {
     const batch=new InstancedMesh(shape,masonry,items.length);
-    items.forEach(({matrix,color:tint},i) => { batch.setMatrixAt(i,matrix);batch.setColorAt(i,color.setHex(tint)); });
+    const tags = tagged ? new Uint8Array(items.length) : undefined;
+    items.forEach(({matrix,color:tint},i) => {
+      batch.setMatrixAt(i,matrix);
+      batch.setColorAt(i,color.setHex(typeof tint === 'number' ? tint : tint.hex));
+      if (tags && typeof tint !== 'number') tags[i] = tint.tag;
+    });
+    if (tags) shape.setAttribute('surfaceTag',new InstancedBufferAttribute(tags,1));
     structures.add(batch);
   }
   const edits = new Set<number>();
@@ -159,5 +177,5 @@ export function createValley(world: PixelWorld) {
     grove.traverse(obj => { if(obj instanceof InstancedMesh)obj.dispose(); if(obj instanceof Mesh)obj.geometry.dispose(); });
     grove=grow(); scene.add(grove);
   }
-  return {terrain, lamps, dial, sculpt};
+  return {terrain, lamps, dial, sculpt, trees, setWideRing: secondary.setWideRing};
 }

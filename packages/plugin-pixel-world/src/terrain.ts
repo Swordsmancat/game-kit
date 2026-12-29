@@ -10,6 +10,13 @@ export interface PixelTerrainGrid {
   readonly rampThreshold?: number;
 }
 
+/** Optional hit on the non-indexed surface. The weights are (1-u-v, u, v). */
+export interface PixelTerrainHit {
+  firstVertex: number;
+  u: number;
+  v: number;
+}
+
 export interface PixelTerrainSurface {
   /** Non-indexed XYZ triangles, with all walkable faces first. */
   readonly positions: Float32Array;
@@ -17,7 +24,7 @@ export interface PixelTerrainSurface {
   /** One entry per wall triangle, from 0 at the lip to 2 at the foot. */
   readonly cliffBands: Uint8Array;
   /** Highest touching face at a cliff, undefined outside the closed grid. */
-  heightAt(x: number, z: number): number | undefined;
+  heightAt(x: number, z: number, hit?: PixelTerrainHit): number | undefined;
 }
 
 interface Point {
@@ -245,7 +252,7 @@ function makeSampler(
 ) {
   const endX = originX + (xs.length - 1) * size;
   const endZ = originZ + (zs.length - 1) * size;
-  return (x: number, z: number): number | undefined => {
+  return (x: number, z: number, hit?: PixelTerrainHit): number | undefined => {
     // The requested boundary itself may round inwards in the position buffer.
     if (x === originX) x = xs[0]!;
     else if (x === endX) x = xs[xs.length - 1]!;
@@ -266,7 +273,14 @@ function makeSampler(
       const tolerance = area * Number.EPSILON * 8;
       if (u < -tolerance || v < -tolerance || u + v > area + tolerance) continue;
       const y = ay + (u * (positions[i + 4]! - ay) + v * (positions[i + 7]! - ay)) / area;
-      if (highest === undefined || y > highest) highest = y;
+      if (highest === undefined || y > highest) {
+        highest = y;
+        if (hit) {
+          hit.firstVertex = i / 3;
+          hit.u = u / area;
+          hit.v = v / area;
+        }
+      }
     }
     return highest;
   };

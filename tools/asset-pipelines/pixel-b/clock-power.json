@@ -1,0 +1,36 @@
+{
+  "kind": "pixel-b/edits-v2",
+  "variants": [
+    {
+      "id": "closed", "title": "整店打烊",
+      "selections": [
+        {"id": "power-left", "label": "左橱窗供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "left"]}}, "style": {"night": {"power": false}}},
+        {"id": "power-middle", "label": "中橱窗供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "middle"]}}, "style": {"night": {"power": false}}},
+        {"id": "power-right", "label": "右橱窗供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "right"]}}, "style": {"night": {"power": false}}},
+        {"id": "power-entry", "label": "门灯与入口供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "entry"]}}, "style": {"night": {"power": false}}}
+      ],
+      "protect": ["roof", "tower", "dial", "chimney"]
+    },
+    {
+      "id": "left-off", "title": "只熄左窗",
+      "selections": [
+        {"id": "power-left", "label": "左橱窗供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "left"]}}, "style": {"night": {"power": false}}}
+      ],
+      "protect": ["middle", "right", "lamps", "door", "steps", "roof", "tower"]
+    },
+    {
+      "id": "middle-off", "title": "只熄中窗",
+      "selections": [
+        {"id": "power-middle", "label": "中橱窗供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "middle"]}}, "style": {"night": {"power": false}}}
+      ],
+      "protect": ["left", "right", "lamps", "door", "steps", "roof", "tower"]
+    },
+    {
+      "id": "right-off", "title": "只熄右窗",
+      "selections": [
+        {"id": "power-right", "label": "右橱窗供电", "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["power", "eq", "right"]}}, "style": {"night": {"power": false}}}
+      ],
+      "protect": ["left", "middle", "lamps", "door", "steps", "roof", "tower"]
+    }
+  ]
+}

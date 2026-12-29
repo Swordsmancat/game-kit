@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>夜间入口 · 受光关系核对</title>
+<style>
+:root{color-scheme:dark;--bg:#0d141d;--card:#171f2d;--text:#eef3fa;--dim:#b2c0d5;--line:#344256;--mint:#59e0b8;--rose:#ff7895;--gold:#fed17c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,'Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums}main{max-width:1560px;margin:auto;padding:22px 24px 38px}h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(21px,2.2vw,30px)}h2{font-size:17px}h3{font-size:15px}small,p,summary{color:var(--dim)}small,a{font-size:13px}a{color:var(--mint);text-underline-offset:3px}.line,nav,.legend,header{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}header,.line{justify-content:space-between}header{margin-bottom:10px}#batch{color:var(--mint);font:13px Consolas,monospace}#summary{font-size:16px;color:var(--text);font-weight:600;margin-top:4px}section,figure{background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:0}section{padding:13px 15px;margin:14px 0}.line+.line{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}nav{gap:4px}button,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}button[aria-pressed=true]{color:#0d2928;background:var(--mint);border-color:var(--mint);font-weight:650}button:hover,button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--text);outline-offset:2px}#panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}figure{overflow:hidden}figcaption,.info{padding:10px 12px}figcaption{display:flex;align-items:center;justify-content:space-between;gap:6px}figcaption b{font-size:15px}.stage{max-height:528px;overflow:auto;background:#0e1520;scrollbar-color:#475d76 #0e1520}.stack{position:relative;width:min(100%,var(--native));margin:auto}.stack img{width:100%;height:auto;image-rendering:pixelated;display:block}.stack img:first-child{opacity:.7}.stack img+img{position:absolute;inset:0}#panels[data-zoom="1"] .stack{width:var(--native)}#panels[data-zoom="2"] .stack{width:calc(2 * var(--native))}.legend{margin:5px 0 8px;font-size:13px;color:var(--dim)}.legend span{display:inline-flex;gap:5px;align-items:center}.legend i{width:11px;height:11px;border-radius:2px}.info p{font-size:13px}.info a+a{margin-left:12px}.note{margin:7px 0 0;font-size:13px}summary{cursor:pointer}details{margin-top:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);padding:10px;border-radius:6px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;margin-top:7px;font-size:13px}th,td{padding:6px 12px 6px 0;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:500}td:last-child{white-space:normal;min-width:120px}tr.active td{color:var(--mint)}.muted{color:var(--dim)}.more{color:var(--rose)}.lost{color:var(--gold)}.good{color:var(--mint)}#conditions:disabled{cursor:default}#explain{margin-top:6px}#insight{margin-top:10px}#query button{font-size:15px}#reason-list{display:flex;flex-wrap:wrap;gap:4px 9px;color:var(--dim);font-size:13px}#reason-list span{padding:2px 6px;background:var(--bg);border-radius:4px}
+@media(max-width:980px){main{max-width:680px;padding:14px 12px}section{padding:10px 11px}#panels{grid-template-columns:minmax(0,1fr)}.line{gap:9px}nav{max-width:100%}button,select{padding:5px 7px}#query button{font-size:14px}#model,#query{width:100%}#model button,#query button{flex:auto}#probe{flex:1 1 100%}#conditions{max-width:100%}.stage{max-height:64vh}#panels[data-zoom=fit] .stage{max-height:none}}
+</style>
+<main>
+<header><div><div id="batch"></div><h1>夜间入口 · 受光关系核对</h1></div><nav><a href="#matrix">全部对照</a><a href="#checks">异常检查</a><a href="evidence.json">原始记录</a></nav></header>
+<p id="summary"></p><p>对照书店留存选区和礼堂试作。颜色标记可改范围及排除原因，底图保持原稿。调整条件只影响最右图。</p>
+<section id="controls">
+<div class="line"><nav id="model" aria-label="模型"></nav><nav id="query" aria-label="目标"></nav><nav id="density" aria-label="像素密度"></nav><nav id="period" aria-label="时段"></nav></div>
+<div class="line"><nav id="mode" aria-label="受光图层"></nav><label id="probe">灯光条件　<select id="conditions" aria-label="灯光条件"></select></label><nav id="zoom" aria-label="倍率"></nav></div>
+<p id="explain"></p>
+</section>
+<div id="panels"></div>
+<section><h2 id="target"></h2><p id="insight"></p><div id="reason-list"></div><details><summary>查看该模型的受光关系</summary><pre id="profile"></pre></details></section>
+<section id="matrix"><h2>原灯位下的全部对照</h2><p>点击样本可回到对应视图。多选和漏选分别统计，范围包含与底图同色的像素。日间也保留几何信息，允许改色的范围应为空。</p><div class="scroll"><table><thead><tr><th>样本</th><th>目标</th><th>上轮多选 / 漏选</th><th>候选</th><th>允许</th><th>本轮多选 / 漏选</th><th>参照内实改</th></tr></thead><tbody></tbody></table></div></section>
+<section id="checks"><h2>保护、换窗与异常检查</h2><p id="coverage"></p><div class="scroll"><table><thead><tr><th>检查</th><th>结果</th><th>依据</th></tr></thead><tbody></tbody></table></div></section>
+<p>仅覆盖两栋同族建筑的固定机位。灯光参数取自已有画法。条件变化用于验证响应，未对新配色作美术评价。</p>
+</main>
+<script id="data" type="application/json">/*EVIDENCE*/</script>
+<script>
+'use strict';
+const $=selector=>document.querySelector(selector), data=JSON.parse($('#data').textContent), summary=data.summary;
+const state={model:'book',query:'entry',density:'16',period:'night',mode:'decisions',zoom:'fit',scenario:'normal'};
+const format=new Intl.NumberFormat('zh-CN').format;
+const labels={book:'月叶书店',normal:'礼堂原窗',wide:'礼堂宽窗'};
+const choices={model:labels,query:Object.fromEntries(data.queries.map(q=>[q.id,q.label])),density:{16:'16 px/m',24:'24 px/m'},period:{night:'夜间',day:'白天'},mode:{decisions:'受光判定',current:'参照差异',scope:'允许范围'},zoom:{fit:'整图',1:'1×',2:'2×'}};
+const changes=['59e0b8','ff7895','fed17c'], note=['命中','多选','漏选'];
+function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
+function addButton(container,text,fn){const b=node('button',text);b.onclick=fn;container.append(b);return b;}
+for(const [key,opts] of Object.entries(choices))for(const [value,label] of Object.entries(opts)){
+ const b=addButton($('#'+key),label,()=>{state[key]=value;if(key==='mode'||state.period==='day')state.scenario='normal';render()});b.dataset.key=value;
+}
+for(const [key,label] of Object.entries({normal:'原始条件',...data.scenarios}))$('#conditions').add(new Option(label,key));
+$('#conditions').onchange=e=>{state.scenario=e.target.value;state.mode='decisions';render()};
+$('#batch').textContent=`只读验证  /  ${data.batch}`;
+$('#summary').textContent=`原条件逐像素一致 ${summary.prior.exact} → ${summary.current.exact} / ${data.frames.length*data.queries.length} 组　·　改变灯光后独立回放一致 ${summary.replayExact} / ${summary.replays} 组`;
+const matrix=[];
+for(const frame of data.frames)for(const query of data.queries){
+ const item=frame.items[query.id],tr=node('tr'),td=node('td');
+ addButton(td,`${labels[frame.key]} · ${frame.density} · ${choices.period[frame.period]}`,()=>{Object.assign(state,{model:frame.key,query:query.id,density:String(frame.density),period:frame.period,scenario:'normal',mode:'current',zoom:'fit'});render();$('#controls').scrollIntoView()});
+ tr.append(td,node('td',query.label),node('td',`${item.prior.extra} / ${item.prior.missed}`),node('td',format(item.candidate)),node('td',format(item.count)),node('td',`${item.current.extra} / ${item.current.missed}`),node('td',format(item.changed)));
+ $('#matrix tbody').append(tr);matrix.push({tr,frame,item});
+}
+const protectedHits=data.frames.filter(f=>Object.values(f.protected).some(Boolean)).length;
+$('#coverage').textContent=`${protectedHits} 帧触及保护区，${summary.unchangedInputs} 个输入文件校验一致。开关原灯、抬高灯位和移除遮蔽与历史画法分别核对，另两种变化检查影响方向和范围。`;
+for(const c of [...data.tracking.map(r=>({name:`中窗加宽 · ${r.density} px/m`,code:'OK',detail:`窗侧新增 ${r.side.gained}、移出 ${r.side.lost}，窗台新增 ${r.sill.gained}，另外两窗和正门无变化。`})),...data.checks]){
+ const tr=node('tr');tr.append(node('td',c.name),node('td',c.code),node('td',c.detail));$('#checks tbody').append(tr);
+}
+function panel(frame,title,total,layer,legend,colors,description,links){
+ const fig=node('figure'),caption=node('figcaption'),stage=node('div',undefined,'stage'),stack=node('div',undefined,'stack');
+ caption.append(node('h3',title),node('b',total));stack.style.setProperty('--native',`${frame.density*20}px`);
+ for(const src of [frame.image,layer].filter(Boolean)){
+  const img=node('img');img.alt=src===frame.image?frame.label+'底图':title;img.width=frame.density*20;img.height=frame.density*22;img.src=src;stack.append(img);
+ }
+ stage.append(stack);const info=node('div',undefined,'info'),legendRow=node('div',undefined,'legend');
+ legend.forEach((label,i)=>{const span=node('span'),icon=node('i');icon.style.background='#'+colors[i];span.append(icon,label);legendRow.append(span)});
+ info.append(legendRow,node('p',description));
+ for(const [text,path] of Object.entries(links)){const a=node('a',text);a.href=path;a.target='_blank';info.append(a)}
+ fig.append(caption,stage,info);return fig;
+}
+function render(){
+ for(const group of Object.keys(choices))for(const b of $('#'+group).children)b.setAttribute('aria-pressed',b.dataset.key===state[group]);
+ const frame=data.frames.find(f=>f.key===state.model&&f.density===+state.density&&f.period===state.period);
+ const item=frame.items[state.query],alt=item.variants[state.scenario],day=frame.period==='day';
+ $('#conditions').disabled=day;$('#conditions').value=state.scenario;
+ $('#explain').textContent=day?'白天没有夜灯改色。中图展示同一建筑的可见构件，左右两图应无标色。':alt?'右图仅标出相对原条件新增和移出的像素。选择任一图层可恢复原始条件。':'左图检查上轮偏差，中图展示结构候选，右图解释本次允许或排除的原因。';
+ const previous=panel(frame,'01　上轮几何选区',format(item.priorCount)+' px',item.prior.image,note,changes,`多选 ${item.prior.extra}，漏选 ${item.prior.missed}。`,{'参照掩膜':item.reference});
+ const surface=panel(frame,'02　可受光构件',format(item.candidate)+' px',item.surface,['结构候选'],['87baff'],'可见构件和面向决定候选，昼夜共用。',{'构件图层':item.surface});
+ let current;
+ if(alt){
+  const comparison=alt.replayExtra===undefined?'只检查影响方向与范围。':`对照旧画法多选 ${alt.replayExtra}，漏选 ${alt.replayMissed}。`;
+  current=panel(frame,'03　条件变化',format(item.count+alt.gained-alt.lost)+' px',alt.image,[`新增 ${alt.gained}`,`移出 ${alt.lost}`],changes,comparison,alt.image?{'变化图层':alt.image}:{});
+ }else{
+  let layer=item.decisions,legend=[],colors=[];
+  if(state.mode==='decisions')item.reasons.forEach((n,i)=>{if(n){legend.push(data.reasons[i]+' '+format(n));colors.push(data.colors[i]);}});
+  if(state.mode==='current'){layer=item.current.image;legend=note;colors=changes;}
+  if(state.mode==='scope'){layer=item.scope;legend=['允许改色'];colors=['ffffff'];}
+  current=panel(frame,'03　'+choices.mode[state.mode],format(item.count)+' px',layer,legend,colors,`参照 ${format(item.eligible)}，多选 ${item.current.extra}，漏选 ${item.current.missed}。`,{'允许掩膜':item.scope,'判定图层':item.decisions});
+ }
+ $('#panels').dataset.zoom=state.zoom;$('#panels').replaceChildren(previous,surface,current);
+ for(const stage of document.querySelectorAll('.stage')){stage.scrollLeft=(stage.scrollWidth-stage.clientWidth)/2;stage.scrollTop=stage.scrollHeight-stage.clientHeight;}
+ $('#target').textContent=`${frame.label} · ${choices.query[state.query]} · ${choices.density[state.density]} · ${choices.period[state.period]}`;
+ $('#insight').textContent=alt?`${data.scenarios[state.scenario]}。列出变化涉及的构件及像素数。`:day?'仅核对照明条件，未执行改色。':`原条件下记录 ${format(item.changed)} 格实际改色，其中 ${item.missedChanges} 格未被选中。下列构件按允许范围计数。`;
+ const reasons=alt?Object.entries(alt.byNode||{}):item.assignments.map(a=>[a.label,a.count]);
+ $('#reason-list').replaceChildren(...reasons.map(([label,n])=>node('span',`${label} · ${n}`)));
+ $('#profile').textContent=JSON.stringify(data.profiles[frame.key==='book'?'book':'hall'],null,2);
+ for(const row of matrix)row.tr.classList.toggle('active',row.frame===frame&&row.item===item);
+}
+render();
+</script></html>

@@ -42,7 +42,10 @@ main { display: grid; grid-template-columns:minmax(0,1fr) 352px; height: calc(10
 #paper.grid { background-color: #1a1c22; background-image:conic-gradient(#202329 25%,transparent 0 50%,#202329 0 75%,transparent 0); background-size:32px 32px; }
 #paper.dark { background:#111215; }
 #paper.light { background:#e8e4db; }
-#sprite { image-rendering:pixelated; cursor:crosshair; max-width:100%; max-height:100%; object-fit:contain; }
+#sprite,#streetCanvas { image-rendering:pixelated; cursor:crosshair; max-width:100%; max-height:100%; object-fit:contain; }
+#streetView,#passage { width:100%; margin-top:10px; }
+#passageSettings .row { margin:12px 0 0; }
+#passageSettings button,#cue { flex:1; }
 #scene { cursor:grab; touch-action:none; }
 #scene:active { cursor:grabbing; }
 #original,#busy,#notice { position:absolute; padding:7px 13px; background:#292b33; border:1px solid #474b54; border-radius:5px; font-size:13px; color:var(--gold); }
@@ -59,10 +62,10 @@ section .row:first-child { margin: -4px 0 10px; }
 #slot { margin-right:auto; }
 section p,.check { color:var(--dim); font-size:12px; line-height:1.65; }
 section p { margin-top:10px; }
-#swatches { display:grid; grid-template-columns:repeat(8,1fr); gap:4px; margin:9px 0 15px; }
-#swatches button { padding:0; height:clamp(22px, 3.6vh, 35px); border:1px solid #ffffff13; border-radius:3px; }
-#swatches button[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:1px; z-index:1; box-shadow:inset 0 0 0 1px #0007; }
-#swatches button:hover { outline:1px solid var(--gold); }
+:is(#swatches,#rampSwatches) { display:grid; grid-template-columns:repeat(8,1fr); gap:4px; margin:9px 0 15px; }
+:is(#swatches,#rampSwatches) button { padding:0; height:clamp(22px, 3.6vh, 35px); border:1px solid #ffffff13; border-radius:3px; }
+:is(#swatches,#rampSwatches) button[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:1px; z-index:1; box-shadow:inset 0 0 0 1px #0007; }
+:is(#swatches,#rampSwatches) button:hover { outline:1px solid var(--gold); }
 #picked { justify-content:space-between; }
 .check { cursor:pointer; gap:4px; }
 .color { justify-content:space-between; }
@@ -79,8 +82,20 @@ section p { margin-top:10px; }
 .slider input::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:linear-gradient(to right,var(--mint) var(--at),#474d58 var(--at)); }
 .slider input::-webkit-slider-thumb { appearance:none; background:#faf7ee; width:13px; height:13px; margin-top:-4.5px; border-radius:50%; box-shadow:0 1px 4px #0007; }
 .slider input:disabled { cursor:default; }
+#receivers,#circuitGroup { display:grid; grid-template-columns:repeat(auto-fit,minmax(122px,1fr)); gap:6px; }
+#receivers button,#circuitGroup button { padding-inline:5px; white-space:normal; overflow-wrap:anywhere; }
 #brief .row { margin:14px 0 10px; }
 #part { flex:1; min-width:0; }
+#nightRamps { width:100%; margin-top:10px; color:var(--gold); }
+#ramps { margin:12px 0; padding:12px; background:var(--well); border:1px solid var(--line); border-radius:6px; }
+#ramps .row { margin:0 0 10px; }
+#ramps .row:has(>button[hidden]+button[hidden]) { display:none; }
+#ramps .row button { padding:6px 8px; white-space:normal; }
+#rampPreset { color:var(--gold); }
+#rampStatus { color:var(--mint); font-size:12px; }
+#ramps summary { font-size:13px; cursor:pointer; }
+#ramps details .row { margin:12px 0; }
+#ramps i { width:22px; height:22px; border:1px solid #ffffff30; border-radius:3px; }
 #request { display:block; width:100%; resize:vertical; background:var(--well); border:1px solid var(--line); border-radius:5px; padding:10px; font:inherit; line-height:1.6; color:var(--ink); }
 #request::placeholder { color:#929aaa; }
 #copyBrief { width:100%; color:var(--mint); margin-top:10px; border-color:#42736a; background:#223b39; }
@@ -108,7 +123,7 @@ section p { margin-top:10px; }
   .row { gap:5px; } .bar button,.bar select { font-size:12px; padding:6px; }
   footer { min-height:32px; padding:6px 12px; flex-wrap:wrap; }
   aside { border:none; } fieldset { overflow:visible; } section { padding:14px 18px; }
-  #swatches button { height:34px; }
+  :is(#swatches,#rampSwatches) button { height:34px; }
 }
 @media(max-width:520px) {
   header { padding:12px; } .brand { width:100%; } nav { order:initial; }

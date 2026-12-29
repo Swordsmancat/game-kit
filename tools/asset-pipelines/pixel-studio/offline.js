@@ -1,9 +1,16 @@
-import { $, colorField, editor, isHex, notify, pressed, slider } from './controls.js';
+import { $, colorField, editor, isHex, lightingField, notify, pressed, slider } from './controls.js';
+import { nightLights } from './night.js';
+import { circuits, clockStreet, isSwitch, replaceTargets } from './circuits.js';
 import { reviewPanel } from './review.js';
 
 const baseLight = { sun:1, shadow:1, lamps:1, windows:1 };
 const rows = ['石墙暗部', '石墙亮部', '夜色与地基', '金属与紫窗', '青瓦与绿植', '彩窗', '木材与靛蓝', '铜饰与暖光'];
 function validateLook(look, meta) {
+  // Python validates v2 rules and masks before an external look enters history.
+  if (look?.kind === 'pixel-b/v2') {
+    if (look.source !== meta.source) throw new Error('STALE · 选区来自不同的模型或材质配方。');
+    return;
+  }
   if (look?.kind !== 'pixel-b/v1' || !Array.isArray(look.palette) || look.palette.length !== 64 || !look.palette.every(isHex)
     || !look.lighting || Object.keys(look.lighting).length !== 4 || !Object.keys(baseLight).every(key => {
       const n = look.lighting[key];
@@ -59,15 +66,30 @@ export async function offline(refresh) {
   async function requestFrame(key) {
     const args = JSON.parse(key);
     const frame = await request(JSON.stringify({...args, includeMap: !maps.has(args.density)}));
+    if (args.look && frame.source !== args.look.source) throw new Error('STALE · 选区来源已改变，请刷新调色台。');
     if (frame.owners) maps.set(args.density, decode(frame.owners));
     frame.owners = maps.get(args.density);
     frame.indices = decode(frame.indices);
+    if (frame.rgba) {
+      frame.rgba = decode(frame.rgba);
+      for (const entry of frame.masks) entry.mask = decode(entry.mask);
+    }
     return frame;
   }
   const first = await requestFrame(initial);
   const {defaults} = first;
   const validate = look => validateLook(look, first);
   const state = editor(defaults, `pixel-b/v1:${STUDIO_MODEL.key}`, validate, refresh);
+  state.checkSource = async () => {
+    const result = await request(JSON.stringify({ checkSource:first.source }));
+    if (!result.ok || result.source !== first.source) throw new Error('STALE · 来源有变化，请刷新调色台。');
+  };
+  state.verify = async look => {
+    validate(look);
+    if (look.kind !== 'pixel-b/v2') return;
+    const result = await request(JSON.stringify({ validate:look }));
+    if (!result.ok || result.source !== first.source) throw new Error('选区校验失败。');
+  };
   const swatches = defaults.palette.map((_, i) => {
     const button = document.createElement('button');
     button.onclick = () => select(i);
@@ -100,20 +122,45 @@ export async function offline(refresh) {
     palette[selected] = defaults.palette[selected];
     state.replace({ ...state.value, palette });
   };
-  const light = (label, name) => slider(state, 'offlineLight', label, name, [0,2], .01, '%', 'lighting');
+  const light = (label, name) => slider(state, 'offlineLight', label, name, [0,2], .01, '%', lightingField);
   light('直射光', 'sun');
   light('接触暗部', 'shadow');
   const lamps = light('门灯照明', 'lamps'), windows = light('窗光扩散', 'windows');
   lamps.disabled = windows.disabled = true;
 
-  // Light changes need a new index map. Local color edits only need a small lookup table.
+  // V1 uses cached swatch tables. V2 uses the CLI renderer and its exact mask for the current view.
   const frames = new Map([[initial, first]]), tables = new Map();
   let pixels, frame, wanted, inFlight = false, timer;
-  const panel = reviewPanel(state, first, validate, () => { if (frame && !state.busy) paint(); });
+  // Looking at an inactive ink must never switch it on or leak it into an exported PNG.
+  const presets = nightLights(state, first, () => setPeriod(true));
+  const panel = reviewPanel(state, { ...first, presets });
+  circuits(state, first, () => setPeriod(true));
+  const street = first.street ? clockStreet(canvas, request, first.source) : null;
+  const streetscape = $('streetCanvas');
+  let onStreet = !!street;
+  function toggleStreet() {
+    $('streetView').textContent = onStreet ? '单看钟表铺' : '查看街景';
+    pressed('streetView', onStreet);
+    $('matte').disabled = onStreet;
+  }
+  $('streetView').onclick = () => { onStreet = !onStreet; toggleStreet(); state.update(); };
   function paint(focus = panel.isolated) {
+    const data = pixels.data;
+    if (frame.rgba) {
+      data.set(frame.rgba);
+      if (focus !== -1) {
+        const target = frame.masks.find(entry => entry.id === focus);
+        if (target?.count === 0) { ctx.putImageData(pixels, 0, 0); return; }
+        const mask = target?.mask;
+        for (let i=0, j=3; i<frame.owners.length; i++, j+=4) {
+          if (data[j] && !(mask ? mask[i] : frame.owners[i] === focus)) data[j] = 40;
+        }
+      }
+      ctx.putImageData(pixels, 0, 0);
+      return;
+    }
     const bank = wanted.bank ? tables.get(wanted.bank)[night ? 'night' : 'day'] : null;
     const palette = bank ? null : state.displayed.palette.map(hex => parseInt(hex.slice(1), 16));
-    const data = pixels.data;
     for (let i=0, j=0; i<frame.indices.length; i++, j+=4) {
       const slot = frame.indices[i], part = frame.owners[i];
       if (slot === 255) { data[j+3] = 0; continue; }
@@ -134,17 +181,21 @@ export async function offline(refresh) {
     if (next.width !== canvas.width || next.height !== canvas.height) {
       canvas.width = next.width; canvas.height = next.height;
       pixels = ctx.createImageData(canvas.width, canvas.height);
-      panel.setMap(next.owners);
     }
+    panel.show(next);
     paint();
-    canvas.hidden = false;
-    state.status('', `${frame.width} × ${frame.height} · RGBA`);
+    canvas.hidden = onStreet;
+    streetscape.hidden = !onStreet;
+    if (onStreet) street.draw(wanted);
+    const visible = onStreet ? streetscape : canvas;
+    resize();
+    state.status('', `${visible.width} × ${visible.height} · ${onStreet ? '街景' : 'RGBA'}`);
   }
   function cache(map, id, data) {
     if (map.size === 4) map.delete(map.keys().next().value);
     map.set(id, data);
   }
-  const ready = () => frames.has(wanted.frame) && (!wanted.bank || tables.has(wanted.bank));
+  const ready = () => frames.has(wanted.frame) && (!wanted.bank || tables.has(wanted.bank)) && (!onStreet || street.ready(density));
   async function render() {
     if (inFlight || ready()) return;
     inFlight = true;
@@ -155,6 +206,7 @@ export async function offline(refresh) {
         const result = await request(JSON.stringify({ look:job.look }));
         cache(tables, job.bank, { day:decode(result.day), night:decode(result.night) });
       }
+      if (job === wanted && onStreet && !street.ready(job.density)) await street.load(job);
       if (ready()) display();
     } catch (error) {
       if (job === wanted) state.status(error.message);
@@ -164,48 +216,74 @@ export async function offline(refresh) {
     }
   }
   state.draw = look => {
-    wanted = { frame:key(look.lighting), look, bank:Object.keys(look.parts ?? {}).length ? JSON.stringify([look.palette,look.parts]) : null };
+    // Inspecting a preset on an old draft must not upgrade or alter the saved look.
+    const selection = panel.selection;
+    if (selection && !state.comparing && !look.selections?.some(item => item.id === selection.id)) {
+      const style = isSwitch(selection) ? { night:{ power:true } } : {};
+      look = replaceTargets(look, first.source, [{ ...selection, style }]);
+    }
+    wanted = look.kind === 'pixel-b/v2'
+      ? { frame:JSON.stringify({ density, night, look }), look }
+      : { frame:key(look.lighting), look, bank:Object.keys(look.parts ?? {}).length ? JSON.stringify([look.palette,look.parts]) : null };
+    wanted.density = density;
+    wanted.night = night;
     clearTimeout(timer);
     if (ready()) display();
     else {
-      state.status(frames.has(wanted.frame) ? '正在调整部件…' : '正在重算受光…');
+      state.status(look.kind === 'pixel-b/v2' ? '正在核对选区…' : frames.has(wanted.frame) ? '正在调整部件…' : '正在重算受光…');
       timer = setTimeout(render, 70);
     }
   };
-  function period(isNight) {
+  function setPeriod(isNight) {
     night = isNight;
     lamps.disabled = windows.disabled = !night;
     $('nightHint').hidden = night;
     pressed('day', !night); pressed('night', night);
-    state.update();
   }
-  $('day').onclick = () => period(false);
-  $('night').onclick = () => period(true);
+  $('day').onclick = () => { setPeriod(false); state.update(); };
+  $('night').onclick = () => { setPeriod(true); state.update(); };
   $('density').onchange = () => { density = Number($('density').value); state.update(); };
   $('matte').onchange = () => { $('paper').className = $('matte').value; };
-  canvas.onclick = event => {
+  canvas.onclick = streetscape.onclick = event => {
     if (state.busy || state.comparing) return;
-    const box = canvas.getBoundingClientRect();
-    const x = Math.floor((event.clientX-box.left)*frame.width/box.width);
-    const y = Math.floor((event.clientY-box.top)*frame.height/box.height);
-    const index = y*frame.width+x;
+    let index;
+    if (onStreet) {
+      index = street.pick(event);
+      if (index < 0) { panel.select(-1); return; }
+    } else {
+      const box = canvas.getBoundingClientRect();
+      const x = Math.floor((event.clientX-box.left)*frame.width/box.width);
+      const y = Math.floor((event.clientY-box.top)*frame.height/box.height);
+      index = y*frame.width+x;
+    }
     panel.select(frame.owners[index]);
     const slot = frame.indices[index];
-    if (slot < 64) select(slot);
+    if (slot < 64) {
+      const hit = frame.masks?.find(entry => entry.mask[index] && !isSwitch(state.value.selections?.find(s => s.id === entry.id)));
+      const style = hit && state.value.selections?.find(item => item.id === hit.id)?.style;
+      const ramp = style?.[night ? 'night' : 'day']?.ramp ?? style?.ramp;
+      select(ramp?.[slot] ?? slot);
+    }
   };
   const resize = () => {
     const box = $('paper');
-    canvas.style.width = `${Math.min(box.clientWidth, box.clientHeight * canvas.width/canvas.height)}px`;
+    const visible = onStreet ? streetscape : canvas;
+    visible.style.width = `${Math.min(box.clientWidth, box.clientHeight * visible.width/visible.height)}px`;
   };
   new ResizeObserver(resize).observe($('paper'));
   state.capture = () => {
-    if (panel.isolated >= 0) { paint(-1); queueMicrotask(() => paint()); }
-    return { canvas, name:`${STUDIO_MODEL.name}-${night?'night':'day'}-${density}` };
+    if (panel.isolated !== -1) {
+      paint(-1);
+      if (onStreet) street.draw(wanted);
+      queueMicrotask(display);
+    }
+    return { canvas:onStreet ? streetscape : canvas, name:`${onStreet?'street':STUDIO_MODEL.name}-${night?'night':'day'}-${density}` };
   };
-  state.activate = () => { state.update(); resize(); };
-  state.restore();
+  state.activate = () => { toggleStreet(); state.update(); resize(); };
+  if (onStreet) setPeriod(true);
+  await state.restore(state.verify);
   if (STUDIO_MODEL.review) {
-    try { state.review(await (await fetch('/review')).json()); }
+    try { await state.review(await (await fetch('/review')).json()); }
     catch (error) { notify(`未载入改稿：${error.message}`); }
   }
   return state;

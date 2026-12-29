@@ -1,0 +1,12 @@
+{
+  "kind": "pixel-b/edits-v2",
+  "variants": [{
+    "id": "mint", "title": "中窗薄荷青",
+    "selections": [{
+      "id": "glass-middle", "label": "中橱窗玻璃",
+      "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["glass", "eq", "middle"]}},
+      "style": {"night": {"ramp": {"49": 34, "51": 35, "52": 37, "60": 38, "61": 45, "62": 46, "63": 47}}}
+    }],
+    "protect": ["left", "right", "arcade", "lamps", "door", "steps", "roof", "tower"]
+  }]
+}

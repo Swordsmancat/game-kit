@@ -1,0 +1,35 @@
+{
+  "roof": {"group": "Roof_Slates_", "run": 4.102, "rise": 4.202, "height": 8.039},
+  "flower": {"group": "East_Rose_", "center": [6.012, 6.65, 0], "scale": 1, "petals": 8, "hub": "sun"},
+  "lights": [[6.358, 2.66, 2.162], [6.358, 2.66, -2.162]],
+  "lancets": "South_",
+  "door_axis": 2,
+  "door_origin": 1.033,
+  "board_width": 0.172,
+  "night": {
+    "kind": "pixel-b/apertures-v1",
+    "windowFront": "+Z",
+    "bays": {
+      "South_East_": "South_Sills_Eastshelf",
+      "South_Middle_": "South_Sills_Middleshelf",
+      "South_West_": "South_Sills_Westshelf"
+    },
+    "portal": "East_Portal_",
+    "landing": ["Foundation_base4", "Foundation_pavers"],
+    "threshold": []
+  },
+  "parts": {
+    "roof": {"label": "屋瓦与屋脊", "prefixes": ["Roof_"]},
+    "clock": {"label": "钟面与指针", "prefixes": ["Spire_Bell_dial", "Spire_Bell_hand", "Spire_Bell_hour", "Spire_Bell_knob"]},
+    "tower": {"label": "塔楼", "prefixes": ["Spire_"]},
+    "rose": {"label": "玫瑰窗", "prefixes": ["East_Rose_"]},
+    "lamps": {"label": "灯芯", "materials": ["lamp"]},
+    "lanterns": {"label": "灯罩与支架", "prefixes": ["East_Portal_rim", "East_Portal_mount"]},
+    "hardware": {"label": "门上五金", "prefixes": ["East_Portal_pull", "East_Portal_bolt", "East_Portal_divide", "East_Portal_strap", "East_Portal_fleur"]},
+    "door": {"label": "木门", "prefixes": ["East_Portal_"], "materials": ["wood", "oak"]},
+    "steps": {"label": "台阶与平台", "prefixes": ["Foundation_", "East_Portal_step", "East_Portal_edge"]},
+    "windows": {"label": "长窗彩玻璃", "prefixes": ["South_"], "materials": ["inkglass", "wine", "aqua", "ice", "lilac", "amber", "deepglass", "coral"]},
+    "metal": {"label": "金属装饰", "materials": ["iron", "gold", "bronze", "bright", "lead"]},
+    "stone": {"label": "石材", "materials": ["ivory", "honey", "lime", "shade", "old", "ash"]}
+  }
+}

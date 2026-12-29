@@ -2,7 +2,7 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
-| 框架像素出图管线 | [升级大纲与实施路线](plans/retro-diffusion-workflow-integration.md#54310-升级大纲与实施路线) · [画风研究](plans/retro-diffusion-workflow-integration.md#5439-离线与实时像素画风升级) · [既有试作与选型](plans/retro-diffusion-workflow-integration.md#543-三维建模与等距像素渲染) · [分层场景](plans/retro-diffusion-workflow-integration.md#546-分层像素场景制作) | 双路线已有基准；升级分画面对照和工具接入两批，尚未实施。 | 获准后固定原版，先试书店同色换瓦、林地草根接地；看原大昼夜和原速转镜再选稿。 |
+| 框架像素出图管线 | [第四批：跨场景验证与接入顺序](plans/retro-diffusion-workflow-integration.md#第四批跨场景验证与接入顺序) | B 镜水庭院与 W3 森林池塘已授权试作，[二稿](../test-results/moon-sun-ripples/index.html)作对照。 | 验证移灯、降水位与恢复，复查桥头，交付看稿页。暂不接入正式工具。 |
 | 商业独游框架 | [第四批验收](plans/commercial-slice.md#第四批框架验收) · [使用与交接](PLAY_EVIDENCE.md#给下一位制作者的诊断交接) · [游戏侧交接](plans/commercial-slice.md#给神骸军团游戏侧-ai-的交接) | **四批框架验收完成**。呈现条件、投入收益、诊断交接和投影采样已落地；第一、三批曾在深谷回用 | 游戏接入和复测归游戏侧 AI；分段资源待独立需求，成品随实际发行另验。 |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
 | 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复已验证，HUD 建议已复核**。独立字体样张与实际控件接入分开验收 | 共享控件验收完成后，仍需项目从正常入口单独接入字库与主题。 |
@@ -19,7 +19,27 @@
 - [框架机制蒸馏：四批交付与验收](plans/framework-distillation.md#四批交付结果)已完成。[反查、项目验收、资产、SDK 和成品用法](plans/framework-distillation.md#使用与验收边界) · [三组定位对照](plans/framework-distillation.md#从症状定位三组对照)。旧报价题能区分存档与新默认，不要求先读取完整报告。商业游戏的接入、版本兼容和发行放行仍按项目确认。
 
 - [直接开发中的定位和验收](plans/semantic-selectors.md#直接开发中的定位和验收)已完成。[按名称找对象](AI_GAME_TOOLS.md#按名称找对象) · [工作区和单项验收](AI_GAME_TOOLS.md#直接编辑后验收) · [九对实操](plans/semantic-selectors.md#不预告文件名的九对操作)。直接编辑后可一次按差异验收。先用 `find` 仅 4 对更快，保留为按需查询。
-- [《河湾初猎》接入复盘与优化建议](plans/semantic-selectors.md#河湾初猎接入后的优化建议) · 已确认实施。按阶段和结算核对、回放首次偏差、调参对照三批推进，隔离验证故障与正常路径。
+- [《河湾初猎》验收与调参对照](plans/semantic-selectors.md#河湾初猎接入后的优化建议)已完成。三项旧漏检均已拦截。[按阶段核账与排错](AI_GAME_TOOLS.md#必验阶段回放偏差与调参对照) · [保存证据](AI_GAME_TOOLS.md#保存并复查一次验收)。下一次调参优先用新种子复查逐流的目标分歧。
+
+- [直接验收、工具发现与复杂改稿对照](plans/semantic-selectors.md#直接验收工具发现与复杂改稿对照)三项已实施。[使用指南](AI_GAME_TOOLS.md#直接编辑后验收) · [五题实操](plans/semantic-selectors.md#复杂改稿的三轮实操)。已知文件和目标时直接编辑在 15 对中均更快。需要版本批准或撤销回执时保留内容工具。
+
+- [第三批「夜行手记」已正式接入](plans/retro-diffusion-workflow-integration.md#第三批正式接入)：[独立橱窗、打烊与街景合成](../tools/asset-pipelines/README.md#末班灯街橱窗门灯与整店打烊) · [枝叶让路和加宽副环](../packages/plugin-pixel-world/README.md#可选画法林下追光)。旧配方与游戏默认画法不变，项目按需启用。
+
+- [降低 AI 内容改版成本](plans/semantic-selectors.md#降低-ai-内容改版成本)六项已交付。[工具用法](AI_GAME_TOOLS.md#项目内容创作) · [三轮配对](plans/semantic-selectors.md#三轮独立配对) · [增量复验](plans/semantic-selectors.md#增量复验与计时) · [八道复杂题](plans/semantic-selectors.md#第二批复杂题)。同题五项合计调用中位数从 30 降至 25，实际内容命令增至 25 条。后续优化优先测浏览器启动与页面操作。
+
+- [AI 项目创作与改版验收](plans/semantic-selectors.md#ai-项目创作与改版验收)六项已落地。[内容工具](AI_GAME_TOOLS.md#项目内容创作)、[六题基准](../scripts/authoring-bench/README.md)和[实机对照](PLAY_EVIDENCE.md#正式内容改动的实机对照)可复用。两组各 6 份答卷首次通过，未证实效率优势。
+
+- [语义动作编译器](plans/semantic-selectors.md#语义动作编译器)的六项能力已实现并通过定向验收。[接入与使用](../packages/plugin-selector/README.md#语义动作与可复用指令)包含当前会话选取、只读预览、显式提交、逐目标数值调整和[参数化组合示例](../packages/plugin-selector/examples/rail-combo.json)。
+
+- [语义选择的六项扩展](plans/semantic-selectors.md#语义约束上下文操作与空间关系)已实现。支持原文约束定位、歧义澄清、条件组合、上下文引用、受控编辑和二维空间查询。[连续指令与地图编辑](../packages/plugin-selector/README.md#连续指令与地图编辑)包含 CLI 与 MCP 操作说明。
+- [AI 语义生成](plans/semantic-selectors.md#ai-语义生成)已接入 CLI、MCP 与《折轨破阵》开发适配器。[使用指南](../packages/plugin-selector/README.md#ai-语义生成)包含词表发现、离线中文生成、模型候选纠错与只读预览。自由描述标记 `schema-only` 时需复核原意。
+- [框架语言分析器](plans/semantic-selectors.md#当前主线--框架语言分析器)已实现。[插件、命令与词表示例](../packages/plugin-selector/README.md)支持受控文本与结构化规则、跨类型关系和稳定排序。分层场景已接入，游戏可独立注册自己的词表。
+
+- [局部夜灯与 W3 穿林日色已正式接入](plans/retro-diffusion-workflow-integration.md#夜灯与穿林日色正式接入)：[离线改稿](../tools/asset-pipelines/README.md#局部夜灯) · [实时场景](../packages/plugin-pixel-world/README.md#可选画法穿林日色) · [调色台](../tools/asset-pipelines/README.md#手动调色与布光)。默认画法不变，具体游戏按设备预算选用。[升级路线与首批选稿](plans/retro-diffusion-workflow-integration.md#54310-升级大纲与实施路线) · [Sculta 内核借鉴](plans/retro-diffusion-workflow-integration.md#54311-sculta-内核借鉴) · [画风研究](plans/retro-diffusion-workflow-integration.md#5439-离线与实时像素画风升级) · [分层场景](plans/retro-diffusion-workflow-integration.md#546-分层像素场景制作)。
+
+- [语义选择器 S0–S5 验收与复现](plans/semantic-selectors.md#当前交接)已完成。[灯光选区](../tools/asset-pipelines/README.md#只改柜台摆件的夜灯)与[书店局部改稿](../tools/asset-pipelines/README.md#只改选区保留上轮选稿)已接入正式工具。默认输出保持一致，浏览器与命令行原尺寸 RGBA 对齐。
+- [跨建筑几何基准](plans/semantic-selectors.md#跨建筑夜间入口只读验证)与[受光关系独立建模验证](plans/semantic-selectors.md#受光关系独立建模验证)已完成。[只读对照](../test-results/semantic-selectors/relight-final/index.html)显示原条件 36 组、变化后回放 54 组逐像素一致。仅覆盖两套既有画法。
+- [原色板内的分区色阶映射](plans/semantic-selectors.md#原色板内的分区色阶映射)已接入 [Pixel B 命令行与调色台](../tools/asset-pipelines/README.md#原色板内的分区色阶映射)。44 张图与[前轮实验](../test-results/semantic-selectors/night-edits-checked/index.html)的原色板结果逐像素相同，均通过建筑工艺检查。Edge 核对 96 帧通过，旧稿与默认出图不变。
 
 - 像素出图研究：[模型取舍](plans/retro-diffusion-workflow-integration.md#539-模型取舍与本地权重) · [五组首稿](plans/retro-diffusion-workflow-integration.md#541-同模型-low-档的五组绘画实验) · [潮港集市扩样](plans/retro-diffusion-workflow-integration.md#542-潮港集市的两组扩样) · [Sculta 试作](plans/retro-diffusion-workflow-integration.md#5431-建模工具选型-blender-与-sculta) · [礼堂两种填色](plans/retro-diffusion-workflow-integration.md#5432-钟塔礼堂的两种像素填色) · [复用 B](plans/retro-diffusion-workflow-integration.md#5433-复用分材质填色) · [画风与外部模型](plans/retro-diffusion-workflow-integration.md#5434-跨画风与外部三维模型) · [技术对比](plans/retro-diffusion-workflow-integration.md#5435-离线填色与实时三维像素渲染) · [B 与实时像素世界](plans/retro-diffusion-workflow-integration.md#5436-保留-b-与可选实时像素世界) · [code-pixel-art 取舍](plans/retro-diffusion-workflow-integration.md#544-code-pixel-art-的场景制作取舍) · [灯潮巷三组](plans/retro-diffusion-workflow-integration.md#545-灯潮巷的三种二维画法)。
 
@@ -39,6 +59,7 @@
 - [`codixel`、`claude-pxl` 与 `pixelcore` 蒸馏能力集成方案](plans/pixel-art-pipeline-codixel-pxl.md)已全量落地验收（`pxl` DSL + `codixel` 核心 + `pixel:audit` 精灵/场景/去重门禁 + `@game-kit/plugin-pixel-stage` Oklab LUT 色板吸附/有序切光/2D 法线受光滤镜 + `.agents/skills/pixel-art/`）。
 - [`patch-gg/pixelfx` 像素特效资产库与创作技能](plans/pixelfx-asset-library.md)已落地 M1+M2 并全量验收通过（MIT 净版 244 特效库 + 双通道导出 CLI + `@game-kit/plugin-pixelfx` + `.agents/skills/pixelfx/`）。
 - [《INARI》气质 HD-Pixel 五组实验复核](plans/inari-hd-pixel-visual-spike.md#83-复核结论)：已结案清理。原型未达角色目标，首版忙场门禁未过；未证明代码上限或外部精模必需。若重启，先固定镜头审同一角色的关键姿态和原速动作。
+- 角色动画与地图[前五批](plans/agent-sprite-forge.md#五批交付结果)及[第六至九批八项](plans/agent-sprite-forge.md#第六至九批交付结果)已完成离线验收。[制作入口](../tools/asset-pipelines/README.md#离线角色与地图)沿用 `gk:art`。具体游戏按实际切换窗口、镜头与通行规则另验。
 - [六款游戏的对照结果](plans/game-design-judgment.md#六款游戏的正式结果)已揭盲结案。两版评价逐款相同，五款都不选、一款并列。本批不再征集试玩。
 
 - [开放选题研究与三案短片段盲测结论](plans/game-concept-selection.md#三案短片段盲测结论)已结案。原型遗漏关键选择，本次比较无效，不再征集答卷。

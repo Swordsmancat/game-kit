@@ -1135,7 +1135,7 @@ Edge 实测点选、范围、复制、载入候选与续改、撤销、对照、
 
 #### 5.43.9 离线与实时像素画风升级
 
-**范围**　用户问两条路线还能否更漂亮、更风格化，允许联网研究。保留 §5.43.6 的双路线和 §5.43.8 的 AI 优先改稿。以下是技术与美术建议，未选定新画风、未授权改渲染器，不替换当前可复现基准。
+**范围**　保留 §5.43.6 的双路线和 §5.43.8 的 AI 优先改稿。以下是研究与建议，授权试作的具体范围和结果以 §5.43.10 为准，不替换当前可复现基准。
 
 **先做什么**　离线 B 优先把已在书店试过的材质画法交给 AI 选择，实时 Pixel World 优先区分不同材质的受光、边缘和细节。共同约定「暗部往什么色走、什么东西最亮、哪里要省笔」，分别实现。不要把两套配方合成一个全局滤镜。
 
@@ -1187,7 +1187,7 @@ Edge 实测点选、范围、复制、载入候选与续改、撤销、对照、
 
 #### 5.43.10 升级大纲与实施路线
 
-**状态：方案待实施。** 已有 §5.43.6–8 的双路线、调色台和 B 的 AI 改稿。此次只规划升级；「月窗与日轮」是推荐试作题，不是用户已选画风。未产生新版样张、动态对照或性能结论。
+**第一批选稿已确认。** 用户保留[月叶书店 B0 原建筑＋B3 局部夜灯（右）](../../experiments/moon-sun/selected/book/compare-night-16.png)和日晷林地 W3（[日](../../experiments/moon-sun/selected/grove/w3-day.png)／[夜](../../experiments/moon-sun/selected/grove/w3-night.png)）。这是后续制作的对照基准，不改 §5.43.6–8 的默认画面、调色台、B 的 AI 改稿或仓外游戏。注意[书店旧审稿页](../../test-results/moon-sun/book/index.html)展示的是整栋 B3，不是选稿。[林地交互页](../../test-results/moon-sun/index.html) · [实验源](../../experiments/moon-sun/)。
 
 **大纲**　先用同一条美术要求做出两组能挑选的成品对照，再把有效画法变成可返修、可复用的工具。示例要求：「暗部连成大块，暖亮色留给入口、金属短边和提灯。」B 负责固定机位的笔触、留白与局部精修；Pixel World 负责转镜时仍可辨的材质、空间与动作；AI 负责按意图改稿、保护、比较和续改。共享的是美术要求和看图方法，**不共用运行时、配方或成品滤镜**。保留手调和旧项目行为，不换引擎、不引入新模型、不升级仓外游戏。
 
@@ -1196,6 +1196,8 @@ Edge 实测点选、范围、复制、载入候选与续改、撤销、对照、
 ##### 第一批：看得见差别吗
 
 **0 · 固定基准。** 从当前入口重新出图和录制。原稿与候选各用独立目录，记录输入文件版本、画幅和复现方式。书店沿用同一 GLB、材质配方、45° 方位与 30° 俯角，锁定光向、青色阶、画布和锚点。林地固定种子、地形、时钟、镜头路径、日照、灯位与动作采样时刻；同机同窗口录两遍原版，分清自然帧时波动与改版开销。历史五版说明画法可变，不当作本次单因素对照。
+
+**林地实测基准**　开工时隔离保存原版 `src` 和 `example`，从这份源构建 [W0 昼夜基准](../../test-results/moon-sun/reference/frames.json)。[六秒路线](../../experiments/moon-sun/route.ts)先走近拱门，转镜看日轮，3.5 秒开始挥剑，最后拉远。种子 327，昼夜日照 0.83／0，逻辑画面 480 × 270，整数放大到 960 × 540。每段 24 fps 共 144 帧，按场景时钟取样，动画速度不随编码速度变。首帧与挥剑帧保留 PNG，WebM 用来看时序。另做日间独立计时：系统 Edge 156、RTX 5060 Ti、各预热 24 帧再取 144 个 `requestAnimationFrame` 间隔。[首次](../../test-results/moon-sun/reference/initial-timing.json)和[复测](../../test-results/moon-sun/reference/timing.json)中位数均 10.0 ms、P95 均 10.1 ms；开场 57 次绘制，场景中 3,411 个实例、11 盏局部灯。这是本机呈现节奏，不能据此推算 GPU 单帧耗时或目标设备上限。
 
 **1 · 两条线可并行。** 每条线先做最小改动，再做叠加版。编号仅供审稿，不是新增命令。先在独立试作路径验证，不先设计通用参数编辑器。
 
@@ -1212,21 +1214,317 @@ Edge 实测点选、范围、复制、载入候选与续改、撤销、对照、
 - **林地实机包**：三版同机位昼夜各一帧，附相同路径的原速片段和可操作入口。沿小径走入树阴 → 缓转露出日轮 → 提灯挥剑 → 拉远；白天与夜间分别复看。另固定角色和风只动镜头，固定镜头再恢复动作，查草尖爬动、日轮断线、武器脱节和阴影跳档。记录设备、内部分辨率、显示倍率、预热条件、帧时中位数与 P95、绘制次数及新增缓冲。录片与计时分开；没有目标硬件和帧预算只报相对变化，不宣布性能达标。
 - **逐项取舍**：先不看说明，能否找到书店入口、游侠和行进路线？第二眼是否记住月窗、金环？分别记录更喜欢的版本、必须保留的一处和需要退回的一处。若只喜欢叠加版中的第二步，补做「原版＋第二步」确认它是否可独立保留。放大才见效则不推广；动起来更乱则撤掉造成问题的那一步；若根因是剪影或遮挡，回到模型与构图。可保留原稿，不强行选新稿。
 
+##### 第一批实物与验收结果
+
+**月叶书店**　[日间街景三稿，左至右 B0/B1/B2](../../test-results/moon-sun/book/compare.png) · [B2 夜间](../../test-results/moon-sun/book/B2/street-night-24.png) · [保护区差分及输入版本](../../test-results/moon-sun/book/evidence.json) · [12 张透明图工艺检查](../../test-results/moon-sun/proof/craft.json)。B0 由现有 CLI 出图；B1 在同一青色阶内错列铺弧瓦，16 档九排、24 档十二排；B2 沿用 B1，压低檐口和投影区的纹理密度。此角度只有南坡能看到大片瓦面，并未虚构另一面背光坡。街景是分开绘制的静态衬景，原大贴入书店，未模拟街坊之间动态投影。
+
+- 日夜两档，B1/B2 对 B0 的主坡外 RGBA 和全图透明度变化均为 0；B2 对 B1 的收暗区外也为 0。24 档白天 B1 对 B0 改动 14,849 格，B2 对 B1 仅改 3,526 格。B2 在色阶量化后只将八邻同色的孤点并回收暗区，24 档夜间孤点占比从 0.166% 降至 0.103%，未放宽 0.15% 上限。12 张均通过建筑与孤点检查。
+- **局部改稿的用途**：B2 的「差分 → 与 B1 比较」可隔离第二次修改。原版 B 未新增命令或通用画法字段。首轮能证明局部改瓦可控，不能证明整栋书店更好看。
+
+**日晷林地**　[三稿昼夜同尺度](../../test-results/moon-sun/grove/compare.png) · [W2 日间片](../../test-results/moon-sun/grove/w2-day.webm) · [夜间片](../../test-results/moon-sun/grove/w2-night.webm) · [取样与相机读回](../../test-results/moon-sun/grove/frames.json) · [实机对照与解码](../../test-results/moon-sun/grove/review.json) · [首轮独立帧时](../../test-results/moon-sun/reference/first/timing.json)。W0 是原样景，W1 取实际落脚三角面的插值地色和朝向，W2 再按来源标出石、黄铜和绿叶，未改变橙树或人物材质。插件加了可选着色入口，样景默认不开；画法仍留在试作目录。两段 W0 的逐帧 PNG 序列摘要分别与开工时隔离的昼、夜原版相同。
+
+| 本机单视图 | 日间帧间隔中位数 / P95 | 开场绘制次数 | 比 W0 新增首帧几何上传 | 比 W0 新增表面附件 |
+| --- | --- | --- | --- | --- |
+| W0（首尾各测一次） | 10.0 / 10.1 ms | 57 | 0 | 无 |
+| W1 | 10.0 / 10.1 ms | 57 | 12,720 B | 无 |
+| W2 | 10.0 / 10.1 ms | 57 | 153,303 B | R8，482 × 272，131,104 B |
+
+- 上表不是总显存占用，不含驱动及 CPU 副本。三版实例和灯数相同。两侧实机同时绘制的「分屏对照」不计入单视图数据。六段视频各 144 帧，逐帧核对时间戳；三版昼夜起始、挥剑共 12 个定帧，实机与录制源 PNG 的 RGB 一致。视频编码用于看动作，不作像素色值基准。
+- 冻结风、灯与姿势，横移 1–6 个显示像素，对齐后统计任一通道差值大于 24 的像素，每次 W0/W1 至多 4 个，W2 为 0；三版回原位均零差异。另在固定机位恢复动作，实机复看转镜、挥剑和拉远。仍有轻微像素变化，平移结果不能代表任意转角。三条金环中最细一条在拉远时不总是连续，非整数显示倍率也会影响线宽；本轮保留几何，不把这项列为已解决。
+- **审美建议**：W1 收掉路边草根的杂色，画面变化较轻；W2 树荫更青，金环和橙树更突出，夜间石拱更冷。建议先开 W2，分屏左侧从 W0 切至 W1，单看材质的贡献。按「看挥剑」或拖进度条后换稿，姿势不变；也可自由走动。实测左右拖动、相机、缩放、昼夜、键盘、视频切换、390 px 窗口和两页互跳；两页主题与操作审计无违规。未作真人偏好或低端设备验证。
+
+**复现**　框架依赖、系统 Edge 与 B 现有 Python 依赖之外，影片编码使用 PyAV（此机 19.1.0，含 `libvpx-vp9`）。根目录运行以下命令，保留 `test-results/moon-sun/` 下相对路径；`reference/` 为本轮留存原版，不依赖它才能打开。演示页面会重建，CLI 的 `--out` 应指向实验专用目录，不要指向用户资产。
+
+```sh
+npm run pixel:b -- --out test-results/moon-sun/book/B0
+python experiments/moon-sun/book/build.py
+node experiments/moon-sun/capture.mjs --timing
+node experiments/moon-sun/capture.mjs
+node experiments/moon-sun/review.mjs
+python experiments/moon-sun/contact.py
+```
+
+实验 TypeScript 单独检查通过。插件变更后 `npm run check`、`npm test -- --maxWorkers=3`（117 文件、873 项）、`build:starter`、`build:starter:standalone`、`test:e2e`（3 项）、`verify:pixel-world` 均通过。两页分别见[书店审计](../../test-results/moon-sun/proof/book-audit/ui-audit-report.json)和[林地审计](../../test-results/moon-sun/proof/world-audit/ui-audit-report.json)。
+
+##### 第一批反馈与取舍
+
+**用户反馈**　「感觉 B0、B1、B2 区别太小了。W2确实会好看一些」。书店没有选出胜稿，不再建议从这组三稿中强选 B2。林地保留 W2 作为后续对照的优先参考；偏好针对组合效果，不能据此认定草、石、铜、叶各项都应独立推广。
+
+**书店补稿 B3「檐下暖光」，已获授权**　第一批把色阶、主光、门窗和石墙都锁住，差别集中在瓦口。下一次只对照 B0 和一版「檐下暖光」，检验把最强明暗对比从大屋面移到店面，是否更能让人一眼找到入口、认出书店。沿用 B0 的直瓦、模型、机位和街景，不叠加弧瓦，不用全图调色。白天把屋顶亮纹收成几组，檐影压住上半墙，留出亮的书摊与门框；夜间让橱窗暖光落到门槛和头两级台阶，保留月窗轮廓，避免整面墙泛黄。
+
+**判据**　先看 16 px/m、1×、无版本说明的同景日夜图。先问能否分辨，再问哪张更像一家想走进去的书店。只在放大后能分辨、入口反而更难找，或只拉大了反差却不更喜欢，都保留 B0。若新版获选，再拆出贡献最大的改动画法，不直接把整套效果推广到其他建筑。
+
+##### 同步补稿：檐下暖光与穿林日色
+
+**用户已确认**　制作 B3 整栋书店，同步沿 W2 继续试做 W3。书店单独看 B0/B3 的原大街景和透明图；林地只把 W2 作为直接比较基准。首轮原稿与校验摘要留存，保持正式默认画面和仓外游戏不变。未授权下面的第二批通用工具接入。
+
+**林地验收方向**　同一树位长出不规则分层树冠和成簇叶尖，逆光处透亮；远林随空间深度退色，角色与日轮仍清楚；云影沿日照方向投射，树冠真实遮光，石拱下部有地面反色；石头、铜、叶和草有自己的明暗档及亮边。对照固定种子、游侠路线、原灯光与 6 秒原速片，观察开场、转镜、挥剑和拉远，另查平移、回位与资源开销。若只会整体变灰、碎闪或遮住入口，修对应光层或树冠，不把全屏调色当作升级。
+
+**本次交付**　[看书店](http://127.0.0.1:5201/book/) · [看林地](http://127.0.0.1:5201/) · [可离线解压的完整 ZIP](../../test-results/moon-sun-b3-w3.zip)（91 个文件，逐一比对交付目录，首轮压缩包仍留存）。复现沿用本节前面的命令。以上是审稿页，不改变原项目默认示例。
+
+- **[B0 与 B3 的原大昼夜对照](../../test-results/moon-sun/book/storefront.png)**　两列分别为原稿、檐下暖光。进入书店先隐藏画稿名，可切昼夜再揭晓，点图看单稿、差分或下载原图。B3 [按构件和原生格点绘制](../../experiments/moon-sun/book/warmth.py)，保留直瓦，把亮瓦组织成连续几组，以檐影压住上墙，木门、书脊和窗玻璃分别处理。窗内书影与门缝落光是固定机位的画法，不是动态光线模拟。16 档日夜分别改动 20,387、19,099 格，24 档分别为 45,628、43,025 格。夜间门槛、平台及头两级有落光；下三级、踢面、月窗、书招、门五金、遮阳篷和透明轮廓均保持原稿。[四帧按部件差分](../../test-results/moon-sun/book/evidence.json) · [16 张透明图建筑与孤点检查](../../test-results/moon-sun/proof/craft.json)。B0–B2 的 12 张透明原图摘要与首轮一致。取舍在于压暗的屋面是否仍足够清楚、门口是否比原稿更吸引人，不能按差分面积判定。
+- **[W2 与 W3 的原大昼夜对照](../../test-results/moon-sun/grove/daybreak.png)**　[白天原速片](../../test-results/moon-sun/grove/w3-day.webm) · [夜间原速片](../../test-results/moon-sun/grove/w3-night.webm) · [挥剑](../../test-results/moon-sun/grove/w3-day-swing.png) · [拉远](../../test-results/moon-sun/proof/wide.png)。林地打开为 W3，开分屏即左 W2、右 W3，左右可拖。保留树位、树根和主干，按种子创建[倾斜与分叉的分层叶簇](../../experiments/moon-sun/crowns.ts)，叶尖单独接逆光，橙树不套绿色阶。[光色](../../experiments/moon-sun/daybreak.ts)按正交镜头中距焦点的深度退远林的色彩；云影由太阳方向和同一场景时钟投到表面和光束，叶簇参与原有太阳投影。反色取自这张静态地形的局部底色、高度和日照遮挡，是近似一次反射，不是全局光照。石材分冷暖切面，黄铜用窄反光，草与地面共用受光档位。此处按固定场景生成反色贴图，未接运行中地形编辑。
+
+| 同轮单视图（Edge 156、RTX 5060 Ti） | 日间帧间隔中位数 / P95 | 首帧几何上传 | 开场绘制 | 比 W2 新增纹理 |
+| --- | --- | --- | --- | --- |
+| W2 前测 | 31.2 / 31.9 ms | 9,226,545 B | 57 | 无 |
+| W3 | 31.1 / 32.1 ms | 4,503,565 B | 57 | 88 × 88 RGBA8，30,976 B |
+| W2 后测 | 31.3 / 32.1 ms | 9,226,545 B | 57 | 无 |
+
+**证据和局限**　[本轮帧时](../../test-results/moon-sun/grove/timing.json)与首轮的呈现节奏不同（本轮 W0 也是 31.3 ms），只比较同一轮，不推断 GPU 加速或低端表现。W3 换用较少的树冠顶点，未减少灯或草实例；两版均 3,411 个实例、11 盏灯。冻结时钟，横移 1–6 个显示像素对齐后，W3 有少量细微变化，单通道变化超过 24 的像素为 0，回位零差异。该指标不代表所有角度，拉远细环仍可能断续。W0–W2 六条轨迹各帧 PNG 拼接摘要与首轮一致。[全部八段解码](../../test-results/moon-sun/grove/review.json)各 144 帧、24 fps，16 个实机起始及挥剑定帧与录制源 RGB 一致。
+
+**验证**　实验 TypeScript、`npm run check`、两种 starter 构建、E2E 3 项和 `verify:pixel-world` 通过。`npm test -- --maxWorkers=3` 首轮 871/873 通过，`pixelfxRebuild` 与 `personaRegression` 各有一项超时；两文件用 `--maxWorkers=1` 原超时设置重跑 10/10 通过。`review.mjs` 在 Edge 从离线入口验证同姿势切换、原速播放、分屏拖动、镜头、控制、390 px 窗口、书店揭晓与下载。两页在 5201 的 `ui:audit --require-theme` 均无违规；没有用自动化结果代替用户选稿。
+
+##### 补稿反馈与取舍
+
+**用户评价**　B3 整体提升仍不大，屋顶像被云挡住了一部分；夜间房子亮灯的效果不错。W3 比 W2 更好看一些。该偏好针对整幅观感，尚未分辨林地各层的贡献，也未指定任何正式默认值。
+
+**屋面原因**　[B3 的直瓦画法](../../experiments/moon-sun/book/warmth.py)用瓦行与列号组成斜向分界 `sweep`，跨过 `sky` 边界时，白天底色一次提高近四档。反光带横跨同一平面，边界没有对应的遮挡物。它是固定画出的反光，不是林地的动态云影。建议不沿用这条跨瓦面分界，不再以增加瓦纹或反差作为整栋升级目标。
+
+**用户确认保留右稿和 W3。** [原大街景 16 px/m](../../experiments/moon-sun/selected/book/compare-night-16.png) · [24 px/m](../../test-results/moon-sun/book/night-lamps/compare-night-24.png) · [门窗和台阶 2×](../../test-results/moon-sun/book/night-lamps/entry-2x.png)。左侧 B0，右侧 B0 只取 B3 的长窗玻璃、局部受光的窗侧与门框、门底、门槛、平台和头两级踏面。灯具、月窗、书架、屋顶、其余墙面和街景均保留 B0。整栋 B3 不入选。林地保留 W3 的组合效果，W2 只作对照，未单独认定某层必需。
+
+**留存与复现**　[选稿目录](../../experiments/moon-sun/selected/)独立于 `test-results`，保留书店两档昼夜透明图、选区、原大对照与[输入摘要和锚点](../../experiments/moon-sun/selected/book/evidence.json)，以及 W3 昼夜首帧。林地动态表现按上面的 `capture.mjs` 与[原路线](../../experiments/moon-sun/route.ts)复现，不以首帧代替转镜验收。书店按上面的命令得到 B0/B3 后，白天取 B0；夜里同档 `shop-night-*.png` 以 B0 为底，按 [16 档](../../experiments/moon-sun/selected/book/eligible-16.png) 或 [24 档](../../experiments/moon-sun/selected/book/eligible-24.png) 的白色选区直接取 B3 原像素，再按原锚点放回 B0 街景。与 B0 比较，两档分别只改了 2,845 和 6,308 格；选区外、透明度、屋面、街景背景均零变化，白天原图及街景文件逐字节相同。[两张夜间透明图建筑与孤点检查通过](../../test-results/moon-sun/book/night-lamps/craft.json)。这些选区只用于同版书店复现，不是其他建筑的灯光规则。
+
 ##### 第二批：能否交给 AI 反复使用
 
-**3 · 先换场景，再抽规则。** 只迁移选中的画法。B 优先取 §5.43.2 的钟塔礼堂，先核对 GLB、配方和坡向；再用 §5.43.3 的陡坡变体查瓦行和屋脊。允许补模型描述，不允许按楼名、截图坐标打补丁。实时换逆光坡面，抬高、降低、还原地形，并换光向，查草根、色阶和阴影是否随重建更新。能复用的才进通用能力，只在一栋楼或一个镜头成立的留作项目局部修饰。
+**3 · 跨场景对照，两路均经用户确认保留。** [暮钟与风车 · 离线入口](../../test-results/moon-sun-transfer/index.html) · [完整 ZIP](../../test-results/moon-sun-transfer.zip) · [实验源](../../experiments/moon-sun/transfer/)。用户授权两条路线并行，分别验收。本次只验证换景，不替换第一批选稿、正式工具、引擎和游戏默认画面。
 
-**4 · 接回既有入口。**
+- **B：钟塔礼堂的夜间入口。** 用 §5.43.2 已有夜景作底，保留原有门灯，避免重复加亮。按长窗、门框、门槛与邻近踏面的实际关系选受光面；比较原窗和加宽窗，换窗后光区应随之变化。交 16／24 px/m 原大前后图与差分，白天、屋面、钟面、玫瑰窗和夜间受光区外不变。可补模型标注，不贴书店掩膜，不按楼名或截图坐标特判。瓦面方案未入选，不再安排改瓦验证。
+- **W3：逆光坡地。** 同一路线对照 W2/W3，昼夜各看走入树阴、转镜、挥剑与拉远，检查人物、小径、武器是否仍清楚。换光向，抬高、降低、还原地形，检查草根、树影与地面反色是否随重建更新、回位后是否残留旧光。交原速片和同机帧时对照。只适合静态地形的部分保留限制，不默认推广。
 
-- **B**：在 [AI 改稿流程](../../tools/asset-pipelines/README.md#方案-b-由-ai-改稿)补可用画法、适用面、密度、保护和失败原因。先选面与笔触，再局部色阶，最后按需要加可撤销的锚点精修。延续 `--inspect`、`--edits`、`--look` 与 `--review`；新能力显式版本化，旧 `pixel-b/v1` 不解释新字段。用「接着选稿，只提亮夜间长窗」返修，白天两档、瓦法与受保护部件不变；缺坡向、失效锚点或触碰保护区时报告且不写坏已有输出。
+两项独立取舍。跨场景效果成立且可局部返修的部分，再考虑接入；只在一栋楼或一个镜头成立的留作局部修饰。
+
+**钟塔礼堂 · 门窗与近阶**　[在线对照](http://127.0.0.1:5202/#hall) · [原窗 16](../../test-results/moon-sun-transfer/hall/normal-16-pair.png)／[24](../../test-results/moon-sun-transfer/hall/normal-24-pair.png) · [加宽窗 16](../../test-results/moon-sun-transfer/hall/wide-16-pair.png)／[24](../../test-results/moon-sun-transfer/hall/wide-24-pair.png) · [输入、保护及工艺检查](../../test-results/moon-sun-transfer/hall/evidence.json)。每组左为礼堂原夜景，右为局部夜灯，手机窄窗上下排列。点图放大、拖动同步平移。选「改动范围」看相对各自夜稿的实际变化。
+
+- [窗洞取光](../../experiments/moon-sun/transfer/hall/light.py)从同族 GLB 构件量出两瓣窗、横档、门底及门宽，向内的窗侧和窗台按距离选色；保留原有灯具，门口按门缝、门柱遮蔽和原灯贡献裁剪平台及头两级踏面。侧窗不穿过墙角照正门。不把已有亮度当作底色重复叠灯。
+- 16／24 px/m 原窗夜景分别改 2,232／5,232 格，宽窗改 2,259／5,277 格。中窗玻璃变化从 274／651 格变为 358／778 格，未加宽的窗台多接到 5／12 格光。另两窗及正门落光的改动位置和颜色一致。白天和原夜景文件与各自基准相同；新夜景选区外、透明度、屋面、钟面、玫瑰窗、杆件、下三级与踢面零差异。12 张原尺寸成图通过建筑与孤点检查。
+- **适用限制**：验证的是固定视角、已标注同族构件和一次窗宽改变。书店与礼堂共用的是光落在哪里的画法，不是万能识别器。另见[跨建筑只读复选](semantic-selectors.md#跨建筑夜间入口只读验证)：两栋夜窗玻璃能准确重选；仅按几何选择礼堂入口会把已有门灯覆盖的部分也算入，16／24 档分别多选 316／722 格。应分开表示「能受光的面」和「这次灯光允许改的部分」，不能直接整阶提亮。
+
+**风车山径 · 逆光与坡地**　[在线实机](http://127.0.0.1:5202/#ridge) · [左 W2 右 W3，上白天下夜间挥剑](../../test-results/moon-sun-transfer/ridge/pass.png) · [原坡、抬高、降低、侧光](../../test-results/moon-sun-transfer/ridge/edit.png) · [独立计时及地形反例](../../test-results/moon-sun-transfer/ridge/measurements.json)。两版使用同一条弯道、风车、角色和路灯，种子 734。原速片：[W2 日](../../test-results/moon-sun-transfer/ridge/w2-day.webm)／[夜](../../test-results/moon-sun-transfer/ridge/w2-night.webm) · [W3 日](../../test-results/moon-sun-transfer/ridge/w3-day.webm)／[夜](../../test-results/moon-sun-transfer/ridge/w3-night.webm)。同一帧切换或拖分界线，看树阴里的小径、转镜中的风帆和挥剑。坡地特写固定相机，切换原坡与上下各一米，再切逆光、侧光；原速片只录原坡逆光。
+
+- [山坡](../../experiments/moon-sun/transfer/ridge.ts)按同一落点种植，编辑后重建地形，只重种受影响岸坡及插值边缘。[两版共用首轮草根取样](../../experiments/moon-sun/paint.ts)，W3 在网格更新后[重新采样地面反色](../../experiments/moon-sun/transfer/pass.ts)。反色仍为覆盖 44 m 方形范围的 88 × 88 贴图近似，按编辑整图更新，非全局光照，也未测持续笔刷或大世界分块。
+- [独立检查](../../experiments/moon-sun/transfer/probes.mjs)：两版每次检查 2,849 丛草的高度、法线与底色，133 丛随坡移动，水平落点不变；临时取消局部树花批次的太阳投影会改变画面，恢复投影、切换光向再切回均回到基准。W3 抬高／降低分别更新 89／95 个反色采样点；刻意换回旧贴图，保持新几何，分别有 4,224／4,852 个显示像素不同。恢复原坡后反色与整帧均零差异。首轮林地 W3 日夜首帧与留存 PNG 字节一致。
+
+| 本轮单视图 | 日间呈现间隔中位数 / P95 | 开场绘制 | 实例 / 局部灯 | 首帧几何上传 | 地面反色纹理 |
+| --- | --- | --- | --- | --- | --- |
+| W2 | 31.2 / 31.9 ms | 81 | 3,044 / 9 | 6,425,416 B | 无 |
+| W3 | 31.2 / 32.1 ms | 81 | 3,044 / 9 | 3,730,668 B | 30,976 B |
+
+Edge 156，RTX 5060 Ti，480 × 270 逻辑像素，960 × 540 输出。分别预热 24 帧，单视图下取日间路线 144 个 `requestAnimationFrame` 间隔，录制另跑。仅比较这一轮的呈现节奏，不代表 GPU 耗时、编辑延迟或低端设备达标。W3 树冠几何上传较少并不证明每帧更快。
+
+**复现和交付校验**　使用 §5.43.2 本机 `sculta/pixels` 旧渲染器、两份 GLB 及 `results/sprites` 基准，首批 W3 留存帧，原 Python 依赖、PyAV、系统 Edge 与仓库依赖。从根目录依次运行：
+
+```sh
+python experiments/moon-sun/transfer/hall/build.py
+node node_modules/typescript/bin/tsc -p experiments/moon-sun/tsconfig.json
+node experiments/moon-sun/transfer/record.mjs
+node experiments/moon-sun/transfer/review.mjs
+python experiments/moon-sun/transfer/pack.py
+```
+
+通过实验类型检查、Edge 离线入口交互（换窗、两档密度、同步放大、昼夜、分屏、转镜、改坡、换光、恢复、播放、390 px 窄窗切页）、[主题审计](../../test-results/moon-sun-transfer/proof/audit/ui-audit-report.json)和[逐帧解码与实机定帧核对](../../test-results/moon-sun-transfer/ridge/review.json)。4 段影片各 144 帧、24 fps；16 张实机起点、转镜、挥剑、远景与录制源 RGB 相同。ZIP 内 58 个文件逐一核对，解压后打开 `index.html`；压缩包供看稿，不含本地模型工程。以上不是用户选稿或真机性能结论。
+
+**4 · 接回既有入口。用户已授权正式接入夜灯版和 W3。** 沿用已选的书店局部夜灯、礼堂原窗与宽窗和 W3 组合，不改旧稿和游戏默认值。框架内离线与实时各自显式启用，仓外沿用 SDK。语义选择器独立的受光关系试验不作为正式接口，不推广未验证的整栋自动识别。
+
+- **B**：沿用[受控改稿 S4](semantic-selectors.md#s4-改稿结果)已验过的范围、过期拒绝与恢复规则。区分「只提亮夜窗玻璃」与「连门框和台阶一起受光」，前者不得改变已有落光，后者需单独声明受光面。缺标注、失效锚点或触碰保护区时报告且不写坏已有输出。结合 [S5](semantic-selectors.md#s5--接回工具与回归验收) 延续[现有 AI 改稿](../../tools/asset-pipelines/README.md#方案-b-由-ai-改稿)的 `--inspect`、`--edits`、`--look` 与 `--review`，新能力显式版本化，旧 `pixel-b/v1` 不解释新字段。
 - **Pixel World**：通过可选材质标记与绘制规则启用，不从 RGB 猜物件。保持 `pixel-world/v1` 只管原有照明与显示，场景标记、相机和动作另存。用「只收铜环高光，保留石拱和游侠材质」返修，复看同姿势及转镜。检查未授权材质输入不变和角色仍可读，不承诺受光联动后的整块像素相同。
 - **交付体验**：用户说意图 → AI 查询支持范围并给出候选 → 用户看图或短片选稿 → AI 以上次选择为起点续改。沿用 `npm run pixel:studio` 做对照、恢复和高级手调；扩展两页各自的读写，不让旧页静默丢失新设置。同步使用说明、示例和 AI 操作指引。先共享美术规则，等出现跨场景重复操作再决定是否需要共享数据结构。
 
 **5 · 验收和回退。** 从空目录重建选稿，验证旧配方、默认四图、网页与 CLI 一致性、错误输入拒绝、二次改稿和撤销。实时从正常入口复走第一批路径，复核未标记旧场景、旧配方、地形编辑、销毁和 `npm run verify:pixel-world`；插件变更执行仓库规定的类型检查、测试、两种 starter 构建与 E2E。以目标设备和项目预算决定是否启用；预算未定则维持可选。交付选稿源、复现步骤、前后对照、适用范围和未验项。回退用原配方与未启用新画法的旧路径，不覆盖源 GLB、旧稿或已交付游戏。
 
-**后续按需求排队，不并入首轮。** 书店若还缺夜景层次，单试玻璃、门框与台阶受光，再扩石木纹样和局部精修；固定机位确需移动光源才做分层重打光。林地若远近仍不分，先加空气透视，再单试云影与树种轮廓；水成为主景再做岸线、倒影和雨后材质。雨后珐琅、限色木版画作为不同方向的后续题，不与首轮三版一起铺开。
+**后续按需求排队。** 固定机位确需移动光源才做分层重打光；水成为主景再做岸线、倒影和雨后材质。雨后珐琅、限色木版画仍是不同方向的后续题。
 
-**当前下一步**　获准试作后从 0 开始，首个可见成果是 B0/B1 和 W0/W1 两组对照，不是新面板。首轮无需预选所有参数；看过第一批再决定推广哪几项。目标游戏、设备、帧预算和默认画风均未定。
+##### 夜灯与穿林日色正式接入
+
+**已完成第 4–5 步。** 用户保留两批的夜灯版和 W3，并授权正式接入框架。旧游戏、默认输出和 SDK 默认发布版本不切换；选稿认可不等于已验收某款游戏或某台设备。两条路线的光照和配方分开，均不依赖实验渲染器。
+
+- **固定视角**　[局部夜灯命令](../../tools/asset-pipelines/README.md#局部夜灯) · [书店](../../tools/asset-pipelines/pixel-b/shop-night.json) · [礼堂](../../tools/asset-pipelines/pixel-b/hall-night.json) · [仅改玻璃](../../tools/asset-pipelines/pixel-b/night-glass.json)。在 `pixel-b/edits-v2` 中使用 `--inspect` 提供的 `pixel-b/night-v1` 分区。保持 `--select`、核对范围、`--edits` 提交、`--look` 续改和 `--review` 选稿流程。玻璃、饰件、窗侧和近阶分别控制。灯光计算只作用于对应开口的实际受光范围，不按整块石材提亮。不再使用第一批掩膜拼图。回退选上轮 `look.json` 或未加夜灯的起始稿。
+- **可动镜头**　[Pixel World 接入与示例](../../packages/plugin-pixel-world/README.md#可选画法穿林日色)。`npm run pixel:world` 选择「穿林日色」或在示例地址加 `?style=woodland`。启用 `woodland` 后，按材质标记绘制，地形重建后更新反色；重种受影响的植被由场景负责。仅收铜环反光用 `setBrassHighlight`，不调整全景曝光。回退用原版选项。`pixel-world/woodland-v1` 包含 `lighting` 和 `brassHighlight`，不把画法塞进 `pixel-world/v1`，也不接管游戏时间和镜头。
+- **调色台**　`npm run pixel:studio` 两页都能导入、导出、撤销、恢复和对照。[礼堂夜灯](../../test-results/pixel-production/hall-live.png)点分区开关或「全部点亮」，[W3](../../test-results/pixel-production/world-studio.png)调铜环、切光色，暂停后可在相同时刻和视角比较。AI 改稿依照[像素美术指引](../../.agents/skills/pixel-art/SKILL.md#色板与光照)。
+
+**验收证据**
+
+| 对照 | 结果与复现范围 |
+| --- | --- |
+| [离线四图 × 三组](../../test-results/pixel-production/offline.json) | 从新目录经正式 CLI 预览、提交、玻璃续改、原稿重出。书店、礼堂原窗和宽窗各两档昼夜，默认、选稿、预览、回放分别逐像素对齐。玻璃改到 112% 时已有落光和白天零差异。[书店改稿](../../test-results/pixel-production/shop/review/compare.png) · [礼堂改稿](../../test-results/pixel-production/academy/review/compare.png) · [宽窗改稿](../../test-results/pixel-production/wide/review/compare.png)。旧 v1 靛蓝、S5 主坡预览提交和 v2 夜窗续稿共 12 张 PNG 与 S5 文件逐字节相同。 |
+| 局部隔离与旧稿 | `tools/asset-pipelines/pixel-b` 下 `python -B -m unittest test_selection test_night` 共 13 项通过，`PIXEL_B_HALL_DIR` 指向本机 `.local/hd-pixel/sculta/vesper`，含 `academy.glb`、`wide.glb`。覆盖标注、错绑、保护、过期和续改。外部模型无此目录时不宣称验证礼堂。 |
+| [同轨迹复现](../../test-results/pixel-production/motion.json) | Edge 156，960 × 540。正式 `createGroveWorld` 原版与 W3 复走[林地时钟](../../experiments/moon-sun/route.ts)，`createPixelWorld({host, woodland:{}})` 加 `world.woodland.planting` 复走[山径](../../experiments/moon-sun/transfer/ridge.ts)原坡。三组各日夜两段，每段 144 帧，合计 864 帧 PNG 串联摘要与[林地留存](../../test-results/moon-sun/grove/frames.json)、[山径留存](../../test-results/moon-sun-transfer/ridge/measurements.json)全相同。[白天转镜](../../test-results/pixel-production/grove-day-60.png) · [夜间挥剑](../../test-results/pixel-production/ridge-night-90.png)。 |
+| 正常入口与调色台 | `npm run verify:pixel-world` [通过](../../test-results/pixel-world/verification.json)，铜环收光在两机位分别变化 59、58 个显示像素；地形、投影、还原、释放通过。`npm run verify:pixel-studio` 通过，含原尺寸 RGBA、选区无标记导出、续改重放、撤销、光色预设保留高光、非法混合配方拒绝与 390 px 窄窗。另在[实时示例](../../test-results/pixel-production/world-live.png)切换画法、移动和挥剑，礼堂导出两档、撤销入口修改及拒绝宽窗旧稿后均与选稿相同。[开发服务器](../../test-results/pixel-production/live.json)仅浏览器自动请求的 `favicon.ico` 返回 404。 |
+| 框架与仓外 | `npm run typecheck`、`npm test -- --maxWorkers=2`（118 文件，884 项）、两种 starter 构建通过。`npm run test:e2e` 首轮 Electron 重启用例超过 30 秒，独立重跑原命令 3/3 通过，未更改测试。`npm run sdk:pack -- --out test-results/pixel-production/sdk --version 0.4.0-pixel.1` 生成[隔离验证包](../../test-results/pixel-production/sdk/0.4.0-pixel.1/manifest.json)，共 23 包。仓外新建临时项目离线安装、类型检查、插件读取调色台导出的 W3、`gk:pixel-b` 查稿并提交夜灯通过。仓外离线工具仍由框架路径提供，模型不是运行时依赖。没有发布到远端或改写现有游戏。 |
+
+**边界**　礼堂配方和书店预设限已支持的窗组、门洞与机位，不等于识别任意建筑。W3 当前一块地形、88 × 88 反色图、高度 −2 至 6 米；非持续笔刷或大世界方案。目标游戏采用时按设备帧预算复测，不将选稿设为全局默认。单独的[受光关系研究](semantic-selectors.md#受光关系独立建模验证)不是启用这两套选稿的前置条件。
+
+##### 接入之后：从样景到可用场景
+
+**第三批已获授权：末班灯街、林下追光两路并行试作。** 保留用户认可的局部夜灯和 W3。正式入口复现 864 帧说明与选稿一致，不代表遮挡、连续转镜、复杂布光或低端性能都合格。后续的[分区色阶映射](semantic-selectors.md#原色板内的分区色阶映射)也已接入，44 张限色稿通过工艺检查。无需再造选色器或把已通过的换窗测试当成新建筑验证。下列是拟验证问题，不是已观察到的故障。
+
+**优先，两条独立试作，不先改框架默认值**
+
+1. **W3 · 林下追光。** 同一段游侠从亮路走进树荫、被前景树冠短暂遮挡、绕过石拱，在灯后挥剑并拉远。先拍当前版，分别冻结风、光和人物慢转镜，区分遮挡、细线断续、明暗跳档。若确有问题，分别试只让挡住人物的近景枝叶局部让出视线、只简化远处铜环副线。保持树影、实墙遮挡和角色材质；不全屏泛光、不透墙显示目标。给同输入日夜原速对照、无遮挡反例和相机回位定帧。看人物朝向、脚下可走边界和剑尖能否连续读出；若基准已经清楚，保留原版。
+2. **B · 末班灯街。** 在固定角度街角用书店作对照，加入一栋不同窗距、门廊有遮挡的新铺面。先用已有构件词表和标注出图；再比较「全街营业」与「邻店打烊、只留目的地入口」两种灯序。用同一时刻的夜景作底，区分取消附加暖光和真正熄灭原有灯具，不能把前者冒充后者。看原大能否从街口找到目标，再查新铺面要手工声明哪些信息。16／24 px/m 均检查门廊遮挡、亮窗与台阶的关系，白天、非目标铺面和保护项保持不变。缺少遮挡或独立灯组能力先指出限制，不按楼名与屏幕坐标补例外。若只重复旧模板，不算迁移成功。
+
+**依需求推进**
+
+- **想看最大外观差异：雨后珐琅。** 选一处水面真正占构图的桥头，先做干燥与雨停后同构图两版。B 只给露天石板和积水留断续窗影；W3 先试岸线接触、风车或灯影随视角变化。檐下仍干、桥墩挡住反光；不追求整景镜面。画面选择与运行开销分开判断。
+- **想提高 AI 返修效率：可复用的同镜头改稿单。** 先拿「只调这三扇窗中间一扇」和「只收某一座日晷的铜环反光」验现有分区、材质标签是否够用。两件同材质物体必须能区分，选错、失效或重名时先停在预览。复用现有选择能力，不合并离线和实时配方。镜头、光向、动作时间与种子作为独立对照条件，B 验范围外 RGBA，W3 验未授权输入和同姿势片段。
+- **准备落地游戏：先定设备预算。** 在目标窗口和设备分测稳定游玩、首次入场、连续改坡。记录帧间隔 P95、超预算帧、编辑到呈现的延迟与显存估算；分别开关光束、投影、植被以定位瓶颈。只有实测需要才做质量档、局部更新或地形分块；与全量重建比对接缝和回退。暂不更换引擎，不把本机帧间隔换算成 GPU 耗时。
+
+**本批范围**　两条路线在 `experiments/moon-sun/third/` 分开制作，共用看稿入口。末班灯街交白天、黄昏、营业夜景、邻铺打烊与单窗返修；林下追光交同输入昼夜、遮挡处理开关、自由操控、原速片与独立计时。两路分别看稿，不改框架默认值、现有游戏或 SDK。雨后桥头暂不安排。目标设备未指定，不作性能达标承诺。
+
+##### 第三批交付：夜行手记
+
+**两路试作完成，用户确认三项均保留。** [在线入口](http://127.0.0.1:5203/) · [本地入口](../../test-results/moon-sun-third/index.html) · [完整离线看稿包](../../test-results/moon-sun-third.zip) · [可复现源码](../../experiments/moon-sun/third/)。解压后打开 `index.html`，实机需要 WebGL 2，也可直接看四段原速片。本批不修改正式插件、出图工具、游戏、SDK 和已选画风。
+
+**B · [末班灯街](http://127.0.0.1:5203/#street)**　[白天、黄昏、营业、打烊](../../test-results/moon-sun-third/street/hours.png) · [中窗改色](../../test-results/moon-sun-third/street/repair.png) · [门廊遮挡图](../../test-results/moon-sun-third/proof/porch.png) · [核对记录](../../test-results/moon-sun-third/street/evidence.json)。以左侧书店的已选透明图为基准，新建右侧[铜摆钟表铺模型](../../test-results/moon-sun-third/street/clock.glb)和[开口标注](../../test-results/moon-sun-third/street/clock.json)。三组橱窗间距不同，有遮挡的深廊、挑檐、门灯和立式钟牌。先看两店营业，再看钟表铺打烊，判断此时想走向哪一扇门。
+
+- [钟表铺](../../experiments/moon-sun/third/street/horology.py)复用正式 B 模型投影、开口量测和夜灯画法。三窗由构件归属分别开关，8 种组合两档均核对，每扇只切换它自己的玻璃、陈设、边框和窗台，门灯另算。单窗组状态是独立的预烘焙结果，不是对整幅图叠加亮度。打烊另关玻璃自发光、灯芯、门框和近阶受光与街面光斑，不熄书店。仅撤局部夜灯试色时，灯芯仍有 36／89 格亮着；完整打烊后两档均为零。黄昏是独立混色稿，不是实时太阳轨迹。
+- [单窗返修与门廊](../../experiments/moon-sun/third/street/build.py)用三组窗心排序找中窗，按可见玻璃和原色号改为薄荷青，16／24 px/m 实改 267／724 格。遮挡处、目标外、恢复原稿、书店差异均为零。打烊共变 5,100／11,752 格，其中路面 1,012／2,282 格，入口踏面与踏鼻 381／859 格。门廊构件挡住的 17／44 格地面未被照亮。非目标街面和钟表铺屋顶、钟塔等保护区不变。关灯不等于材质全黑，金属和表盘仍可反光。
+- **边界**：新铺仍手工声明窗组、窗台、门和平台。独立灯组、择窗、门廊遮挡和路面光斑由试作脚本实现，不能推断正式 B 已对任意建筑自动分灯。门廊使用指定遮挡件的包围盒与光线相交，不是通用的全街光照求解。
+
+**W3 · [林下追光](http://127.0.0.1:5203/#woods)**　[左原版、右枝叶让路，上昼下夜](../../test-results/moon-sun-third/woods/passage.png) · [镜头序列](../../test-results/moon-sun-third/proof/route.png) · [读回与计时](../../test-results/moon-sun-third/woods/measurements.json)。[白天原版](../../test-results/moon-sun-third/woods/day-base.webm)／[让路](../../test-results/moon-sun-third/woods/day-clear.webm) · [夜间原版](../../test-results/moon-sun-third/woods/night-base.webm)／[让路](../../test-results/moon-sun-third/woods/night-clear.webm)。实机先停在「穿枝」，从头播放可见亮径、入荫、遮挡、绕拱、挥剑和拉远。可拖分屏、转镜、缩放，按 WASD 或选自由行走接手，Q/E 转向，空格挥剑。退出自由行走回到接手前的镜头。
+
+- [局部视线处理](../../experiments/moon-sun/third/woods/glade.ts)在日晷林地增加 16 株树和路旁石构。只对前方树冠局部按游侠躯干、剑尖和相机深度让出空间，边缘随枝叶位置而变。树干、实体石构、人物材质与太阳投影不参与剔除。范围围绕该角色制作，尚未证明多角色、不同武器或别的机位都合适。
+- [同姿势反例](../../experiments/moon-sun/third/woods/probes.mjs)：第 46 帧（1.92 秒）原版完全遮挡。只从主相机移除角色时，画面差异由零恢复为日间 4,124、夜间 4,128 个显示像素，与不画树批次时一致。第 0、28、143 帧两版整图无差异。石拱反例中有墙时只读到 448 个差异像素，移除树仍为 448，移除石墙后为 4,124。两时段太阳深度图、关掉处理及相机回位均零差异。这是可见性指标，不替代实际辨认动作的判断。
+- [白天细线](../../test-results/moon-sun-third/woods/turn.png)／[夜间细线](../../test-results/moon-sun-third/woods/night-turn.png)：拉远后固定姿势慢转 25 个角度，以光照前逻辑像素八连通计算。剑身全部连通；铜环副线含挂件分 2–5 段。管半径 0.028 → 0.037 米的独立试验，17 个角度连通，另 8 个分两段。未完全解决，不混入让路版和影片。
+- Edge 156、RTX 5060 Ti、480 × 270 逻辑画面，960 × 540 输出。日夜两版共四组，分别预热 24 帧后独立测 144 个 `requestAnimationFrame` 间隔，中位数均 10 ms，P95 均 10.1 ms。不是 GPU 耗时，不包含双画面、录制或低端设备实测。
+
+**复现验证**　沿用上批 Python、PyAV、仓库依赖、系统 Edge 和书店留存图。从根目录执行。`record.mjs` 独立重录并测量，计时期间不要同时运行其他画面测试。
+
+```sh
+python -B experiments/moon-sun/third/street/build.py
+node experiments/moon-sun/third/woods/record.mjs
+node node_modules/typescript/bin/tsc -p experiments/moon-sun/tsconfig.json
+node experiments/moon-sun/third/build.mjs
+node experiments/moon-sun/third/review.mjs
+python -B experiments/moon-sun/third/pack.py
+```
+
+实验类型检查和[离线交互检查](../../test-results/moon-sun-third/proof/review.json)通过，含桌面与 390 px 窄窗、两档全部灯组组合、改色与差分、受光图、缩放拖动、切页、同帧分屏、自由行走、挥剑、回位、原速播放与暂停。桌面窄视口不是手机真机。[在线主题审计](../../test-results/moon-sun-third/proof/audit/ui-audit-report.json)九种状态零违规。[原大画面核对](../../test-results/moon-sun-third/proof/matches.json)中 24 张实机定帧与录制源 RGB 一致，四段影片均完整解码，各 144 帧、24 fps。ZIP 70 个文件逐一核对，含钟表铺 GLB 与材质标注；复现源使用仓库中的实验脚本。
+
+##### 第三批正式接入
+
+**用户决定**　保留独立橱窗与整店打烊、局部枝叶让路、加宽远景铜环三项，授权接入框架。沿用原版、已选夜灯与 W3，新增能力分别显式选择。旧游戏不自动切换，也不代用户升级仓外项目或发布 SDK。下述验收以第三批独立试作作参照，不把看稿认可当成正式入口验证。
+
+**已正式接入并验证。** [钟表铺与街景调色台](http://127.0.0.1:5290/) · [林下追光实机](http://127.0.0.1:5197/?style=passage) · [实时配方页](http://127.0.0.1:5290/#world)。正式渲染和绘制工具不读取试作目录和验收图。
+
+- **末班灯街**　[命令与改稿单](../../tools/asset-pipelines/README.md#末班灯街橱窗门灯与整店打烊) · [正式街景](../../test-results/night-walk-release/shop-live.png) · [打烊](../../test-results/night-walk-release/final-closed/street-night-24.png) · [中窗薄荷青](../../test-results/night-walk-release/final-pane/street-night-24.png)。`npm run pixel:studio -- --clock` 中逐区供电、切换街景和单体；`npm run pixel:b -- --clock --street --out <新目录>` 出图。用 `--inspect` 查 `pixel-b/circuits-v1`，沿用 v2 预览、回执、保护、续改和撤销。窗组熄灯时暂停玻璃色阶，重新营业后恢复；入口断电还会撤去门灯、近阶与路面落光。三个橱窗均关闭不等于打烊。默认仍是原书店。三联橱窗和门廊按标注解析；街面布局只为随附模型和配方制作，黄昏为合成稿。
+- **林下追光**　[可复用 API](../../packages/plugin-pixel-world/README.md#可选画法林下追光) · [正式示例](../../test-results/night-walk-release/passage-live.png) · [调色台](../../test-results/night-walk-release/passage-studio.png)。`npm run pixel:world` 选「林下追光」，「穿枝」看枝叶让路，「回望」看加宽副环。`pixel-world/woodland-v2` 分别保存 `crownCutout`、`wideRing`，不把位置、动作或机位写进画法。前者只在受控植被的主视图内让路，最多四个世界坐标关注点。后者将日晷副环管半径 0.028 m 改为 0.037 m，几何会投出自己的阴影。游戏单独决定是否启用；原版和 W3 v1 保留原义。可单独关一项或恢复原配方。
+
+**正式入口核对**
+
+| 项目 | 结果与限制 |
+| --- | --- |
+| [离线 RGBA 对照](../../test-results/night-walk-release/offline.json) | 16、24 px/m 各对照白天、黄昏、营业、打烊、单窗改色、门廊受光图，12 张与选稿相同。书店与钟表铺采用各自的黄昏和夜间路面强度，加入独立回归。含礼堂原窗、宽窗的 `python -B -m unittest test_selection test_night test_circuits` 共 21 项通过。 |
+| [实机同帧与独立供电](../../test-results/night-walk-release/live.json) | 从正式调色台逐一开关三窗，两档各 8 种组合原尺寸一致。实时关闭宽环以隔离枝叶处理，日夜 × 两种遮挡 × 六个姿势共 24 帧均与试稿一致。宽环另验，不将原来未加粗的录像当作新副环的对照。 |
+| [实时读回](../../test-results/pixel-world/verification.json) | `npm run verify:pixel-world` 通过。第 46 帧角色可见贡献由零恢复到昼 4,124、夜 4,128 个显示像素，枝叶处理导致的太阳深度差为零；石墙保留遮挡。宽环在 25 个角度中 17 个连通，另 8 个仍分两段。自由行走、挥剑、地形编辑、旧配方、非法参数、释放均核对。 |
+| 调色台与框架 | `npm run verify:pixel-studio` 通过，含供电、休眠配色恢复、原大 PNG 与 CLI 回放、两个实时开关、调光、撤销、重新载入、错误输入和 390 px 窄窗。`npm run typecheck`、`npm test -- --maxWorkers=2`（137 文件、1,043 项）、两种 starter 构建和 `npm run test:e2e`（3 项）通过。验证时系统盘空间耗尽，浏览器临时目录改用工作盘；未清理用户文件。 |
+| 仓外消费 | `npm run sdk:pack -- --version 0.4.0-night.1 --out test-results/night-walk-release/sdk` 生成[隔离验证包](../../test-results/night-walk-release/sdk/0.4.0-night.1/manifest.json)，共 24 包。临时仓外项目离线安装并通过类型检查，运行时读取 v2、切换副环，`gk:pixel-b -- --clock --street` 按打烊配方导出与正式结果逐字节一致。未覆盖默认 SDK 版本或发布到远端。 |
+
+**采用边界**　选稿与框架验收已闭环；多角色重叠、不同武器身高、实际游戏机位、其他街区的光照与目标设备帧预算由采用项目另验。
+
+##### 第四批：雨后桥头
+
+**用户确认开始第四批试作。** 按此前「雨后珐琅」方向，让水面、桥墩和门前湿石成为主体，观察水体、倒影、湿润材质和雨夜灯光。继续沿用两条已选路线，不以全屏染蓝、全材质镜面或泛光替代受光和遮挡。先交原图、实机和可单独判断的对照，不改正式插件、配方、既有游戏或 SDK。
+
+- **固定机位 B**：在店铺前布置桥、石岸和水道，分别绘制 16／24 px/m 晴日、阴雨、雨后与雨夜。比较同夜干地、熄灯，查露天路面、檐下干区、桥墩和水面边界。受光变化要能定位到具体物件。
+- **实时 W3**：沿桥走一段，转镜看岸线、浅水与灯影，再停步挥剑。分开切换湿面、倒影与桥灯，确认遮挡、回位与原速动作；效果对照和单画面计时分开。固定画面与实时场景共享方向，不强求同模型、渲染方式或配方。
+- **验收**：两路共用看稿页，提供同角度对照、原尺寸与窄视口、实机定帧与原速片、关闭效果的反例及复现说明。技术验证与用户看稿分开。
+
+**第四批首稿已评。** 保留四种天气，湿石以本稿为对照；固定机位倒影距离与 W3 动态水体待改稿。以下是首稿及其技术证据，不代表改稿已实施或获准正式接入。[完整看稿页](http://127.0.0.1:5204/) · [本地入口](../../test-results/moon-sun-fourth/index.html) · [离线 ZIP](../../test-results/moon-sun-fourth.zip) · [试作源码](../../experiments/moon-sun/fourth/)。默认雨夜；切换两页沿用天气。解压再打开 `index.html`，实时页需 WebGL 2。
+
+**B · [石岸街景](http://127.0.0.1:5204/#canal)**　[四时同景](../../test-results/moon-sun-fourth/canal/seasons.png) · [雨夜原图](../../test-results/moon-sun-fourth/canal/night-24.png) · [只去湿面](../../test-results/moon-sun-fourth/canal/dry-24.png) · [熄灯](../../test-results/moon-sun-fourth/canal/unlit-24.png) · [区域图](../../test-results/moon-sun-fourth/canal/mask-24.png) · [逐档记录](../../test-results/moon-sun-fourth/canal/evidence.json)。选「雨夜 · 干石板」后放大檐下；换「雨夜 · 熄灯」后拖分界线看拱桥与窗影。晴日、阴雨、雨后与雨夜是独立构图一致的定帧，不声称是连续天气模拟。
+
+- 使用月叶书店留存稿、正式钟表铺与开口标注、[新桥几何](../../experiments/moon-sun/fourth/canal/bridge.py)和石岸庭院。16、24 px/m 分别计算 704 × 480 和 1056 × 720 原图。[投影](../../experiments/moon-sun/fourth/canal/reflections.py)将可见窗灯按高度投向路面或河道，再按水纹、石面粗糙度与遮挡打断。前景雨使用仓库附带的 [PixelFX 雨层](../../packages/plugin-pixelfx/vendor/src/fx/weather/rain.js)，见[许可](../../packages/plugin-pixelfx/vendor/LICENSE)。
+- 仅去除倒影时，水面分别变化 16,056／37,622 格，石面 8,095／20,035 格；桥身、桥墩和檐下均为零。只撤湿面时 50,001／112,665 格变化，水面与墙体不变。另将书店灯芯样本横移一投影米，使原本会落在桥墩的候选由 146／420 格增至 376／1,011 格，遮挡后漏光均为零。该反例移动的是投影源样本，不是搬动整个模型。
+
+**W3 · [提灯过桥](http://127.0.0.1:5204/#river)**　[同帧四景](../../test-results/moon-sun-fourth/river/seasons.png) · [过桥与挥剑](../../test-results/moon-sun-fourth/river/crossing.png) · [同机位分屏](../../test-results/moon-sun-fourth/proof/live-split.png) · [测量记录](../../test-results/moon-sun-fourth/river/measurements.json)。6 秒原速片：[晴日](../../test-results/moon-sun-fourth/river/sun.webm)／[阴雨](../../test-results/moon-sun-fourth/river/rain.webm)／[雨后](../../test-results/moon-sun-fourth/river/after.webm)／[雨夜](../../test-results/moon-sun-fourth/river/night.webm)。点「拱顶」转镜、逐项关闭桥灯、倒影和湿面；看「檐下」与桥外路面，或接手自由行走。WASD 移动，Q/E 转向，空格挥剑，Esc 回到接手前的镜头。导出的是当前实机画面，不含分屏和界面。
+
+- [水面与石板](../../experiments/moon-sun/fourth/river/current.ts)使用世界位置、相机方向、灯位、岸线、桥墩和桥面阶梯形状。水色按离岸距离分层，雨纹只落在无遮盖水面。湿润层只写指定朝上的石材，排除西侧屋檐。不是全场景镜像，也不是通用逐灯阴影。
+- [反例](../../experiments/moon-sun/fourth/river/probes.mjs)：关闭 10 盏固定灯保留角色手灯；同姿势转镜 −0.39 到 +0.62 弧度，拱心灯影重心在水面移动 2.83 米。独立求交的桥墩遮挡 244 格，漏光零，另有 1,065 格灯影仍可见。雨后第 0 帧湿面使 9,295 个露天样本改变，2,120 个檐下样本未变；阴雨第 72 帧检查 3,921 个桥下水样本，无雨纹漏入。这些为光照前逻辑采样，并非最终显示像素。
+- 四段均为同一镜头、人物姿态与手灯轨迹。Edge 156 / RTX 5060 Ti，480 × 270 逻辑、960 × 540 输出，各预热 24 帧，分别测单画面 144 个 `requestAnimationFrame` 间隔，四组中位数 10 ms、P95 10.1 ms。每组追踪 37 项资源，结束残留零。未测 GPU 单帧、双画面额外开销或低端设备。开关效果不改变角色移动和动作。
+
+**复现**　下列命令现生成第二轮看稿页，含首稿的同镜头重绘；上一轮页面与证据保留在 `moon-sun-fourth`。沿用前轮仓库依赖、Python、PyAV、系统 Edge。固定机位制作还调用 Node 生成前景雨。独立计时期间勿并发运行其他视觉测试。
+
+```sh
+python -B experiments/moon-sun/fourth/canal/build.py
+node experiments/moon-sun/fourth/river/record.mjs
+node node_modules/typescript/bin/tsc -p experiments/moon-sun/tsconfig.json
+node experiments/moon-sun/fourth/build.mjs
+node experiments/moon-sun/fourth/review.mjs
+python -B experiments/moon-sun/fourth/pack.py
+```
+
+实验类型检查和 [Edge 离线交互](../../test-results/moon-sun-fourth/proof/review.json)通过，含桌面与 390 px 窄视口、切页、开关、同帧分屏、放大、转镜、播放、自由行走、挥剑、回位和保存。窄视口不是手机真机。[像素检查](../../test-results/moon-sun-fourth/proof/matches.json)中，10 张原大街景和分区图、24 张实机定帧与源图 RGB 一致；7 组分屏除交互分隔条外两侧相符。四段 24 fps 影片各 144 帧全部解码。[在线主题审计](../../test-results/moon-sun-fourth/proof/audit/ui-audit-report.json)12 种状态零违规。ZIP 56 项逐一核对，含 Three.js 和 PixelFX 许可说明。
+
+**用户看稿反馈**　① 固定街景的水中倒影离灯源太远，真实感存疑。② 湿石板「感觉还可以」，下轮沿用本稿强度与檐下干区，不据此认定整个材质方案已定稿。③ W3 动态水体还有优化空间，具体不适点未指定。④ 晴日、阴雨、雨后与雨夜四种氛围都值得保留。
+
+**B：先校正落点，再画碎光。** [首稿雨夜](../../test-results/moon-sun-fourth/canal/night-24.png)的窗灯、岸灯和桥灯共用 [Echo.image](../../experiments/moon-sun/fourth/canal/reflections.py)。它将基点限制在岸线入水一侧，再叠加灯相对街面投影高度的 1.48 倍。后退的窗灯因此也能在河里形成完整亮带，高处的桥灯也可能被推远。1.48 不是所有灯相对正确位置的误差倍数。上一轮遮挡与移灯测试验证了范围和跟随，没有验证镜像落点。
+
+- 拟以平静水面为几何基准：对每个发光点，将世界高度按 `2 × 水位 − 灯高` 镜像后用原相机投影；水位为街面下 1.58 米。只在水面可见且灯到反射点的路径未受挡时画主亮斑。镜像落在石岸内或被桥挡住时，允许看不到主影，不搬到第一行水面。再依波纹拆成短亮片，弱化远端拖尾，保留暖光和深色间隙。避免整层统一上移，否则高低灯及不同退距仍会错位。
+- 对照方案：雨夜同机位、同雨纹、同曝光，分别看书店退后窗、岸边低灯、拱顶高灯。先单灯对平水镜像，再对照首稿与带波纹改稿；复查 16／24 px/m、熄灯、桥墩遮挡和湿石不变。反例是被岸墙完全挡住的窗仍在河心出现一条完整金带。
+
+**W3：把波纹运动与镜头转动分开检查。** [当前水面](../../experiments/moon-sun/fourth/river/current.ts)以灯高和视角确定中心，不能照搬 B 的修法；部分波峰纹理由镜头朝向构造的坐标采样，同时影响碎光形状。转镜带动纹理是待查假设，不是用户已报告的故障。建议先冻结同一拍只转镜，以桥墩为参照看水纹是否跟镜头扫动；再固定镜头只走时间，最后原速看上桥、转镜、挥剑。若前者成立，水流和波峰按河道坐标运动，视角只决定反光的落点、方向和强弱。比较雨后与雨夜，保留桥下无雨纹、桥墩遮光、手灯跟随和人物轮廓。
+
+###### 第二轮：水镜与涟漪
+
+**用户确认第二轮精修，并允许检查其他优化点。** 在同一组模型、天气和镜头下做 B 同构图新旧稿和 W3 同轨迹原速对照，再分别选稿。首稿单独留存，保持湿石与檐下干区；额外检查转镜时波纹是否滑动、开关有无误改，以及分屏中能否同时检查细节。不改正式框架、游戏或 SDK。
+
+**B · [同天气分屏](http://127.0.0.1:5205/#canal)**　[新旧全景](../../test-results/moon-sun-ripples/canal/revision.png) · [岸灯](../../test-results/moon-sun-ripples/canal/quay.png)与[退后橱窗](../../test-results/moon-sun-ripples/canal/window.png)局部从左至右是首稿、未打散的镜像光点、二稿。点「岸灯」拖分界线，选择「雨夜 · 镜像落点」只取消灯影的波纹处理。晴日、阴雨、雨后、雨夜可在对照中直接切换。
+
+- [镜像投影](../../experiments/moon-sun/fourth/canal/mirror.py)按水位反转灯高，查反射方向的三角形深度、视线穿过街面时的岸边位置和可见水区。只对通过的亮点作局部破碎和衰减。岸墙与暗面轮廓也按反射方向取样。使用原相机可见的发光样本，允许玻璃采样容差；没有重建不可见面的完整光照，波峰为绘制近似。
+- [两档实测](../../test-results/moon-sun-ripples/canal/evidence.json)：按原世界坐标镜像后独立重投影，比较**波纹和裁切前**的候选行，不能解读为最终画面中所有亮斑的位移。24 px/m 窗格平均绝对偏差由 115.925 降至 0.298 px，桥灯及岸灯由 19.512 降至 0.252 px。16 px/m 分别由 76.760 降至 0.312 px、13.094 降至 0.254 px。
+- 24 px/m 的 4,670 个窗格样本中 3,045 个未越过岸墙，单独投影这组时无光带。综合遮挡后仍有 988 个可见窗格样本；248 个门灯样本均被岸墙挡住，但湿石仍有门灯反光。两档四种天气的首稿与二稿水区之外 RGB 变化均为零。首稿的“书店灯横移仍有水中亮带”不再是验收条件：灯本身受岸墙遮挡，不能为保留亮带挪动光源。
+
+**W3 · [同轨迹实机](http://127.0.0.1:5205/#river)**　[雨后与雨夜对照](../../test-results/moon-sun-ripples/river/revision.png) · [四天气](../../test-results/moon-sun-ripples/river/seasons.png) · 双画面原速片（左首稿，右二稿）：[晴日](../../test-results/moon-sun-ripples/river/sun-pair.webm)／[阴雨](../../test-results/moon-sun-ripples/river/rain-pair.webm)／[雨后](../../test-results/moon-sun-ripples/river/after-pair.webm)／[雨夜](../../test-results/moon-sun-ripples/river/night-pair.webm)。
+
+- [河流](../../experiments/moon-sun/fourth/river/flow.ts)按世界坐标沿河道流动，在桥墩两侧分流并形成背水涡与断续泡沫。浅滩石粒相对河底固定，波纹改变其折射偏移。晴日浅水较清，阴雨水流更急，雨后仍有零星落水，夜间以暖色灯芯为主。雨圈局部打散高光；桥影与岸边树色用轮廓近似，不是完整场景镜像或流体求解。
+- 分屏保持相同时间、光源开关、人物和镜头。拖动「转镜」只换视角，点「定镜观水」停住角色，让水、风雨继续运动；「返回定帧」回到原来一拍。拖柄移开拱心，保存画面不含比较线；录像按标准镜头，非当前自由行走的录屏。
+- [实机测量](../../test-results/moon-sun-ripples/river/measurements.json)：晴天第 72 帧关倒影后转半圈，重投影误差在 0.01 格以内的 10,266 个共有水面样本 RGB 全部一致；阴雨同帧的 3,921 个桥下水样本没有雨圈漏入。桥墩独立求交的 232 格全部挡住，另有 920 格可见。雨夜三角度，拱心灯反射的红色增量重心距平水理论点 0.063、0.065、0.168 米。仅测这盏未被挡住的灯，不推及全部遮挡角度。
+- 「迎雨挥剑」第 98 帧只推进环境半秒，镜头、角色、骨骼和手灯位置不变，38,813 个水面样本变化，回位后差异零。四种天气第 72 帧首稿与二稿的非水面变化均为零，雨后檐下 2,120 个样本不受湿面开关影响。以上为光照前材质采样，非最终截图像素。
+- Edge 156 / RTX 5060 Ti，480 × 270 逻辑、960 × 540 输出，单画面每种天气预热 24 帧、记录 144 个回调间隔，中位数 10.6 ms、P95 11.1 ms，均未超过 24 fps 单帧预算。每轮追踪 37 项资源、释放后无残留。不是 GPU 耗时；未测双画面开销与低端真机。
+
+**二稿已交付。** [看稿入口](http://127.0.0.1:5205/) · [离线页面](../../test-results/moon-sun-ripples/index.html) · [完整 ZIP，267 MiB](../../test-results/moon-sun-ripples.zip)。解压后打开 `index.html`；实机需要 WebGL 2。按上方复现命令生成，无需覆盖旧目录。实验类型检查、[Edge 离线操作](../../test-results/moon-sun-ripples/proof/review.json)与 [17 状态主题审计](../../test-results/moon-sun-ripples/proof/audit/ui-audit-report.json)通过。含 390 px 窄视口、定镜进退与接续播放、同步转镜、自由行走、回位和单画面导出。审稿工具的下拉框和时间轴置于画外，不作为游戏 HUD 交付。
+
+[像素与影片核对](../../test-results/moon-sun-ripples/proof/matches.json)：34 张原大画面、32 张首稿归档及 25 组分屏对照通过；首稿归档 RGB 一致。四种天气的独立片和双画面片共 8 段，逐段解码 144 帧并核对时间戳；双画面每帧对齐相机、骨骼与手灯，另抽 6 个关键时刻对照左右片源。离线包 98 项逐一比对，含许可。
+
+**二稿反馈**　用户：「新版效果不错」。这是对整体观感的正面评价，未单独指定 B 近岸暖光或 W3 水流、转镜灯影还需调整。保留二稿作为后续视觉对照，沿用四种天气和湿石，暂不追加调图。正式接入框架另行确认。
+
+###### 第四批跨场景验证与接入顺序
+
+**已确认先做两组跨场景试作，待看稿再决定正式接入。** 继续用已有 Pixel B 和 Pixel World 作为底座；在试作目录让原桥头与新场景共用各自的绘制逻辑，不为新场景复制一套，也不提前承诺公开接口。以 `moon-sun-ripples` 的二稿原图、实机帧和轨迹为回归依据，另存新一轮结果。正式工具、游戏与 SDK 不在本轮授权内。
+
+- **B 固定机位**：[镜像计算](../../experiments/moon-sun/fourth/canal/mirror.py)可沿用，但直接取[桥头的水位、投影原点与岸线](../../experiments/moon-sun/fourth/canal/bridge.py)，遮挡还假定有一面竖直岸墙。建议用礼堂前的浅水庭院，去掉桥，改水位和池沿退距。把一盏灯从池边移到矮墙后，核对可见时碎光随灯走、完全被挡时不硬补亮带。两档密度复看湿石、檐下干区与不受影响的建筑。水位、轮廓、遮挡和发光位置来自场景，不按建筑名字分支。
+- **W3 实时**：直接用[日晷林地现有池塘](../../packages/plugin-pixel-world/example/valley.ts)，无需另造一座桥。池面在 `Y = -0.32 m`；[二稿水面](../../experiments/moon-sun/fourth/river/flow.ts)按 `Y = 0` 计算反射，以 `|Z| < 1.83 m` 排除桥下雨圈，[遮挡与降雨](../../experiments/moon-sun/fourth/river/current.ts)还依赖双墩、桥阶和屋檐。原样移植会让无桥的池塘也有一条避雨带。用静水、曲岸和不同水位验灯影与转镜，查无桥影、无墩后尾流、无遮挡处可落雨；只换水位再恢复。回桥头确认分流、遮雨与手灯跟随仍在。
+
+**接入条件**　每条路线独立判断。原桥头四天气和湿石不退步，新场景只换场景数据便能完成上述返修和恢复，不改绘制算法、不在成图上补丁。B 交两档原图，W3 交同轨迹原速片和定镜对照。通过后再按授权将公共部分显式接入 B 出图与调色台、Pixel World 可选材质；桥型、灯位、特定岸线与构图留在样景。旧配方、默认画法和已有游戏不切换。正式入口须独立复现两景并核对关闭效果后的旧输出；不把试作验证当作发布或 SDK 升级。
+
+**看稿与复验安排**　两景合为《两处静水》，复用桥头的播放、转镜、分屏与定镜操作。庭院切至雨夜，将左庭灯移到矮墙后再移回；池塘以「临水」为主机位，降水位 46 厘米后恢复，另留「举灯挥剑」姿势观察水纹。每种天气提供常水位影片及低／常水位同轨迹对照。桥头图片从二稿留档单独取，正式复测另用本轮代码重绘，不能拿历史成图证明重绘相同。交付范围限离线看稿与技术验证，不替代用户选稿。
+
+#### 5.43.11 Sculta 内核借鉴
+
+**源码研究，未实施。** 对照与本地建模工具同版的 [Sculta v0.5.1](https://github.com/wrong-nebula/sculta/tree/v0.5.1)。最值得学的是如何让一次小修改有明确的对象、可检查的影响范围和可信的结果。沿用 §5.43.1 的离线建模与 §5.43.10 的两条制作路线；不改变第一批选稿和第二批授权状态。本次未运行上游、未测本机性能。
+
+**内核里值得复用的做法**
+
+1. **局部重算要能证明接缝正确。** [LocalPatch](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/boolean.rs#L3239-L3267) 对适用的并集、差集只重建切具附近的面，冻结边界，未移动的点映回原顶点。[拼回前](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/boolean.rs#L3727-L3794)检查接缝顶点无丢失、每条缝边恰好被反向使用两次、相邻面绕顶点形成单个闭环。边界有疑问时[扩大邻域或退回整件算法](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/boolean.rs#L9559-L9695)。已确认旧网格无自交时，[只需重验涉及新面的组合](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/boolean.rs#L12468-L12500)；[几何指纹](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/mesh.rs#L1507-L1543)约束旧结论的复用，仍有遍历成本。[严格模式](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/scene.rs#L2546-L2578)把检查超预算和发现自交分开报告，两者都不能当作通过。
+2. **用关系找对象。** [面数据](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/mesh.rs#L615-L628)保存来源、标签、操作与材质；[选择器](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/selector.rs#L12-L58)组合坡度、法线、标签等条件。[接缝选择](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/selector.rs#L495-L524)检查相邻两面是否恰有一面来自目标操作，并排除近乎共面的边。它表达的是“刚切出的洞口”，不是固定边号。几何改变后仍要检查匹配范围，不假设 GLB 自动携带这些内核语义。
+3. **缓存计算，不缓存错误的身份。** [操作缓存](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/op_cache.rs#L88-L124)把连续重跑脚本时会变化的操作号按相对关系编码，[命中后重映射](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/op_cache.rs#L175-L242)回本轮编号，避免后续选错接缝。命中仍会复制网格，不是零开销。[预览缓存](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/scene/preview.rs#L60-L145)按预算复用法线、拓扑、绘制命令和投影，遇到实例、材质或平滑条件不适合时走其他路径。[导出测试](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/scene.rs#L4642-L4673)在修改、删除、切单位和回滚后对照冷导出字节。
+4. **把失败变成可操作的信息。** [断言](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-lang/src/pipeline.rs#L2706-L2739)与建模共享[事务](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/scene.rs#L2287-L2355)。部分 Pipe 错误会在[禁用文件导入的副本](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-lang/src/lib.rs#L118-L157)上试改；[修复建议](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-lang/src/repair.rs#L55-L158)须越过原错误行，后面仍有错就一起报告，不直接改用户稿。[同步状态](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/scene.rs#L581-L598)分别标出场景、预览和导出版本。注意[快照](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/scene.rs#L2224-L2246)共享网格，但复制部件表、实例等，不能把整个快照当成 O(1)；[多文件导出](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-mcp/src/main.rs#L629-L659)在求值成功后逐项执行，不属于同一原子事务。
+5. **先定义像素归属，再做加速。** [软件光栅器](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/render.rs#L354-L415)把屏幕顶点对齐到 1/16 像素，用整数边函数和左上规则让共边上的采样点只归一个三角形；常规路径逐行累加商和余数，另有宽整数路径。[两种实现逐行比对](https://github.com/wrong-nebula/sculta/blob/v0.5.1/crates/sculta-core/src/render.rs#L683-L735)，并查共边是否恰好覆盖一次。它解决覆盖判定，不保证转镜时细线不闪，也不解决重叠面等深时选谁。
+
+**性能证据边界。** [上游局部布尔对照](https://github.com/wrong-nebula/sculta/blob/v0.5.1/bench/results/csg_bench_localized.json)中 `chain40_holes` 从 328.71 ms 到 90.13 ms，两版报告的体积和亏格相同，面数不同。[脚本](https://github.com/wrong-nebula/sculta/blob/v0.5.1/bench/csg_bench.py)取进程内严格求值中位数，排除启动；这是两份 Sculta 构建的比较，不代表与 Blender 的倍率、像素烘焙速度或逐顶点等价。
+
+**给 game-kit 的优先级（建议，不新增命令）**
+
+- **先把“只改这里”做成可检查的条件。** [现有 B](../../tools/asset-pipelines/pixel-b/revisions.py)已有按部件查询、保护、四帧差分和检查通过后写出；`protect` 是指定不许动的部件，不保证所有未列对象不动。[书店配方](../../tools/asset-pipelines/pixel-b/shop.json)的 `roof` 覆盖屋瓦与屋脊，而[试作](../../experiments/moon-sun/book/scallops.py)还按节点、材质、坡面法线、轮廓排除选区，[逐帧检查范围外差分](../../experiments/moon-sun/book/build.py)。先用书店与礼堂或不同坡角检验这种选法，缺方向、空选区、匹配歧义直接报告。仅在有重复需求时把选面、允许变化的时段和范围外零差异接回 `--inspect`、`--edits`；不按楼名硬编码，不先建新语言。光源移动另算投影和受光范围，不能沿用换色的零外溢要求。
+- **再让续改能认出过期结果。** [调色台](../../tools/asset-pipelines/pixel-studio/review.js)已检查模型与材质配方。建议再明确本轮选稿、画法版本与各预览、导出物的对应关系。误把全局窗光当作局部玻璃改色时，先报告哪一帧、哪些部件越界；只在副本重验通过后给建议，绝不删保护项。游戏侧已有[命令共享](../../packages/game-mcp/src/server.ts)、[快照分支和断言](../AI_GAME_TOOLS.md)，可借鉴“试过再建议”，不用重建控制台。
+- **最后按实测优化。** [预览](../../tools/asset-pipelines/pixel-b/preview.py)已按密度留存网格，同轮候选按光照共用索引。若跨轮重算明显昂贵，先量投影、填色与导出各阶段耗时和内存，再决定是否跨轮复用。换色可复用可见面；换窗洞、机位或影响阴影的几何需重算相关通道，不能只裁旧包围框。对照全量重建的 RGBA、部件归属和锚点，另测撤销、改坡、移灯。[现有光栅器](../../tools/asset-pipelines/pixel-b/raster.py)已有半开扫描线，先查共边穿像素中心、反转绘制顺序是否漏填或双填，再决定是否改算法。
+
+**边界与后续。** [上游许可](https://github.com/wrong-nebula/sculta/blob/v0.5.1/Cargo.toml)为 GPL-3.0-or-later，保留独立离线工具，不搬源码进 SDK，不因基准数字改写引擎。主坡局部换色、夜间长窗续改及刻意越界反例已在 S4 独立验证，不代表选用新瓦法，也不证明灯光可跨建筑复用。
+
+##### 语义选择器的底层设计
+
+框架层的完整提案、灯潮巷光源关系和验收反例见[语义选择器设计与 S5 正式工具验收](semantic-selectors.md#当前交接)。S0–S4 已在隔离目录验证查询和改稿，S5 已接入场景、离线 B 与调色台。书店主坡映射仅覆盖指定机位和密度下的可见像素。画风选用和其他建筑的适配仍单独判断。
 
 ### 5.44 code-pixel-art 的场景制作取舍
 

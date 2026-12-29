@@ -1,0 +1,43 @@
+{
+  "book": {
+    "windows": {
+      "front": "+X", "family": "Lancet_",
+      "head": ["light0", "max"],
+      "returns": ["reveal", "jamb"],
+      "stone": ["ivory", "lime", "honey", "shade", "ash"],
+      "faces": "exposed",
+      "sillFaces": "exposed",
+      "bays": [
+        {"label": "南长窗", "group": "Lancet_0_", "sill": "Lancet_0_Panelshelf", "supports": ["Lancet_0_Panelbrackets", "Lancet_0_Panelunder"]},
+        {"label": "北长窗", "group": "Lancet_1_", "sill": "Lancet_1_Panelshelf", "supports": ["Lancet_1_Panelbrackets", "Lancet_1_Panelunder"]}
+      ]
+    },
+    "portal": {
+      "front": "+X", "group": "East_Portal_",
+      "jambs": ["arch", "inner", "outer"], "stone": ["ivory", "honey", "shade"],
+      "threshold": ["Paving_floor"], "landing": ["Paving_east", "Paving_base4"],
+      "landingHalfWidth": 3.86, "jambHalfWidth": 1.68, "footHeight": 0.302, "footFaces": "exposed"
+    }
+  },
+  "hall": {
+    "windows": {
+      "front": "+Z", "family": "South_",
+      "head": ["crossbar0_3", "min"],
+      "returns": ["reveal", "jamb", "rib"],
+      "stone": ["ivory", "lime", "honey", "shade"],
+      "faces": "inward", "returnMargin": 0.48,
+      "sillFaces": "up", "sillMargin": 0.19, "centerGap": 0.07,
+      "bays": [
+        {"label": "东长窗", "group": "South_East_", "sill": "South_Sills_Eastshelf", "supports": []},
+        {"label": "中长窗", "group": "South_Middle_", "sill": "South_Sills_Middleshelf", "supports": []},
+        {"label": "西长窗", "group": "South_West_", "sill": "South_Sills_Westshelf", "supports": []}
+      ]
+    },
+    "portal": {
+      "front": "+X", "group": "East_Portal_",
+      "jambs": ["arch", "inner"], "stone": ["ivory", "honey", "shade"],
+      "threshold": [], "landing": ["Foundation_base4", "Foundation_pavers"],
+      "landingHalfWidth": 1.82, "jambHalfWidth": 1.406, "footHeight": 0.30, "footFaces": "front"
+    }
+  }
+}

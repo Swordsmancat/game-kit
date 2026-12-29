@@ -75,6 +75,7 @@ function costumeBatch() {
         corner(a, i); corner(b, i + 1); corner(a, i + 1);
       }
     }
+    const topVertex = vertices.length / 3 - sides * 6 + 1;
     const top = rings[rings.length - 1]!;
     const bottom = rings[0]!;
     for (let i = 1; i < sides - 1; i++) {
@@ -83,6 +84,7 @@ function costumeBatch() {
       tint.setHex(bands[bands.length - 1]!);
       corner(top, 0); corner(top, i + 1); corner(top, i);
     }
+    return topVertex;
   }
 
   function block(node: THREE.Bone, color: number, x: number, y: number, z: number, w: number, h: number, d: number) {
@@ -182,7 +184,7 @@ export function createRanger(paint: PixelPaint) {
   loft(blade, [[-0.235, 0.052, 0.051], [-0.161, 0.041, 0.041], [0.156, 0.04, 0.04]], [gold, leather]);
   loft(blade, [[0.097, 0.175, 0.056], [0.15, 0.189, 0.067], [0.243, 0.077, 0.036]], [brass, gold], 4);
   const bladeLength = 1.25;
-  light.loft(blade, [[0.206, 0.071, 0.038], [0.907, 0.079, 0.038], [1.069, 0.066, 0.03], [bladeLength, 0.004, 0.003]], [0xffec96, 0xfff9d5, 0xfffdee], 4);
+  const bladeTip = light.loft(blade, [[0.206, 0.071, 0.038], [0.907, 0.079, 0.038], [1.069, 0.066, 0.03], [bladeLength, 0.004, 0.003]], [0xffec96, 0xfff9d5, 0xfffdee], 4);
   light.block(blade, 0xfffde2, -0.045, 0.637, -0.039, 0.04, 0.813, 0.008);
 
   const lamp = joint(rig);
@@ -307,5 +309,9 @@ export function createRanger(paint: PixelPaint) {
     lantern.z = center.z;
   }
   update(0, false, null);
-  return { root, update, lantern };
+  // Sample the actual posed endpoint after update(), even on a direct seek.
+  function getBladeTip(out: THREE.Vector3) {
+    return luminous.getVertexPosition(bladeTip, out).applyMatrix4(root.matrixWorld);
+  }
+  return { root, update, lantern, getBladeTip };
 }

@@ -294,6 +294,9 @@ export function outpostChecks({ tables, changes, affected = [], runtime, before,
     },
     async 'ui.viewports'(samples) {
       await inspectShop(samples, Boolean(sharedTarget), async page => {
+        // Completing a prior settlement replaces the shop DOM, including any button being measured.
+        if (maxRuns > 0) await page.waitForFunction(() =>
+          JSON.parse(document.querySelector('[data-testid="outpost-debug"]').textContent).pendingAnimCount === 0);
         for (const row of removed) assert.equal(await button(page, row.id).count(), 0);
         for (const key of ['nameZh', 'nameEn']) {
           if (key === 'nameEn') await click(page, 'lang');

@@ -1,13 +1,30 @@
 import { DodecahedronGeometry, InstancedMesh, Matrix4 } from 'three';
-import type { PixelLight, PixelWorld } from '@game-kit/plugin-pixel-world';
-import { createValley } from './valley';
+import { createPixelWorld, type PixelLight, type PixelWorld, type PixelWorldOptions } from '@game-kit/plugin-pixel-world';
+import { createValley, type ValleyPlanting } from './valley';
 import { createRanger } from './ranger';
 
 export const groveView = { x: 0, y: 1.45, z: 0, yaw: .47, elevation: .56, pixelsPerMetre: 20 };
 
+export type GroveStyle = 'classic' | 'woodland';
+
+export function groveWorldOptions(host: HTMLElement, style: GroveStyle, brassHighlight = 1): PixelWorldOptions {
+  return { host, view: groveView, woodland: style === 'woodland' ? { brassHighlight } : undefined };
+}
+
+/** Standalone editor entry. The interactive host uses the same options via the service plugin. */
+export function createGroveWorld(host: HTMLElement, style: GroveStyle = 'classic', brassHighlight = 1) {
+  const world = createPixelWorld(groveWorldOptions(host, style, brassHighlight));
+  try {
+    return { world, grove: createGrove(world) };
+  } catch (error) {
+    world.dispose();
+    throw error;
+  }
+}
+
 /** The interactive example and the look editor share the same set, actor and moving lights. */
-export function createGrove(world: PixelWorld) {
-  const { terrain, lamps, dial, sculpt } = createValley(world);
+export function createGrove(world: PixelWorld, planting?: ValleyPlanting) {
+  const { terrain, lamps, dial, sculpt, trees, setWideRing } = createValley(world, planting);
   const ranger = createRanger(world.paint);
   world.scene.add(ranger.root);
   const fireflies = new InstancedMesh(new DodecahedronGeometry(.052), world.paint({color:0xffec80, emissive:1}), 7);
@@ -39,5 +56,5 @@ export function createGrove(world: PixelWorld) {
     world.render(time);
   }
   home();
-  return { terrain, ranger, sculpt, home, draw };
+  return { terrain, ranger, sculpt, home, draw, trees, setWideRing };
 }

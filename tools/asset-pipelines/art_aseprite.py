@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from PIL import Image
+from PIL import Image, ImageChops
 
+from art_atlas import read_atlas, read_frame
 from art_compare import _input
 from art_jobs import read_run
 from sync_aseprite import find_aseprite_binary
@@ -24,23 +24,28 @@ def _run_atlas(directory: Path) -> Path:
 
 
 def _atlas(path: Path, pixels) -> tuple:
-    data = json.loads(path.read_text(encoding='utf8'))
-    meta, frames = data['meta'], data['frames']
+    meta, frames = read_atlas(path)
     size = meta['cell_width'], meta['cell_height']
-    fps = meta['fps']
-    if not isinstance(fps, (int, float)) or not math.isfinite(fps) or fps <= 0:
-        raise ValueError('Expected a positive atlas fps')
-    if not isinstance(frames, list) or not frames or len(frames) != meta['frames']:
-        raise ValueError('Atlas frame count does not match metadata')
-    ends = []
-    for i, frame in enumerate(frames, 1):
-        source = _input(path.parent, frame['rgba'])
-        with Image.open(source, formats=['PNG']) as image:
-            if image.size != size or image.mode != 'RGBA' or image.n_frames != 1:
-                raise ValueError(f'Expected one {size[0]}x{size[1]} RGBA frame at {source}')
+    repaired = []
+    for frame in frames:
+        image = read_frame(path.parent, frame['rgba'], size)
+        repaired.append('baseRgba' in frame)
+        if not repaired[-1]:
             pixels.write(image.tobytes())
-        ends.append(round(i * 1000 / fps))
-    return size, ends, meta['action'], 0 if meta['loop'] else 1
+            continue
+        # Remove changed pixels from the visible underpainting. A simple overlay
+        # would leave erased pixels behind and double-blend translucent edges.
+        base = read_frame(path.parent, frame['baseRgba'], size)
+        pixels.write(base.tobytes())
+        diff = ImageChops.difference(base, image)
+        r, g, b, a = diff.split()
+        changed = ImageChops.lighter(ImageChops.lighter(r, g), ImageChops.lighter(b, a)).point([0] + [255] * 255)
+        base.paste((0, 0, 0, 0), mask=changed)
+        image.paste((0, 0, 0, 0), mask=ImageChops.invert(changed))
+        pixels.write(base.tobytes())
+        pixels.write(image.tobytes())
+    ends = [f['startMs'] + f['durationMs'] for f in frames]
+    return size, ends, meta['action'], 0 if meta['loop'] else 1, repaired if any(repaired) else []
 
 
 def _png(path: Path, pixels) -> tuple:
@@ -55,7 +60,7 @@ def _png(path: Path, pixels) -> tuple:
             ends.append(round(elapsed))
             rgba = image if image.mode == 'RGBA' else image.convert('RGBA')
             pixels.write(rgba.tobytes())
-        return image.size, ends, path.stem, image.info.get('loop', 0)
+        return image.size, ends, path.stem, image.info.get('loop', 0), []
 
 
 def import_sprite(source: Path, out: Path, tag: str | None) -> dict:
@@ -65,7 +70,7 @@ def import_sprite(source: Path, out: Path, tag: str | None) -> dict:
         raise ValueError('Use --out with a new .aseprite filename')
     path = source.resolve(strict=True)
     if path.is_dir():
-        path = _run_atlas(path)
+        path = _run_atlas(path) if (path / 'run.json').is_file() else _input(path, 'atlas.json')
     if path.suffix.lower() not in ('.png', '.apng', '.json'):
         raise ValueError('Expected an animate run, atlas.json, PNG or APNG')
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -75,7 +80,7 @@ def import_sprite(source: Path, out: Path, tag: str | None) -> dict:
         # palette remapping, and accidental merging of identical poses.
         with (stage / 'pixels.rgba').open('wb') as pixels:
             read = _atlas if path.suffix.lower() == '.json' else _png
-            size, ends, default_tag, repeats = read(path, pixels)
+            size, ends, default_tag, repeats, repaired = read(path, pixels)
         tag = default_tag if tag is None else tag.strip()
         if not tag:
             raise ValueError('Expected a non-empty animation tag')
@@ -88,7 +93,7 @@ def import_sprite(source: Path, out: Path, tag: str | None) -> dict:
         binary = find_aseprite_binary()
         if binary is None:
             raise ValueError('Aseprite not found. Set ASEPRITE_BIN to the local executable.')
-        timeline = dict(width=size[0], height=size[1], durations=durations, tag=tag, repeats=repeats)
+        timeline = dict(width=size[0], height=size[1], durations=durations, tag=tag, repeats=repeats, repaired=repaired)
         (stage / 'timeline.json').write_text(json.dumps(timeline, ensure_ascii=False), encoding='utf8')
         result = subprocess.run([str(binary), '-b', '--script-param', f'root={stage}', '--script',
                                  str(Path(__file__).with_suffix('.lua'))], capture_output=True)

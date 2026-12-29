@@ -20,11 +20,11 @@
         <select id="density" aria-label="像素密度"><option value="16">16 px/m</option><option value="24" selected>24 px/m</option></select>
         <select id="matte" aria-label="预览底色"><option value="grid">透明格</option><option value="dark">深色底</option><option value="light">浅色底</option></select>
       </div>
-      <div class="row" data-for="world" hidden><strong>日晷林地</strong><button id="play" aria-pressed="false">播放</button><button id="home">复位镜头</button></div>
+      <div class="row" data-for="world" hidden><strong id="woodName">日晷林地</strong><button id="play" aria-pressed="false">播放</button><button id="home">复位镜头</button></div>
       <button id="compare" aria-pressed="false" title="在当前视角切换原效果和调整结果">对照原版</button>
     </div>
     <div class="stage">
-      <div data-for="b" id="paper" class="grid"><canvas id="sprite" hidden></canvas></div>
+      <div data-for="b" id="paper" class="grid"><canvas id="sprite" hidden></canvas><canvas id="streetCanvas" hidden></canvas></div>
       <div data-for="world" id="scene" hidden></div>
       <span id="original" hidden>原版对照</span>
       <div id="busy" role="status" hidden></div>
@@ -40,13 +40,37 @@
           <div id="variants"></div>
           <p>点击切换版本，选好后可导出配方或继续改。用「白天 / 夜晚」检查两个时段。</p>
         </section>
+        <section id="shopPower" hidden>
+          <div class="row"><h3>夜间供电</h3><button id="storeHours">整店打烊</button></div>
+          <div id="circuitGroup" role="group" aria-label="分区供电"></div>
+          <p>按亮的区域有电。入口开关同时控制门灯、台阶和街面落光。熄灯时保留玻璃配色。</p>
+          <button id="streetView" hidden>查看街景</button>
+        </section>
+        <section id="nightLights" hidden>
+          <div class="row"><h3>局部夜灯</h3><button id="allLights">全部点亮</button></div>
+          <div id="receivers" role="group" aria-label="夜间受光区域"></div>
+          <div id="glassLight" hidden></div>
+          <p id="glassHint">分区点亮或还原。玻璃亮度不改变窗框和台阶，白天保留原稿。</p>
+          <button id="nightRamps" hidden>已点亮区域套用原色板</button>
+        </section>
         <section id="brief">
-          <h3>让 AI 改这里</h3>
-          <p>直接在聊天里说想改什么。不知道叫什么？点画面选中它，再复制改稿单。</p>
-          <div class="row"><select id="part" aria-label="改稿部件"><option value="">整栋建筑</option></select><button id="isolate" aria-pressed="false" disabled>看范围</button></div>
+          <h3>局部改稿</h3>
+          <p>点画面选部件，或从列表选语义选区。选区可单独换色，也可复制改稿单给 AI。</p>
+          <div class="row"><select id="part" aria-label="改稿部件或选区"><option value="">整栋建筑</option></select><button id="isolate" aria-pressed="false" disabled>看范围</button></div>
+          <div id="ramps" hidden>
+            <div class="row"><h3>分区色阶</h3><span id="rampStatus"></span></div>
+            <div class="row"><button id="rampPreset" hidden></button><button id="rampReset" hidden>还原本区用色</button></div>
+            <details>
+              <summary>从 64 色板指定替换</summary>
+              <div class="row"><i id="rampOriginal"></i><select id="rampSource" aria-label="原色号与映射色号"></select><i id="rampResult"></i><output id="rampTo"></output></div>
+              <div id="rampSwatches" role="group" aria-label="目标色格"></div>
+              <p>下拉框只列本图选区用到的原色号。选原色号，再点目标色格。点回原色可取消这一格的替换。</p>
+            </details>
+            <p>只替换本区当前时段的用色。套用色阶会替换本区原有调色，可撤销。</p>
+          </div>
           <textarea id="request" aria-label="想改成什么样" placeholder="例如：屋顶改陶红，绿植和书脊别动，夜里窗光暖一点。给我两版对比。" rows="3"></textarea>
           <button id="copyBrief">复制改稿单给 AI</button>
-          <p>包含当前配方、部件和时段。粘贴到对话，不会自动发送。用「导入改稿 / 配方」打开 AI 交回的 review.json。</p>
+          <p>改稿单包含当前配方、目标和时段。选区会附带规则。复制后粘贴到对话，用「导入改稿 / 配方」打开返回的 review.json。</p>
         </section>
         <details id="fine"><summary>高级手调 · 共享色板与受光</summary>
         <section>
@@ -59,6 +83,17 @@
         </details>
       </div>
       <div data-for="world" hidden>
+        <section>
+          <div class="row"><h3>林地画法</h3><div class="pair"><button id="classic">原版</button><button id="woodland">W3 穿林日色</button></div></div>
+          <button id="passage">林下追光 · 密林路线</button>
+          <div id="passageSettings" hidden>
+            <div class="row"><button id="crownCutout">枝叶让路</button><button id="wideRing">加宽副环</button></div>
+            <div class="row"><label for="cue">查看姿势</label><select id="cue"></select></div>
+            <p>在「穿枝」看树冠遮挡，在「回望」看副环。对照原版会关闭两项，保留密林和当前镜头。</p>
+          </div>
+          <div id="woodlandSettings" hidden></div>
+          <p id="woodlandHint" hidden>只调日晷铜环的反光。切换光色预设会保留画法和高光。</p>
+        </section>
         <section><div class="row"><h3>灯光色彩</h3><select id="presets" aria-label="光色预设"><option value="">套用预设…</option><option value="sunset">落日琥珀</option><option value="night">蓝调月夜</option><option value="fog">青灰薄雾</option></select></div>
           <div id="tints"></div></section>
         <section><h3>时间与投影</h3><div id="sunlight"></div></section>

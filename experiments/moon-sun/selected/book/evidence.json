@@ -1,0 +1,159 @@
+{
+  "base": "B0",
+  "source": "B3",
+  "recipe": "B0 plus only B3 night panes and crossbars, warm lancet returns and portal stones, foot of door below 1.12m, threshold, landing and two top treads. Daylight stays B0. No recolouring, interpolation or scaling.",
+  "inputs": {
+    "experiments\\moon-sun\\book\\warmth.py": "75e326e044048057c552eed6fc58bb0414ac9e019bc40964e963b29a5ca6d9c0",
+    "experiments\\moon-sun\\book\\build.py": "b1ad7982d01e6306fc3a4a162db6c39730b30f7b6ffa7aa639aaf44e3d4605db",
+    "tools\\asset-pipelines\\pixel-b\\shop.glb": "efa0336204f7113c2cf41c34fb3295530f6d2b3a562a663b0405406b7714af74",
+    "tools\\asset-pipelines\\pixel-b\\shop.json": "adc39cabc0598f686c85dc0977cf3fdf42308d16c0238ccafae6aae83a04d3b9"
+  },
+  "16": {
+    "canvas": [
+      320,
+      352
+    ],
+    "anchor": [
+      160,
+      272
+    ],
+    "streetOffset": [
+      32,
+      -72
+    ],
+    "sourceSHA256": {
+      "B0": "b22ae0edff1e561c0c9e89b1e7fb77c969a871eee48e226ce7276776916908fb",
+      "B3": "8091543a0879bd26578edfdf868446630f32bf5f233f08faee17053ca5a758c8"
+    },
+    "day": {
+      "changed": 0,
+      "sha256": "631e4c31d419dd8e1386a97beaf449dd1fbd7444c413b06cf462483b233c70d1"
+    },
+    "night": {
+      "changed": 2845,
+      "outside": 0,
+      "alpha": 0,
+      "byPart": {
+        "roof": 0,
+        "foliage": 0,
+        "planters": 0,
+        "lamps": 0,
+        "lanterns": 0,
+        "awning": 0,
+        "books": 0,
+        "shelves": 0,
+        "moon": 0,
+        "windows": 448,
+        "door": 47,
+        "steps": 980,
+        "chimney": 0,
+        "sign": 0,
+        "stone": 1312,
+        "metal": 58,
+        "trim": 0
+      },
+      "byRegion": {
+        "glazing": 477,
+        "windowReturns": 755,
+        "portal": 404,
+        "doorFoot": 47,
+        "threshold": 133,
+        "landing": 664,
+        "step0": 181,
+        "step1": 184
+      },
+      "protected": {
+        "moon": 0,
+        "foliage": 0,
+        "planters": 0,
+        "lamps": 0,
+        "lanterns": 0,
+        "awning": 0,
+        "chimney": 0,
+        "sign": 0,
+        "openBooks": 0,
+        "hardware": 0,
+        "oculi": 0,
+        "lowerSteps": 0,
+        "risers": 0,
+        "silhouetteFills": 0
+      },
+      "sha256": "024e65d0041f75d9b836ed04cae3510e257ca72193798ca40438a984fefc8963"
+    },
+    "streetChanged": 2845
+  },
+  "24": {
+    "canvas": [
+      480,
+      528
+    ],
+    "anchor": [
+      240,
+      408
+    ],
+    "streetOffset": [
+      48,
+      -108
+    ],
+    "sourceSHA256": {
+      "B0": "efc9a874a5a8c053cde0ca8ac6108f462bd965cd9e962add8a58c646c71c02e7",
+      "B3": "da9bb916e76e89c8f3e3058d9bc72fff947c1a83a109f4ca9292814814ca5b36"
+    },
+    "day": {
+      "changed": 0,
+      "sha256": "c5d659bb599a2ce4d2db497ebdacbc12ae44a077d0e2ed074a384b01a3e993d6"
+    },
+    "night": {
+      "changed": 6308,
+      "outside": 0,
+      "alpha": 0,
+      "byPart": {
+        "roof": 0,
+        "foliage": 0,
+        "planters": 0,
+        "lamps": 0,
+        "lanterns": 0,
+        "awning": 0,
+        "books": 0,
+        "shelves": 0,
+        "moon": 0,
+        "windows": 1005,
+        "door": 101,
+        "steps": 2212,
+        "chimney": 0,
+        "sign": 0,
+        "stone": 2873,
+        "metal": 117,
+        "trim": 0
+      },
+      "byRegion": {
+        "glazing": 1063,
+        "windowReturns": 1632,
+        "portal": 900,
+        "doorFoot": 101,
+        "threshold": 299,
+        "landing": 1490,
+        "step0": 399,
+        "step1": 424
+      },
+      "protected": {
+        "moon": 0,
+        "foliage": 0,
+        "planters": 0,
+        "lamps": 0,
+        "lanterns": 0,
+        "awning": 0,
+        "chimney": 0,
+        "sign": 0,
+        "openBooks": 0,
+        "hardware": 0,
+        "oculi": 0,
+        "lowerSteps": 0,
+        "risers": 0,
+        "silhouetteFills": 0
+      },
+      "sha256": "92954a17bdcd496ec1f05d1afe74e26806ddad94ae2198f2ceaca59046f7334e"
+    },
+    "streetChanged": 6308
+  }
+}

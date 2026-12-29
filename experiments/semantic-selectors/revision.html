@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>受控改稿 · 灯潮巷与月叶书店</title>
+<style>
+:root{color-scheme:dark;--bg:#10141f;--panel:#1a2030;--line:#323b50;--ink:#edf2fa;--dim:#b3bfd3;--mint:#6aebc6;--gold:#ffcb81}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.6 system-ui,'Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1264px;padding:28px 24px 50px;margin:auto}
+header,.row,nav,aside,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row,footer{justify-content:space-between}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(24px,3vw,33px)}
+h2{font-size:18px}
+small,p,footer{color:var(--dim)}
+strong,a{color:var(--mint)}
+a{text-underline-offset:3px}
+small,footer{font-size:13px}
+code,pre,.mono{font:13px/1.65 Consolas,monospace;overflow-wrap:anywhere}
+.mono{color:var(--mint);letter-spacing:.06em}
+pre{white-space:pre-wrap;color:var(--dim);background:var(--bg);padding:12px;border-radius:6px}
+button{cursor:pointer;background:#121828;border:1px solid var(--line);border-radius:6px;font:inherit;padding:5px 12px;color:var(--dim)}
+button[aria-pressed=true]{font-weight:650;color:#09251d;background:var(--mint);border-color:var(--mint)}
+button:hover,button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+nav{gap:5px}
+#step{margin:20px 0 12px}
+#step button{font-size:16px;padding:8px 20px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+#intent{margin:4px 0 12px;color:var(--ink)}
+#toolbar{margin:10px 0 15px}
+#toolbar button{font-size:13px}
+[hidden]{display:none!important}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+figcaption{padding:7px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
+figure{background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.stage{position:relative;aspect-ratio:320/224;overflow:hidden;background:#111724}
+.stage img{position:absolute;display:block;height:auto;image-rendering:pixelated;width:var(--w);left:var(--x);top:var(--y);transform:translate(var(--dx),var(--dy))}
+aside{gap:16px;color:var(--dim);margin:12px 0 4px}
+aside b{font-size:21px;color:var(--ink);margin-left:5px}
+#message{min-height:1.6em}
+.links{display:flex;gap:15px;flex-wrap:wrap;font-size:13px}
+.summary{margin:8px 0 5px}
+details{padding-top:9px;margin-top:10px;border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600}
+summary:hover{color:var(--mint)}
+.scroll{overflow:auto;margin:8px 0}
+table{border-collapse:collapse;font-size:13px;width:100%}
+td,th{padding:6px 12px 6px 0;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:500;color:var(--dim)}
+#spill-images{margin-top:10px}
+#spill-images b{color:#ff92a1}
+#spill td:last-child{min-width:230px;white-space:normal}
+footer{margin-top:16px}
+@media(max-width:860px){main{max-width:680px;padding:16px 12px 32px}.pair{grid-template-columns:minmax(0,1fr)}section{padding:12px}aside{gap:8px 14px}#step button{font-size:14px;padding:6px 9px}button{padding:4px 9px}#step{margin-top:12px}}
+</style>
+<main>
+<header><div><div class="mono" id="batch"></div><h1>受控改稿 · 前后对照</h1></div>
+<div><strong id="summary"></strong><p>技术验证用色，未更换正式配方。</p></div></header>
+<nav id="step" aria-label="改稿步骤">
+  <button data-key="lamp">01 台灯改色</button><button data-key="roof">02 主坡改色</button><button data-key="windows">03 夜窗续改</button>
+</nav>
+<section>
+<div class="row"><h2 id="title"></h2><div class="links"><a id="report">本项报告</a><a href="edits.json">试验配方</a></div></div>
+<p id="intent"></p>
+<div class="row" id="toolbar">
+  <nav id="period" aria-label="时段"><button data-key="night">夜间</button><button data-key="day">白天</button></nav>
+  <nav id="variant" aria-label="场景变体"><button data-key="base">原窗</button><button data-key="moon">月窗</button></nav>
+  <nav id="density" aria-label="像素密度"><button data-key="16">16 px/m</button><button data-key="24">24 px/m</button></nav>
+  <nav id="mode" aria-label="对照方式"><button data-key="after">改后</button><button data-key="overlay">差分</button><button data-key="restored">恢复</button></nav>
+  <button id="zoom" aria-pressed="false">放大局部</button>
+</div>
+<div class="pair" id="pair">
+  <figure><figcaption><b id="from"></b><a id="a-link">原尺寸</a></figcaption><div class="stage"><img id="a" alt="改稿起点"></div></figure>
+  <figure><figcaption><b id="to"></b><a id="b-link">原尺寸</a></figcaption><div class="stage"><img id="b" alt="当前对照结果"></div></figure>
+</div>
+<div class="row"><aside id="counts" aria-live="polite"></aside><a id="diff">二值差分图</a></div>
+<p id="message"></p>
+</section>
+<section>
+<div class="row"><h2>范围与提交检查</h2><a href="revision.json">完整记录与输入摘要</a></div>
+<p class="summary" id="failed"></p>
+<details><summary>全局窗光越界 · 按时段与部件定位</summary>
+<p id="global"></p><div id="spill-images" class="pair" style="--w:76%;--x:50%;--y:100%;--dx:-50%;--dy:-100%"></div>
+<div class="scroll"><table><thead><tr><th>时段</th><th>密度</th><th>越界像素</th><th>部件及像素数</th></tr></thead><tbody id="spill"></tbody></table></div></details>
+<details><summary>预览过期 · 拒绝后重新计算的差异</summary>
+<p>即使命中数相同，来源变化也需要重新确认。新预览只用于比较。</p>
+<div class="scroll"><table><thead><tr><th>对象</th><th>变更</th><th>提交</th><th>新增</th><th>移除</th><th>重新预览</th></tr></thead><tbody id="stale"></tbody></table></div></details>
+<details><summary>空集、歧义、保护冲突与整批拒绝</summary><div class="scroll"><table><thead><tr><th>条件</th><th>结果</th><th>拒绝依据</th></tr></thead><tbody id="errors"></tbody></table></div></details>
+<details><summary>所有帧的改动与恢复</summary><div class="scroll"><table><thead><tr><th>操作</th><th>时段</th><th>视图</th><th>改动像素</th><th>越界像素</th><th>Alpha 变化</th><th>恢复后与 S0 差异</th></tr></thead><tbody id="all"></tbody></table></div></details>
+</section>
+<footer><span id="parent"></span><code id="replay"></code></footer>
+</main>
+<script>
+const proof = /*REVISION*/;
+const get = id => document.getElementById(id);
+const names={lamp:'台灯改色',roof:'主坡改色',windows:'夜窗续改',night:'夜间',day:'白天',base:'原窗',moon:'月窗'};
+const describe={
+  lamp:'仅改夜间 #8、#14、#15 的光色。柜台和墙面允许受光，#12 倒影记录及原色图保持原样。',
+  roof:'将既有陶红瓦配色限制在第一批选中的主坡瓦面，屋脊、檐口和招牌小屋顶保留原色。',
+  windows:`从已保存的主坡稿续改，仅把夜间长窗彩玻璃亮度调到 ${proof.recipe.windows.brightness} 倍。保留之前的瓦色、月窗和白天两档画面。`
+};
+const state={zoom:false};
+const n=value=>Number(value).toLocaleString('zh-CN');
+function table(name, rows) {
+  for(const values of rows){
+    const row=get(name).insertRow();
+    for(const v of values)row.insertCell().textContent=v;
+  }
+}
+function group(id){
+  const buttons=get(id).querySelectorAll('button');
+  function choose(active){
+    for(const button of buttons) button.setAttribute('aria-pressed',active===button);
+    state[id]=active.dataset.key;
+  }
+  choose(buttons[0]);
+  for(const button of buttons)button.onclick=()=>{choose(button); render()};
+}
+function frameAt(period){
+  return proof.frames.find(f=>f.step===state.step && f.period===period &&
+    (f.step==='lamp'?f.variant===state.variant:f.density===Number(state.density)));
+}
+function render(){
+  const {step,period,mode,zoom}=state;
+  const lamp=step==='lamp', restore=mode==='restored', frame=frameAt(period);
+  get('density').hidden=lamp;
+  get('variant').hidden=!lamp;
+  get('title').textContent=(lamp?'灯潮巷':'月叶书店')+' · '+names[step];
+  get('report').href=(lamp?'lamp':'book')+'/report.json';
+  get('intent').textContent=describe[step];
+  get('from').textContent=restore?'S0 原稿':step==='windows'?'上一稿 · 陶红主坡':'改前 · S0 原稿';
+  get('to').textContent={after:'改后 · '+names[step],overlay:'绿色 · 实际改动像素',restored:'恢复原稿 · 与 S0 对照'}[mode];
+  for(const [side,field] of [['a',restore?'original':'before'],['b',mode]]){
+    get(side).src=frame.files[field];
+    get(side+'-link').href=frame.files[field];
+  }
+  const [x,y]=frameAt('night').focus;
+  const box=get('pair').style;
+  const scale=zoom?{lamp:2.45,roof:1.32,windows:2.4}[step]:lamp?1:.76;
+  box.setProperty('--w',scale*100+'%');
+  box.setProperty('--x','50%');box.setProperty('--y',zoom?'50%':'100%');
+  box.setProperty('--dx',zoom?(-100*x)+'%':'-50%');box.setProperty('--dy',zoom?(-100*y)+'%':'-100%');
+  get('diff').href=frame.files.diff;
+  const metrics=restore?[['恢复后与 S0 差异',frame.rollback]]:[['改动像素',frame.changed],['越界',frame.outside],['Alpha 变化',frame.alpha]];
+  get('counts').innerHTML=metrics.map(([label,value])=>`<span>${label}<b>${n(value)}</b></span>`).join('');
+  get('message').textContent=restore?'从修改后的状态撤回全部改动，按完整 RGBA 核对。':
+    !frame.changed?'本项只允许在夜间生效，白天与起点逐像素一致。':
+    lamp?'光照图与独立清单直接改色的合成结果一致，改动均在目标灯的照明半径内。':
+    step==='roof'?'改色与既有陶红配方在主坡内的结果一致，选区外 RGBA 未变。':'改动只出现在长窗玻璃上，灯光、屋面及其他部件保持上一稿。';
+}
+get('zoom').onclick=()=>{state.zoom=!state.zoom;get('zoom').setAttribute('aria-pressed',state.zoom);render()};
+for(const groupId of ['step','period','variant','density','mode'])group(groupId);
+render();
+get('batch').textContent=`S4  /  ${proof.batch.toUpperCase()}  /  V${proof.version}`;
+get('summary').textContent=`${proof.frames.length} 帧对照 · 无越界改动 · 恢复差异为零`;
+get('parent').textContent='起点批号 '+proof.first;
+get('replay').textContent=`python experiments/semantic-selectors/revise.py another-s4 --first ${proof.first}`;
+const {lamp,book,rejected}=proof;
+get('failed').textContent=`失败演练中，台灯的 ${rejected.firstStaged} 帧已经暂存。第二个候选试图修改受保护的屋面，整批被拒绝，未发布任何候选。`;
+get('global').textContent=`反例将全局窗光系数改为 ${proof.recipe.globalWindow}。红色为超出长窗范围的变化。检查返回 ${book.globalWindow.code}，未发布该候选。`;
+const parts={foliage:'枝叶',planters:'花盆',awning:'篷布',books:'书本',shelves:'书架',moon:'月窗',sign:'招牌',stone:'石墙'};
+for(const v of book.globalWindow.violations){
+  const caption=`${names[v.period]} · ${v.density} px/m · ${n(v.outside)} 个越界像素`;
+  const figure=document.createElement('figure');
+  figure.innerHTML=`<figcaption><b>${caption}</b><a href="book/${v.overlay}">原尺寸</a></figcaption><div class="stage"><img alt="${caption}" src="book/${v.overlay}"></div>`;
+  get('spill-images').append(figure);
+}
+table('spill',book.globalWindow.violations.map(v=>[names[v.period],v.density+' px/m',n(v.outside),Object.entries(v.parts).map(([k,v])=>(parts[k]??k)+' '+n(v)).join('、')]));
+const hitList=ids=>ids.map(id=>'#'+id).join('、');
+const changes={density:'采样密度',recipe:'主坡亮度'};
+const staleLights=lamp.stale.map(r=>['灯潮巷',r.reason,r.code,n(r.added),n(r.removed),hitList(r.yes)+' → '+hitList(r.next)]);
+const staleBook=book.stale.map(r=>['月叶书店',changes[r.reason]+' '+r.values.join(' → '),r.code,n(r.added),n(r.removed),r.reason==='density'?`像素身份随密度变化，现选 ${n(r.selectedAfter)} 个`:`选区相同，${n(r.changed)} 个像素颜色不同`]);
+table('stale',[...staleLights,...staleBook]);
+table('errors',[
+  ['空选区',lamp.empty.code,'操作至少需要一条照明记录'],
+  ['要求唯一',lamp.unique.code,'同一摆件绑定了多条有效照明记录'],
+  ['目标受保护',lamp.protected.code,'候选目标与保护清单相交'],
+  ['第二个候选失败',rejected.code,'主坡与受保护屋面冲突']]);
+table('all',proof.frames.map(f=>[names[f.step],names[f.period],f.density?f.density+' px/m':names[f.variant],n(f.changed),f.outside,f.alpha,f.rollback]));
+</script>
+</html>

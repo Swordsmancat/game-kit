@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>两处静水 · 镜水庭院与森林池塘</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fourth/gallery.css">
+<style>
+:root{--gk-ui-surface:#091d22;--edge:#31545a;--jade:#8ee1c1;--gold:#ffda9c;--paper:#142e32;--ink:#0a2828}
+body{background:radial-gradient(ellipse at 45% -40%,#204044,transparent 77%);min-height:100vh}
+h1{font-size:27px;letter-spacing:.23em}.brand{gap:12px}.brand svg{width:64px}nav{gap:17px}nav a{padding:9px 13px;letter-spacing:.08em}nav i{font-size:14px}
+#compare{min-width:79px}#move,#low{border-color:var(--gold);color:var(--gold)}:is(#move,#low)[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+#canalTools,#riverTools{gap:5px}.bar button{padding-inline:9px}#photo .seam svg{top:24%}#riverTips{font-size:13px}#river footer a{display:inline-block}
+#streetNote{padding:0 0 2px 0;color:var(--mute);font-size:15px}
+.stage{outline:1px solid #386065;outline-offset:0}#time{margin:0}.play{gap:7px}.bar #legend{margin:0}
+@media(max-width:910px){#controls{gap:5px}#controls button{font-size:13px;padding-inline:6px}#weather button{min-width:58px}#riverTools,#canalTools{gap:3px}}
+@media(max-width:790px){nav{gap:0}.brand svg{width:49px}h1{font-size:22px}.brand{gap:9px}#controls button{font-size:12px}#weather button{min-width:0}#compare{min-width:67px}#stops{gap:0}#riverTips,#streetNote{font-size:13px}.stripe{display:none}footer{margin-top:8px}#river footer .row{justify-content:flex-start;gap:12px}}
+@media(max-width:560px){#riverTools,#canalTools{gap:2px}#riverTools button{padding-inline:5px}#weather button{gap:4px}#controls{row-gap:7px}nav a{padding:6px}#comparison{width:100%;justify-content:space-between}.bar{gap:6px}.bar .join{gap:0;flex-wrap:wrap}.bar .join button{padding-inline:6px}#stops button{padding-inline:2px}#river footer .row{gap:9px}#legend{column-gap:9px}#riverTips{font-size:12px}.bar #before{padding:4px 6px}}
+</style>
+</head>
+<body><main>
+<header>
+<div class="row brand">
+<svg viewBox="0 0 54 42" aria-hidden="true" shape-rendering="crispEdges">
+<path fill="#477978" d="M2 26h49v1H2zM4 32h12v1H4zm32 6h13v1H36zM34 29h19v1H34zM4 37h15v1H4zM7 7h1v4H7zM46 14h1v5h-1zm-3-9h1v3h-1z"/>
+<path fill="#ffce89" d="M24 2h7v1h3v2h2v3h1v6h-2v3h-2v1h-3v1h-6v-1h-3v-2h-2v-3h-1V8h1V6h2V4h3z"/>
+<path fill="#14353a" d="M8 23h6v-4h6v2h8v-3h6v-3h6v3h3v4h3v3H8z"/>
+<path fill="#8ee1c1" d="M1 22h6v-2h5v-3h4v2h4v3h5v2H1zm20-3h5v-3h4v-2h3v-2h3v3h5v3h4v2h4v3h4v1H37v-3h-4v-3h-3v1h-4v2h-5z"/>
+<path fill="#fbaa62" d="M17 27h18v1H17zm4 2h10v2H21zm-4 4h12v1H17zm9 2h7v1h-7zm-3 3h5v1h-5z"/>
+</svg>
+<div><small>雨中礼堂　/　日晷林地</small><h1>两处静水</h1></div></div>
+<nav aria-label="选择场景"><a href="#court"><i>01</i>镜水庭院</a><a href="#pond"><i>02</i>森林池塘</a></nav>
+</header>
+<div class="bar" id="controls">
+<div class="row" id="weather" role="group" aria-label="天气和时刻">
+<button data-weather="sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>晴日</button>
+<button data-weather="rain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13a4 4 0 0 1 0-8 6 6 0 0 1 11 1 4 4 0 1 1 1 7zM8 16l-2 4m7-4-2 5m7-5-2 4"/></svg>阴雨</button>
+<button data-weather="after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18M6 12a6 6 0 0 1 12 0M12 2v2M3 6l2 2m16-2-2 2M5 19h8m3 0h3M9 22h7"/></svg>雨后</button>
+<button data-weather="night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2a9 9 0 0 0 8 12A10 10 0 1 1 13 2zM18 3v5m-2-2h4"/></svg>雨夜</button>
+</div>
+<button id="compare" data-plate="移灯对照" data-live="水位对照" aria-pressed="false">移灯对照</button>
+<div class="row" id="canalTools"><button id="move" title="切至雨夜，单独把左庭的灯从池边移动到矮墙后">移灯到墙后</button><div class="row join"><button data-ppm="16">16 px/m</button><button data-ppm="24">24 px/m</button></div><button id="mask">区域图</button><button id="size" class="quiet">原尺寸</button></div>
+<div class="row" id="riverTools" hidden><button id="low" title="降低 46 厘米，人物和机位不变">降低水位</button><button id="lamps">岸灯</button><button id="reflections">倒影</button><button id="wet">湿面</button><span class="stripe"></span><button id="free">自由行走</button><button id="reset" class="quiet">复位</button></div>
+</div>
+<section id="canal" aria-label="雨中礼堂固定机位">
+<div class="stage" id="photo" tabindex="0" aria-label="镜水庭院。点图放大，拖动平移。">
+<div class="layer"><img id="now" alt="礼堂和镜水庭院"></div><div class="layer front"><img id="reference" alt="同机位参考稿"></div>
+<input class="wipe" type="range" min="0" max="100" value="50" aria-label="拖动左右对照分界线"><div class="seam"></div>
+</div>
+<div class="bar"><div class="row"><label for="before">左侧对照</label><select id="before"><option value="">不分屏</option><option value="moved">雨夜 · 灯在墙后</option><option value="clear">雨夜 · 无水中倒影</option><option value="dry">雨夜 · 干石板</option><option value="unlit">雨夜 · 熄灯</option><option value="sun">晴日</option><option value="rain">阴雨</option><option value="after">雨后</option><option value="night">雨夜</option></select></div>
+<div class="row join"><button data-spot="lamp">矮墙移灯</button><button data-spot="window">玫瑰窗影</button><button data-spot="eaves">东庭檐下</button><button data-spot="stone">门前湿石</button><button data-spot="all">全景</button></div></div>
+<div class="row" id="legend" hidden><span style="--color:#18becf">可见水面</span><span style="--color:#49e3a4">露天湿石</span><span style="--color:#ffd15e">窗与灯影</span><span style="--color:#c353ac">立面与遮挡</span><span style="--color:#ed854d">檐下干石</span></div>
+<p id="streetNote" class="note"></p>
+<footer><span id="dimensions" class="eyebrow"></span><div class="row"><a id="source">当前原图</a><a id="leftSource" hidden>左侧原图</a><a href="court/seasons.png">四天气</a><a id="originalPlate" target="_blank" rel="noopener">同天气桥头</a><a href="court/evidence.json">移灯记录</a></div></footer>
+</section>
+<section id="river" aria-label="日晷林地森林池塘实时场景" hidden>
+<div class="stage" id="pool" tabindex="0" aria-label="拖动转镜、滚轮缩放。分屏时拖动分界线。">
+<div class="layer" id="world"></div><div class="layer front"><canvas id="counter"></canvas></div>
+<input class="wipe" type="range" min="0" max="100" value="50" aria-label="拖动同帧对照分界线"><div class="seam"></div>
+</div>
+<p id="error" role="alert"></p>
+<div class="play" id="timeline"><button id="play">从头播放</button><button id="watch" aria-pressed="false" title="保持这一帧的人物姿势与镜头，让水、风与雨继续运动">定镜观水</button><input type="range" id="time" aria-label="林间行走进度"><output id="clock" for="time"></output><div class="row" id="stops"></div></div>
+<div id="walkKeys" hidden><button data-key="KeyA">向左</button><button data-key="KeyW">向前</button><button data-key="KeyS">向后</button><button data-key="KeyD">向右</button><button data-key="KeyQ">左转</button><button data-key="KeyE">右转</button><button id="strike">挥剑</button></div>
+<div class="bar"><div class="row" id="comparison"><label for="omit">左侧对照</label><select id="omit"><option value="">不分屏</option><option value="low">降低 46 厘米</option><option value="reflections">关闭倒影</option><option value="wet">关闭湿面</option><option value="lamps">关闭岸灯</option><option value="sun">晴日同帧</option></select><label class="row" id="angle">转镜<input type="range" id="turn" min="-180" max="180" value="0" aria-label="同步转镜角度"></label></div><p class="hint" id="riverTips"></p></div>
+<footer><span class="eyebrow">W3　/　6 秒 · 24 fps</span><div class="row"><button id="saveFrame" class="quiet" title="保存当前画面，不含对照线与工具栏">保存画面</button><a id="still">定帧原图</a><a id="film" title="标准机位与常水位">雨夜原速片</a><a id="pair" title="左：降低 46 厘米，右：原水位，同一步伐">双水位原速片</a><a id="originalLive" title="桥头二稿，同天气拱顶帧" target="_blank" rel="noopener">同天气桥头</a><a href="pond/measurements.json">实机记录</a></div></footer>
+</section>
+</main>
+<template id="grip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6l-6 6 6 6m8-12 6 6-6 6"/></svg></template>
+<script type="module" src="./viewer.ts"></script>
+</body></html>

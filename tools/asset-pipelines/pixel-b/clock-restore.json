@@ -1,0 +1,12 @@
+{
+  "kind": "pixel-b/edits-v2",
+  "variants": [{
+    "id": "restore", "title": "中窗还原暖色",
+    "selections": [{
+      "id": "glass-middle", "label": "中橱窗玻璃",
+      "rule": {"version": 1, "domain": "pixel-b/circuits-v1", "kind": "pixel", "where": {"test": ["glass", "eq", "middle"]}},
+      "style": {}
+    }],
+    "protect": ["left", "right", "arcade", "lamps", "door", "steps", "roof", "tower"]
+  }]
+}

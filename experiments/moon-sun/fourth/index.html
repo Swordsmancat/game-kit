@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>水镜与涟漪 · 雨后桥头</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./gallery.css">
+</head>
+<body><main>
+<header>
+<div class="row brand">
+<svg viewBox="0 0 44 32" shape-rendering="crispEdges" aria-hidden="true">
+<path fill="#355461" d="M0 20h44v1H0zm4 6h17v1H4zm26 2h11v1H30zM4 10h1v3H4zM17 4h1v4h-1zm18-1h1v4h-1z"/>
+<path fill="#ffd292" d="M20 1h4v1h2v3h2v1h-1v5h-3v2h-4v-2h-3V6h-1V5h2V2h2zm-1 2v2h6V3z" fill-rule="evenodd"/>
+<path fill="#925333" d="M18 6h8v1h-1v4h-1V7h-4v4h-1V7h-1z"/>
+<path fill="#87d8c7" d="M0 19h4v-2h4v-2h5v-2h18v2h5v2h4v2h4v3h-8v-1h-3v-2h-3v-2H14v2h-3v2H8v1H0zM1 24h11v1H1zm27-1h14v1H28zM6 29h8v1H6zm25-3h6v1h-6z"/>
+<path fill="#ef9957" d="M16 20h11v1H16zm-2 3h10v1H14zm7 2h8v1h-8zm-4 3h7v1h-7zm4 3h5v1h-5z"/>
+</svg>
+<div><small>雨后桥头　卷四 · 二稿</small><h1>水镜与涟漪</h1></div></div>
+<nav aria-label="选择视角"><a href="#canal"><i>01</i>石岸街景</a><a href="#river"><i>02</i>提灯过桥</a></nav>
+</header>
+<div class="bar" id="controls">
+<div class="row" id="weather" role="group" aria-label="天气和时刻">
+<button data-weather="sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>晴日</button>
+<button data-weather="rain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13a4 4 0 0 1 0-8 6 6 0 0 1 11 1 4 4 0 1 1 1 7zM8 16l-2 4m7-4-2 5m7-5-2 4"/></svg>阴雨</button>
+<button data-weather="after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18M6 12a6 6 0 0 1 12 0M12 2v2M3 6l2 2m16-2-2 2M5 19h8m3 0h3M9 22h7"/></svg>雨后</button>
+<button data-weather="night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2a9 9 0 0 0 8 12A10 10 0 1 1 13 2zM18 3v5m-2-2h4"/></svg>雨夜</button>
+</div>
+<button id="compare" aria-pressed="false">首稿对照</button>
+<div class="row" id="canalTools">
+<div class="row join"><button data-ppm="16">16 px/m</button><button data-ppm="24">24 px/m</button></div><button id="mask">区域图</button><button class="quiet" id="size">原尺寸</button>
+</div>
+<div class="row" id="riverTools" hidden><button id="lamps">桥灯</button><button id="reflections">倒影</button><button id="wet">湿面</button><span class="stripe"></span><button id="free">自由行走</button><button id="reset" class="quiet">复位</button></div>
+</div>
+<section id="canal" aria-label="固定机位桥头街景">
+<div class="stage" id="photo" tabindex="0" aria-label="石岸与拱桥。点图放大，拖动平移。">
+<div class="layer"><img id="now" alt="桥头街景当前稿"></div><div class="layer front"><img id="reference" alt="同机位参考稿"></div>
+<input class="wipe" type="range" min="0" max="100" value="50" aria-label="拖动左右对照分界线"><div class="seam"></div>
+</div>
+<div class="bar"><div class="row"><label for="before">左侧对照</label><select id="before"><option value="">不分屏</option><option value="first" selected>首稿 · 同天气</option><option value="flat">雨夜 · 镜像落点</option><option value="dry">雨夜 · 干石板</option><option value="unlit">雨夜 · 熄灯</option><option value="sun">晴日</option><option value="rain">阴雨</option><option value="after">雨后</option><option value="night">雨夜</option></select></div>
+<div class="row join"><button data-spot="quay">岸灯</button><button data-spot="bridge">桥墩</button><button data-spot="glints">窗影</button><button data-spot="porch">檐下</button><button data-spot="all">全景</button></div></div>
+<div class="row" id="legend" hidden><span style="--color:#52bdde">水面</span><span style="--color:#7be2aa">湿石</span><span style="--color:#ffcf62">灯影</span><span style="--color:#c27db8">桥身与桥墩</span><span style="--color:#d58646">檐下干区</span></div>
+<p id="streetNote" class="note"></p>
+<footer><span id="dimensions" class="eyebrow"></span><div class="row"><a id="source">当前原图</a><a id="leftSource" hidden>左侧原图</a><a href="canal/evidence.json">分区记录</a></div></footer>
+</section>
+<section id="river" aria-label="提灯过桥实时场景" hidden>
+<div class="stage" id="pool" tabindex="0" aria-label="拖动转镜、滚轮缩放。分屏时拖动分界线。">
+<div class="layer" id="world"></div><div class="layer front"><canvas id="counter"></canvas></div>
+<input class="wipe" type="range" min="0" max="100" value="50" aria-label="拖动同帧对照分界线"><div class="seam"></div>
+</div>
+<p id="error" role="alert"></p>
+<div class="play" id="timeline"><button id="play">从头播放</button><button id="watch" aria-pressed="false" title="保持这一帧的人物姿势与镜头，让水、风与雨继续运动">定镜观水</button><input type="range" id="time" aria-label="过桥进度"><output id="clock" for="time"></output><div class="row" id="stops"></div></div>
+<div id="walkKeys" hidden><button data-key="KeyA">向左</button><button data-key="KeyW">向前</button><button data-key="KeyS">向后</button><button data-key="KeyD">向右</button><button data-key="KeyQ">左转</button><button data-key="KeyE">右转</button><button id="strike">挥剑</button></div>
+<div class="bar"><div class="row" id="comparison"><label for="omit">左侧对照</label><select id="omit"><option value="">不分屏</option><option value="first" selected>首稿 · 同帧</option><option value="reflections">关闭倒影</option><option value="wet">关闭湿面</option><option value="lamps">关闭桥灯</option><option value="sun">晴日同帧</option></select><label class="row" id="angle">转镜<input type="range" id="turn" min="-180" max="180" value="0" aria-label="同步转镜角度"></label></div><p class="hint" id="riverTips"></p></div>
+<footer><span class="eyebrow">W3　/　6 秒 · 24 fps</span><div class="row"><button id="saveFrame" class="quiet" title="保存当前实机画面，不带左侧对照与界面">保存当前画面</button><a id="pair">双画面对照</a><a id="film">当前天气原速片</a><a id="still">定帧原图</a><a href="river/measurements.json">动态记录</a></div></footer>
+</section>
+</main>
+<template id="grip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6l-6 6 6 6m8-12 6 6-6 6"/></svg></template>
+<script type="module" src="./viewer.ts"></script>
+</body></html>

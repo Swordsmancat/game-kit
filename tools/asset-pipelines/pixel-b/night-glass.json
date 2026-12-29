@@ -1,0 +1,12 @@
+{
+  "kind": "pixel-b/edits-v2",
+  "variants": [{
+    "id": "brighter", "title": "只提亮夜窗玻璃",
+    "selections": [{
+      "id": "night-glass", "label": "夜窗玻璃",
+      "rule": {"version": 1, "domain": "pixel-b/night-v1", "kind": "pixel", "where": {"test": ["receiver", "eq", "glass"]}},
+      "style": {"night": {"brightness": 1.12}}
+    }],
+    "protect": ["roof", "lamps", "door", "steps", "stone", "metal"]
+  }]
+}

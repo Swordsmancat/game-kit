@@ -29,25 +29,75 @@ export interface PixelWorldLook {
   rays: number;
 }
 
+/** Lighting stays a complete v1 look. Camera, clock and scene tags are not serialized. */
+export interface PixelWoodlandLook {
+  kind: 'pixel-world/woodland-v1';
+  lighting: PixelWorldLook;
+  brassHighlight: number;
+}
+
+export interface PixelWoodlandLookV2 {
+  kind: 'pixel-world/woodland-v2';
+  lighting: PixelWorldLook;
+  brassHighlight: number;
+  crownCutout: boolean;
+  wideRing: boolean;
+}
+
 export const pixelWorldLookRanges = {
   daylight: [0, 1], turn: [-180, 180], height: [.1, 3],
   sunPower: [0, 2], skyPower: [0, 2], lampPower: [0, 3],
   exposure: [.25, 2], saturation: [0, 2], bands: [1, 12], ink: [0, 1], rays: [0, 1],
 } as const;
 
+const rangeKeys = Object.keys(pixelWorldLookRanges) as (keyof typeof pixelWorldLookRanges)[];
+const tintKeys = ['sunTint', 'skyTint', 'lampTint'] as const;
+const lightingKeys = new Set<string>(['kind', ...rangeKeys, ...tintKeys]);
+
 export function validatePixelWorldLook(input: unknown): asserts input is PixelWorldLook {
   const look = input as PixelWorldLook;
   if (look?.kind !== 'pixel-world/v1') throw new TypeError('Expected a pixel-world/v1 look');
-  for (const key of Object.keys(pixelWorldLookRanges) as (keyof typeof pixelWorldLookRanges)[]) {
+  for (const key of Object.keys(look)) {
+    if (!lightingKeys.has(key)) throw new TypeError(`Unknown pixel-world/v1 property: ${key}`);
+  }
+  for (const key of rangeKeys) {
     const [min, max] = pixelWorldLookRanges[key];
     const value = look[key];
     if (!Number.isFinite(value) || value < min || value > max || (key === 'bands' && !Number.isInteger(value))) {
       throw new RangeError(`Invalid ${key}`);
     }
   }
-  for (const key of ['sunTint', 'skyTint', 'lampTint'] as const) {
+  for (const key of tintKeys) {
     if (typeof look[key] !== 'string' || !/^#[a-f0-9]{6}$/i.test(look[key])) throw new TypeError(`Invalid ${key}`);
   }
+}
+
+export function validateBrassHighlight(value: number) {
+  if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError('Invalid brassHighlight');
+}
+
+export function validatePixelWoodlandLook(input: unknown): asserts input is PixelWoodlandLook {
+  const look = input as PixelWoodlandLook;
+  if (look?.kind !== 'pixel-world/woodland-v1') throw new TypeError('Expected a pixel-world/woodland-v1 look');
+  for (const key of Object.keys(look)) {
+    if (key !== 'kind' && key !== 'lighting' && key !== 'brassHighlight') throw new TypeError(`Unknown woodland property: ${key}`);
+  }
+  validatePixelWorldLook(look.lighting);
+  validateBrassHighlight(look.brassHighlight);
+}
+
+export function validatePixelWoodlandLookV2(input: unknown): asserts input is PixelWoodlandLookV2 {
+  const look = input as PixelWoodlandLookV2;
+  if (look?.kind !== 'pixel-world/woodland-v2') throw new TypeError('Expected a pixel-world/woodland-v2 look');
+  for (const key of Object.keys(look)) {
+    if (key !== 'kind' && key !== 'lighting' && key !== 'brassHighlight' && key !== 'crownCutout' && key !== 'wideRing') {
+      throw new TypeError(`Unknown woodland-v2 property: ${key}`);
+    }
+  }
+  validatePixelWorldLook(look.lighting);
+  validateBrassHighlight(look.brassHighlight);
+  if (typeof look.crownCutout !== 'boolean') throw new TypeError('Invalid crownCutout');
+  if (typeof look.wideRing !== 'boolean') throw new TypeError('Invalid wideRing');
 }
 
 function tint(hex: string, gain: number) {

@@ -1,4 +1,4 @@
-"""Game Kit local art · offline ComfyUI. Outputs are review candidates, never game files."""
+"""Game Kit local art · offline sprite tools and local ComfyUI. Outputs are review candidates."""
 from __future__ import annotations
 
 import argparse
@@ -8,6 +8,20 @@ from pathlib import Path
 import subprocess
 import sys
 
+import art_chroma
+import art_cut
+import art_damage
+import art_grid
+import art_matte
+import art_pose
+import art_rooms
+import art_set
+import art_sheet
+import art_stage
+import art_street
+import art_tiles
+import art_transitions
+import art_turn
 from art_comfy import HOME, PYTHON, PORT, offline_env, serve
 from art_models import MODELS, STILLS, PROMPTS, inventory
 from art_motion import ACTIONS, build_graph
@@ -23,7 +37,7 @@ def arguments():
     batch = commands.add_parser('batch', help='process an image directory recursively, one file at a time')
     motion = commands.add_parser('animate', help='generate H3Anim frames, APNG, atlas and sheet')
     aseprite = commands.add_parser('aseprite', help='import an animation or PNG into a new editable Aseprite file')
-    aseprite.add_argument('source', type=Path, help='animate run directory, atlas.json, PNG or APNG')
+    aseprite.add_argument('source', type=Path, help='animation or offline atlas directory, atlas.json, PNG or APNG')
     aseprite.add_argument('--out', type=Path, required=True, help='new .aseprite file')
     aseprite.add_argument('--tag', help='animation tag, default: atlas action or filename stem')
     resume = commands.add_parser('resume', help='retry unfinished items in an existing run')
@@ -50,6 +64,9 @@ def arguments():
         p.add_argument('--strength', type=float, help='image denoising strength (0, 1], except Klein')
     motion.add_argument('--action', choices=ACTIONS, default='run')
     motion.add_argument('--frames', type=int, help='5 + 17k at 24 fps, e.g. 22, 39, 56, 73')
+    for module in (art_grid, art_sheet, art_matte, art_cut, art_chroma, art_pose, art_set, art_transitions,
+                   art_turn, art_damage, art_street, art_rooms, art_stage, art_tiles):
+        module.register(commands)
     args = parser.parse_args()
     if not 1 <= getattr(args, 'port', PORT) <= 65535:
         parser.error('Expected a port from 1 through 65535')
@@ -86,6 +103,8 @@ def settings(args):
 
 
 def run(args):
+    if hasattr(args, 'art_handler'):
+        return args.art_handler(args)
     if args.command == 'models':
         return {'home': str(HOME), 'models': [inventory(key) for key in MODELS]}
     if args.command == 'aseprite':
@@ -113,9 +132,10 @@ def main():
     args = arguments()
     if args.command == 'serve':
         return serve(args.port, motion=args.motion, low_vram=args.low_vram)
-    if args.command not in ('models', 'aseprite') and PYTHON.is_file() and Path(sys.prefix).resolve() != PYTHON.parent.parent:
+    generation = args.command in ('enhance', 'batch', 'animate', 'resume')
+    if (generation or args.command == 'compare') and PYTHON.is_file() and Path(sys.prefix).resolve() != PYTHON.parent.parent:
         return subprocess.call([str(PYTHON), str(Path(__file__).resolve()), *sys.argv[1:]], env=offline_env())
-    if args.command not in ('models', 'compare', 'aseprite') and not getattr(args, 'dry_run', False) and not PYTHON.is_file():
+    if generation and not getattr(args, 'dry_run', False) and not PYTHON.is_file():
         raise ValueError(f'Missing {PYTHON}. Check GAME_KIT_ART_HOME and run models.')
     result = run(args)
     print(json.dumps(result, indent=2, ensure_ascii=False))

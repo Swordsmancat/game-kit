@@ -1,11 +1,14 @@
 import {
   AdditiveBlending, DepthTexture, InstancedMesh, Matrix4, Mesh, NearestFilter,
-  OrthographicCamera, PlaneGeometry, Scene, SkinnedMesh, Vector2, Vector3,
+  OrthographicCamera, PlaneGeometry, RedFormat, Scene, SkinnedMesh, Vector2, Vector3,
   WebGLRenderer, WebGLRenderTarget, type BufferGeometry, type Ray, type ShaderMaterial,
 } from 'three';
 import { snapPixelView, type PixelView } from './camera';
-import { createLighting, pixelOutput, type PixelLighting } from './lighting';
+import { createLighting, pixelOutput, type PixelAtmosphere, type PixelLighting } from './lighting';
 import { pixelPainter, type PixelPaint } from './material';
+import { validateBrassHighlight } from './look';
+import { createWoodland, type PixelWoodland } from './woodland';
+import { woodlandRamp } from './woodlandRamp';
 
 export interface PixelWorldOptions {
   host: HTMLElement;
@@ -15,6 +18,12 @@ export interface PixelWorldOptions {
   shadowSize?: number;
   view?: Partial<PixelView>;
   lighting?: Partial<PixelLighting>;
+  /** Opt into the woodland ramp and atmosphere instead of custom GLSL. */
+  woodland?: { brassHighlight?: number };
+  /** Custom deferred GLSL for tagged surfaces. Enables an R8 attachment. */
+  surfaceRamp?: string;
+  /** Optional world-space sun transmission, indirect light and depth falloff. */
+  atmosphere?: PixelAtmosphere;
 }
 
 export interface PixelWorld {
@@ -23,6 +32,7 @@ export interface PixelWorld {
   readonly lighting: PixelLighting;
   readonly canvas: HTMLCanvasElement;
   readonly paint: PixelPaint;
+  readonly woodland?: PixelWoodland;
   /** Explicit animation clock in seconds. No implicit simulation or requestAnimationFrame. */
   render(time: number): void;
   /** Map a CSS client position to a ray through the displayed texel, including guard bands. */
@@ -59,6 +69,16 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
     sun: new Vector3(-.86,1,-.23), daylight: 1, rays: .26, mistFloor: 0, mistCeiling: 6,
     bands: 5, ink: .87, wind: 1, lights: [], ...options.lighting,
   };
+  const style = options.woodland;
+  if (style !== undefined) {
+    if (!style || typeof style !== 'object' || Array.isArray(style) || Object.keys(style).some(key => key !== 'brassHighlight')) {
+      throw new TypeError('Expected woodland options with an optional brassHighlight');
+    }
+    if (options.surfaceRamp !== undefined || options.atmosphere !== undefined) {
+      throw new TypeError('Woodland cannot be combined with a custom surfaceRamp or atmosphere');
+    }
+    if (style.brassHighlight !== undefined) validateBrassHighlight(style.brassHighlight);
+  }
   const snapped = snapPixelView(view);
   const renderer = new WebGLRenderer({ antialias: false, alpha: false });
   const canvas = renderer.domElement;
@@ -68,12 +88,16 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
   const focus = new Vector3(), sunFocus = new Vector3();
   const phase = {value: 0}, wind = {value: 1}, solarPass = {value: false};
   const materials = new Set<ShaderMaterial>();
-  const paint = pixelPainter(phase, wind, solarPass, materials);
+  const ramp = style ? woodlandRamp : options.surfaceRamp;
+  const tagged = !!ramp;
+  const paint = pixelPainter(phase, wind, solarPass, materials, tagged);
+  const woodland = style && createWoodland(paint, style.brassHighlight ?? 1);
   const shift = new Vector2();
-  const g = target(width+2, height+2, 2, true);
+  const g = target(width+2, height+2, tagged ? 3 : 2, true);
+  if (tagged) g.textures[2]!.format = RedFormat;
   const shadow = target(shadowSize, shadowSize, 1, true);
   const lit = target(g.width, g.height, 1, false);
-  const {light, sheets, uniforms, update} = createLighting(g,shadow);
+  const {light, sheets, uniforms, update} = createLighting(g,shadow,phase,ramp,woodland?.atmosphere ?? options.atmosphere);
   const screen = new Mesh(new PlaneGeometry(2,2), light);
   screen.frustumCulled = false;
   const present = pixelOutput(lit, shift);
@@ -100,6 +124,7 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
   function render(time: number) {
     if (disposed) throw new Error('Pixel world has been disposed');
     update(lighting);
+    woodland?.update();
     phase.value = time;
     wind.value = lighting.wind;
     const ppm = view.pixelsPerMetre;
@@ -173,9 +198,10 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
     scene.clear();
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
+    woodland?.dispose();
     for (const owned of [g,shadow,lit,sunbeams,sunbeams.geometry,screen.geometry,light,sheets,present]) owned.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
   }
-  return {scene, view, lighting, canvas, paint, render, ray, dispose};
+  return {scene, view, lighting, canvas, paint, render, ray, dispose, woodland: woodland?.controller};
 }

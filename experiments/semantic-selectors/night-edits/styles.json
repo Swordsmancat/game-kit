@@ -1,0 +1,5 @@
+{
+  "glass": {"title": "只改玻璃色", "receiver": "night-glass", "style": {"night": {"tint": "#41cce5", "amount": 0.87}}},
+  "entry": {"title": "只增强入口暖光", "receiver": "night-entry", "style": {"night": {"tint": "#ff9e48", "amount": 0.46, "brightness": 1.12}}},
+  "side": {"title": "续改窗侧与窗台", "receiver": "night-returns", "style": {"night": {"tint": "#ffbc67", "amount": 0.54, "brightness": 1.10}}}
+}

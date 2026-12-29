@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>动作审片 · Game Kit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e5e8e4;background:#13191d;font:15px/1.5 system-ui,sans-serif}main{width:min(980px,94%);margin:3vh auto}header,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px}header{justify-content:space-between;margin-bottom:1em}h1{font-size:22px;letter-spacing:.06em;margin:0}small,footer{color:#a9b7b7}footer{margin-top:18px;font-size:13px;overflow-wrap:anywhere}button,select{color:inherit;background:#29353c;border:1px solid #425259;font:inherit;border-radius:7px;padding:7px 14px;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#c0f3d5}#play{background:#a0e7c8;color:#123528;font-weight:bold;min-width:90px}input{accent-color:#91ebbd;vertical-align:middle}#stage{background:#253136;border:1px solid #384349;border-radius:12px;padding:12px 12px 18px}canvas{display:block;width:100%;height:clamp(250px,53vh,560px);border-radius:6px}#track{width:100%;margin:10px 0 8px}#readout{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap}#status{margin-left:auto;font-weight:bold;color:#ffc780}.row{margin-top:12px}#credit{display:block;color:#acb8b9}label[hidden],button[hidden]{display:none}kbd{border:1px solid #657678;padding:1px 5px;border-radius:3px}
+#readout{font-variant-numeric:tabular-nums;word-break:keep-all}#readout span{display:inline-block;white-space:nowrap;margin-right:14px}
+@media(max-width:520px){#readout{font-size:13px}.row{gap:10px}#status{margin-left:0}header{gap:8px}footer{line-height:1.8}}
+</style>
+<main>
+<header><div><h1>动作审片</h1><small id="version"></small></div><select id="move" aria-label="选择动作"></select></header>
+<section id="stage"><canvas id="view"></canvas>
+<input type="range" min="0" step="1" id="track" aria-label="播放时间">
+<div class="row"><div id="readout"><span id="position"></span><span id="source"></span><span id="clock"></span><span id="height"></span></div><span id="status"></span></div></section>
+<div class="row"><button id="play">暂停</button><button id="back">上一帧</button><button id="next">下一帧</button>
+<label>速度 <select id="speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+<label>画格高度 <select id="size"><option value="0">适配</option><option value="64">64 px</option><option value="96">96 px</option><option value="144">144 px</option><option value="256">256 px</option></select></label>
+<label><input id="light" type="checkbox">浅底</label><label id="pointsLabel"><input id="points" type="checkbox">握点与端点</label></div>
+<div class="row"><label id="contactLabel">规则接触时刻 <input id="contact" type="range" min="1"><output id="target"></output></label>
+<button id="cancel">中断</button><label id="wallLabel"><input id="wall" type="checkbox">撞墙</label><button id="warp">瞬移</button></div>
+<footer><kbd>空格</kbd> 播放或暂停　<kbd>←</kbd> <kbd>→</kbd> 逐帧　斜线代表地面位移。接触只标出画面时刻，游戏判定由项目提供。<span id="credit"></span></footer>
+</main>
+<script type="module">
+/* PLAYBACK */
+const catalog = /* MOVES */;
+const $ = id => document.getElementById(id);
+const canvas = $('view'), ctx = canvas.getContext('2d');
+const sheet = new Image();
+let move, time = 0, ground = 0, contact, playing = true, last = performance.now(), pending = false;
+function redraw() {
+  if (pending) return;
+  if (!playing || $('wall').checked) last = performance.now();
+  pending = true;
+  requestAnimationFrame(render);
+}
+$('version').textContent = `选稿 ${catalog.revision.slice(0, 12)} · ${catalog.moves.length} 个动作`;
+for (const [i, m] of catalog.moves.entries()) $('move').add(new Option([m.action, m.direction].filter(Boolean).join(' / '), i));
+function play(on) {
+  last = performance.now();
+  playing = on;
+  $('play').textContent = playing ? '暂停' : '播放';
+  redraw();
+}
+function select() {
+  move = catalog.moves[Number($('move').value)];
+  sheet.src = move.sheet;
+  ground = time = 0;
+  contact = move.events?.find(e => e.name === 'contact');
+  $('track').max = move.durationMs - 1;
+  $('contactLabel').hidden = !contact?.timeMs;
+  $('contact').max = move.durationMs - 1;
+  $('contact').value = contact?.timeMs ?? 1;
+  $('cancel').hidden = !contact;
+  $('wallLabel').hidden = $('warp').hidden = !move.stridePx;
+  $('wall').checked = false;
+  $('pointsLabel').hidden = !move.frames.some(f => f.points?.grip && f.points.tip);
+  $('credit').textContent = [move.credit, move.license].filter(Boolean).join(' · ');
+  play(true);
+}
+function sourceTime() {
+  return contact?.timeMs ? swingTime(move, time, move.durationMs, +$('contact').value) : time;
+}
+function step(offset) {
+  play(false);
+  const i = frameAt(move, sourceTime());
+  const start = move.frames[(i + offset + move.frames.length) % move.frames.length].startMs;
+  if (!contact?.timeMs) time = start;
+  else {
+    const target = +$('contact').value, c = contact.timeMs;
+    time = (start < c ? start / c * target : target + (start - c) / (move.durationMs - c) * (move.durationMs - target)) + 1e-8;
+  }
+}
+$('move').onchange = select;
+$('track').oninput = () => { play(false); time = +$('track').value; };
+$('play').onclick = () => { if (!playing && time >= move.durationMs - 1) time = 0; play(!playing); };
+$('next').onclick = () => step(1);
+$('back').onclick = () => step(-1);
+$('cancel').onclick = () => { play(false); time = 0; };
+$('warp').onclick = () => { ground += 73; time = walkPhase(time / move.durationMs, 73, move.stridePx, true) * move.durationMs; };
+window.onkeydown = e => {
+  if (['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName)) return;
+  if (e.code === 'Space') $('play').click();
+  else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') step(e.code === 'ArrowLeft' ? -1 : 1);
+  else return;
+  e.preventDefault();
+};
+function render(now) {
+  pending = false;
+  const dt = Math.max(0, Math.min(now - last, 150)) * +$('speed').value;
+  last = now;
+  if (playing && sheet.complete) {
+    if (move.stridePx) {
+      const travel = $('wall').checked ? 0 : dt / move.durationMs * move.stridePx;
+      ground += travel;
+      time = walkPhase(time / move.durationMs, travel, move.stridePx) * move.durationMs;
+    } else time = (time + dt) % move.durationMs;
+  }
+  const slot = frameAt(move, sourceTime()), f = move.frames[slot];
+  const [sx, sy, w, h] = f.rect, light = $('light').checked;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  const scale = Math.min((width - 12) / w, (height - 24) / h);
+  const zoom = +$('size').value ? Math.min(scale, +$('size').value / h) : scale >= 1 ? Math.floor(scale) : scale;
+  const x = Math.round((width - w * zoom) / 2), y = Math.round((height - 18 - h * zoom) / 2);
+  ctx.fillStyle = light ? '#e6e0d4' : '#192329'; ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = light ? '#c6bfb2' : '#28363e'; ctx.beginPath();
+  for (let i = width % 48 / 2; i < width; i += 24) { ctx.moveTo(i,0); ctx.lineTo(i,height); }
+  for (let i = 0; i < height; i += 24) { ctx.moveTo(0,i); ctx.lineTo(width,i); }
+  ctx.stroke();
+  if (move.stridePx) {
+    ctx.strokeStyle = light ? '#647868' : '#80aa99'; ctx.beginPath();
+    const offset = (move.direction === 'left' ? 1 : -1) * ground * zoom % 32;
+    for (let i = offset - 32; i < width; i += 32) { ctx.moveTo(i,height); ctx.lineTo(i+10,height-10); }
+    ctx.stroke();
+  }
+  ctx.imageSmoothingEnabled = false;
+  if (sheet.naturalWidth) ctx.drawImage(sheet, sx, sy, w, h, x, y, w * zoom, h * zoom);
+  if ($('points').checked && f.points?.grip && f.points.tip) {
+    ctx.strokeStyle = '#ff8055'; ctx.lineWidth = 2; ctx.beginPath();
+    for (const [a,b] of [f.points.grip, f.points.tip]) {
+      const px = (a+.5)*zoom+x, py = (b+.5)*zoom+y;
+      ctx.lineTo(px,py);ctx.strokeRect(px-4,py-4,8,8);
+    }
+    ctx.stroke(); ctx.lineWidth = 1;
+  }
+  $('target').value = $('contact').value + ' ms';
+  $('track').value = Math.floor(time);
+  $('position').textContent = `位置 ${slot} / ${move.frames.length-1}`;
+  $('source').textContent = `源帧 ${f.source_frame ?? slot}`;
+  $('clock').textContent = `${Math.floor(time)} / ${move.durationMs} ms`;
+  $('height').textContent = `画格 ${Math.round(zoom * h)} px`;
+  $('status').textContent = move.stridePx ? `完整步幅 ${move.stridePx.toFixed(1)} px` : contact ? `接触帧 ${contact.index}${contact.index === slot ? ' · 当前' : ''}` : '接触未标注';
+  if (playing && !(move.stridePx && $('wall').checked)) redraw();
+}
+$('wall').onchange = () => { last = performance.now(); };
+sheet.onload = () => { last = performance.now(); redraw(); };
+window.addEventListener('resize', redraw);
+document.addEventListener('input', redraw);
+document.addEventListener('click', redraw);
+select();
+</script></html>

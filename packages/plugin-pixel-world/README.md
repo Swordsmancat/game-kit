@@ -6,7 +6,11 @@
 
 在框架根目录 `npm run pixel:world`。`WASD` 行走，拖动改变镜头方向，滚轮变焦，空格挥剑。日照滑杆同时改变光向和色温。可关风、光束或局部光。点暂停，再按挥剑、单帧，看蓄力和刀光。选地形笔刷后点地表，修改高度、重新种植并更新投影。笔刷只修改地面和植被，不搬动固定遗迹、水面和道具。还原地形可撤销全部地形修改。
 
-`npm run verify:pixel-world` 使用系统 Edge 生成 `test-results/pixel-world/index.html`（可离线单独打开）、实机图和读回报告。浏览器需 WebGL 2。演示是渲染样例，不提供碰撞规则、关卡或战斗判定。
+默认打开原版。在同一地址加 `?style=woodland`，或从「原版」切到「穿林日色」，查看 W3 的树冠、草根、石铜色阶、移动云影和远处薄雾。切画法会重新打开场景。按暂停，拉低「铜环高光」，转动镜头检查日晷；拉回 100 恢复选稿，不重建场景。把画法切回原版即可回退。
+
+加 `?style=passage` 或选「林下追光」，在更密的林地对照两项新画法。仅这个示例预先打开两项。初始停在 F46「穿枝」，单独切换「枝叶让路」；选 F143「回望」，单独切换「加宽副环」并拖动慢转。调日照可对照夜景。两个按钮都不切场景、不重置姿势。「从头播放」按 24 帧/秒走完 144 帧，在回望处停下。随时按 WASD、空格或点「自由行走」接手，绕开树干、石碑和拱柱；再次点「自由行走」回到接手前的路线帧。「回到原位」回 F46。
+
+`npm run verify:pixel-world` 使用系统 Edge 生成 `test-results/pixel-world/index.html`（可离线单独打开）、实机图和读回报告。浏览器需 WebGL 2。演示仅有场景内的简单行走限制，不提供通用碰撞规则、关卡或战斗判定。
 
 ## 复用调色台配方
 
@@ -22,6 +26,75 @@ applyPixelWorldLook(world.lighting, look);
 ```
 
 下一次 `world.render(time)` 生效。参数不含镜头、灯位、场景物件和时间；游戏继续管理它们。若游戏每帧另写 `sun`、`daylight`、`rays` 等字段，会覆盖配方里的对应值。错误版本、色码和越界参数会在修改场景前抛错。离线方案 B 的色板不能作为实时配方导入。更多操作见[调色台说明](../../tools/asset-pipelines/README.md#手动调色与布光)。
+
+## 可选画法：穿林日色
+
+不传 `woodland` 时沿用原渲染路径；也可以继续传项目自己的 `surfaceRamp` 或 `atmosphere`。这两项不能和 `woodland` 同时使用。单独启用选稿用 `createPixelWorld({host, woodland: {}})`，通过宿主接入时给 `createPixelWorldPlugin` 传同样的选项。
+
+原版照明配方仍为 `pixel-world/v1`。林地稿用独立的 `PixelWoodlandLook`：`{ kind: 'pixel-world/woodland-v1', lighting: 原版完整配方, brassHighlight: 1 }`。两种格式都拒绝未知键；不能把画法或高光塞进旧配方。先校验再建场景，示例如下：
+
+```ts
+import { createPixelWorld, createPixelTerrain, createPixelGrove, woodlandTag,
+  validatePixelWoodlandLook, applyPixelWorldLook } from '@game-kit/plugin-pixel-world';
+import { Mesh, TorusGeometry } from 'three';
+
+function openWoods(host: HTMLElement, input: unknown) {
+  validatePixelWoodlandLook(input);
+  const world = createPixelWorld({ host, woodland: { brassHighlight: input.brassHighlight } });
+  applyPixelWorldLook(world.lighting, input.lighting);
+  const ground = createPixelTerrain({ columns: 3, rows: 3, originX: -8, originZ: -8,
+    cellSize: 8, heights: [1,1,1, 0,.2,0, 0,0,0] }, world.paint);
+  const planting = world.woodland!.planting(ground);
+  const grove = createPixelGrove({ seed: 17, trees: [{ x: 3, z: -2 }], density: 4,
+    bounds: { minX: -8, minZ: -8, maxX: 8, maxZ: 8 }, heightAt: ground.heightAt }, world.paint, planting);
+  const ring = new Mesh(new TorusGeometry(1, .08, 6, 48),
+    world.paint({ color: 0xffc548, emissive: .62, surfaceTag: woodlandTag.brassRing }));
+  ring.position.y = 2;
+  world.scene.add(ground.mesh, grove, ring);
+  world.render(0);
+  return world; // 后续由游戏提供 render(time) 的时钟；退出时 world.dispose()
+}
+```
+
+- **局部返修**：`world.woodland!.setBrassHighlight(.4)` 下次绘制生效；`world.woodland!.brassHighlight` 可读回。范围 0–1，仅控制 `woodlandTag.brassRing` 的反光带和闪点，不改变底色、自发光、灯位或其他材质。示例只给三个铜环这个标记；其余铜饰为 `brass`，石拱为 `stone`，游侠不标记。材质不按 RGB 推断。未标记表面沿用普通材质响应，但也受到全景云影、地面反色和远雾影响。
+- **混合批次**：`world.paint({surfaceTag:'attribute'})` 从几何的 `surfaceTag` 读取逐顶点或逐实例的非归一化字节值，同一三角形各顶点标记保持一致。0 为无标记。种植自动标记地表、草、普通树冠和透光叶尖；自定义树色保留原色。见[林地场景](example/valley.ts)。
+- **编辑与成本**：每个世界绑定一块地形，同一 `planting` 可用于其多个植被块。编辑 `ground.rebuild()` 后按原种子重建受影响的植被并释放旧几何与实例缓冲，保留共享材质。下一帧按新三角网更新反色，换光、转镜和调整高光不用重采样。启用时增加一张 R8 标记缓冲；绑定地形后增加 88 × 88 RGBA 贴图，覆盖整块地形（日晷林地 44 × 44 米），高度按 −2 至 6 米截取。这是整图更新的局部反光近似，不是全局光照；尚未验证大世界、连续笔刷或低端设备预算。`world.dispose()` 一并释放内部贴图。
+
+## 可选画法：林下追光
+
+`PixelWoodlandLookV2` 使用 `{ kind: 'pixel-world/woodland-v2', lighting: 原版完整配方, brassHighlight: 1, crownCutout: true, wideRing: true }`。两个开关都是必填布尔值，彼此独立。`validatePixelWoodlandLookV2` 拒绝缺项、未知字段和非法照明、高光。原版与 `woodland-v1` 的格式及默认画法不变，不自动升级。下面假设已按上节创建 `world`、`ground` 并启用 `woodland`：
+
+```ts
+import { applyPixelWorldLook, createPixelCrownCutout, createPixelGrove,
+  createPixelSecondaryRing, validatePixelWoodlandLookV2, woodlandTag,
+  type PixelCrownFocus } from '@game-kit/plugin-pixel-world';
+
+validatePixelWoodlandLookV2(input);
+const sight = createPixelCrownCutout(world, ground);
+const trees = createPixelGrove({ seed: 17, trees: [{x: 1, z: 2}], density: 4,
+  bounds: { minX: -8, minZ: -8, maxX: 8, maxZ: 8 }, heightAt: ground.heightAt },
+  world.paint, sight.planting);
+const secondary = createPixelSecondaryRing(world.paint({ color: 0xffe195,
+  emissive: .62, surfaceTag: woodlandTag.brassRing }), input.wideRing);
+secondary.mesh.position.y = 3.7;
+world.scene.add(trees, secondary.mesh);
+world.woodland!.setBrassHighlight(input.brassHighlight);
+applyPixelWorldLook(world.lighting, input.lighting);
+
+// 游戏先更新动画，再传脚底和这一帧的剑尖世界坐标；无武器时省略 bladeTip。
+function draw(time: number, actors: readonly PixelCrownFocus[], crownCutout: boolean) {
+  if (crownCutout) sight.setFocus(actors);
+  else sight.clear();
+  world.render(time);
+}
+// draw(time, [{ foot, bladeTip }], input.crownCutout)
+```
+
+- **枝叶让路**：同一组植被块及其重种都传 `sight.planting`，不参与的块仍用 `world.woodland!.planting(ground)`。`sight.setFocus([{foot, bladeTip}, …])` 每次按值替换全部关注点，坐标为米制 `{x,y,z}`。最多 `PIXEL_CROWN_FOCUS_LIMIT`（4）人，超限抛错；没有关注点、传空数组或 `sight.clear()` 时关闭。只围绕指定位置，不修改角色材质，不保证旁人不会刚好从同一缺口被看到。示例从当前蒙皮剑尖取值，不按朝向猜测。身形范围按游侠设计，其他身高、武器和多角色重叠需在本作实际机位复看。
+- **遮挡边界**：只有主相机中、比躯干或剑尖连线靠前超过 0.14 米的树冠部分会让路。分叉以上的枝叶独立标记，不占用颜色标签；自定义树色不会被重映射。主干、花草、石墙和太阳投影保留。开启能力的树花批次每顶点多一个字节，片元开销随关注点数量增加，不增加绘制批次。`world.dispose()` 自动释放专用材质；中途永久撤下这些植被块时，先移除并释放它们的几何及实例缓冲，再 `sight.dispose()`，不影响普通植被。
+- **副环**：`createPixelSecondaryRing(material)` 创建半径 1.05 米的独立圆环，管半径默认 0.028 米。`secondary.setWideRing(true)` 改为 0.037 米，`false` 还原。仅换此网格的几何并释放上一份，保留材质、父级与姿势；主环、内环、镜头和其他细线不变。新几何也投射自己的阴影。不要与其他网格共用这份几何。仍挂在场景中时统一由 `world.dispose()` 释放，提前移除则自行释放 `secondary.mesh.geometry`。加宽能减少拉远转镜时的断线，不保证每个角度都连通。
+
+完整同姿势对照见 [林下追光](example/passage.ts)。`createPassageWorld(host)` 创建密林但默认关闭两项；`grove.setEffects(input)` 只应用这两个开关，照明与高光另按上例设置。`const p = grove.stage(46)` 定位镜头和人物，之后可调镜头，再 `grove.ranger.update(p.time,p.moving,p.attack)`、`grove.draw(p.time)`。切换开关再画同帧，不重建场景。
 
 ## 按需启用
 
@@ -53,7 +126,7 @@ await host.start(); // 退出场景时 await host.dispose()
 ## 内容与时钟
 
 - **镜头**：米制、Y 向上。改 `world.view` 的 `x/y/z` 焦点和 `yaw/elevation` 弧度，俯角取正，上限小于 π/2。`pixelsPerMetre` 控制密度，`width/height` 控制内部画幅（默认 480 × 270）。容器按比例适配。为了平移稳定，在视平面取整，放大时补回不足一格的偏移。非整数显示倍率仍会出现宽度不一的显示像素。`world.ray(clientX,clientY,raycaster.ray)` 在渲染后使用，坐标含显示补偿。拾取只产生意图。
-- **材质与光**：给每个场景网格指定 `world.paint({ color, map, ink, grain, emissive })`。普通 Three 材质不会写齐两张缓冲。可用 `GLTFLoader` 载入模型后按原材质分组替换，保留骨骼。颜色是 sRGB 十六进制，颜色贴图按 Three.js 标注色域。支持顶点色、实例色、硬透明裁切、蒙皮；未实现任意透明混合和 PBR。`ink`、`grain`、`emissive` 用 0–1。`lighting.sun` 是指向太阳的向量，Y 为正。`daylight` 取 0–1，`bands` 是正整数，`rays` 控制光束，`mistFloor/mistCeiling` 限制薄雾高度。`lighting.lights` 最多 16 个位置灯，`radius` 与 `halo` 是米。太阳投影覆盖相机周围，局部灯按可见面法线和距离衰减，不为每个灯另算阴影。光束为按层采样的近似。游戏负责更新时段和灯位。
+- **材质与光**：给每个场景网格指定 `world.paint({ color, map, ink, grain, emissive })`。普通 Three 材质不会写齐所需缓冲。可用 `GLTFLoader` 载入模型后按原材质分组替换，保留骨骼。颜色是 sRGB 十六进制，颜色贴图按 Three.js 标注色域。支持顶点色、实例色、硬透明裁切、蒙皮；未实现任意透明混合和 PBR。`ink`、`grain`、`emissive` 用 0–1。`lighting.sun` 是指向太阳的向量，Y 为正。`daylight` 取 0–1，`bands` 是正整数，`rays` 控制光束，`mistFloor/mistCeiling` 限制薄雾高度。`lighting.lights` 最多 16 个位置灯，`radius` 与 `halo` 是米。太阳投影覆盖相机周围，局部灯按可见面法线和距离衰减，不为每个灯另算阴影。光束为按层采样的近似。游戏负责更新时段和灯位。
 - **地形与植被**：`heights` 为沿 +X 排列、逐行向 +Z 的顶点高度。相邻落差不超过 `rampThreshold` 时接坡面，否则建台地和崖壁。多次 `setHeight` 后 `rebuild()` 一次，`heightAt` 才切换到新表面。共享边的左右分块要用同一排高度与阈值。`createPixelGrove` 按给定树位和草地密度、遮罩、种子采样。编辑地形后重建受影响的植被块；风由顶点 `sway` 控制，根部为零。太阳和主相机共用位移。
 - **动作**：`createPoseTrack(keys, {fps,loop})` 用秒采样，返回相邻姿势和插值比例。`hold` 保持姿势，`step` 在下一键跳变。`createBladeTrail` 接受同一坐标系下的刀根与尖端，采样时 `add`，每帧 `update`，瞬移或中断时 `clear`。见 [提灯游侠](example/ranger.ts)。游戏可用自己的固定步事件和表现时钟替代示例计时，绝不根据拖尾碰撞判伤。
 - **所有权**：`./pure` 只含相机数学、地形、种植与姿势采样。每个世界独立占用画布和 WebGL 上下文。宿主退出时清理观察器、画布、渲染目标、着色器、场景中仍挂载的网格几何、骨架和实例缓冲。提前移除的对象由调用方释放；外部贴图由资源持有方释放。跨世界共享资源应在退出前解除挂载。

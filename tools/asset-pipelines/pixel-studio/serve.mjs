@@ -1,4 +1,4 @@
-// Local-only studio. Only command-line arguments select files; the browser exchanges light values and indices.
+// Local-only studio. Only command-line arguments select files, including for selection previews.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -11,8 +11,9 @@ import { discoverWorkspaceAliases } from '../../../scripts/workspaceAliases.mjs'
 
 const dir = import.meta.dirname;
 const source = resolve(dir, '../pixel-b');
-const { values } = parseArgs({ options: { model: { type: 'string' }, recipe: { type: 'string' }, review: { type:'string' }, port: { type: 'string', default: '5198' } } });
-const model = resolve(values.model ?? join(source, 'shop.glb'));
+const { values } = parseArgs({ options: { clock: { type:'boolean' }, model: { type: 'string' }, recipe: { type: 'string' }, review: { type:'string' }, port: { type: 'string', default: '5198' } } });
+if (values.clock && values.model) throw new Error('Choose --clock or --model, not both');
+const model = resolve(values.model ?? join(source, values.clock ? 'clock.glb' : 'shop.glb'));
 const recipe = resolve(values.recipe ?? join(dirname(model), basename(model, extname(model)) + '.json'));
 const modelKey = createHash('sha256').update(JSON.stringify([model, recipe])).digest('hex').slice(0, 16);
 const port = Number(values.port);
@@ -21,7 +22,7 @@ const origin = `http://127.0.0.1:${port}`;
 const bundle = await build({
   entryPoints: [join(dir, 'studio.js')], write: false, bundle: true, format: 'esm', target: 'es2022',
   alias: discoverWorkspaceAliases(resolve(dir, '../../..')),
-  define: { STUDIO_MODEL: JSON.stringify({ key: modelKey, name: values.model ? basename(model) : '月叶书店', review: !!values.review }) },
+  define: { STUDIO_MODEL: JSON.stringify({ key: modelKey, name: values.model ? basename(model) : values.clock ? '铜摆钟表铺' : '月叶书店', review: !!values.review }) },
 });
 const assets = new Map([
   ['/', ['text/html', readFileSync(join(dir, 'index.html'))]],
@@ -58,9 +59,11 @@ const server = createServer(async (request, response) => {
   }
   if (request.method !== 'POST' || request.url !== '/preview') return response.writeHead(404).end();
   if (request.headers.origin !== origin || request.headers['content-type'] !== 'application/json') return response.writeHead(403).end();
-  if (!(Number(request.headers['content-length']) <= 32768)) return response.writeHead(413).end();
+  // Allow the 32 KiB look plus its preview envelope. Labels can span UTF-8 chunks.
+  if (!(Number(request.headers['content-length']) <= 32768 + 256)) return response.writeHead(413).end();
   let body = '';
   try {
+    request.setEncoding('utf8');
     for await (const chunk of request) body += chunk;
     body = JSON.stringify(JSON.parse(body));
   } catch {

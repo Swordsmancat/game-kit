@@ -1,0 +1,20 @@
+{
+  "book": {
+    "extraReturns": ["keystone"],
+    "links": [
+      {"roles": ["pane", "foot", "threshold", "landing", "step0", "step1"], "field": "surface"},
+      {"roles": ["return", "sill"], "field": "gradient", "origin": "center", "peak": 1.25, "across": 1, "rise": 0.68, "start": 1.50425, "depth": 0, "min": 0.22, "lamps": "include", "gain": 1.72},
+      {"roles": ["jamb"], "field": "gradient", "origin": "center", "peak": 1.22, "across": 0.46, "rise": 0.5, "start": 0.032, "depth": 0, "min": 0.22, "lamps": "include", "gain": 1.72}
+    ]
+  },
+  "hall": {
+    "extraReturns": [],
+    "links": [
+      {"roles": ["pane", "foot"], "field": "surface"},
+      {"roles": ["return"], "field": "inward", "minCosine": 0.38},
+      {"roles": ["sill"], "field": "shelf"},
+      {"roles": ["jamb"], "field": "gradient", "origin": "edge", "peak": 0.92, "across": 0.9, "rise": 0.44, "start": 0, "depth": 0.22, "min": 0.14, "lamps": "protect", "gain": 1, "uprightMargin": 0.35, "minRise": 0.01},
+      {"roles": ["threshold", "landing", "step0", "step1"], "field": "fan", "spread": 0.26, "penumbra": 0.2, "softening": 0.18, "peak": 1.14, "depth": 0.31, "occlusion": 0.45, "min": 0.12, "lamps": "protect", "gain": 1}
+    ]
+  }
+}

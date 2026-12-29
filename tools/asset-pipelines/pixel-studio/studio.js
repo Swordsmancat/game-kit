@@ -4,6 +4,7 @@ import { realtime } from './world.js';
 
 const editors = {}, loading = {};
 let mode, active;
+let importId = 0;
 $('model').textContent = STUDIO_MODEL.name;
 function refresh() {
   if (!active) return;
@@ -16,7 +17,7 @@ function refresh() {
   $('size').textContent = active.size;
   $('controls').disabled = comparing;
   $('png').disabled = !!active.busy || comparing;
-  $('save').disabled = comparing;
+  $('save').disabled = comparing || !!active.busy;
   active.buttons();
 }
 
@@ -24,6 +25,7 @@ async function switchMode() {
   const next = location.hash === '#world' ? 'world' : 'b';
   if (next === mode) return;
   mode = next;
+  importId++;
   $('load').textContent = mode === 'b' ? '导入改稿 / 配方' : '导入配方';
   active?.deactivate?.();
   active = null;
@@ -76,32 +78,44 @@ function download(blob, filename) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
-$('png').onclick = () => {
-  const { canvas, name } = active.capture();
-  canvas.toBlob(blob => download(blob, name + '.png'));
-};
-$('save').onclick = () => {
-  const json = JSON.stringify(active.value, null, 2) + '\n';
-  download(new Blob([json], { type:'application/json' }), `pixel-${mode}-look.json`);
-};
+async function save(image) {
+  const target = active, look = target.value;
+  try {
+    if (target.checkSource) await target.checkSource();
+    if (active !== target || look !== target.value || target.busy || target.comparing) return;
+    if (image) {
+      const { canvas, name } = target.capture();
+      canvas.toBlob(blob => download(blob, name + '.png'));
+    } else {
+      const json = look.kind === 'pixel-b/v2' ? JSON.stringify(look) : JSON.stringify(look, null, 2) + '\n';
+      download(new Blob([json], { type:'application/json' }), `pixel-${mode}-look.json`);
+    }
+  } catch (error) { notify(`未导出：${error.message}`); }
+}
+$('png').onclick = () => save(true);
+$('save').onclick = () => save(false);
 $('load').onclick = () => $('file').click();
 $('file').onchange = async event => {
   const file = event.target.files[0], target = active;
   event.target.value = '';
   if (!file) return;
+  const id = ++importId, previous = target.value;
+  const current = () => active === target && id === importId && previous === target.value;
   try {
     if (file.size > 262144) throw new Error('文件不能超过 256 KB。');
     const look = JSON.parse(await file.text());
-    if (active !== target) return;
-    if (look?.kind === 'pixel-b/review-v1' && target.review) {
-      target.review(look);
-      notify('已载入改稿。点击稿名查看，不会自动套用。');
+    if (!current()) return;
+    if (target.review && ['pixel-b/review-v1','pixel-b/review-v2'].includes(look?.kind)) {
+      await target.review(look, current);
+      if (current()) notify('已载入改稿。点击稿名查看，不会自动套用。');
       return;
     }
-    if (file.size > 32768) throw new Error('配方文件不能超过 32 KB。');
-    if (look?.kind !== target.defaults.kind) throw new Error('请选择当前渲染器导出的配方。');
+    if (file.size > 32768 && new Blob([JSON.stringify(look)]).size > 32768) throw new Error('配方文件不能超过 32 KB。');
+    if (target.verify) await target.verify(look);
+    else if (look?.kind !== target.defaults.kind) throw new Error('请选择当前渲染器导出的配方。');
+    if (!current()) return;
     target.replace(look);
     notify('已导入配方，可撤销。');
-  } catch (error) { notify(`未导入：${error.message}`); }
+  } catch (error) { if (current()) notify(`未导入：${error.message}`); }
 };
 void switchMode();

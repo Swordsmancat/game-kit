@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>动作衔接 · Game Kit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e5e8e4;background:#13191d;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{width:min(1000px,94%);margin:4vh auto}h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:.06em}h2{font-size:16px}small,footer,.note{color:#a9b7b7}a{color:#a0e7c8}header,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}header{justify-content:space-between;margin-bottom:18px}button,select{color:inherit;background:#29353c;border:1px solid #425259;font:inherit;border-radius:7px;padding:6px 10px;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#a0e7c8}#play{background:#a0e7c8;color:#123528;font-weight:600}section{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:22px;margin:16px 0}figure{margin:0;background:#1a252b;border-radius:12px;padding:14px;min-width:0}canvas{width:100%;height:clamp(200px,46vh,480px);display:block}#track{display:block;width:100%;margin:12px 0;accent-color:#85d9bf}#time{color:#85d9bf}figcaption{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}aside{padding:6px 0;overflow-wrap:anywhere}aside p{margin:10px 0;color:#c5cdcb}dl{margin:12px 0 20px}dl div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #29373c}dd{margin:0;white-space:nowrap;color:#ffca8c}footer{margin-top:20px;font-size:13px;overflow-wrap:anywhere}#info{white-space:pre-line}#pair,#edge{max-width:min(100%,400px)}@media(max-width:720px){section{grid-template-columns:1fr;gap:8px}canvas{height:32vh}main{margin-top:14px}.row{gap:8px}header{gap:6px}aside{font-size:14px}}
+</style>
+<main>
+<header><div><h1>动作衔接</h1><small id="version"></small></div><div class="row"><a href="plan.json">审片方案</a><a href="report.json">逐项数据</a></div></header>
+<div class="row"><select id="edge" aria-label="切换路径"></select><select id="pair" aria-label="出入帧对"></select><button id="peak">最大跳变</button></div>
+<section>
+<figure><canvas id="view" aria-label="按游戏频率采样的切换预览"></canvas><input id="track" type="range" min="0" value="0" step="1" aria-label="切换前后的模拟步"><figcaption><span id="slot"></span><span id="time"></span></figcaption></figure>
+<aside><h2>切换瞬间 · 锚点位移</h2><dl id="jumps"></dl><h2>原动作 · 事件采样</h2><p id="info"></p><small>未测表示缺少标注。只比对原画与指定规则，不生成命中或修改动作。</small></aside>
+</section>
+<div class="row"><button id="play">暂停</button><button id="prev">上一步</button><button id="next">下一步</button><button id="join">到切换点</button><select id="speed" aria-label="播放速度"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>原速</option></select><label><input type="checkbox" id="ghost">叠看前一姿</label><label><input type="checkbox" id="points">锚点</label><label><input type="checkbox" id="light">浅底</label></div>
+<footer>帧序从 0 开始。循环复看切换前后各约三分之一秒，回到片头不属于实际切换。<br><span id="credit"></span></footer>
+</main>
+<script type="module">
+const data = /* REVIEW */;
+const $ = id => document.getElementById(id), canvas = $('view'), ctx = canvas.getContext('2d');
+const images = new Map(), hz = data.tickHz;
+const labels = new Map(Object.entries({foot:'脚底',toe:'脚尖',heel:'脚跟',grip:'握点',tip:'武器端点'}));
+let edge, pair, a, b, slots, seam, pos = 0, playing = false, last, ticket;
+$('version').textContent = `${hz} Hz · ${data.edges.length} 条路径 · 选稿 ${data.revision.slice(0,12)}`;
+for (const [i, item] of data.edges.entries()) $('edge').add(new Option(`${item.name} · ${item.pairs.length} 组`,i));
+function frame() {
+  const i = Math.floor(pos), incoming = i >= seam, slot = slots[i];
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  const [w,h] = edge.size, scale = Math.min((width-8)/w,(height-12)/h), zoom = scale < 1 ? scale : Math.floor(scale);
+  ctx.fillStyle = $('light').checked ? '#e6e0d4' : '#131c21'; ctx.fillRect(0,0,width,height);
+  ctx.imageSmoothingEnabled = false;
+  function draw(after, index, opacity) {
+    const clip = after ? b : a, [sx,sy,sw,sh] = clip.rects[index];
+    const [dx,dy] = edge.translation.map(n => Math.max(0,after ? n : -n));
+    const x = Math.round((width-w*zoom)/2 + dx*zoom), y = Math.round((height-h*zoom)/2 + dy*zoom);
+    ctx.globalAlpha = opacity;
+    const sheet = images.get(clip.sheet);
+    if (sheet.naturalWidth) ctx.drawImage(sheet,sx,sy,sw,sh,x,y,sw*zoom,sh*zoom);
+    if ($('points').checked) {
+      ctx.lineWidth = 2; ctx.strokeStyle = after ? '#59efd6' : '#ff8554';
+      for (const key of Object.keys(pair.jumpPx)) {
+        const point = clip.points[index][key];
+        if (point) ctx.strokeRect(x+(point[0]+.5)*zoom-3,y+(point[1]+.5)*zoom-3,6,6);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  draw(incoming,slot,1);
+  if ($('ghost').checked && incoming) draw(false,pair.exit,.42);
+  $('track').value = i;
+  $('slot').textContent = `${incoming ? edge.after : edge.before} · 第 ${slot} 帧`;
+  $('time').textContent = i===seam ? '切换点' : `${i < seam ? '切换前' : '切换后'} ${Math.abs(i-seam)} 步`;
+}
+function advance(now) {
+  pos = (pos+Math.max(0,now-last)*hz/1000*Number($('speed').value)) % slots.length;
+  last = now; frame(); ticket = requestAnimationFrame(advance);
+}
+function play(value) {
+  cancelAnimationFrame(ticket); playing = value; $('play').textContent = value ? '暂停' : '播放';
+  last = performance.now(); frame(); if (playing) ticket = requestAnimationFrame(advance);
+}
+function select() {
+  pair = edge.pairs[+$('pair').value];
+  const tail = a.tails[pair.switchTick]; seam = tail.length; slots = tail.concat(b.heads[pair.entry]);
+  $('track').max = slots.length-1; pos = 0;
+  $('jumps').replaceChildren();
+  for (const [name,value] of Object.entries(pair.jumpPx)) {
+    const row = document.createElement('div'), label = document.createElement('dt'), result = document.createElement('dd');
+    label.textContent = labels.get(name) ?? name; result.textContent = value == null ? '未测' : `${value} px`;
+    row.append(label,result); $('jumps').append(row);
+  }
+  $('info').textContent = [`第 ${pair.switchTick} 步切换`,...a.events.map(e => `${e.name} · ${e.firstTick==null ? '采样漏帧' : `${e.firstTick} 步${e.firstTick>=pair.switchTick ? '（已切出）' : ''}`}${e.deltaTicks==null ? '' : ` / 偏差 ${e.deltaTicks} 步`}`),...a.unmeasuredEvents.map(e => e+' · 未测')].join('\n');
+  $('credit').textContent = [...new Set([a,b].flatMap(c=>Object.values(c.credit)))].join(' · ');
+  play(true);
+}
+function peak() {
+  const p = edge.previewPair;
+  $('pair').value = edge.pairs.findIndex(t=>t.exit===p.exit && t.entry===p.entry); select();
+}
+function choose() {
+  edge = data.edges[+$('edge').value]; a = data.moves[edge.before]; b = data.moves[edge.after];
+  for (const clip of [a,b]) if (!images.has(clip.sheet)) {
+    const image = new Image(); images.set(clip.sheet,image); image.onload = frame;
+    image.onerror = () => { play(false); $('info').textContent = `无法读取 ${clip.sheet}`; }; image.src = clip.sheet;
+  }
+  $('pair').replaceChildren();
+  for (const [i,p] of edge.pairs.entries()) $('pair').add(new Option(`出 ${p.exit} → 入 ${p.entry} · 第 ${p.switchTick} 步`,i));
+  peak();
+}
+function seek(i) { pos = (i+slots.length)%slots.length; play(false); }
+$('edge').onchange = choose; $('pair').onchange = select; $('peak').onclick = peak;
+$('play').onclick = () => play(!playing); $('join').onclick = () => seek(seam);
+$('track').oninput = () => seek(+$('track').value);
+$('prev').onclick = () => seek(Math.floor(pos)-1); $('next').onclick = () => seek(Math.floor(pos)+1);
+for (const key of ['light','points','ghost']) $(key).onchange = frame;
+window.addEventListener('resize',frame); choose();
+</script></html>

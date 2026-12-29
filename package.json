@@ -34,6 +34,7 @@
     "verify:pixel-light": "node scripts/verify-pixel-light.mjs",
     "pixel:b": "python tools/asset-pipelines/pixel-b/render.py",
     "pixel:studio": "node tools/asset-pipelines/pixel-studio/serve.mjs",
+    "verify:pixel-studio": "node scripts/verify-pixel-studio.mjs",
     "pixel:world": "vite packages/plugin-pixel-world/example",
     "verify:pixel-world": "node scripts/verify-pixel-world.mjs",
     "verify:pixel-font": "node scripts/verify-pixel-font.mjs",
