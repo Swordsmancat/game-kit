@@ -4,7 +4,7 @@ import {
 } from 'three';
 import {
   createPixelCrownCutout, createPixelLocalLights, createPixelPond, createPixelWorld,
-  type PixelCrownCutout, type PixelLightFixture, type PixelWorld,
+  type PixelCrownCutout, type PixelLightFixture, type PixelPlanting, type PixelTerrain, type PixelWorld,
 } from '@game-kit/plugin-pixel-world';
 import { createGroveSet, groveWorldOptions } from './grove';
 import { valleyTag, type ValleyShore } from './valley';
@@ -22,7 +22,13 @@ const path = new CatmullRomCurve3([
   [4.78,-.81],[5.92,-.99],[6.84,-1.53],[7.4,-1.79],
 ].map(([x,z]) => new Vector3(x,0,z)));
 
-function shoreline(world: PixelWorld, valley: ValleyShore, fixtures: PixelLightFixture[]) {
+// An art study can redress the set without forking the route, cutouts or light rig.
+export interface PondArt {
+  plant(terrain: PixelTerrain, planting: PixelPlanting): PixelPlanting;
+  pave(world: PixelWorld, valley: ValleyShore, fixtures: readonly PixelLightFixture[]): void;
+}
+
+function shoreline(world: PixelWorld, valley: ValleyShore, fixtures: PixelLightFixture[], art?: PondArt) {
   const { terrain, water, masonry, flame, lamps } = valley;
   const level = water.position.y;
   const { stone, brass } = valleyTag;
@@ -77,12 +83,14 @@ function shoreline(world: PixelWorld, valley: ValleyShore, fixtures: PixelLightF
 
   const walk = [[-.36,1.72],[.28,1.55],[.95,1.13],[1.5,.54],[2.04,.035],[2.7,-.24],[3.46,-.31],
     [4.07,-.22],[4.76,-.81],[5.47,-.97],[6.21,-1.13],[6.9,-1.52],[7.55,-1.77]] as const;
+  // Sample the same stone variations in both views so the following reeds stay put.
   walk.forEach(([x,z],i) => {
     const next=walk[Math.min(walk.length-1,i+1)]!, prev=walk[Math.max(0,i-1)]!;
     const yaw=Math.atan2(prev[1]-next[1],next[0]-prev[0]);
     for (let j=0;j<2;j++) {
       const shift=(j-.5)*.44, angle=yaw+.11*(random()-.5), w=.58+random()*.08, d=.34+random()*.064;
-      slab(random()<.4?0xb5b392:0x899a94,x+Math.sin(yaw)*shift,-.013,z+Math.cos(yaw)*shift,w,.073,d,stone,angle);
+      const tint=random()<.4?0xb5b392:0x899a94;
+      if (!art) slab(tint,x+Math.sin(yaw)*shift,-.013,z+Math.cos(yaw)*shift,w,.073,d,stone,angle);
     }
   });
 
@@ -133,21 +141,22 @@ function shoreline(world: PixelWorld, valley: ValleyShore, fixtures: PixelLightF
     pebble(0x596973,x,-.57,z,.9,.92,.82,stone);
   }
   for (const build of batches) build();
+  art?.pave(world,valley,fixtures);
   return blockers;
 }
 
-function createPondScene(world: PixelWorld) {
+function createPondScene(world: PixelWorld, art?: PondArt) {
   let sight!: PixelCrownCutout;
   const fixtures: PixelLightFixture[] = [];
   const { valley, ranger } = createGroveSet(world, terrain => {
     sight = createPixelCrownCutout(world,terrain);
-    return sight.planting;
+    return art ? art.plant(terrain,sight.planting) : sight.planting;
   },fixtures);
   const { terrain, water, masonry, crown, dial, lamps } = valley;
   valley.setWideRing(true);
   ranger.root.scale.setScalar(1.13);
   Object.assign(ranger.lantern,{intensity:2.18,radius:2.69,halo:.39});
-  const blockers = shoreline(world,valley,fixtures);
+  const blockers = shoreline(world,valley,fixtures,art);
   const locals = createPixelLocalLights(world,fixtures);
   const lights = [...lamps,ranger.lantern];
   const pond = createPixelPond(world,{
@@ -184,13 +193,13 @@ function createPondScene(world: PixelWorld) {
     pond.update();
     world.render(time);
   }
-  return { pond, locals, fixtures, terrain, ranger, stage, draw };
+  return { pond, locals, fixtures, terrain, trees:valley.trees, ranger, stage, draw };
 }
 
-export function createPondWorld(host: HTMLElement, brassHighlight = 1) {
+export function createPondWorld(host: HTMLElement, brassHighlight = 1, art?: PondArt) {
   const world = createPixelWorld(groveWorldOptions(host,'woodland',brassHighlight));
   try {
-    return { world, grove:createPondScene(world) };
+    return { world, grove:createPondScene(world,art) };
   } catch (error) {
     world.dispose();
     throw error;

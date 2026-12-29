@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>沉入水中的日晷 · 森林池塘</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fourth/gallery.css">
+<style>
+:root{--gk-ui-surface:#09141f;--edge:#304553;--jade:#89dfcf;--gold:#ffd090;--paper:#132635;--mute:#a0b9c5}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% 0,#172e3a,transparent 75%)}
+main{width:min(100% - 32px, max(850px,calc((100dvh - 240px)*16/9)),1440px)}
+header{padding:2px 0 12px;border:0}.brand svg{width:60px}h1{font-size:25px}.brand{gap:11px}
+#editions{gap:0}#editions button{padding:8px 20px;letter-spacing:.08em;font-weight:700}#editions button[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+#pool{outline:1px solid #456470;box-shadow:0 9px 26px #0004}#pool canvas{position:absolute;inset:0}
+.play{padding:14px 0 10px;border-bottom:1px solid var(--edge);gap:12px}#time{margin:0}#clock{min-width:42px}#play{min-width:75px}
+#stops{gap:3px}#stops button{padding-inline:8px}#stops button:hover{color:white}
+#weather button{min-width:54px}#tools{gap:6px}#local{width:105px}#tools #power{min-width:68px}#tint{background:none;border:none;width:24px;height:30px;padding:0}#gain{width:78px;accent-color:var(--jade);margin:0}#amount{min-width:39px;font:14px Consolas,monospace;color:var(--jade)}
+footer{margin:0;padding-top:8px}kbd{color:var(--fg);font:14px Consolas,monospace}#walkKeys{margin:0;gap:9px;flex:1}#walkKeys button{min-width:42px}
+@media(max-width:900px){main{width:calc(100% - 24px)}#stops{gap:1px}#stops button{padding-inline:4px}.play{gap:6px}#weather{flex:none}#weather button{min-width:43px}#tools{gap:4px}#gain{width:56px}}
+@media(max-width:735px){.brand svg{width:46px}h1{font-size:20px}#editions{margin-left:auto}#editions button{padding:7px 10px}#stops{flex-basis:100%}#tools{order:3;flex-basis:100%;justify-content:space-between}#tools button{padding-inline:6px}#gain{flex:1;min-width:40px}#local{width:88px}#walkKeys{gap:4px}#walkKeys button{min-width:38px}.play{padding-top:10px}footer{justify-content:center}#walkHint{display:none}}
+@media(max-width:445px){#editions{width:100%;margin:6px 0 0}#editions button{flex:1}.brand svg{width:40px}#local{width:90px;padding-inline:4px}#tools #power{min-width:54px}#tools button{font-size:12px}#amount{font-size:12px;min-width:31px}#walkKeys{flex-basis:100%}}
+@media(max-width:365px){#tools{display:grid;grid-template-columns:90px auto 1fr auto}#tools #dark{grid-area:1/3/2/5}#tint{justify-self:end}#gain{width:100%;grid-column:2/4}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="row brand">
+    <svg viewBox="0 0 56 48" aria-hidden="true" shape-rendering="crispEdges">
+      <path fill="#b2754a" d="M7 30V17h3v-5h4V8h6V5h16v3h6v4h4v5h3v10h-4V17h-3v-4h-5v-3H19v3h-5v5h-3v12z"/>
+      <path fill="#ffda8d" d="M27 1h3v8h-3zM13 9h4v5h-4zm26 1h4v5h-4zM7 19h7v2H7zm35 0h7v2h-7zM27 13h3v5h3v3h4v3h-4v3h-8v-3h-5v-3h5v-3h2z"/>
+      <path fill="#7accc4" d="M1 27h15v2H1zm12 4h22v2H13zm24-4h18v2H37zm5 7h9v2h-9zM5 37h13v2H5zm11 6h14v2H16z"/>
+      <path fill="#f3aa67" d="M20 29h12v2H20zm7 6h11v2H27zm-6 4h10v2H21zm11 5h4v2h-4z"/>
+    </svg>
+    <div><small>PIXEL WORLD　/　森林池塘</small><h1>沉入水中的日晷</h1></div>
+  </div>
+  <div class="row" id="editions" role="group" aria-label="同帧对照">
+    <button id="before" aria-pressed="false">第七批 · 原稿</button><button id="after" aria-pressed="true">第八批 · 精修</button>
+  </div>
+</header>
+<div id="pool" class="stage" tabindex="0" aria-label="森林池塘实时画面，拖动转镜，滚轮缩放"></div>
+<p id="error" role="alert"></p>
+<div class="play">
+  <button id="play">播放</button>
+  <input type="range" id="time" min="0" step="1" aria-label="动作帧"><output id="clock" for="time"></output>
+  <div id="stops" role="group" aria-label="动作机位"></div>
+  <div id="walkKeys" hidden><button data-key="KeyA">左</button><button data-key="KeyW">前</button><button data-key="KeyS">后</button><button data-key="KeyD">右</button><span id="walkHint" class="hint">WASD 行走　空格举灯挥剑</span><button id="strike">举灯挥剑</button></div>
+  <button id="free" aria-pressed="false">自由行走</button>
+</div>
+<div class="bar">
+  <div id="weather" class="row" role="group" aria-label="天气"><button data-sky="sun">晴日</button><button data-sky="rain">雨中</button><button data-sky="after">雨后</button><button data-sky="night">雨夜</button></div>
+  <div class="row" id="tools">
+    <select id="local" aria-label="选择灯具">
+      <option value="ranger">游侠提灯</option><option value="pond-west">西岸灯</option><option value="pond-north">北岸灯</option><option value="pond-east">东岸灯</option>
+      <option value="arch-west">拱门西灯</option><option value="arch-east">拱门东灯</option><option value="dial">日晷</option>
+    </select>
+    <button id="power" aria-label="单灯通电"></button>
+    <input id="tint" type="color" value="#ffffff" aria-label="单灯滤色" title="单灯滤色">
+    <input type="range" id="gain" min="0" max="200" aria-label="单灯强度"><output id="amount" for="gain"></output>
+    <button id="dark" aria-pressed="false">全部熄灯</button>
+  </div>
+  <button class="quiet" id="reset">复位</button>
+</div>
+<footer><span><kbd>C</kbd> 同帧切换　·　拖动转镜　·　滚轮缩放　·　点灯芯选灯</span><span>480 × 270　/　24 帧动作</span></footer>
+</main>
+<script type="module" src="./viewer.ts"></script>
+</body></html>
