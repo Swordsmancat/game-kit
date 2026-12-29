@@ -3,7 +3,10 @@ import { $, colorField, notify, pressed, slider } from './controls.js';
 
 export const localKind = 'pixel-world/local-lights-v1';
 const labels = { 'arch-west':'石拱西灯', 'arch-east':'石拱东灯', dial:'日晷芯与刻度', ranger:'游侠提灯' };
-export const fixtureIds = Object.keys(labels);
+const common = Object.keys(labels);
+Object.assign(labels, { 'pond-west':'池塘西灯', 'pond-north':'池塘北灯', 'pond-east':'池塘东灯' });
+const shore = Object.keys(labels);
+export const fixtureIds = base => base?.kind === 'pixel-world/pond-v1' ? shore : common;
 const neutral = { power:true, tint:'#ffffff', intensity:1 };
 const hex = n => '#' + n.toString(16).padStart(6, '0');
 export const baseLook = look => look.kind === localKind ? look.base : look;
@@ -20,7 +23,17 @@ export function localControls(state, getScene) {
     <div class="row"><select id="worldLocal" aria-label="场景灯具"></select><button id="worldPower"></button><button id="worldProtect"></button></div>
     <p id="worldLocalInfo" aria-live="polite"></p>`;
   const select = $('worldLocal');
-  for (const id of fixtureIds) select.add(new Option(labels[id], id));
+  let options;
+  state.fields.push(look => {
+    const ids = fixtureIds(baseLook(look));
+    if (ids === options) return;
+    const previous = select.value;
+    options = ids;
+    select.replaceChildren();
+    for (const id of ids) select.add(new Option(labels[id], id));
+    if (ids === shore) select.value = 'ranger';
+    else if (ids.includes(previous)) select.value = previous;
+  });
   const current = look => look.lights?.find(light => light.id === select.value) ?? neutral;
   const locked = look => !!look.protect?.includes(select.value);
   function change(look, patch) {
@@ -64,7 +77,7 @@ export function localControls(state, getScene) {
     for (const field of editable) field.disabled = lock;
     $('worldLocalReset').disabled = lock || current(look) === neutral;
     $('worldLocalHint').textContent = lock ? '本灯的供电、滤色与强度已锁定。全景光色仍会影响画面。' :
-      '点画面中可见的灯芯选灯。白色保留原色，断电保留调色。' + (look.lights?.length ? '对照原版只撤去单灯调整。' : '');
+      '点画面中可见的灯芯选灯。白色保留原色，断电保留调色。' + (options === common && look.lights?.length ? '对照原版只撤去单灯调整。' : '');
   });
   function inspect() {
     const { grove } = getScene();
@@ -78,16 +91,18 @@ export function localControls(state, getScene) {
     const lights = value.lights ?? [];
     const look = wrap(value, lights.some(light => light.id === id) ? lights : [...lights, target], value.protect ?? []);
     const { x, y, z, color, radius, halo, intensity } = inspect();
-    const pose = getScene().pose;
+    const { pose, pause } = getScene();
+    pause();
+    const checks = options === shore ? '灯芯、光晕、湿石与水中碎光，保留相邻灯影。' : '灯芯、光晕和落光。';
     const text = [
       `Pixel World · ${labels[id]} (${id}) · ${pose}。`,
       `当前灯位 [${[x,y,z].map(n => n.toFixed(2)).join(', ')}] 米，光色 ${hex(color)}，原强度 ${intensity}，半径 ${radius} 米，光晕 ${halo} 米。`,
       $('worldRequest').value.trim() || `只让这盏灯${target.power ? '断电' : '通电'}。`,
       `只修改 lights 中 ${id} 的 power（布尔）、tint（#RRGGBB 滤色）或 intensity（0–2 倍）。保留 base、protect、其他灯与运动。`,
-      `返回可直接导入的完整 JSON。用 validatePixelLocalLightLook 校验，场景灯具为 ${fixtureIds.join(', ')}。同一姿势核对灯芯、光晕和落光。`,
+      `保护项：${look.protect.join('、') || '无'}。返回可直接导入的完整 JSON。用 validatePixelLocalLightLook 校验，场景灯具为 ${options.join(', ')}。同一姿势核对${checks}`,
       JSON.stringify(look, null, 2),
     ].join('\n');
-    validatePixelLocalLightLook(look, fixtureIds);
+    validatePixelLocalLightLook(look, options);
     try {
       await navigator.clipboard.writeText(text);
       notify('已复制单灯改稿单与完整配方。');

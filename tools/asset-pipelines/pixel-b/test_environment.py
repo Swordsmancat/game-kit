@@ -9,6 +9,7 @@ from PIL import Image
 from environment.export import DEFAULT_LOOK, write_json
 from environment.changes import EDITS, revise
 from environment.project import build, snapshot, submit
+from environment.reflections import Echo
 from environment.source import SOURCE, Project, pixels
 from selection_query import load
 
@@ -80,6 +81,57 @@ class EnvironmentEdits(unittest.TestCase):
         self.assertEqual(snapshot(self.base,None,self.preview)['revision'],self.base.revision)
         Image.new('RGB',(160,140),'black').save(self.preview/'night.png')
         self.assertIsNone(snapshot(self.base,None,self.preview))
+
+    def lamp_project(self, east, *, post=False):
+        objects = [dict(id=name,label=name,asset='lamp',at=at) for name,at in
+                   [('near',[38,101]), ('far',east)]]
+        if post:
+            objects.append(dict(id='pier',label='Pier',asset='pier',at=[38,121]))
+        data = dict(self.data,height=184,terrain=dict(kind='canal',shore=[[0,110],[160,110]],
+                    landing=[[0,178],[160,178]]),patches=[],objects=objects,
+                    assets=dict(lamp=dict(kind='lamp'),pier=dict(kind='post',size=[2,2,2.8])))
+        return Project(data,self.root)
+
+    def test_off_look_and_exported_rays_stay_bound_to_the_lamp(self):
+        project = self.lamp_project([125,58])
+        look = dict(DEFAULT_LOOK,off=1)
+        built = build(self.preview,project,project,look,None,[])
+        hints = built['lightHints']
+        self.assertEqual(hints,project.inspect(look)['lightHints'])
+        self.assertEqual(hints,snapshot(project,look,self.preview)['lightHints'])
+        light = hints['lights']['near']
+        for sky in ('sun','rain','after','night'):
+            self.assertEqual(light[sky]['reason'],'unpowered')
+            self.assertEqual([light[sky][key] for key in ('visiblePixels','waterSamples','wetPixels')],[0,0,0])
+        projected = load(self.preview/'projection.json')['west']
+        self.assertGreater(projected['clear'],0)
+        self.assertEqual(light['whenPowered']['waterSamples'],projected['clear'])
+        far = hints['lights']['far']['night']
+        self.assertEqual(far['reason'],'bank')
+        self.assertGreater(far['visiblePixels'],0)
+        self.assertEqual(far['waterSamples'],0)
+        light['night'] = light['whenPowered']
+        write_json(self.preview/'editor.json',built)
+        self.assertIsNone(snapshot(project,look,self.preview))
+
+    def test_reflected_pier_and_offscreen_water_have_different_reasons(self):
+        lights = self.lamp_project([125,180],post=True).inspect()['lightHints']['lights']
+        blocked = lights['near']['night']
+        self.assertGreater(blocked['visiblePixels'],0)
+        self.assertGreater(blocked['blockedByGeometry'],0)
+        self.assertEqual(blocked['reason'],'geometry')
+        self.assertEqual(lights['far']['night']['reason'],'noReceiver')
+
+    def test_cropped_wet_candidates_match_full_filters_at_a_frame_edge(self):
+        for ppm in (16,24):
+            y,x = np.indices((224,224),'f')
+            echo = Echo(ppm,(x+.5)*16/ppm,(y+.5)*16/ppm)
+            points = (np.array([17,26,31]),np.array([0,9,17]),np.array([1.4,1.1,1.2]),
+                      np.array([[244,163,65],[163,121,78],[200,141,76]],'u1'))
+            wet,aperture = (x<72)&(y>68), .5+.45*echo.wave
+            full = echo.coverage(points,wet,aperture,echo.image(points))
+            self.assertGreater(full[0],0)
+            self.assertEqual(echo.coverage(points,wet,aperture),full)
 
     def test_moving_another_item_cannot_occlude_protected_pixels(self):
         edits = dict(self.edits,protect=['lily'],changes=[dict(id='post',at=[64,119])])

@@ -8,6 +8,7 @@ from render import load_inputs
 from selection_query import require
 from . import terrace, vegetation
 from .export import DEFAULT_LOOK, SKIES, save
+from .hints import lamp, measure
 from .orchard import CREAM, IVY, LILIES, RED, Orchard
 from .painting import WATER, Court, Hall
 from .water import export_pool
@@ -127,19 +128,24 @@ def plates(out, court, pads):
             save(out, f'{sky}-{off}', pixels)
 
 
-def pool(out, court, pads):
+def pool(out, court, pads, off):
     # Resolve the ray under each lily again. The dry bank and any fixed
     # objects within the basin remain occluders, even when fully surrounded.
     court.obstacle[pads] = False
     court.water[pads] = True
-    court.reflections()
+    paths = {}
+    court.reflections(paths=paths,inspect=out is None)
+    hints = {name:lamp(i,measure(court,paths.get(key)),off)
+             for i,(name,key) in enumerate((('west','west'),('east','fixed')))}
+    if out is None:
+        return None,hints
     x, z = court.x[court.water], court.z[court.water]
     court.inlay = terrace.inlay(x, z)
     s = court.seeds
     glass = (np.maximum(s['lancets'], s['portal']), s['blue'], s['ruby'])
     flowers = pads & np.isin(court.garden.foreground, [CREAM+6, RED+6])
     return export_pool(out, court, WATER, pads, flowers, glass, (s['west'], s['fixed']),
-                       [430, 270, 32], top=TOP, inlay=court.inlay)
+                       [430, 270, 32], top=TOP, inlay=court.inlay),hints
 
 
 def reflections(court):
@@ -184,7 +190,7 @@ def aprons(court):
     return result
 
 
-def _render(out, source, model, recipe):
+def _render(out, source, model, recipe, off):
     inputs = load_inputs(model, recipe, None)
     require(inputs[2].openings is not None and 'Foundation_base0' in inputs[0].bounds,
             'hall', 'Vesper Hall foundation and aperture markers')
@@ -207,10 +213,13 @@ def _render(out, source, model, recipe):
     for name,index in indices.items():
         require(visible[index], name, 'visible in the court')
     pads = original.floating
+    if out is None:
+        _,hints = pool(None, court, pads, off)
+        return None,owners,hints
     plates(out, court, pads)
     targets = reflections(court)
     apron = aprons(court)
-    water = pool(out, court, pads)
+    water,hints = pool(out, court, pads, off)
     court.plant(vegetation.OrchardLayers(PPM, size, positions, court.basin))
     court.illuminate(0, reflections=False)
     plants = vegetation.export(out, court, original)
@@ -220,9 +229,9 @@ def _render(out, source, model, recipe):
                  aprons=apron, reflections=targets, flag=[343, 23, 356, 35, 345],
                  petals=[[741, 153, 12, 4], [126, 177, 94, 3]],
                  eaves=[terrace.gallery_eave(PPM), *hall.eaves])
-    return scene, owners
+    return scene, owners, hints
 
 
-def build(out: Path, source: dict, root: Path) -> tuple[dict, np.ndarray]:
+def build(out: Path | None, source: dict, root: Path, off: int) -> tuple[dict | None, np.ndarray, dict]:
     asset = source['assets']['hall']
-    return _render(out, source, root/asset['model'], root/asset['recipe'])
+    return _render(out, source, root/asset['model'], root/asset['recipe'], off)

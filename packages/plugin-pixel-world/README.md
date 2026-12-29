@@ -31,9 +31,9 @@ applyPixelWorldLook(world.lighting, look);
 
 在调色台的「单灯调整」选石拱西灯 `arch-west`、东灯 `arch-east`、日晷芯与刻度 `dial` 或游侠提灯 `ranger`。也可点击画面中可见的灯芯，转镜后仍按灯具 ID 编辑。光晕、落光和遮住灯芯的树叶不会选中后方灯具。断电同时撤去这盏灯的照明、光晕和自发光，灯罩仍接受环境照明。游侠提灯跟随手部，剑光与萤火虫各自保留。白色滤色保留原色，强度为原强度的 0–200%。断电后仍可调色，再通电时生效。
 
-- 调整单灯后，「对照原版」在同一姿势、镜头和全景配方下暂时撤去全部单灯调整，保留密林画法和日照。切换光色预设也会保留单灯设置。「还原此灯」只清除所选灯的调整。撤销、重做、导入、导出和整套重置沿用调色台操作。
+- 旧林地和密林路线调整单灯后，「对照原版」在同一姿势、镜头和全景配方下暂时撤去全部单灯调整。[池塘路线](#森林池塘与湿石)可单独对照选中的灯或导入前的原稿。切换光色预设也会保留单灯设置。「还原此灯」只清除所选灯的调整。撤销、重做、导入、导出和整套重置沿用调色台操作。
 - 「保护」锁住这盏灯当前的供电、滤色和强度。导入文件不能移除或更改现有锁定项，先明确解除保护才可替换。全景灯火、日照、邻灯和遮挡仍可改变该处画面。另选要修改的灯，填要求后「复制单灯改稿单给 AI」，保留完整起始配方、目标 ID 和保护列表。改稿返回的完整 JSON 可直接导入。
-- 只有使用单灯调整或保护时才需要 `pixel-world/local-lights-v1`。`base` 是完整的 `pixel-world/v1`、`pixel-world/woodland-v1` 或 `pixel-world/woodland-v2`。`lights` 只列调整过的灯，每项都写齐 `id`、`power`、`tint`（`#RRGGBB` 乘色）和 `intensity`（0–2）。`protect` 是受保护 ID 数组。旧配方格式与默认演示不变，游戏按需绑定。
+- 只有使用单灯调整或保护时才需要 `pixel-world/local-lights-v1`。`base` 是完整的 `pixel-world/v1`、`pixel-world/woodland-v1`、`pixel-world/woodland-v2` 或 `pixel-world/pond-v1`。`lights` 只列调整过的灯，每项都写齐 `id`、`power`、`tint`（`#RRGGBB` 乘色）和 `intensity`（0–2）。`protect` 是受保护 ID 数组。旧配方格式与默认演示不变，游戏按需绑定。
 
 例如在已创建的 `world` 中给两盏共享材质的灯分别命名。灯位与原始颜色仍由游戏提供：
 
@@ -68,6 +68,38 @@ function load(input: unknown) {
 - 只改灯时可直接 `local.apply([{ id:'arch-west', power:false, tint:'#ffffff', intensity:1 }])`。每次按完整列表替换，未列出的灯恢复原状，`local.apply([])` 全部恢复。整份列表先校验，未知或重复 ID、越界值、非法色码和多余字段均会报错。`protect` 用于校验外部改稿，传入上份已校验的配方才会检查锁定值。游戏主动切换存档、撤销或重置时可独立校验目标配方。林地配方按下两节先启用对应画法，再应用 `input.base.lighting` 和单灯列表。
 - 每个世界绑定一次，灯具 ID 使用英文字母或数字开头，可含 `-`、`_`、`.`。保持 `light` 对象身份，照常更新它的位置、闪烁和颜色，允许重排 `world.lighting.lights`。本地强度和滤色在原始光与全景灯火之上相乘。每个 `emitters` 网格须由同一世界的 `world.paint` 绘制且只属于一盏灯。可共享材质与几何，绑定时按灯分离颜色和自发光。一个批次若还包含剑刃等无关部件，先拆出发光表面，见[游侠提灯](example/ranger.ts)。仅有落光的灯可省略 `emitters`。
 - `world.pickLight(event.clientX, event.clientY)` 在绘制后、下一次更新姿势前使用，返回可见发光网格所属的 ID，未命中返回 `undefined`。仅在点击时为一个逻辑像素重绘并同步读回，保留蒙皮、风、树冠裁切和深度遮挡。最多可拾取 254 个不同 ID，同一视图同时发光仍限 16 盏。提前解绑用 `local.dispose()`，恢复原材质并释放独立材质。保留到场景退出时由 `world.dispose()` 统一释放。
+
+## 森林池塘与湿石
+
+在调色台的 Pixel World 页选「森林池塘 · 临水」。初始停在雨夜 F72，选中游侠提灯。选 F0 后播放可从日晷走到池边。拖动动作帧保留镜头偏移，选「举灯挥剑」或「全塘」会回到对应机位。拖动画面转镜，观察水纹位置与碎光方向。用「池塘效果已开」切回基础画法，场景、天气光照和动作保持原位。
+
+- 晴日石面干燥，雨中与雨夜有雨丝和雨圈，雨后保留湿光。水中倒影、石面湿光和雨量各调 0–200%。天气同步调整太阳方位、高度、日照、光束和风，保留滤色、强度和供电。点亮或关闭提灯可分别检查灯芯、地面和水面。北灯旁的石柱会截断部分灯影。
+- 池塘另有 `pond-west`、`pond-north`、`pond-east` 三盏岸灯。换到其他路线前需解除岸灯保护。离开时只移除专用岸灯的调整，可撤销。单灯改稿单包含天气、动作帧、视角、目标、保护项和配方。复看信息留在改稿单里，导入配方不会跳帧。
+- 导入池塘候选后立即点「对照原版」，查看导入前的池塘稿。继续编辑后，对照只还原所选且未保护的已调灯。无此项时对照池塘效果与基础画法。面板会标明当前对照范围。
+
+游戏中给水平水面单独传 `world.paint({water:true})`，在启用 `woodland` 或自定义 `surfaceRamp` 的世界，用 `world.paint({surfaceTag:'attribute'})` 和 `surfaceTag` 属性区分石材与其他表面。只有标记匹配、朝上、位于水位以上和采样范围内的面接收湿光。参照[林地布景](example/pond.ts)绑定一次，保留同一批活动灯具对象。
+
+```ts
+import { createPixelPond, validatePixelPondLook, applyPixelWorldLook } from '@game-kit/plugin-pixel-world';
+
+// bounds、blockers 均为世界坐标 Box3。lights 只传需要生成倒影的光源。
+const pond = createPixelPond(world, { surface, stone, stoneTag, terrain, crown, bounds, blockers, lights });
+function setLook(input: unknown) {
+  validatePixelPondLook(input);
+  applyPixelWorldLook(world.lighting, input.lighting);
+  world.woodland?.setBrassHighlight(input.brassHighlight);
+  pond.apply(input.pond);
+}
+function draw(time: number) {
+  // 此前已更新角色、手灯位置和 world.lighting.lights
+  pond.update();
+  world.render(time);
+}
+```
+
+`pixel-world/pond-v1` 包含 `lighting`、`brassHighlight` 和 `pond`。后者包含 `weather`（`sun`、`rain`、`after`、`night`）、`enabled` 和三个 0–2 倍率 `reflection`、`wetness`、`rain`。使用单灯外层时先校验整份，给 `setLook` 传 `base`，再调用 `local.apply(input.lights)`。游戏管理风力，调色台四天气依次使用 0.82、1.53、0.52、1.13。
+
+水位取自水平网格。岸线和可选树冠从地形与静态三角面采样。修改水位、地形或树冠几何后调用 `pond.rebuild()`，转镜和调灯无需重建。水面只近似反射选定光源和树冠。地形采样与显式遮挡盒负责灯到接收面的路径，镜头前的遮挡由场景深度处理。提前解绑用 `pond.dispose()`，否则随世界释放。
 
 ## 可选画法：穿林日色
 

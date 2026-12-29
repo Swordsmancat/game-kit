@@ -6,6 +6,10 @@ import raster
 from clock_street import spill, avenue
 from paint import pattern
 from .bridge import ROOT
+from .source import bounds
+
+
+FRAGMENT_THRESHOLD = .012
 
 
 def count(mask):
@@ -69,27 +73,63 @@ class Echo:
         self.wet_x = np.rint((u+self.ripple*.44)*ppm/16-.5).astype('i').clip(0,len(u[0])-1)
         self.wet_y = np.rint((v+5*(self.run-.5))*ppm/16-.5).astype('i').clip(0,len(u)-1)
 
-    def image(self, points):
-        ppm = self.ppm
-        k = ppm/16
+    def _marks(self, points):
         y,x,heights,colors = points
-        feet = y+heights*ppm
-        sy = np.rint(feet+heights*ppm*1.08).astype('i')
-        signal = np.zeros(self.shape,'f')
+        feet = y+heights*self.ppm
+        sy = np.rint(feet+heights*self.ppm*1.08).astype('i')
         value = np.clip((colors[:,0]*.66+colors[:,1]*.34-99)/101,.12,1.)
-        valid = (sy>=0)&(sy<len(signal))
-        np.maximum.at(signal, (sy[valid], x[valid]), value[valid])
+        valid = (sy>=0)&(sy<self.shape[0])
+        return sy[valid],x[valid],value[valid]
+
+    def image(self, points):
+        return self._field(*self._marks(points))
+
+    def _field(self, y, x, values, area=None):
+        k = self.ppm/16
+        if area is None:
+            area = np.s_[:,:]
+            j,i = self.wet_y,self.wet_x
+        else:
+            rows,cols = area
+            j = (self.wet_y[area]-rows.start).clip(0,rows.stop-rows.start-1)
+            i = (self.wet_x[area]-cols.start).clip(0,cols.stop-cols.start-1)
+            y,x = y-rows.start,x-cols.start
+        signal = np.zeros(j.shape,'f')
+        np.maximum.at(signal, (y,x), values)
         signal = maximum_filter(signal,(round(k*3),round(k*1.8)))
         sharp = gaussian_filter(signal,(k*1.3,k*.53))
         spread = uniform_filter1d(sharp,round(k*24),axis=0)
         streak = maximum_filter(signal,(round(k*13),round(k*2)))
         broad = gaussian_filter(streak,(k*8.5,k*3.31))
-        field = (.74*sharp+.57*spread+.69*broad+.35*streak)[self.wet_y,self.wet_x]
-        return np.where(field>.045,field*(.5+self.wave*.61+self.run*.31),0).clip(0,1)
+        field = (.74*sharp+.57*spread+.69*broad+.35*streak)[j,i]
+        return np.where(field>.045,field*(.5+self.wave[area]*.61+self.run[area]*.31),0).clip(0,1)
+
+    def coverage(self, points, wet, aperture, field=None):
+        if field is None:
+            y,x,values = self._marks(points)
+            if not len(y):
+                return 0,None
+            # Support of the broadest filters (maximums + four sigmas), plus displacement.
+            # Keep true image edges for scipy's reflected padding.
+            def span(axis, extent, margin):
+                halo = margin*self.ppm//16
+                return slice(max(0,int(axis.min())-halo),min(extent,int(axis.max())+halo+1))
+            area = span(y,self.shape[0],48),span(x,self.shape[1],24)
+            if not wet[area].any():
+                return 0,None
+            field = self._field(y,x,values,area)
+        else:
+            area = tuple(slice(0,size) for size in self.shape)
+        mask = wet[area] & (field*aperture[area]>FRAGMENT_THRESHOLD)
+        rect = bounds(mask)
+        if rect:
+            top,left = area[0].start,area[1].start
+            rect = [rect[0]+left,rect[1]+top,rect[2]+left,rect[3]+top]
+        return count(mask),rect
 
 
 def fragments(image, strength, mask, gain, crest):
-    target = mask & (strength>.012)
+    target = mask & (strength>FRAGMENT_THRESHOLD)
     light = strength[target]
     tint = np.stack([247+light*8,96+light*95,46+light*49],axis=1)
     tint[crest[target]+light>1.72] = [255,233,146]

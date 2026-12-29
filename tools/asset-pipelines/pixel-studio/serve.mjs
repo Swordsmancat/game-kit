@@ -34,6 +34,25 @@ const layer = /^(?:surface|sun|(?:rain|after|night)(?:-[1-3])?|pool-(?:sun|rain|
 // versioned URL so concurrent reloads can never mix images from two exports.
 const readers = new Map();
 const snapshots = new Map();
+
+// The export ledger stays on the server. Compare only buffers already selected by
+// the fixed scene roster, never resolve filenames supplied by the ledger.
+function boundHints(path, metadata, registered) {
+  if (metadata.lightHints?.revision !== metadata.revision) return false;
+  const file = join(dirname(path), 'export.json');
+  if (!lstatSync(file, { throwIfNoEntry:false })?.isFile()) return false;
+  let ledger;
+  try { ledger = JSON.parse(readFileSync(file, 'utf8')); }
+  catch (error) {
+    if (error instanceof SyntaxError || error.code === 'ENOENT') return false;
+    throw error;
+  }
+  if (ledger?.revision !== metadata.revision) return false;
+  for (const [name, [, bytes]] of registered) {
+    if (ledger.files?.[name] !== createHash('sha256').update(bytes).digest('hex')) return false;
+  }
+  return true;
+}
 function registerScene(path, index) {
   const prefix = `/environment/${index}/`;
   const previous = snapshots.get(index);
@@ -63,11 +82,14 @@ function registerScene(path, index) {
     read(name);
   }
   const editor = read('editor.json', true);
+  let hints = false;
   if (editor) {
     const metadata = JSON.parse(editor);
     if (metadata?.kind !== 'pixel-b/environment-editor-v1') throw new Error(`Invalid environment editor for ${path}`);
     read('owners.png');
     if (metadata.targets) read('targets.png');
+    hints = boundHints(path, metadata, next);
+    hash.update(hints ? 'bound' : 'unbound');
     if (metadata.difference) {
       read('changes.png');
       if (metadata.difference.direct !== undefined) {
@@ -79,7 +101,7 @@ function registerScene(path, index) {
   const version = prefix + hash.digest('hex') + '/';
   if (previous?.version === version) return previous.entry;
   const key = createHash('sha256').update(resolve(path)).update(json).digest('hex').slice(0, 16);
-  const entry = { url:version + 'scene.json', title, key:values.environment ? key : 'bridge', editor:!!editor };
+  const entry = { url:version + 'scene.json', title, key:values.environment ? key : 'bridge', editor:!!editor, hints };
   if (previous) for (const name of previous.files.keys()) {
     assets.delete(previous.version + name);
     assets.delete(prefix + name);

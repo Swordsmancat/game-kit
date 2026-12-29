@@ -1,8 +1,8 @@
 import { Color, type BufferGeometry, type Mesh, type ShaderMaterial } from 'three';
 import type { PixelLight } from './lighting';
 import {
-  validatePixelWoodlandLook, validatePixelWoodlandLookV2, validatePixelWorldLook,
-  type PixelWoodlandLook, type PixelWoodlandLookV2, type PixelWorldLook,
+  validatePixelPondLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2, validatePixelWorldLook,
+  type PixelPondLook, type PixelWoodlandLook, type PixelWoodlandLookV2, type PixelWorldLook,
 } from './look';
 import type { PixelWorld } from './world';
 
@@ -24,7 +24,7 @@ export interface PixelLocalLight {
 
 export interface PixelLocalLightLook {
   kind: 'pixel-world/local-lights-v1';
-  base: PixelWorldLook | PixelWoodlandLook | PixelWoodlandLookV2;
+  base: PixelWorldLook | PixelWoodlandLook | PixelWoodlandLookV2 | PixelPondLook;
   lights: PixelLocalLight[];
   /** Editor locks preserve the current local settings, including an already edited fixture. */
   protect: string[];
@@ -65,7 +65,8 @@ export function validatePixelLocalLightLook(input: unknown, fixtureIds: readonly
   for (const key of Object.keys(look)) {
     if (key !== 'kind' && key !== 'base' && key !== 'lights' && key !== 'protect') throw new TypeError(`Unknown local look property: ${key}`);
   }
-  if (look.base?.kind === 'pixel-world/woodland-v2') validatePixelWoodlandLookV2(look.base);
+  if (look.base?.kind === 'pixel-world/pond-v1') validatePixelPondLook(look.base);
+  else if (look.base?.kind === 'pixel-world/woodland-v2') validatePixelWoodlandLookV2(look.base);
   else if (look.base?.kind === 'pixel-world/woodland-v1') validatePixelWoodlandLook(look.base);
   else validatePixelWorldLook(look.base);
   const ids = validateIds(fixtureIds);

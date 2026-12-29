@@ -1,10 +1,17 @@
 import {
   BoxGeometry, Color, DodecahedronGeometry, Group, InstancedBufferAttribute, InstancedMesh, Mesh, Object3D, PlaneGeometry, TorusGeometry,
-  type BufferGeometry, type Matrix4,
+  type BufferGeometry, type Matrix4, type ShaderMaterial,
 } from 'three';
 import { createPixelGrove, createPixelSecondaryRing, createPixelTerrain, woodlandTag, type PixelGroveTree, type PixelLight, type PixelLightFixture, type PixelPlanting, type PixelTerrain, type PixelWorld } from '@game-kit/plugin-pixel-world';
 
 export type ValleyPlanting = (terrain: PixelTerrain) => PixelPlanting;
+export interface ValleyShore {
+  terrain: PixelTerrain;
+  water: Mesh<PlaneGeometry, ShaderMaterial>;
+  masonry: ShaderMaterial;
+  flame: ShaderMaterial;
+  lamps: PixelLight[];
+}
 export const valleyTag = {stone: woodlandTag.stone, brass: woodlandTag.brass, leaf: woodlandTag.leaf} as const;
 type Tint = number | {hex: number, tag: number};
 
@@ -183,5 +190,10 @@ export function createValley(world: PixelWorld, plant?: ValleyPlanting, fixtures
     grove.traverse(obj => { if(obj instanceof InstancedMesh)obj.dispose(); if(obj instanceof Mesh)obj.geometry.dispose(); });
     grove=grow(); scene.add(grove);
   }
-  return {terrain, lamps, dial, sculpt, trees, setWideRing: secondary.setWideRing};
+  return {
+    terrain, lamps, dial, sculpt, trees, setWideRing: secondary.setWideRing, water, masonry, flame,
+    get crown() {
+      return grove.children.find((part): part is Mesh => part instanceof Mesh && part.geometry.hasAttribute('crownMask'));
+    },
+  };
 }

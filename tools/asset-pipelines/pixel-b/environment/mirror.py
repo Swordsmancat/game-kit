@@ -36,7 +36,7 @@ class Mirror:
         self.cut = obstacle
         self.owner = reflected
 
-    def project(self, points, name, *, apertures=()):
+    def project(self, points, name, *, apertures=(), paths=None, inspect=False):
         y, x, rise, colors = points
         h = rise/self.cos
         projected = y + 2*(rise-self.level*self.cos)*self.ppm
@@ -46,23 +46,42 @@ class Mirror:
         # Source positions are quantised to a visible front pixel. Allow for
         # a subtexel offset on sloping glass, not an intervening slab.
         in_front = h <= self.height[j,x] + 1.6/self.ppm
-        clear = valid & ~self.wall[j,x] & in_front & self.water[j,x]
+        bank = self.wall[j,x]
+        clear = valid & ~bank & in_front & self.water[j,x]
+        # Classify each emitted sample before coincident rays collapse into a seed.
+        # A wall in front of a mesh accounts for the ray only once.
+        blocked_bank = valid & bank
+        blocked_mesh = valid & ~bank & ~in_front
+        if apertures or paths is not None:
+            def capture(key, indices):
+                water = count(clear[indices])
+                if paths is not None:
+                    paths[key] = (tuple(a[indices] for a in points), water,
+                                  count(blocked_bank[indices]), count(blocked_mesh[indices]))
+                return water
+            if apertures:
+                reached = {}
+                for key, (rows,cols), mask in apertures:
+                    inside = np.flatnonzero((y>=rows.start)&(y<rows.stop)&(x>=cols.start)&(x<cols.stop))
+                    selected = inside[mask[y[inside]-rows.start,x[inside]-cols.start]]
+                    reached[key] = capture(key,selected) if len(selected) else 0
+            elif len(y):
+                capture(name,slice(None))
+        if inspect:
+            return
         strength = np.clip((colors[:,0]*.66 + colors[:,1]*.34 - 99)/101, .12, 1.)
         seed = np.zeros(self.shape, 'f')
         np.maximum.at(seed,(row[clear],x[clear]),strength[clear])
         center = [float(x[valid].mean()),float(row[valid].mean())] if valid.any() else None
         record = dict(samples=len(y),inFrame=count(valid),clear=count(clear),flatPixels=count(seed),
-                      projectedCenterPx=center,behindQuay=count(valid & self.wall[j,x]),
+                      projectedCenterPx=center,behindQuay=count(blocked_bank),
                       behindMesh=count(valid & ~in_front))
         if self.foreground is not None:
             record['behindPier'] = count(valid & self.foreground[j,x])
         for key,mask in self.blockers.items():
-            record[key] = count(valid & ~in_front & mask[j,x] & ~self.wall[j,x] & self.water[j,x])
+            record[key] = count(blocked_mesh & mask[j,x] & self.water[j,x])
         if apertures:
-            # Credit the visible source pixel only after the reflected ray clears the bank and mesh.
-            reached = np.zeros(self.shape,bool)
-            reached[y[clear],x[clear]] = True
-            record['apertures'] = {key:count(reached[area] & mask) for key,area,mask in apertures}
+            record['apertures'] = reached
         self.evidence[name] = record
         return seed
 

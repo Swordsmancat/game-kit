@@ -182,7 +182,8 @@ void main() {
   directions = vec4(n*.5+.5,glow);
 }`;
 
-export function pixelPainter(clock: {value: number}, wind: {value: number}, solarPass: {value: boolean}, owned: Set<ShaderMaterial>, tagged = false): PixelPaint {
+export function pixelPainter(clock: {value: number}, wind: {value: number}, solarPass: {value: boolean},
+  owned: Set<ShaderMaterial>, tagged = false, pickPass = {value:false}): PixelPaint {
   return (o) => {
     const tag = o.surfaceTag;
     if (tag !== undefined && tag !== 'attribute' && (!Number.isInteger(tag) || tag < 0 || tag > 255)) {
@@ -195,7 +196,7 @@ export function pixelPainter(clock: {value: number}, wind: {value: number}, sola
         ...(tagged && tag !== undefined && (tag === 'attribute' ? { TAG_ATTRIBUTE: 1 } : { SURFACE_TAG: tag })) },
       uniforms: {
         tint: { value: new Color(o.color ?? 0xffffff) }, baseMap: {value: o.map ?? null}, cutout: {value: o.alphaTest ?? .5},
-        phase: clock, solarPass, amplitude: { get value() { return (o.wind ?? 0) * wind.value; } },
+        phase: clock, solarPass, pickPass, amplitude: { get value() { return (o.wind ?? 0) * wind.value; } },
         grain: {value: o.grain ?? 0}, glow: {value: o.emissive ?? 0}, ink: {value: o.ink ?? .68},
       },
       side: o.doubleSided ? DoubleSide : FrontSide, vertexColors: o.vertexColors ?? false,

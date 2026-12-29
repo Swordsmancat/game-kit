@@ -2,9 +2,11 @@ export * from './pure';
 export * from './plugin';
 export * from './world';
 export * from './localLights';
+export * from './pond';
 export {
   applyPixelWorldLook, pixelWorldLookRanges, validatePixelWorldLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2,
   type PixelGrade, type PixelWorldLook, type PixelWoodlandLook, type PixelWoodlandLookV2,
+  validatePixelPondLook, validatePixelPondSettings, type PixelPondLook, type PixelPondSettings, type PixelPondWeather,
 } from './look';
 export { woodlandTag } from './woodlandRamp';
 export type { PixelWoodland } from './woodland';

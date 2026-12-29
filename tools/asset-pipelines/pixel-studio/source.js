@@ -6,8 +6,13 @@ const color = n => Number.isInteger(n) && n >= 0 && n < 64;
 const validId = id => typeof id === 'string' && id.length && !id.includes('/');
 const key = (obj, target) => `${obj.id}/${target.id}`;
 const powerText = value => value ? '通电' : '断电';
+const reasons = {
+  clear:'可达水面', unpowered:'断电', bank:'岸墙挡住射线', geometry:'场景几何挡住射线',
+  noReceiver:'投影处没有可见水面', unknown:'证据不足，覆盖未知',
+};
+const caveat = '湿石候选与水面样本仅供选灯，最终差异还受邻灯和波纹影响。';
 
-function validate(meta, scene) {
+function validate(meta, scene, bound) {
   const { width, height } = scene;
   function bounds(rect) {
     if (rect === null) return true;
@@ -57,7 +62,29 @@ function validate(meta, scene) {
   const area = n => Number.isInteger(n) && n >= 0 && n <= width * height;
   if (diff && (!bounds(diff.bounds) || !area(diff.pixels) || ((diff.direct !== undefined || diff.related !== undefined) &&
       (!area(diff.direct) || !area(diff.related))))) throw new Error('差异范围有误。');
-  return { ids, targets, slots };
+  // Missing or unbound evidence must not prevent reviewing an earlier export.
+  const hints = meta.lightHints;
+  const lights = bound && hints?.revision === meta.revision && hints.off === scene.look.off ? hints.lights : null;
+  function sample(obj, circuit, sky, off) {
+    const light = lights?.[circuit ? key(obj,circuit) : obj.id];
+    if (!light) return;
+    let record = light[sky];
+    if (!circuit) {
+      const index = light.lampIndex;
+      if (!Number.isInteger(index) || index < 0 || index >= scene.lamps.length) return;
+      const bit = 1 << index;
+      if (sky !== 'sun' && (off & bit)) return { reason:'unpowered' };
+      if (sky !== 'sun' && (hints.off & bit)) record = light.whenPowered;
+    }
+    if (sky === 'sun' || (circuit && !circuit.power[sky])) return { reason:'unpowered' };
+    if (!record || !Object.hasOwn(reasons,record.reason) || record.reason === 'unpowered') return;
+    const { visiblePixels, waterSamples, blockedByBank, blockedByGeometry, wetPixels, wetBounds } = record;
+    if (![visiblePixels,waterSamples,blockedByBank,blockedByGeometry,wetPixels].every(area) || !visiblePixels ||
+        visiblePixels > (circuit ?? obj).pixels || waterSamples + blockedByBank + blockedByGeometry > visiblePixels ||
+        !bounds(wetBounds) || !!wetPixels !== !!wetBounds || !!waterSamples !== (record.reason === 'clear')) return;
+    return record;
+  }
+  return { ids, targets, slots, sample };
 }
 
 function validateTargets(rgba, slots, owners, width) {
@@ -84,7 +111,21 @@ function describeChange(c) {
   return `${weather[c.sky]} · ${c.id}/${c.target} · ${effect}`;
 }
 
-function brief(meta, obj, target, sky, pixels, protection, request) {
+function lightText(obj, target, sky, off, sample) {
+  let circuit;
+  if (target?.kind === 'power') circuit = target;
+  else if (target?.id.startsWith('glass-')) circuit = obj.targets.find(t => t.kind === 'power' && t.id === `power-${target.id.slice(6)}`);
+  if (!circuit && obj?.kind !== 'lamp') return '';
+  const title = `${weather[sky]} · ${circuit ? key(obj,circuit) : obj.id}`;
+  const record = sample(obj,circuit,sky,off);
+  if (!record || record.reason === 'unknown') return `${title} · ${reasons.unknown}。`;
+  if (record.reason === 'unpowered') return `${title} · ${sky === 'sun' ? '晴日不点灯' : '断电'} · 可见发光面 0 px · 水面样本 0 · 湿石候选 0 px。`;
+  const { visiblePixels,waterSamples,wetPixels,wetBounds,blockedByBank,blockedByGeometry } = record;
+  const blocked = blockedByBank && blockedByGeometry ? `（岸墙 ${blockedByBank}，几何 ${blockedByGeometry}）` : '';
+  return `${title} · 可见发光面 ${visiblePixels} px · 水面样本 ${waterSamples} · ${reasons[record.reason]}${blocked} · 湿石候选 ${wetPixels} px${wetBounds ? ` [${wetBounds.join(', ')}]` : ''}。`;
+}
+
+function brief(meta, obj, target, sky, pixels, protection, request, exposure) {
   const change = { id:obj.id };
   const lines = [
     `Pixel B 场景 ${meta.title} (${meta.id})，版本 ${meta.revision}。`,
@@ -92,6 +133,7 @@ function brief(meta, obj, target, sky, pixels, protection, request) {
     `当前天气 ${weather[sky]} (${sky})。`,
   ];
   if (obj.targets?.length || obj.look) lines.push(`建筑配方 ${obj.look ?? '默认'}。`);
+  if (exposure.length) lines.push(...exposure, caveat);
   if (target) {
     Object.assign(change, { target:target.id, sky });
     lines.push(`目标 ${target.label} (${key(obj,target)})，可见 ${target.pixels} px，范围 ${JSON.stringify(target.bounds)}。`);
@@ -140,7 +182,7 @@ export async function loadSource(entry, { scene, canvas }, signal) {
     return bitmap;
   }
   const meta = await (await read('editor.json')).json();
-  const { ids, targets, slots } = validate(meta, scene);
+  const { ids, targets, slots, sample } = validate(meta, scene, entry.hints);
   const { objects, revision, difference, changes = [] } = meta;
   const overlay = document.createElement('canvas');
   overlay.id = 'envOverlay';
@@ -197,6 +239,9 @@ export async function loadSource(entry, { scene, canvas }, signal) {
   row.append(select, keep);
   details.id = 'envTargetDetails';
   details.setAttribute('aria-live', 'polite');
+  const hint = document.createElement('p');
+  hint.id = 'envLightHint';
+  hint.setAttribute('aria-live', 'polite');
   const modes = document.createElement('div');
   modes.id = 'envDiffModes';
   modes.className = 'row';
@@ -212,6 +257,7 @@ export async function loadSource(entry, { scene, canvas }, signal) {
   const protection = new Set(meta.protect);
   const hasScope = id => ids.has(id) || targets.has(id);
   let index = 0, obj, target, sky, placeholder, request = '', diff = '';
+  let off = scene.look.off;
 
   function highlight() {
     ctx.clearRect(0, 0, width, height);
@@ -261,7 +307,10 @@ export async function loadSource(entry, { scene, canvas }, signal) {
         (obj.look || hasParts ? `\n建筑配方 ${obj.look?.slice(0,12) ?? '默认'} · ${weather[sky]} (${sky})` : '')
       : '点画面或从列表选物件。先保护要保留的物件或部件，再选择改稿目标。';
     $('envDetails').title = obj?.look ?? '';
-    panel.hidden = !hasParts && !split;
+    const message = lightText(obj,target,sky,off,sample);
+    hint.hidden = !message;
+    hint.textContent = message ? `${message}${caveat}` : '';
+    panel.hidden = !hasParts && !split && !message;
     row.hidden = details.hidden = !hasParts;
     const kept = target && protection.has(key(obj,target));
     const partial = hasParts && !target && obj.targets.some(item => protection.has(key(obj,item)));
@@ -300,7 +349,9 @@ export async function loadSource(entry, { scene, canvas }, signal) {
     pick(index, target);
   }
   async function copy() {
-    const text = brief(meta, obj, target, sky, counts[index], protection, request.trim());
+    const exposure = [sky,...Object.keys(weather).filter(s => s !== sky)]
+      .map(s => lightText(obj,target,s,off,sample)).filter(Boolean);
+    const text = brief(meta, obj, target, sky, counts[index], protection, request.trim(), exposure);
     try {
       await navigator.clipboard.writeText(text);
       notify('已复制场景改稿单，粘贴到 AI 对话即可。');
@@ -325,7 +376,7 @@ export async function loadSource(entry, { scene, canvas }, signal) {
       $('environment').append(overlay);
       $('envRevision').textContent = `${meta.id} · ${revision.slice(0, 10)}`;
       $('envRevision').title = `${meta.id} · ${revision}`;
-      panel.replaceChildren(row, details, modes);
+      panel.replaceChildren(row, details, hint, modes);
       modes.hidden = !split;
       buttons.all.hidden = !difference;
       $('envChanges').hidden = !difference && !changes.length;
@@ -357,7 +408,12 @@ export async function loadSource(entry, { scene, canvas }, signal) {
     },
     sync(value, comparing) {
       overlay.hidden = comparing;
-      if (!comparing && value !== sky) updateSky(value);
+      const displayed = comparing ? canvas.dataset.sky : value;
+      const mask = Number(canvas.dataset.off);
+      if (displayed !== sky || mask !== off) {
+        off = mask;
+        updateSky(displayed);
+      }
     },
     unmount() {
       canvas.onclick = list.onchange = $('envRequest').oninput = null;

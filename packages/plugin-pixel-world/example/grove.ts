@@ -22,14 +22,21 @@ export function createGroveWorld(host: HTMLElement, style: GroveStyle = 'classic
   }
 }
 
+/** Scenes finish placing their own lamps before binding the local controls. */
+export function createGroveSet(world: PixelWorld, planting?: ValleyPlanting, fixtures?: PixelLightFixture[]) {
+  const valley = createValley(world, planting, fixtures);
+  const ranger = createRanger(world.paint, !!fixtures);
+  if (ranger.emitter) fixtures!.push({ id:'ranger', light:ranger.lantern, emitters:[ranger.emitter] });
+  world.scene.add(ranger.root);
+  return { valley, ranger };
+}
+
 /** The interactive example and the look editor share the same set, actor and moving lights. */
 export function createGrove(world: PixelWorld, planting?: ValleyPlanting, editableLights = false) {
   const fixtures: PixelLightFixture[] | undefined = editableLights ? [] : undefined;
-  const { terrain, lamps, dial, sculpt, trees, setWideRing } = createValley(world, planting, fixtures);
-  const ranger = createRanger(world.paint, editableLights);
-  if (ranger.emitter) fixtures!.push({ id:'ranger', light:ranger.lantern, emitters:[ranger.emitter] });
+  const { valley, ranger } = createGroveSet(world, planting, fixtures);
+  const { terrain, lamps, dial, sculpt, trees, setWideRing } = valley;
   const locals = fixtures && createPixelLocalLights(world, fixtures);
-  world.scene.add(ranger.root);
   const fireflies = new InstancedMesh(new DodecahedronGeometry(.052), world.paint({color:0xffec80, emissive:1}), 7);
   fireflies.frustumCulled = false;
   world.scene.add(fireflies);

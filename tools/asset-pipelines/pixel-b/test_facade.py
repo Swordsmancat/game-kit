@@ -1,11 +1,14 @@
 """Instance-local weather overrides on the same projected clock shop."""
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import numpy as np
 
 from environment.facade import Facade
+from environment.changes import EDITS, revise
+from environment.project import build, snapshot
 from environment.source import Project, SOURCE
 from environment.export import DEFAULT_LOOK
 from looks import DEFAULT
@@ -54,6 +57,31 @@ class FacadeTests(unittest.TestCase):
         x,y,r,b = middle['bounds']
         self.assertGreater(middle['pixels'],0)
         self.assertGreaterEqual(int(owners[y:b,x:r].sum()),middle['pixels'])
+
+    def test_reusing_a_grouped_sky_does_not_restore_a_switched_off_window(self):
+        data = dict(kind=SOURCE,id='clock',title='Clock',width=368,height=360,ppm=16,level=-.5,
+                    camera='ortho',look=DEFAULT_LOOK,terrain=dict(kind='canal',shore=[[0,300],[368,300]],
+                    landing=[[0,350],[368,350]]),assets={'clock':dict(kind='building',model='clock.glb',recipe='clock.json')},
+                    objects=[dict(id='clock',asset='clock',label='Clock',at=[184,180])])
+        base = Project(data,HERE)
+        edits = dict(kind=EDITS,base=base.revision,protect=[],
+                     changes=[dict(id='clock',target='power-middle',sky='night',power=False)])
+        candidate,changes = revise(base,edits)
+        with TemporaryDirectory() as temp:
+            out = Path(temp)
+            info = build(out,base,candidate,None,edits,changes)
+            before = snapshot(base,None,out/'original')['lightHints']['lights']['clock/power-middle']
+            self.assertGreater(before['night']['visiblePixels'],0)
+            self.assertGreater(before['night']['wetPixels'],0)
+            self.assertEqual(before['night']['waterSamples'],0)
+            self.assertEqual(before['night']['reason'],'bank')
+            after = info['lightHints']['lights']['clock/power-middle']
+            self.assertEqual(after['night']['reason'],'unpowered')
+            self.assertEqual(after['night']['wetPixels'],0)
+            for sky in ('rain','after'):
+                self.assertEqual(after[sky],before[sky])
+                self.assertGreater(after[sky]['visiblePixels'],0)
+            self.assertEqual(snapshot(candidate,None,out)['lightHints'],info['lightHints'])
 
     def test_stale_import_cannot_repaint_shared_geometry(self):
         look = dict(DEFAULT,kind=LOOK,source='stale',selections=load(HERE/'clock-mint.json')['variants'][0]['selections'])

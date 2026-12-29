@@ -80,6 +80,7 @@ class Layout:
         self.terrain = data['terrain']
         self.furnished = self.terrain.get('bridge', False)
         self.shops, self.lamps, self.solids, self.roofs, self.sprites = [], [], [], [], []
+        self.lamp_ids = []
         garden = {'ivy':[], 'lily':[]}
         images = []
         for idx,obj in enumerate(data['objects'],1):
@@ -99,6 +100,7 @@ class Layout:
                 shore,landing = banks(self.terrain,u)
                 require(v < shore or v >= landing, obj['id'], 'a paved lamp base outside the canal', 'SCOPE')
                 self.lamps.append((idx,at))
+                self.lamp_ids.append(obj['id'])
             elif kind in ('roof','post'):
                 self.solids.append((idx,kind,b.point(*at),asset['size']))
             elif 'builtin' in asset:

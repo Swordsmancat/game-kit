@@ -1,8 +1,10 @@
-import { applyPixelWorldLook, pixelWorldLookRanges, validatePixelLocalLightLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2, validatePixelWorldLook } from '@game-kit/plugin-pixel-world';
+import { applyPixelWorldLook, pixelWorldLookRanges, validatePixelLocalLightLook, validatePixelPondLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2, validatePixelWorldLook } from '@game-kit/plugin-pixel-world';
+import { pond, pondControls } from './worldPond.js';
+import { createPondWorld, pondCues, pondFps, pondFrames } from '../../../packages/plugin-pixel-world/example/pond';
 import { baseLook, fixtureIds, localControls, localKind, withBase } from './worldLights.js';
 import { createPassageWorld, passageCues, passageFps, passageFrames } from '../../../packages/plugin-pixel-world/example/passage';
 import { createGroveWorld } from '../../../packages/plugin-pixel-world/example/grove';
-import { $, colorField, editor, lightingField, pressed, slider } from './controls.js';
+import { $, colorField, editor, lightingField, notify, pressed, slider } from './controls.js';
 
 const defaults = {
   kind:'pixel-world/v1', daylight:.83, turn:0, height:1, bands:5, ink:.87, rays:.30,
@@ -17,7 +19,8 @@ const presets = {
 
 const woodland = 'pixel-world/woodland-v1', passage = 'pixel-world/woodland-v2';
 function validate(look) {
-  if (look?.kind === localKind) validatePixelLocalLightLook(look, fixtureIds);
+  if (look?.kind === localKind) validatePixelLocalLightLook(look, fixtureIds(look.base));
+  else if (look?.kind === pond) validatePixelPondLook(look);
   else if (look?.kind === passage) validatePixelWoodlandLookV2(look);
   else if (look?.kind === woodland) validatePixelWoodlandLook(look);
   else validatePixelWorldLook(look);
@@ -27,13 +30,27 @@ export function realtime(refresh) {
   const host = $('scene');
   const state = editor(defaults, defaults.kind, validate, refresh);
   state.verify = look => {
-    if (!state.value.protect?.length) return validate(look);
-    if (look?.kind !== localKind) throw new Error('请先解除单灯保护，再导入不带局部设置的配方。');
-    validatePixelLocalLightLook(look, fixtureIds, state.value);
+    if (state.value.protect?.length) {
+      if (look?.kind !== localKind) throw new Error('请先解除单灯保护，再导入不带局部设置的配方。');
+      validatePixelLocalLightLook(look, fixtureIds(look.base), state.value);
+    } else validate(look);
+    water.remember(look);
   };
-  let world, grove, mode;
+  let world, grove, mode, route;
   const base = () => baseLook(state.value);
-  const replaceBase = next => state.replace(withBase(state.value, next));
+  function replaceBase(next) {
+    const value = state.value;
+    if (base().kind === pond && next.kind !== pond && value.kind === localKind) {
+      const ids = fixtureIds(next);
+      if (value.protect.some(id => !ids.includes(id))) return notify('请先解除池塘岸灯的保护，再离开池塘。');
+      const lights = value.lights.filter(light => ids.includes(light.id));
+      if (lights.length !== value.lights.length) {
+        notify('已移除本路线专用的岸灯调整，可撤销恢复。');
+        return state.replace(lights.length || value.protect.length ? { ...value, base:next, lights } : next);
+      }
+    }
+    state.replace(withBase(value, next));
+  }
   const forestLook = () => ({ kind:woodland, lighting:base().lighting ?? base(), brassHighlight:base().brassHighlight ?? 1 });
   $('classic').onclick = () => { if (base().lighting) replaceBase(base().lighting); };
   $('woodland').onclick = () => { if (base().kind !== woodland) replaceBase(forestLook()); };
@@ -46,25 +63,40 @@ export function realtime(refresh) {
   const position = new Option('当前帧','');
   position.disabled = true;
   cue.add(position);
-  for (const { frame, name } of passageCues) cue.add(new Option(`${name} · ${frame}`,frame));
-  let stop = 46, routeTime = stop/passageFps;
+  const routes = {
+    [passage]:{ cues:passageCues, fps:passageFps, frames:passageFrames, initial:46, zoom:38 },
+    [pond]:{ cues:pondCues, fps:pondFps, frames:pondFrames, initial:72, zoom:52 },
+  };
+  let stop, routeTime;
+  function openRoute(next) {
+    route = routes[next];
+    if (!route) return;
+    cue.replaceChildren(position);
+    for (const { frame, name } of route.cues) cue.add(new Option(`${name} · ${frame}`,frame));
+    $('routeFrame').max = route.frames-1;
+    stop = route.initial;
+    routeTime = stop/route.fps;
+    resetCamera();
+  }
   const offset = { yaw:0, elevation:0, pixelsPerMetre:0 };
   function resetCamera() { offset.yaw = offset.elevation = offset.pixelsPerMetre = 0; }
-  cue.onchange = () => {
+  function seek(value) {
     pause();
-    stop = Number(cue.value);
-    routeTime = stop / passageFps;
-    resetCamera();
+    stop = Number(value);
+    routeTime = stop / route.fps;
     draw();
-  };
+  }
+  cue.onchange = () => { resetCamera(); seek(cue.value); };
+  $('routeFrame').oninput = event => seek(event.target.value);
   state.fields.push(value => {
     const look = baseLook(value);
     const dense = look.kind === passage;
     pressed('classic', !look.lighting);
     pressed('woodland', look.kind === woodland);
     pressed('passage', dense);
-    $('woodName').textContent = dense ? '林下追光' : '日晷林地';
-    $('passageSettings').hidden = !dense;
+    $('woodName').textContent = look.kind === pond ? '森林池塘' : dense ? '林下追光' : '日晷林地';
+    $('passageSettings').hidden = !routes[look.kind];
+    $('passageEffects').hidden = $('passageHint').hidden = !dense;
     $('woodlandSettings').hidden = $('woodlandHint').hidden = !look.lighting;
     if (dense) for (const key of effects) pressed(key,look[key]);
   });
@@ -98,15 +130,22 @@ export function realtime(refresh) {
     event.target.value = '';
   };
   let time = 0, previous = 0, frame = 0, drag = null;
-  const locals = localControls(state, () => ({ grove, pose:mode === passage ? `F${stop}` : `${time.toFixed(2)} 秒` }));
+  const locals = localControls(state, () => ({
+    grove, pause, pose:mode === pond ? water.pose(stop, world.view) : route ? `F${stop}` : `${time.toFixed(2)} 秒`,
+  }));
+  const water = pondControls(state, forestLook, replaceBase);
   function draw() {
-    if (mode === passage) {
+    if (route) {
       const pose = grove.stage(stop);
       world.view.yaw += offset.yaw;
       world.view.elevation = Math.max(.39, Math.min(1.15, world.view.elevation + offset.elevation));
-      world.view.pixelsPerMetre = Math.min(38, Math.max(16, world.view.pixelsPerMetre + offset.pixelsPerMetre));
-      grove.ranger.update(pose.time,pose.moving,pose.attack);
-      grove.draw(pose.time);
+      world.view.pixelsPerMetre = Math.min(route.zoom, Math.max(16, world.view.pixelsPerMetre + offset.pixelsPerMetre));
+      if (mode === passage) grove.ranger.update(pose.time,pose.moving,pose.attack);
+      grove.draw(stop/route.fps);
+      if (mode === pond) {
+        $('routeFrame').value = stop;
+        $('frameNumber').value = `F${stop}`;
+      }
       cue.value = String(stop);
       if (cue.selectedIndex < 0) {
         position.text = `第 ${stop} 帧`;
@@ -120,11 +159,11 @@ export function realtime(refresh) {
   function animate(now) {
     const dt = previous ? (now-previous)/1000 : 0;
     previous = now;
-    if (mode === passage) {
+    if (route) {
       routeTime += dt;
-      const next = Math.min(passageFrames-1, Math.floor(routeTime*passageFps));
+      const next = Math.min(route.frames-1, Math.floor(routeTime*route.fps));
       if (stop !== next) { stop = next; draw(); }
-      if (stop === passageFrames-1) return pause();
+      if (stop === route.frames-1) return pause();
     } else { time += Math.min(.06,dt); draw(); }
     frame = requestAnimationFrame(animate);
   }
@@ -136,26 +175,26 @@ export function realtime(refresh) {
   }
   $('play').onclick = () => {
     if (frame) return pause();
-    if (mode === passage && stop === passageFrames-1) routeTime = 0;
+    if (route && stop === route.frames-1) routeTime = 0;
     $('play').textContent = '暂停';
     pressed('play', true);
     frame = requestAnimationFrame(animate);
   };
-  $('home').onclick = () => { if (mode === passage) resetCamera(); else grove.home(); draw(); };
+  $('home').onclick = () => { if (route) resetCamera(); else grove.home(); draw(); };
   host.onpointerdown = event => {
     if (!event.isPrimary || event.button !== 0) return;
     host.setPointerCapture(event.pointerId);
-    const view = mode === passage ? offset : world.view;
+    const view = route ? offset : world.view;
     drag = { id:event.pointerId, x:event.clientX, y:event.clientY, yaw:view.yaw, elevation:view.elevation, moved:false };
   };
   host.onpointermove = event => {
     if (drag?.id !== event.pointerId) return;
     if (!drag.moved && Math.hypot(event.clientX-drag.x,event.clientY-drag.y) < 3) return;
     drag.moved = true;
-    const view = mode === passage ? offset : world.view;
+    const view = route ? offset : world.view;
     view.yaw = drag.yaw - (event.clientX-drag.x)*.007;
     const target = drag.elevation+(event.clientY-drag.y)*.004;
-    view.elevation = mode === passage ? Math.max(-.5, Math.min(.75,target)) : Math.max(.39, Math.min(1.15,target));
+    view.elevation = route ? Math.max(-.5, Math.min(.75,target)) : Math.max(.39, Math.min(1.15,target));
     draw();
   };
   host.onpointerup = event => {
@@ -166,8 +205,8 @@ export function realtime(refresh) {
   host.addEventListener('wheel', event => {
     event.preventDefault();
     const { view } = world;
-    const zoom = Math.min(38, Math.max(16, view.pixelsPerMetre-2*Math.sign(event.deltaY)));
-    if (mode === passage) offset.pixelsPerMetre += zoom-view.pixelsPerMetre;
+    const zoom = Math.min(route?.zoom ?? 38, Math.max(16, view.pixelsPerMetre-2*Math.sign(event.deltaY)));
+    if (route) offset.pixelsPerMetre += zoom-view.pixelsPerMetre;
     else view.pixelsPerMetre = zoom;
     draw();
   }, { passive:false });
@@ -179,17 +218,21 @@ export function realtime(refresh) {
   const unchanged = [];
   let appliedBase, appliedLights;
   state.draw = displayed => {
-    const comparingLights = state.comparing && state.value.lights?.length;
+    const atPond = base().kind === pond;
+    if (atPond && state.comparing) displayed = water.compare(state.value);
+    const comparingLights = !atPond && state.comparing && state.value.lights?.length;
     const look = comparingLights ? base() : baseLook(displayed);
     const dense = base().kind === passage;
     const next = dense ? passage : look.kind;
     // Comparing in the glade must not replace the layout, pose, or camera.
     if (mode !== next) {
       pause();
-      const view = mode === passage || dense ? null : world?.view;
+      const view = route || routes[next] ? null : world?.view;
       observer.disconnect();
       world?.dispose();
-      ({ world, grove } = dense ? createPassageWorld(host, base().brassHighlight, true) :
+      openRoute(next);
+      ({ world, grove } = atPond ? createPondWorld(host, look.brassHighlight) :
+        dense ? createPassageWorld(host, base().brassHighlight, true) :
         createGroveWorld(host, look.kind === woodland ? 'woodland' : 'classic', look.brassHighlight, true));
       mode = next;
       appliedBase = appliedLights = undefined;
@@ -200,6 +243,7 @@ export function realtime(refresh) {
       if (dense) grove.setEffects(state.comparing && !comparingLights ? { crownCutout:false, wideRing:false } : look);
       if (world.woodland) world.woodland.setBrassHighlight(look.brassHighlight ?? 1);
       applyPixelWorldLook(world.lighting, look.lighting ?? look);
+      if (atPond) water.apply(world, grove, look.pond);
       appliedBase = look;
     }
     const lights = displayed.lights ?? unchanged;

@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 import raster
-from selection_query import CONTRACT, require, typed
+from selection_query import CONTRACT, load, require, typed
 from selection_ticket import signature
 from .export import SKIES, save, validate_look, write_json
 
@@ -120,7 +120,7 @@ class Project:
             copyfile(path, target)
         write_json(dest/'source.json', self.data)
 
-    def inventory(self, owners=None, shops=(), out=None):
+    def inventory(self, owners=None, shops=(), out=None, *, lights=None, off=0):
         data = self.data
         info = {k:data[k] for k in ('id','title','width','height','ppm','level','camera')}
         objects = []
@@ -157,26 +157,41 @@ class Project:
             info['targets'] = True
             if atlas is not None:
                 save(out,'targets',atlas)
+        if lights:
+            info['lightHints'] = dict(revision=self.revision,off=off,lights=lights)
         return dict(info, kind=EDITOR, revision=self.revision, objects=objects)
 
-    def inspect(self):
+    def inspect(self, look=None):
+        off = (look or self.data['look'])['off']
         if self.data['terrain']['kind'] == 'court':
-            return self.inventory()
+            from .court import build
+            _,owners,lights = build(None,self.data,self.root,off)
+            return self.inventory(owners,lights=lights,off=off)
         from .bridge_scene import Canal, Layout
         from .projections import Projections
-        canal = Canal(Layout(self.data,self.root,Projections()),inspect=True)
-        return self.inventory(canal.owners,canal.shops)
+        canal = Canal(Layout(self.data,self.root,Projections()),off=off,inspect=True)
+        return self.inventory(canal.owners,canal.shops,lights=canal.hints,off=off)
 
-    def render(self, out, models, skies=SKIES, previous=None, changes=()):
+    def render(self, out, models, skies=SKIES, previous=None, changes=(), *, look=None):
+        off = (look or self.data['look'])['off']
         shops = ()
         if self.data['terrain']['kind'] == 'court':
             from .court import build
-            scene, owners = build(out, self.data, self.root)
+            scene, owners, lights = build(out, self.data, self.root, off)
         else:
             from .bridge_scene import build
-            scene, owners, shops = build(out,self.data,self.root,models,skies,previous)
+            scene, owners, shops, lights = build(out,self.data,self.root,models,skies,previous,off)
+            if previous and lights:
+                # Only a local target edit can reuse layers. Never copy a touched sky,
+                # even if the previous export grouped it with another exposure.
+                previous_lights = load(out/'original'/'editor.json').get('lightHints',{}).get('lights',{})
+                for scope,light in lights.items():
+                    prior = previous_lights.get(scope,{})
+                    for sky in SKIES:
+                        if sky not in skies and sky not in light and sky in prior:
+                            light[sky] = prior[sky]
         scene.update({k:self.data[k] for k in ('id','title','look')})
-        info = self.inventory(owners,shops,out)
+        info = self.inventory(owners,shops,out,lights=lights,off=off)
         if self.data.get('patches'):
             apply_patches(self,out,owners,scene,skies,changes,info)
         return scene,owners,info

@@ -92,7 +92,8 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
   const materials = new Set<ShaderMaterial>();
   const ramp = style ? woodlandRamp : options.surfaceRamp;
   const tagged = !!ramp;
-  const paint = pixelPainter(phase, wind, solarPass, materials, tagged);
+  const pickPass = {value:false};
+  const paint = pixelPainter(phase, wind, solarPass, materials, tagged, pickPass);
   const woodland = style && createWoodland(paint, style.brassHighlight ?? 1);
   const shift = new Vector2();
   const g = target(width+2, height+2, tagged ? 3 : 2, true);
@@ -207,6 +208,7 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
         const id = emitters.get(material);
         material.uniforms.ink = { value:id ? (ids.indexOf(id)+1)/255 : 0 };
       }
+      pickPass.value = true;
       g.scissor.set(x,y,1,1);
       g.scissorTest = true;
       renderer.setRenderTarget(g);
@@ -215,6 +217,7 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
       renderer.readRenderTargetPixels(g,x,y,1,1,pixel);
       return ids[pixel[3]!-1];
     } finally {
+      pickPass.value = false;
       for (const material of materials) material.uniforms.ink = saved[index++]!;
       g.scissorTest = false;
       g.scissor.set(0,0,g.width,g.height);

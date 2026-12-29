@@ -67,6 +67,10 @@ def snapshot(base,look,folder=None,dest=None):
         scene,info = load(folder/'scene.json'),load(folder/'editor.json')
         if type(scene) is not dict or type(info) is not dict or info['revision']!=base.revision or scene['look']!=stamp['look']:
             return None
+        hints = info.get('lightHints')
+        if hints is not None and (type(hints) is not dict or hints.get('revision')!=base.revision or
+                                  hints.get('off')!=scene['look']['off'] or type(hints.get('lights')) is not dict):
+            return None
         names = roster(scene,info)
         def matches(name):
             path = folder/name
@@ -85,6 +89,9 @@ def snapshot(base,look,folder=None,dest=None):
                 shutil.copyfile(folder/name,dest/name)
                 require(digest(dest/name)==stamp['files'][name],name,'stable original during copy','STALE')
         write_json(dest/'editor.json',info)
+        # The comparison copy has its own editor metadata without the prior review overlays.
+        stamp['files']['editor.json'] = digest(dest/'editor.json')
+        write_json(dest/'export.json',dict(stamp,digest=signature(stamp)))
     return info
 
 
@@ -96,10 +103,10 @@ def build(stage,base,project,look,edits,changes,reuse=None):
         original_dir.mkdir()
         if snapshot(base,look,reuse,original_dir) is None:
             cold = Projections(original_dir)
-            scene,original,info = base.render(original_dir,cold)
+            scene,original,info = base.render(original_dir,cold,look=look)
             finish(original_dir,scene,look)
             save(original_dir,'owners',original)
-            write_json(original_dir/'editor.json',info)
+            record(original_dir,base,scene,info)
         else:
             original = pixels(original_dir/'owners.png')
             scene = load(original_dir/'scene.json')
@@ -113,7 +120,7 @@ def build(stage,base,project,look,edits,changes,reuse=None):
                     shutil.copyfile(original_dir/(layer+'.png'),stage/(layer+'.png'))
                     copied.append(layer)
     models = Projections(stage,original_dir,cold)
-    scene,owners,editor = project.render(stage,models,skies,previous,changes)
+    scene,owners,editor = project.render(stage,models,skies,previous,changes,look=look)
     finish(stage,scene,look)
     save(stage,'owners',owners)
     if edits:
@@ -154,7 +161,9 @@ def initialize(name, model, lamp, dest):
 
 def author(args, base, look, source):
     if args.inspect:
-        print(json.dumps(snapshot(base,look,args.reuse) or base.inspect(),ensure_ascii=False))
+        if look is not None:
+            validate_look(look,sum(base.data['assets'][obj['asset']]['kind']=='lamp' for obj in base.data['objects']))
+        print(json.dumps(snapshot(base,look,args.reuse) or base.inspect(look),ensure_ascii=False))
         return
     edits, changes, project = None, [], base
     if args.select:

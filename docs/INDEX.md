@@ -12,6 +12,8 @@
 
 ## 相关入口
 
+- [第七批临水提灯和选窗提示](plans/retro-diffusion-workflow-integration.md#第七批让灯影跟着提灯走)已接入并集中验收。[森林池塘](../packages/plugin-pixel-world/README.md#森林池塘与湿石) · [定镜受光提示](../tools/asset-pipelines/README.md#在整景里改一扇窗)。下次制作可直接按单灯或接收面选稿，具体设备预算留给采用该画法的项目。
+
 - [第六批整景局部改稿与实时灯光](plans/retro-diffusion-workflow-integration.md#第六批整景局部改稿与实时灯光)已接入并集中验收。[Pixel B 改窗与复用](../tools/asset-pipelines/README.md#在整景里改一扇窗) · [Pixel World 单灯调整](../packages/plugin-pixel-world/README.md#可选单灯调整)。运河分天气暖色倒影需要配套 Pixel Stage。
 
 - [第五批固定机位场景制作与局部返修](plans/retro-diffusion-workflow-integration.md#第五批从新场景起稿到局部返修)已接入。桥头移灯、保护、同刻重载和恢复通过。下一幅实际场景可从[项目源与改稿用法](../tools/asset-pipelines/README.md#从项目源搭景和返修)开始，游戏侧沿用原有运行时分层。

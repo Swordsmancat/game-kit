@@ -232,7 +232,7 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
   function value(i: number) {
     return frame.from[i]! + (frame.to[i]! - frame.from[i]!) * frame.alpha;
   }
-  function pose(t: number, moving: boolean, age: number) {
+  function pose(t: number, moving: boolean, age: number, lampLift = 0) {
     slash.sample(age, frame);
     const attack = value(0);
     const free = 1 - attack;
@@ -258,7 +258,7 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
     swordArm.upper.rotation.x = 0.64 * step - value(6) * attack;
     swordArm.lower.rotation.x = -0.8 * free - value(7) * attack;
     lampArm.shoulder.rotation.y = 0.88 + 0.48 * attack;
-    lampArm.upper.rotation.x = -0.21 - 0.52 * step - 0.22 * attack;
+    lampArm.upper.rotation.x = -0.21 - 0.52 * step - 0.22 * attack - lampLift;
     lampArm.lower.rotation.x = -0.91 + 0.28 * attack;
     chest.updateMatrixWorld(true);
     sword.position.setFromMatrixPosition(swordArm.hand.matrixWorld);
@@ -283,16 +283,17 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
   let previousAge = -1;
   let previousTick = -Infinity;
   let previousMoving = false;
+  let previousLift = 0;
   let emitted = 0;
-  function update(timeSeconds: number, moving: boolean, attackAge: number | null) {
+  function update(timeSeconds: number, moving: boolean, attackAge: number | null, lampLift = 0) {
     const age = attackAge !== null && attackAge >= 0 && attackAge < SWING_SECONDS ? attackAge : -1;
     const tick = Math.floor(timeSeconds * 16);
-    if (tick !== previousTick || moving !== previousMoving || age !== previousAge) {
+    if (tick !== previousTick || moving !== previousMoving || age !== previousAge || lampLift !== previousLift) {
       if (age < previousAge) {
         trail.clear();
         emitted = 0;
       }
-      pose(tick / 16, moving, Math.max(0, age));
+      pose(tick / 16, moving, Math.max(0, age), lampLift);
       if (age >= 0) {
         while (emitted < arc.length && firstSweepKey + emitted <= frame.index) {
           const point = arc[emitted++]!;
@@ -302,6 +303,7 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
         trail.update(Math.max(age, swing[frame.index]!.at));
       }
       previousMoving = moving;
+      previousLift = lampLift;
       previousTick = tick;
       previousAge = age;
     }

@@ -137,18 +137,27 @@
       <div data-for="world" hidden>
         <section>
           <div class="row"><h3>林地画法</h3><div class="pair"><button id="classic">原版</button><button id="woodland">W3 穿林日色</button></div></div>
-          <button id="passage">林下追光 · 密林路线</button>
+          <div class="row" id="routes"><button id="passage">林下追光 · 密林路线</button><button id="pond">森林池塘 · 临水</button></div>
           <div id="passageSettings" hidden>
-            <div class="row"><button id="crownCutout">枝叶让路</button><button id="wideRing">加宽副环</button></div>
+            <div class="row" id="passageEffects"><button id="crownCutout">枝叶让路</button><button id="wideRing">加宽副环</button></div>
             <div class="row"><label for="cue">查看姿势</label><select id="cue"></select></div>
-            <p>在「穿枝」看树冠遮挡，在「回望」看副环。对照原版会关闭两项，保留密林和当前镜头。</p>
+            <label id="scrub" hidden>动作帧<input id="routeFrame" type="range" min="0" step="1"><output id="frameNumber" for="routeFrame"></output></label>
+            <p id="passageHint">在「穿枝」看树冠遮挡，在「回望」看副环。对照原版会关闭两项，保留密林和当前镜头。</p>
           </div>
           <div id="woodlandSettings" hidden></div>
           <p id="woodlandHint" hidden>只调日晷铜环的反光。切换光色预设会保留画法和高光。</p>
         </section>
+        <section id="pondSettings" hidden>
+          <div class="row"><h3>池水与岸石</h3><button id="pondEnabled"></button></div>
+          <div class="pair" role="group" aria-label="池塘天气">
+            <button data-pond-sky="sun">晴日</button><button data-pond-sky="rain">雨中</button><button data-pond-sky="after">雨后</button><button data-pond-sky="night">雨夜</button>
+          </div>
+          <div id="pondLevels"></div>
+          <p id="pondHint"></p>
+        </section>
+        <section id="worldLocals"></section>
         <section><div class="row"><h3>灯光色彩</h3><select id="presets" aria-label="光色预设"><option value="">套用预设…</option><option value="sunset">落日琥珀</option><option value="night">蓝调月夜</option><option value="fog">青灰薄雾</option></select></div>
           <div id="tints"></div></section>
-        <section id="worldLocals"></section>
         <section><h3>时间与投影</h3><div id="sunlight"></div></section>
         <section><h3>色调与细节</h3><div id="grade"></div></section>
       </div>

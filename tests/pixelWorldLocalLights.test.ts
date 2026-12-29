@@ -118,6 +118,24 @@ describe('named Pixel World fixtures', () => {
     expect(glass.material.uniforms.glow!.value).toBe(.9);
   });
 
+  it('keeps a locked shore light across weather edits and rejects scene data in the look', () => {
+    const pond = { weather:'night', enabled:true, reflection:2, wetness:.4, rain:0 };
+    const source = { kind:'pixel-world/pond-v1', lighting:base, brassHighlight:1, pond };
+    const input: unknown = JSON.parse(JSON.stringify({ ...look, base:source, lights:[off,blue] }));
+    validatePixelLocalLightLook(input,ids,look);
+    for (const weather of ['sun','rain','after','night']) {
+      const edit = { ...input, base:{ ...source, pond:{ ...pond, weather } } };
+      validatePixelLocalLightLook(edit,ids,input);
+      expect(() => validatePixelLocalLightLook({ ...edit, lights:[blue] },ids,input)).toThrow(/Protected/);
+    }
+    for (const patch of [{ weather:'fog' },{ rain:NaN },{ wetness:-.1 },{ reflection:2.01 },{ enabled:1 },{ yaw:1 }]) {
+      const edited = { ...source, pond:{ ...pond, ...patch } };
+      expect(() => validatePixelLocalLightLook({ ...input, base:edited },ids)).toThrow(/pond/);
+    }
+    expect(() => validatePixelLocalLightLook({ ...input, base:{ ...source, frame:72 } },ids)).toThrow(/Unknown/);
+    expect(() => validatePixelLocalLightLook(input,['left'])).toThrow(/Unknown fixture/);
+  });
+
   it('validates nested woodland settings and prevents an imported edit from dropping or changing a lock', () => {
     const woods = { kind:'pixel-world/woodland-v2', lighting:base, brassHighlight:.6, crownCutout:true, wideRing:false };
     const imported: unknown = JSON.parse(JSON.stringify({ ...look, base:woods, lights:[off,blue] }));

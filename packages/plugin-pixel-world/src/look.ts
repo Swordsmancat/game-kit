@@ -44,6 +44,51 @@ export interface PixelWoodlandLookV2 {
   wideRing: boolean;
 }
 
+export type PixelPondWeather = 'sun' | 'rain' | 'after' | 'night';
+
+export interface PixelPondSettings {
+  weather: PixelPondWeather;
+  enabled: boolean;
+  /** Multipliers on the selected weather, 0–2. */
+  reflection: number;
+  wetness: number;
+  rain: number;
+}
+
+export interface PixelPondLook {
+  kind: 'pixel-world/pond-v1';
+  lighting: PixelWorldLook;
+  brassHighlight: number;
+  pond: PixelPondSettings;
+}
+
+const pondLevels = ['reflection','wetness','rain'] as const;
+const pondKeys = new Set<string>(['weather','enabled',...pondLevels]);
+
+export function validatePixelPondSettings(input: unknown): asserts input is PixelPondSettings {
+  const pond = input as PixelPondSettings;
+  if (!['sun','rain','after','night'].includes(pond?.weather)) throw new TypeError('Invalid pond weather');
+  if (typeof pond.enabled !== 'boolean') throw new TypeError('Invalid pond enabled');
+  for (const key of Object.keys(pond)) if (!pondKeys.has(key)) throw new TypeError(`Unknown pond property: ${key}`);
+  for (const key of pondLevels) {
+    const value = pond[key];
+    if (!Number.isFinite(value) || value < 0 || value > 2) throw new RangeError(`Invalid pond ${key}`);
+  }
+}
+
+export function validatePixelPondLook(input: unknown): asserts input is PixelPondLook {
+  const look = input as PixelPondLook;
+  if (look?.kind !== 'pixel-world/pond-v1') throw new TypeError('Expected a pixel-world/pond-v1 look');
+  for (const key of Object.keys(look)) {
+    if (key !== 'kind' && key !== 'lighting' && key !== 'brassHighlight' && key !== 'pond') {
+      throw new TypeError(`Unknown pond look property: ${key}`);
+    }
+  }
+  validatePixelWorldLook(look.lighting);
+  validateBrassHighlight(look.brassHighlight);
+  validatePixelPondSettings(look.pond);
+}
+
 export const pixelWorldLookRanges = {
   daylight: [0, 1], turn: [-180, 180], height: [.1, 3],
   sunPower: [0, 2], skyPower: [0, 2], lampPower: [0, 3],

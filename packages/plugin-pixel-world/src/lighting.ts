@@ -151,6 +151,15 @@ void main() {
   gl_FragColor = vec4(gain*sunlight*mix(vec3(.37,.59,1.),vec3(1.,.85,.46),daylight)*sunTint,1.);
 }`;
 
+/** Display RGB shared by deferred spill, halos and specular receivers. */
+export function pixelLightColor(settings: PixelLighting, light: PixelLight, out: Color) {
+  out.setHex(light.color).convertLinearToSRGB().multiplyScalar(light.intensity);
+  if (settings.grade) out.multiply(settings.grade.lamp);
+  const gain = settings.localLights?.gains.get(light);
+  if (gain) out.multiply(gain);
+  return out;
+}
+
 export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTarget, phase: IUniform<number>,
   ramp?: string, air?: PixelAtmosphere) {
   const {width, height} = buffer;
@@ -200,11 +209,8 @@ export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTar
       const b = lights[i]!;
       if (!(b.radius > 0)) throw new RangeError('Light radius must be positive');
       uniforms.bulbs.value[i]!.set(b.x,b.y,b.z,b.radius);
-      color.setHex(b.color).convertLinearToSRGB().multiplyScalar(b.intensity);
-      if (grade) color.multiply(grade.lamp);
-      const gain = settings.localLights?.gains.get(b);
-      if (gain) color.multiply(gain);
-      uniforms.tints.value[i]!.set(color.r,color.g,color.b, gain && !(color.r || color.g || color.b) ? 0 : b.halo ?? 0);
+      pixelLightColor(settings,b,color);
+      uniforms.tints.value[i]!.set(color.r,color.g,color.b, (color.r || color.g || color.b) ? b.halo ?? 0 : 0);
     }
   }
   return { light, sheets, uniforms, update };

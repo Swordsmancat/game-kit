@@ -67,6 +67,11 @@ npm run pixel:b -- --environment art/canal/source.json --edits .local/review/sel
 
 从上一份导出的 `project/source.json` 运行 `--inspect`，或在调色台点一扇可见的窗。选中建筑后可改选部件、玻璃或供电区。先保护邻窗、入口和东岸灯，再选中目标，点「复制改稿单给 AI」。单栋配方以内容摘要表示。用改稿单里的 `base` 和 `protect`，沿用上方预览和应用命令。以下示例只改雨夜中橱窗。
 
+选中橱窗玻璃、供电区或岸灯时，先看当前天气的可见发光像素、通过遮挡的水面样本与湿石候选范围。比如钟表铺中橱窗能照到湿石，通向水面的光路被挡住。要改水中亮带，可先选西岸灯。切换天气或岸灯开关后提示随之更新。复制给 AI 的改稿单也会附上受光依据。
+
+- 同版本 `editor.json` 和 `--inspect` 的 `lightHints.lights` 按 `实例/供电区` 或岸灯 ID 保存各天气的 `visiblePixels`、`waterSamples`、`wetPixels` 和 `wetBounds`。`reason` 区分 `clear`、`unpowered`、`bank`、`geometry`、`noReceiver` 和 `unknown`。水面样本可能重合，湿石候选也会受邻灯与最终合成影响。确认实际改动量仍用候选差异图。
+- 旧稿缺少同版本标注时显示未知。点选不重绘。需要新标注时从源稿导出到新目录，保留原稿，按新 `revision` 制作改稿单。
+
 ```json
 {"kind":"pixel-b/environment-edits-v1","base":"填写 revision","changes":[{"id":"clock","target":"power-middle","sky":"night","power":false}],"protect":["clock/power-left","clock/power-right","clock/power-entry","east"]}
 ```
@@ -75,7 +80,7 @@ npm run pixel:b -- --environment art/canal/source.json --edits .local/review/sel
 - `protect` 接受整件或 `实例/部件`。整栋移动会影响其所有部件。不可见、无效果、手修覆盖和保护冲突会拒绝出稿。导出最多标注 255 个可见部件和灯区。差异栏可分看直接修改和关联变化，包含原位水面信号，实际波纹位置随播放时刻变化。回到对应天气查看。
 - 从导出的 `project/source.json` 续改会自动找相邻原稿。独立源可加 `--reuse .local/canal` 指定旧导出。项目源、资产、画法、整景配方和文件记录匹配才可复用，缺少有效记录时重新绘制。`reuse` 列出实际复用的原稿、建筑投影和图层。移动物件或涉及自定义动态植被图集时重新合成各天气。`export.json`、`facade-*.npz` 和差异图只供制作端使用。
 
-转镜项目在同一调色台切换到 Pixel World，按[单灯调整](../../packages/plugin-pixel-world/README.md#可选单灯调整)点选可见灯芯，保护其余灯具并复制实时配方。
+转镜项目在同一调色台切换到 Pixel World，按[单灯调整](../../packages/plugin-pixel-world/README.md#可选单灯调整)点选可见灯芯，保护其余灯具并复制实时配方。选[森林池塘 · 临水](../../packages/plugin-pixel-world/README.md#森林池塘与湿石)可在同一姿势下核对移动提灯、湿石和水中碎光。
 
 **自己的分层**　从导出的 `scene.json` 和相邻 PNG 开始。保留 `pixel-b/environment-v1` 的原生画幅、像素密度 `ppm`、水位 `level`、四份天气底板和 `surface`。`files` 用图层名指向同名 PNG，坐标以左上角为原点，向右、向下为正。无水场景可省略 `pool` 及其贴图，无植被可省略 `plants` 及其贴图。无灯组时 `lamps`、`aprons` 填空数组并省略断电差分。完整字段见[场景类型](../../packages/plugin-pixel-stage/src/environment/model.ts)。
 

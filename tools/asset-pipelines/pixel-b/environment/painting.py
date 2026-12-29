@@ -207,14 +207,16 @@ class Court:
         self.paving -= np.clip((np.abs(self.u-350)/340)**2*.98,0,1)+1.53*np.clip(1-np.maximum(abs(x)-7.46,abs(z)-5.5),0,1)
         self.border = np.maximum(self.shore-self.v,self.v-self.landing)
 
-    def reflections(self):
-        # Lead tracery stays dark. Sample the lit petal inks separately.
-        petals = self.rose & (self.paint.max(axis=2)>168)
-        blue = petals & (self.paint[:,:,2]>self.paint[:,:,0])
-        sources = [('west',self.west), ('fixed',self.fixed), ('lancets',self.panes),
-                   ('ruby',petals&~blue), ('blue',blue), ('portal',self.lamps)]
-        self.seeds = {key:self.mirror.project(samples(self.paint,mask,self.rise),key)
-                      for key,mask in sources}
+    def reflections(self, *, paths=None, inspect=False):
+        sources = [('west',self.west), ('fixed',self.fixed)]
+        if not inspect:
+            # Lead tracery stays dark. Sample the lit petal inks separately.
+            petals = self.rose & (self.paint.max(axis=2)>168)
+            blue = petals & (self.paint[:,:,2]>self.paint[:,:,0])
+            sources.extend([('lancets',self.panes), ('ruby',petals&~blue), ('blue',blue), ('portal',self.lamps)])
+        self.seeds = {key:self.mirror.project(samples(self.paint,mask,self.rise),key,
+                                               paths=paths if i<2 else None,inspect=inspect)
+                      for i,(key,mask) in enumerate(sources)}
 
     def illuminate(self, off, *, reflections=True):
         # Recompute independent paths before quantizing. A lamp masked by the
