@@ -120,6 +120,7 @@ function controls(state, player, source, index, url) {
     canvas.dataset.mode = mode;
     canvas.dataset.sky = state.displayed.sky;
     canvas.dataset.off = String(state.displayed.off);
+    source?.sync(state.value.sky, state.comparing);
     draw();
   };
   state.capture = () => ({ canvas, name:`pixel-${scene.id}-${state.value.sky}-${mode}` });
@@ -149,10 +150,11 @@ function controls(state, player, source, index, url) {
     $('envStep').onclick = () => step(1);
     for (const button of modes) button.onclick = () => { mode = button.dataset.envMode; state.draw(); };
     const related = from?.scene.id === scene.id;
+    const carry = from && from.scene.lamps.length === scene.lamps.length;
     host.replaceChildren(canvas);
     $('envSource').hidden = !source;
-    source?.mount(related ? from.source : undefined);
-    if (from && from.scene.lamps.length === scene.lamps.length) {
+    source?.mount(related ? from.source : undefined, carry ? from.value.sky : state.value.sky);
+    if (carry) {
       // Carry the viewing conditions across exports without overwriting another entry's draft.
       state.replace(from.value, { persist:from.index === index && related });
     } else state.update();

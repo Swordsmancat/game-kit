@@ -1,6 +1,7 @@
 export * from './pure';
 export * from './plugin';
 export * from './world';
+export * from './localLights';
 export {
   applyPixelWorldLook, pixelWorldLookRanges, validatePixelWorldLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2,
   type PixelGrade, type PixelWorldLook, type PixelWoodlandLook, type PixelWoodlandLookV2,

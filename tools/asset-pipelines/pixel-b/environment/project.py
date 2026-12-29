@@ -5,82 +5,31 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 
-import numpy as np
-
 import raster
 from selection_query import load, loads, require
 from selection_ticket import publish, signature
 from .export import SCENE, SKIES, dimensions, finish, from_layers, save, validate_look, write_json
-from .source import Project, bounds, digest, pixels, point
+from .changes import compare, revise
+from .projections import Projections, files as facade_files
+from .source import Project, digest, pixels
 
-EDITS = 'pixel-b/environment-edits-v1'
 TICKET = 'pixel-b/environment-selection-v1'
 
 
-def revise(base, edits):
-    require(type(edits) is dict and edits.keys() == {'kind','base','changes','protect'} and edits['kind'] == EDITS,
-            'edits', EDITS)
-    require(edits['base'] == base.revision, 'base', 'the current --inspect revision', 'STALE')
-    source = base.data
-    objects = {item['id']:item for item in source['objects']}
-    protect = edits['protect']
-    require(type(protect) is list and set(protect) <= objects.keys() and len(set(protect)) == len(protect),
-            'protect', 'distinct existing object ids')
-    require(type(edits['changes']) is list and edits['changes'], 'changes', 'nonempty changes', 'EMPTY')
-    changes = []
-    seen = set()
-    for change in edits['changes']:
-        require(type(change) is dict and change.keys() == {'id','at'} and change['id'] in objects and point(change['at']),
-                'changes', 'object id and plan coordinates')
-        name = change['id']
-        item = objects[name]
-        require(name not in seen, name, 'one change per object', 'SCOPE')
-        require(not item.get('locked') and name not in protect, name, 'an unprotected movable object', 'PROTECTED')
-        require(item['at'] != change['at'], name, 'a different position', 'EMPTY')
-        changes.append(dict(id=name, before=item['at'], after=change['at']))
-        objects[name] = dict(item, at=change['at'])
-        seen.add(name)
-    return Project(dict(source, objects=list(objects.values())), base.root), changes
-
-
-def compare(before, after, was, now, edits, source):
-    ids = [o['id'] for o in source['objects']]
-    changed = np.zeros(was.shape, bool)
-    protected = np.isin(was, [ids.index(name)+1 for name in edits['protect']])
-    protected |= np.isin(now, [ids.index(name)+1 for name in edits['protect']])
-    # Include all lamp states, even a change only exposed by turning one lamp off.
-    for sky in SKIES:
-        a, b = pixels(before/f'{sky}.png'), pixels(after/f'{sky}.png')
-        changed |= np.any(a != b, axis=2)
-        if sky == 'sun':
-            continue
-        for layer in before.glob(f'{sky}-*.png'):
-            da, db = pixels(layer), pixels(after/layer.name)
-            active = (da[:,:,3] != 0) | (db[:,:,3] != 0)
-            changed[active] |= np.any(np.where(da[active,3:] != 0, da[active,:3], a[active]) !=
-                                      np.where(db[active,3:] != 0, db[active,:3], b[active]), axis=1)
-    receivers = np.any(pixels(before/'surface.png') != pixels(after/'surface.png'),axis=2)
-    conflict = protected & (changed | receivers | (was != now))
-    if conflict.any():
-        names = {ids[i-1] for i in np.union1d(was[conflict],now[conflict]) if i}
-        require(False, sorted(names.intersection(edits['protect'])), 'unchanged coverage and colour', 'PROTECTED')
-    for item in edits['changes']:
-        idx = ids.index(item['id']) + 1
-        require((was == idx).any() and (now == idx).any() and (changed & ((was == idx) | (now == idx))).any(),
-                item['id'], 'a visible object and an effective change', 'EMPTY')
-    overlay = np.zeros((*changed.shape,4), 'u1')
-    overlay[changed] = [255,189,51,160]
-    save(after, 'changes', overlay)
-    return dict(pixels=int(changed.sum()), bounds=bounds(changed))
-
-
-def reviewed_files(folder):
-    scene = load(folder/'scene.json')
+def roster(scene,editor):
     require(scene.get('kind') == SCENE, 'preview', 'a scene from --select', 'STALE')
     names = [f'{key}.png' for key in dimensions(scene)]
     if 'pool' in scene:
         names.extend(['pool-waves.png', 'projection.json'])
-    names.extend(['scene.json','look.json','owners.png','changes.png','editor.json'])
+    names.extend(['scene.json','look.json','owners.png','editor.json'])
+    if editor.get('targets'):
+        names.append('targets.png')
+    return names
+
+
+def reviewed_files(folder,project):
+    names = roster(load(folder/'scene.json'),load(folder/'editor.json'))
+    names.extend(['changes.png','direct.png','related.png','export.json',*facade_files(project.data)])
     # Only the fixed runtime and review roster can cross this boundary.
     for name in names:
         path = folder/name
@@ -89,29 +38,91 @@ def reviewed_files(folder):
 
 
 def ticket(folder, edits, project, look):
-    files = {name:digest(folder/name) for name in reviewed_files(folder)}
+    files = {name:digest(folder/name) for name in reviewed_files(folder,project)}
     record = dict(kind=TICKET, edits=edits, result=project.revision, look=look, files=files)
     return dict(record, digest=signature(record))
 
 
-def build(stage, base, project, look, edits, changes):
-    models = {}
-    scene, owners = project.render(stage, models)
-    finish(stage, scene, look)
-    save(stage, 'owners', owners)
-    editor = project.inventory(owners)
+def record(folder,project,scene,editor):
+    write_json(folder/'editor.json',editor)
+    names = roster(scene,editor) + facade_files(project.data)
+    files = {name:digest(folder/name) for name in names}
+    stamp = dict(revision=project.revision,look=scene['look'],files=files)
+    write_json(folder/'export.json',dict(stamp,digest=signature(stamp)))
+
+
+def snapshot(base,look,folder=None,dest=None):
+    if folder is None:
+        if base.root.name!='project':
+            return None
+        folder = base.root.parent
+    if not (folder/'export.json').is_file():
+        return None
+    try:
+        stamp = load(folder/'export.json')
+        if type(stamp) is not dict or stamp.pop('digest',None)!=signature(stamp) or stamp['revision']!=base.revision:
+            return None
+        if stamp['look']!=(look or base.data['look']):
+            return None
+        scene,info = load(folder/'scene.json'),load(folder/'editor.json')
+        if type(scene) is not dict or type(info) is not dict or info['revision']!=base.revision or scene['look']!=stamp['look']:
+            return None
+        names = roster(scene,info)
+        def matches(name):
+            path = folder/name
+            return path.is_file() and not path.is_symlink() and digest(path)==stamp['files'][name]
+        if set(scene['files'])!={n[:-4] for n in names if n.endswith('.png') and n not in ('targets.png','owners.png')} or not all(matches(name) for name in names):
+            return None
+        facades = [n for n in facade_files(base.data) if matches(n)]
+    except (OSError,ValueError,KeyError,TypeError):
+        # Damaged authoring evidence is a cache miss. Source errors still propagate on rebuild.
+        return None
+    for field in ('changes','protect','difference','reuse'):
+        info.pop(field,None)
+    if dest:
+        for name in names+facades:
+            if name!='editor.json':
+                shutil.copyfile(folder/name,dest/name)
+                require(digest(dest/name)==stamp['files'][name],name,'stable original during copy','STALE')
+        write_json(dest/'editor.json',info)
+    return info
+
+
+def build(stage,base,project,look,edits,changes,reuse=None):
+    original_dir = stage/'original' if edits else None
+    cold,previous,skies = None,None,SKIES
+    copied = []
     if edits:
-        original_dir = stage/'original'
         original_dir.mkdir()
-        original_scene, original = base.render(original_dir, models)
-        finish(original_dir, original_scene, look)
-        save(original_dir, 'owners', original)
-        write_json(original_dir/'editor.json', base.inventory(original))
-        diff = compare(original_dir, stage, original, owners, edits, project.data)
-        editor.update(changes=changes, difference=diff, protect=edits['protect'])
-    write_json(stage/'editor.json', editor)
+        if snapshot(base,look,reuse,original_dir) is None:
+            cold = Projections(original_dir)
+            scene,original,info = base.render(original_dir,cold)
+            finish(original_dir,scene,look)
+            save(original_dir,'owners',original)
+            write_json(original_dir/'editor.json',info)
+        else:
+            original = pixels(original_dir/'owners.png')
+            scene = load(original_dir/'scene.json')
+        # Geometry edits and packed vegetation can invalidate receiver locations or the bare atlas.
+        if all('target' in c for c in changes) and 'plants' not in scene:
+            skies = tuple(s for s in SKIES if any(c['sky']==s for c in changes))
+            previous = scene
+            for layer in scene['files']:
+                if layer in ('pool-bed','pool-lamps','pool-waves','surface') or any(
+                        s not in skies and (layer==s or layer.startswith(s+'-') or layer=='pool-'+s) for s in SKIES):
+                    shutil.copyfile(original_dir/(layer+'.png'),stage/(layer+'.png'))
+                    copied.append(layer)
+    models = Projections(stage,original_dir,cold)
+    scene,owners,editor = project.render(stage,models,skies,previous,changes)
+    finish(stage,scene,look)
+    save(stage,'owners',owners)
     if edits:
-        write_json(stage/'selection.json', ticket(stage, edits, project, look))
+        diff = compare(original_dir,stage,original,owners,edits,editor,skies)
+        editor.update(changes=changes,difference=diff,protect=edits['protect'],
+                      reuse=dict(original=cold is None,layers=copied,facades=models.reused))
+    record(stage,project,scene,editor)
+    if edits:
+        write_json(stage/'selection.json',ticket(stage,edits,project,look))
     return editor
 
 
@@ -143,7 +154,7 @@ def initialize(name, model, lamp, dest):
 
 def author(args, base, look, source):
     if args.inspect:
-        print(json.dumps(base.inventory(), ensure_ascii=False))
+        print(json.dumps(snapshot(base,look,args.reuse) or base.inspect(),ensure_ascii=False))
         return
     edits, changes, project = None, [], base
     if args.select:
@@ -158,14 +169,14 @@ def author(args, base, look, source):
         if args.edits:
             info = submit(stage, Path(args.edits), project, edits, look)
         else:
-            info = build(stage, base, project, look, edits, changes)
+            info = build(stage,base,project,look,edits,changes,args.reuse)
         project.copy(stage/'project')
         require(load(source) == base.data and Project(project.data, stage/'project').revision == project.revision and
                 project.fingerprint() == project.revision and base.fingerprint() == base.revision,
                 'source', 'unchanged project during export', 'STALE')
     if edits:
         print(json.dumps(dict(scene=str(args.out/'scene.json'), revision=project.revision, changes=changes,
-                              difference=info['difference'], selection=str(args.out/'selection.json')), ensure_ascii=False))
+                              difference=info['difference'],reuse=info['reuse'],selection=str(args.out/'selection.json')),ensure_ascii=False))
     else:
         print(args.out/'scene.json')
 
@@ -173,6 +184,7 @@ def author(args, base, look, source):
 def run_project(args):
     name = args.environment
     sample = name in ('bridge','court')
+    require(args.reuse is None or args.select or args.inspect,'--reuse','--select or --inspect')
     require(not args.street and args.recipe is None, '--environment', 'omit --street and --recipe')
     require((args.model is not None) == (name == 'court'), '--model', 'the hall GLB for court only')
     require(sample or args.lamp is None, '--lamp', 'a built-in scene')

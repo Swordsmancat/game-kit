@@ -27,6 +27,48 @@ applyPixelWorldLook(world.lighting, look);
 
 下一次 `world.render(time)` 生效。参数不含镜头、灯位、场景物件和时间；游戏继续管理它们。若游戏每帧另写 `sun`、`daylight`、`rays` 等字段，会覆盖配方里的对应值。错误版本、色码和越界参数会在修改场景前抛错。离线方案 B 的色板不能作为实时配方导入。更多操作见[调色台说明](../../tools/asset-pipelines/README.md#手动调色与布光)。
 
+## 可选单灯调整
+
+在调色台的「单灯调整」选石拱西灯 `arch-west`、东灯 `arch-east`、日晷芯与刻度 `dial` 或游侠提灯 `ranger`。也可点击画面中可见的灯芯，转镜后仍按灯具 ID 编辑。光晕、落光和遮住灯芯的树叶不会选中后方灯具。断电同时撤去这盏灯的照明、光晕和自发光，灯罩仍接受环境照明。游侠提灯跟随手部，剑光与萤火虫各自保留。白色滤色保留原色，强度为原强度的 0–200%。断电后仍可调色，再通电时生效。
+
+- 调整单灯后，「对照原版」在同一姿势、镜头和全景配方下暂时撤去全部单灯调整，保留密林画法和日照。切换光色预设也会保留单灯设置。「还原此灯」只清除所选灯的调整。撤销、重做、导入、导出和整套重置沿用调色台操作。
+- 「保护」锁住这盏灯当前的供电、滤色和强度。导入文件不能移除或更改现有锁定项，先明确解除保护才可替换。全景灯火、日照、邻灯和遮挡仍可改变该处画面。另选要修改的灯，填要求后「复制单灯改稿单给 AI」，保留完整起始配方、目标 ID 和保护列表。改稿返回的完整 JSON 可直接导入。
+- 只有使用单灯调整或保护时才需要 `pixel-world/local-lights-v1`。`base` 是完整的 `pixel-world/v1`、`pixel-world/woodland-v1` 或 `pixel-world/woodland-v2`。`lights` 只列调整过的灯，每项都写齐 `id`、`power`、`tint`（`#RRGGBB` 乘色）和 `intensity`（0–2）。`protect` 是受保护 ID 数组。旧配方格式与默认演示不变，游戏按需绑定。
+
+例如在已创建的 `world` 中给两盏共享材质的灯分别命名。灯位与原始颜色仍由游戏提供：
+
+```ts
+import { Mesh, BoxGeometry } from 'three';
+import { createPixelLocalLights, validatePixelLocalLightLook, applyPixelWorldLook,
+  type PixelLocalLightLook } from '@game-kit/plugin-pixel-world';
+
+const glass = world.paint({ color:0xffda75, emissive:1 });
+const shape = new BoxGeometry(.3,.4,.3);
+const fixtures = ['arch-west','arch-east'].map((id, i) => {
+  const light = { x:i*3-1.5, y:1, z:0, color:0xff9e40, intensity:1.4, radius:3.8, halo:.92 };
+  const mesh = new Mesh(shape, glass);
+  mesh.position.set(light.x,light.y,light.z);
+  world.scene.add(mesh);
+  return { id, light, emitters:[mesh] };
+});
+world.lighting.lights = fixtures.map(f => f.light);
+const local = createPixelLocalLights(world, fixtures);
+const ids = fixtures.map(f => f.id);
+let previous: PixelLocalLightLook | undefined;
+function load(input: unknown) {
+  validatePixelLocalLightLook(input, ids, previous);
+  if (input.base.kind !== 'pixel-world/v1') throw new Error('本例只打开原版林地');
+  applyPixelWorldLook(world.lighting, input.base);
+  local.apply(input.lights);
+  previous = input;
+}
+// load(JSON.parse(text))，随后照常 world.render(time)
+```
+
+- 只改灯时可直接 `local.apply([{ id:'arch-west', power:false, tint:'#ffffff', intensity:1 }])`。每次按完整列表替换，未列出的灯恢复原状，`local.apply([])` 全部恢复。整份列表先校验，未知或重复 ID、越界值、非法色码和多余字段均会报错。`protect` 用于校验外部改稿，传入上份已校验的配方才会检查锁定值。游戏主动切换存档、撤销或重置时可独立校验目标配方。林地配方按下两节先启用对应画法，再应用 `input.base.lighting` 和单灯列表。
+- 每个世界绑定一次，灯具 ID 使用英文字母或数字开头，可含 `-`、`_`、`.`。保持 `light` 对象身份，照常更新它的位置、闪烁和颜色，允许重排 `world.lighting.lights`。本地强度和滤色在原始光与全景灯火之上相乘。每个 `emitters` 网格须由同一世界的 `world.paint` 绘制且只属于一盏灯。可共享材质与几何，绑定时按灯分离颜色和自发光。一个批次若还包含剑刃等无关部件，先拆出发光表面，见[游侠提灯](example/ranger.ts)。仅有落光的灯可省略 `emitters`。
+- `world.pickLight(event.clientX, event.clientY)` 在绘制后、下一次更新姿势前使用，返回可见发光网格所属的 ID，未命中返回 `undefined`。仅在点击时为一个逻辑像素重绘并同步读回，保留蒙皮、风、树冠裁切和深度遮挡。最多可拾取 254 个不同 ID，同一视图同时发光仍限 16 盏。提前解绑用 `local.dispose()`，恢复原材质并释放独立材质。保留到场景退出时由 `world.dispose()` 统一释放。
+
 ## 可选画法：穿林日色
 
 不传 `woodland` 时沿用原渲染路径；也可以继续传项目自己的 `surfaceRamp` 或 `atmosphere`。这两项不能和 `woodland` 同时使用。单独启用选稿用 `createPixelWorld({host, woodland: {}})`，通过宿主接入时给 `createPixelWorldPlugin` 传同样的选项。

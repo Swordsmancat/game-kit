@@ -8,7 +8,6 @@ from selection_query import require, typed
 from . import bridge as b
 from .export import DEFAULT_LOOK, SKIES, save
 from .garden import Garden, IVY, PADS
-from .reflections import Building
 from .source import SOURCE, point
 
 
@@ -88,11 +87,9 @@ class Layout:
             asset = data['assets'][obj['asset']]
             kind = asset['kind']
             if kind == 'building':
-                files = root/asset['model'], root/asset['recipe'], self.ppm
-                if files not in models:
-                    models[files] = Building(*files)
-                house = models[files].place(at,self.ppm,self.shape)
+                house = models.paint(root,asset,obj,self.ppm).place(at,self.ppm,self.shape)
                 house.idx = idx
+                house.name = obj['id']
                 self.shops.append(house)
                 if house.roofs:
                     low,high = np.asarray(house.roofs).transpose(1,0,2)

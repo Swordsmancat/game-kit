@@ -25,12 +25,12 @@ const youngWood: PixelGroveTree[] = [
 const ease = (t: number) => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
 
 /** The same dense set, camera path and actor for live controls and the look editor. */
-export function createPassage(world: PixelWorld) {
+export function createPassage(world: PixelWorld, editableLights = false) {
   let sight!: PixelCrownCutout;
   const grove = createGrove(world, terrain => {
     sight = createPixelCrownCutout(world, terrain);
     return sight.planting;
-  });
+  }, editableLights);
   const { terrain, ranger } = grove;
   const actor = ranger.root, point = actor.position, view = world.view;
   const focus = { foot: point, bladeTip: new Vector3() };
@@ -108,10 +108,10 @@ export function createPassage(world: PixelWorld) {
   return { ...grove, stage, setEffects, walkable, draw, sculpt };
 }
 
-export function createPassageWorld(host: HTMLElement, brassHighlight = 1) {
+export function createPassageWorld(host: HTMLElement, brassHighlight = 1, editableLights = false) {
   const world = createPixelWorld(groveWorldOptions(host, 'woodland', brassHighlight));
   try {
-    return { world, grove: createPassage(world) };
+    return { world, grove: createPassage(world, editableLights) };
   } catch (error) {
     world.dispose();
     throw error;

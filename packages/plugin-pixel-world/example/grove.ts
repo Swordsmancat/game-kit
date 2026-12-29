@@ -1,5 +1,5 @@
 import { DodecahedronGeometry, InstancedMesh, Matrix4 } from 'three';
-import { createPixelWorld, type PixelLight, type PixelWorld, type PixelWorldOptions } from '@game-kit/plugin-pixel-world';
+import { createPixelLocalLights, createPixelWorld, type PixelLight, type PixelLightFixture, type PixelWorld, type PixelWorldOptions } from '@game-kit/plugin-pixel-world';
 import { createValley, type ValleyPlanting } from './valley';
 import { createRanger } from './ranger';
 
@@ -12,10 +12,10 @@ export function groveWorldOptions(host: HTMLElement, style: GroveStyle, brassHig
 }
 
 /** Standalone editor entry. The interactive host uses the same options via the service plugin. */
-export function createGroveWorld(host: HTMLElement, style: GroveStyle = 'classic', brassHighlight = 1) {
+export function createGroveWorld(host: HTMLElement, style: GroveStyle = 'classic', brassHighlight = 1, editableLights = false) {
   const world = createPixelWorld(groveWorldOptions(host, style, brassHighlight));
   try {
-    return { world, grove: createGrove(world) };
+    return { world, grove: createGrove(world, undefined, editableLights) };
   } catch (error) {
     world.dispose();
     throw error;
@@ -23,15 +23,19 @@ export function createGroveWorld(host: HTMLElement, style: GroveStyle = 'classic
 }
 
 /** The interactive example and the look editor share the same set, actor and moving lights. */
-export function createGrove(world: PixelWorld, planting?: ValleyPlanting) {
-  const { terrain, lamps, dial, sculpt, trees, setWideRing } = createValley(world, planting);
-  const ranger = createRanger(world.paint);
+export function createGrove(world: PixelWorld, planting?: ValleyPlanting, editableLights = false) {
+  const fixtures: PixelLightFixture[] | undefined = editableLights ? [] : undefined;
+  const { terrain, lamps, dial, sculpt, trees, setWideRing } = createValley(world, planting, fixtures);
+  const ranger = createRanger(world.paint, editableLights);
+  if (ranger.emitter) fixtures!.push({ id:'ranger', light:ranger.lantern, emitters:[ranger.emitter] });
+  const locals = fixtures && createPixelLocalLights(world, fixtures);
   world.scene.add(ranger.root);
   const fireflies = new InstancedMesh(new DodecahedronGeometry(.052), world.paint({color:0xffec80, emissive:1}), 7);
   fireflies.frustumCulled = false;
   world.scene.add(fireflies);
   const motes: PixelLight[] = Array.from({length:fireflies.count}, () => ({x:0,y:0,z:0,color:0xffcc39,radius:1.75,intensity:1.1,halo:.53}));
   const lights = [...lamps, ranger.lantern, ...motes];
+  const unlit: PixelLight[] = [];
   const move = new Matrix4();
   function home() {
     Object.assign(world.view, groveView);
@@ -39,7 +43,7 @@ export function createGrove(world: PixelWorld, planting?: ValleyPlanting) {
     ranger.root.rotation.y = .12;
   }
   function draw(time: number, lit = true) {
-    world.lighting.lights = lit ? lights : [];
+    world.lighting.lights = lit ? lights : unlit;
     dial.rotation.z = Math.floor(time*12)*.012;
     fireflies.visible = lit;
     if (lit) {
@@ -56,5 +60,5 @@ export function createGrove(world: PixelWorld, planting?: ValleyPlanting) {
     world.render(time);
   }
   home();
-  return { terrain, ranger, sculpt, home, draw, trees, setWideRing };
+  return { terrain, ranger, sculpt, home, draw, trees, setWideRing, fixtures, locals };
 }

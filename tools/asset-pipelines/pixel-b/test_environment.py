@@ -7,7 +7,8 @@ import numpy as np
 from PIL import Image
 
 from environment.export import DEFAULT_LOOK, write_json
-from environment.project import EDITS, build, revise, submit
+from environment.changes import EDITS, revise
+from environment.project import build, snapshot, submit
 from environment.source import SOURCE, Project, pixels
 from selection_query import load
 
@@ -72,6 +73,13 @@ class EnvironmentEdits(unittest.TestCase):
         self.data['assets']['grass']['image']='../outside.png'
         with self.assertRaisesRegex(ValueError,'project-relative'):
             Project(self.data,self.root)
+
+    def test_stale_layer_or_look_cannot_be_used_as_the_original(self):
+        build(self.preview,self.base,self.base,None,None,[])
+        self.assertIsNone(snapshot(self.base,dict(DEFAULT_LOOK,sky='rain'),self.preview))
+        self.assertEqual(snapshot(self.base,None,self.preview)['revision'],self.base.revision)
+        Image.new('RGB',(160,140),'black').save(self.preview/'night.png')
+        self.assertIsNone(snapshot(self.base,None,self.preview))
 
     def test_moving_another_item_cannot_occlude_protected_pixels(self):
         edits = dict(self.edits,protect=['lily'],changes=[dict(id='post',at=[64,119])])

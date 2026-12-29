@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Pool } from '../packages/plugin-pixel-stage/src/environment/pool';
 import { validatePixelEnvironmentScene, validatePixelEnvironmentLook,
   type PixelEnvironmentLook, type PixelEnvironmentScene } from '@game-kit/plugin-pixel-stage/pure';
 
@@ -30,6 +31,30 @@ describe('Pixel B scene interchange', () => {
       expect(() => validatePixelEnvironmentScene({...room, files:{...files, ...patch}})).toThrow(/layer/);
     }
     expect(() => validatePixelEnvironmentScene({...room, lamps:[[40,20]]})).toThrow(/layer/);
+  });
+
+  it('keeps overlapping quay light when a window is extinguished for one sky', () => {
+    const black = Array<number>(24).fill(0);
+    const pool: NonNullable<PixelEnvironmentScene['pool']> = { top:0, drops:[0,0,0], leaves:[], glassBySky:true,
+      palette:{sun:black,night:black,rain:black,after:black} };
+    const art = new Map(['surface','pool-bed','pool-lamps','pool-glass','pool-night','pool-sun','pool-after','pool-rain']
+      .map(key => [key,new Uint8ClampedArray(4)] as const));
+    art.set('pool-waves',new Uint8ClampedArray(512*256*4).fill(128));
+    art.get('pool-bed')!.set([120,0,128]);
+    art.get('pool-lamps')!.set([60,0,0]);
+    art.get('pool-glass')!.set([0,175,85]);
+    const water = new Pool(1,pool,art);
+    function red(sky: PixelEnvironmentLook['sky'], off: number) {
+      const dst = new Uint8ClampedArray(4);
+      water.paint(dst,dst,0,{...look,sky,off,wave:0});
+      return dst[0]!;
+    }
+    expect(red('night',1)).toBe(0);
+    expect(red('night',0)).toBeGreaterThan(0);
+    expect(red('after',1)).toBeGreaterThan(0);
+    expect(red('rain',1)).toBeGreaterThan(red('after',1));
+    expect(red('sun',0)).toBe(0);
+    expect(() => validatePixelEnvironmentScene({...room,pool:{...pool,glassBySky:1}})).toThrow(/glassBySky/);
   });
 
   it('rejects a floating group on a cropped-out row before the water is sampled', () => {

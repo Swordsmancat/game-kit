@@ -23,6 +23,11 @@ export interface PixelLighting {
   bands: number;
   ink: number;
   lights: readonly PixelLight[];
+  /** Installed by createPixelLocalLights. Identity survives sorting and motion. */
+  localLights?: {
+    readonly gains: ReadonlyMap<PixelLight, Color>;
+    readonly emitters: ReadonlyMap<ShaderMaterial, string>;
+  };
   grade?: PixelGrade;
   /** Atmospheric scatter strength and world Y limits in metres. */
   rays: number;
@@ -197,7 +202,9 @@ export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTar
       uniforms.bulbs.value[i]!.set(b.x,b.y,b.z,b.radius);
       color.setHex(b.color).convertLinearToSRGB().multiplyScalar(b.intensity);
       if (grade) color.multiply(grade.lamp);
-      uniforms.tints.value[i]!.set(color.r,color.g,color.b,b.halo ?? 0);
+      const gain = settings.localLights?.gains.get(b);
+      if (gain) color.multiply(gain);
+      uniforms.tints.value[i]!.set(color.r,color.g,color.b, gain && !(color.r || color.g || color.b) ? 0 : b.halo ?? 0);
     }
   }
   return { light, sheets, uniforms, update };

@@ -3,14 +3,8 @@ import numpy as np
 from scipy.ndimage import gaussian_filter, maximum_filter, uniform_filter1d
 
 import raster
-from circuits import CircuitFrame
 from clock_street import spill, avenue
-from looks import LIGHT
-from paint import Grid, colorize, pattern
-from pixel_selection import Pixels, bind_selections
-from render import load_inputs
-from revisions import fingerprint, shop_source
-from selection_query import load
+from paint import pattern
 from .bridge import ROOT
 
 
@@ -24,67 +18,7 @@ def mix(a,b,t):
 
 
 class Building:
-    def __init__(self, model, recipe, ppm):
-        revision = fingerprint(model,recipe)
-        surface, finish, parts = load_inputs(model,recipe,revision)
-        g = Grid(surface, ppm, finish)
-        self.mesh = raster.read_scene(model)[0]
-        self.depth = g.depth
-        if revision == shop_source():
-            rules = bind_selections(load(raster.HOME/'shop-night.json')['variants'][0]['selections'])
-            pixels = Pixels(g, f'shop-{ppm}', parts.openings)
-            day,night = (np.asarray(colorize(pixels.render(rules,period,LIGHT)[0])) for period in ('day','night'))
-            lamp = g.material('lamp')
-            pane = g.role('Lancet_') & g.material('amber','aqua','ice','wine','lilac','coral','deepglass','inkglass')
-            rose = g.role('Lunette_') & ~g.role('_moulding')
-            unlit = g.indices(True,lamps=0,windows=0)
-            unlit[lamp] = 20
-            unlit[pane | rose] = np.where(unlit[pane | rose] > 55, 35, 33)
-            pane |= rose
-            self.fan = ([5.85,1.74,0.], [], 5.79, 1.056)
-            floor = g.role('Paving_','East_Portal_step','East_Portal_edge')
-            canopy = ('Canopy_',)
-        elif parts.openings and parts.openings.circuits:
-            frame = CircuitFrame(g,parts.openings)
-            day,night = (np.asarray(colorize(a)) for a in (frame.day, frame.open))
-            lamp,pane,unlit = frame.cores,frame.glazing,frame.closed
-            self.fan = (frame.source,frame.obstacles,frame.run,frame.width)
-            floor = g.role('Stone_','Portico_step','Portico_edge')
-            canopy = ('Porch_','Arcade_')
-        else:
-            day, night = (np.asarray(colorize(g.indices(n))) for n in (False,True))
-            unlit = g.indices(True,lamps=0,windows=0)
-            lamp = g.material('lamp')
-            pane = g.material('amber','aqua','ice','wine','coral','lilac','deepglass','inkglass')
-            self.fan = None
-            floor = g.role('Paving_','Stone_','Foundation_','_step','_edge')
-            canopy = ('Canopy_','Porch_','Arcade_')
-        off = np.asarray(colorize(unlit))
-        self.plates = dict(sun=day[:,:,:3],night=night[:,:,:3],unlit=off[:,:,:3])
-        self.visible = day[:,:,3]>0
-        assert np.array_equal(day[:,:,3], night[:,:,3]) and np.array_equal(off[:,:,3], night[:,:,3])
-        solid = self.visible & ~g.edge[1]
-        self.pane, self.lamp = pane & solid, lamp & solid
-        self.floor = floor & solid & (g.normal[:,:,1]>.72) & (g.world[:,:,1]<.87)
-        # Top-down footprint of the actual canvas, porch canopy and heavy arcade fascia.
-        x,y,z = g.world.transpose(2,0,1)
-        self.cover = np.zeros(x.shape,bool)
-        self.roofs = []
-        for name, (lo,hi) in getattr(surface,'bounds',{}).items():
-            if name.startswith(canopy) and lo[1]>3.05:
-                self.roofs.append((lo,hi))
-                self.cover |= (x>=lo[0]) & (x<=hi[0]) & (z>=lo[2]) & (z<=hi[2])
-        self.cover &= self.floor
-        self.rise = raster.VIEW[1,1]*y
-        for state,amount in [('rain',.65),('after',.82)]:
-            rgba = mix(self.plates['night'],self.plates['sun'],amount)
-            if state=='rain':
-                # Soft cloud illumination on upward stone and ceramic surfaces; keep the shop interiors.
-                sky = np.maximum(0,g.normal[:,:,1])
-                solid_ink = g.material('lime','ivory','honey','ash','roof','rooflit','ridge','patina','plinth','base')
-                rgba[solid_ink] = mix(rgba[solid_ink],[154,189,198],.097+.103*sky[solid_ink])
-            rgba[self.lamp | self.pane] = self.plates['night'][self.lamp | self.pane]
-            self.plates[state] = rgba
+    """A painted facade with shared projection data and instance-local placement."""
 
     def place(self, at, ppm, shape):
         from copy import copy

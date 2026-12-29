@@ -99,6 +99,7 @@ export function validatePixelEnvironmentScene(input: unknown): asserts input is 
   validatePixelEnvironmentLook(s.look, s.lamps.length);
   if (pool !== undefined) {
     check(object(pool) && object(pool.palette) && Number.isInteger(pool.top) && pool.top >= 0 && pool.top < height, 'pool');
+    check(pool.glassBySky === undefined || typeof pool.glassBySky === 'boolean', 'pool.glassBySky');
     for (const sky of skies) check(vector(pool.palette[sky], 24) && pool.palette[sky].every(byte), 'water palette');
     check(vector(pool.drops, 3) && pool.drops.every(Number.isInteger) && pool.drops[0] >= pool.top &&
       pool.drops[1] >= 0 && pool.drops[0]+pool.drops[1] <= height && pool.drops[2] >= 0 && pool.drops[2]*2 < width, 'rain extent');

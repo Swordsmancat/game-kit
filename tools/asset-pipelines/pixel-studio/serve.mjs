@@ -67,7 +67,14 @@ function registerScene(path, index) {
     const metadata = JSON.parse(editor);
     if (metadata?.kind !== 'pixel-b/environment-editor-v1') throw new Error(`Invalid environment editor for ${path}`);
     read('owners.png');
-    if (metadata.difference) read('changes.png');
+    if (metadata.targets) read('targets.png');
+    if (metadata.difference) {
+      read('changes.png');
+      if (metadata.difference.direct !== undefined) {
+        read('direct.png');
+        read('related.png');
+      }
+    }
   }
   const version = prefix + hash.digest('hex') + '/';
   if (previous?.version === version) return previous.entry;

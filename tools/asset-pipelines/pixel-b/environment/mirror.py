@@ -36,7 +36,7 @@ class Mirror:
         self.cut = obstacle
         self.owner = reflected
 
-    def project(self, points, name):
+    def project(self, points, name, *, apertures=()):
         y, x, rise, colors = points
         h = rise/self.cos
         projected = y + 2*(rise-self.level*self.cos)*self.ppm
@@ -58,6 +58,11 @@ class Mirror:
             record['behindPier'] = count(valid & self.foreground[j,x])
         for key,mask in self.blockers.items():
             record[key] = count(valid & ~in_front & mask[j,x] & ~self.wall[j,x] & self.water[j,x])
+        if apertures:
+            # Credit the visible source pixel only after the reflected ray clears the bank and mesh.
+            reached = np.zeros(self.shape,bool)
+            reached[y[clear],x[clear]] = True
+            record['apertures'] = {key:count(reached[area] & mask) for key,area,mask in apertures}
         self.evidence[name] = record
         return seed
 

@@ -61,13 +61,29 @@ npm run pixel:b -- --environment art/canal/source.json --edits .local/review/sel
 
 `--select` 同时保留原稿和候选。黄色差异是四天气和开关灯组合的底板差异合集，保护检查还包括物件覆盖与受光表面标记。动态波纹随时间产生的差异不在图中。切换场景或重载同一路径的新导出时保留时刻和预览模式，灯组数量相同时沿用当前调节。恢复可返回上一份成功载入的导出。选区和差异不会写进 PNG。`--edits` 校验源文件、改稿单和预览文件后复用候选图层。遇到 `STALE` 从当前源重新预览，遇到 `PROTECTED` 改位置或处理遮挡，保留保护项。后续改稿使用选定版本的 `project/source.json`，所有输出写入新目录。
 
+##### 在整景里改一扇窗
+
+运河场景的 `building` 实例可加 `"look":"looks/clock.json"`，指向项目内已选的单栋 `pixel-b/v1` 或 `pixel-b/v2` 配方。v2 校验原模型和材质来源，v1 沿用部件与色板校验。两栋楼可引用同一份模型，分别保存自己的配方和 `adjustments`。省略 `look` 时沿用场景默认画法。`--look` 仍用于整景天气、风、水和岸灯。
+
+从上一份导出的 `project/source.json` 运行 `--inspect`，或在调色台点一扇可见的窗。选中建筑后可改选部件、玻璃或供电区。先保护邻窗、入口和东岸灯，再选中目标，点「复制改稿单给 AI」。单栋配方以内容摘要表示。用改稿单里的 `base` 和 `protect`，沿用上方预览和应用命令。以下示例只改雨夜中橱窗。
+
+```json
+{"kind":"pixel-b/environment-edits-v1","base":"填写 revision","changes":[{"id":"clock","target":"power-middle","sky":"night","power":false}],"protect":["clock/power-left","clock/power-right","clock/power-entry","east"]}
+```
+
+- `sky` 精确指定 `sun`、`rain`、`after` 或 `night`。晴日不供电。按 `targets[].skies` 选天气，供电用 `power`，调色用 `ramp`（如 `{"61":46}`），原色号见 `slots[sky]`。同一目标和天气的色号逐项合并，断电保留玻璃配色。关掉窗光会重新合成湿石、光晕和未被挡住的水面灯影。玻璃可以改色，运河动态灯影仍按暖色表现亮度。
+- `protect` 接受整件或 `实例/部件`。整栋移动会影响其所有部件。不可见、无效果、手修覆盖和保护冲突会拒绝出稿。导出最多标注 255 个可见部件和灯区。差异栏可分看直接修改和关联变化，包含原位水面信号，实际波纹位置随播放时刻变化。回到对应天气查看。
+- 从导出的 `project/source.json` 续改会自动找相邻原稿。独立源可加 `--reuse .local/canal` 指定旧导出。项目源、资产、画法、整景配方和文件记录匹配才可复用，缺少有效记录时重新绘制。`reuse` 列出实际复用的原稿、建筑投影和图层。移动物件或涉及自定义动态植被图集时重新合成各天气。`export.json`、`facade-*.npz` 和差异图只供制作端使用。
+
+转镜项目在同一调色台切换到 Pixel World，按[单灯调整](../../packages/plugin-pixel-world/README.md#可选单灯调整)点选可见灯芯，保护其余灯具并复制实时配方。
+
 **自己的分层**　从导出的 `scene.json` 和相邻 PNG 开始。保留 `pixel-b/environment-v1` 的原生画幅、像素密度 `ppm`、水位 `level`、四份天气底板和 `surface`。`files` 用图层名指向同名 PNG，坐标以左上角为原点，向右、向下为正。无水场景可省略 `pool` 及其贴图，无植被可省略 `plants` 及其贴图。无灯组时 `lamps`、`aprons` 填空数组并省略断电差分。完整字段见[场景类型](../../packages/plugin-pixel-stage/src/environment/model.ts)。
 
 | 图层或标注 | 用法 |
 | --- | --- |
 | `sun`、`rain`、`after`、`night` | 全图原色底板，保留静态镜像，去掉空中雨丝。除晴日外，每种关灯组合提供一张同尺寸 RGBA 差分，如 `night-1`，只在替换像素处 alpha 为 255。最多两组独立灯，`off` 按 `lamps` 顺序取位。 |
 | `surface` | R 为到投影接地点的高度差，G 区分露天水面 1、湿石 2、檐下 3、前景 4、建筑 5、树冠 6、受遮雨保护的水面 7，B 的 255 标示额外挡雨区。水域中的固定墩柱始终留在池面之外。 |
-| `pool-*` | 自 `pool.top` 向下裁切。`bed` 的 R 为水色强度，零表示非水面，G 为离岸衰减，B 为池底暗纹。四天气同名水层保留未扰动的建筑反射，`glass` 三通道为暖光、青光和红光，`lamps` 的 RG 为两组灯影，B 的低七位为浮叶组序号（从 1 起），最高位为花头。`waves` 单独使用 512 × 256 周期图。 |
+| `pool-*` | 自 `pool.top` 向下裁切。`bed` 的 R 为水色强度，零表示非水面，G 为离岸衰减，B 为池底暗纹。四天气同名水层保留未扰动的建筑反射。`glass` 默认按暖光、青光、红光存储。若 `pool.glassBySky` 为真，RGB 依次存雨夜、雨中、雨后的暖光强度，需使用支持该字段的 Pixel Stage。`lamps` 的 RG 为两组灯影，B 的低七位为浮叶组序号（从 1 起），最高位为花头。`waves` 单独使用 512 × 256 周期图。 |
 | `vegetation*`、`flag`、`eaves` | 索引图按画序记录各组支点与矩形，255 为空白，`bare` 按晴、雨、雨后、夜顺序压紧被遮区域的原色，`shade` 标出树影和受影区域。檐滴由出发点和落地线决定。塔旗单独给出边界与固定端。 |
 
 **在游戏中使用**　将输出目录放入游戏的静态资源目录，使用包含此能力的 `@game-kit/plugin-pixel-stage` 和兼容的 PixiJS 8，在 `host` 元素就绪后挂载。使用已有舞台时直接传入该舞台即可。无需 Python、GLB 或 Three.js 运行时。

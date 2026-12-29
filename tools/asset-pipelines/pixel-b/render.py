@@ -117,6 +117,7 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, help='Output directory, defaults to .local/pixel-b for ordinary renders.')
     parser.add_argument('--lamp', choices=('edge', 'hidden'), help='Source lighting position for a sample environment.')
     parser.add_argument('--environment', metavar='SCENE', help='Bridge, court (with --model), a project source.json or a layered scene.json.')
+    parser.add_argument('--reuse', type=Path, help='Prior environment export directory for --inspect or --select. Rebuild if stale.')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--init', type=Path, help='Copy the environment source and its assets to a new project directory.')
     mode.add_argument('--street', action='store_true',
@@ -135,6 +136,7 @@ if __name__ == '__main__':
             run_project(args)
         else:
             require(args.init is None, '--init', '--environment bridge or court')
+            require(args.reuse is None, '--reuse', '--environment with --select or --inspect')
             require(args.lamp is None, '--lamp', '--environment bridge or court')
             if args.model is None:
                 args.model = Path(__file__).with_name('shop.glb')

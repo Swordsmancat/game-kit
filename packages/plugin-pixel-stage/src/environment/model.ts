@@ -50,6 +50,8 @@ export interface PixelEnvironmentScene {
   petals: [x: number, y: number, spread: number, count: number][];
   pool?: {
     top: number;
+    /** Warm reflections by sky (night, rain, after) instead of warm, cyan and red. */
+    glassBySky?: boolean;
     leaves: [left: number, top: number, right: number, bottom: number][];
     palette: Record<Sky, number[]>;
     drops: [start: number, span: number, margin: number];

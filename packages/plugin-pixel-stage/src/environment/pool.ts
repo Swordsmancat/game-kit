@@ -124,6 +124,7 @@ export class Pool {
     const { sky, reflection, wave, breakup, direction } = look;
     const colors = this.data.palette[sky], power = sky === 'night' ? 1 : .74;
     const mirror = this.shadow[sky], glaze = bedLight[sky], lit = sky !== 'sun';
+    const bySky = this.data.glassBySky, warmChannel = bySky ? (sky === 'rain' ? 1 : sky === 'after' ? 2 : 0) : 0;
     const first = !(look.off & 1), second = !(look.off & 2);
     const clock = time * look.speed, t = clock * speed[sky];
     for (let x = 0; x < width; x++) {
@@ -173,7 +174,8 @@ export class Pool {
           }
           if (lit) {
             const lamp = Math.max(first ? lamps[sample]! : 0, second ? lamps[sample + 1]! : 0);
-            const warm = Math.max(lamp, glass[sample]!), cyan = glass[sample + 1]!, red = glass[sample + 2]!;
+            const warm = Math.max(lamp, glass[sample + warmChannel]!);
+            const cyan = bySky ? 0 : glass[sample + 1]!, red = bySky ? 0 : glass[sample + 2]!;
             const ray = Math.max(warm, red, cyan);
             if (ray > 5) {
               const slope = (.71 * ripple + .32 * grain + .29 * swell) * breakup + strike * 1.7;

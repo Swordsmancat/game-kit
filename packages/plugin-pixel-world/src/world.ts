@@ -37,6 +37,8 @@ export interface PixelWorld {
   render(time: number): void;
   /** Map a CSS client position to a ray through the displayed texel, including guard bands. */
   ray(clientX: number, clientY: number, out: Ray): void;
+  /** On-demand readback through the last rendered camera. Only visible emitter surfaces can be picked. */
+  pickLight(clientX: number, clientY: number): string | undefined;
   dispose(): void;
 }
 
@@ -184,6 +186,42 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
     camera.getWorldDirection(out.direction);
   }
 
+  function pickLight(clientX: number, clientY: number) {
+    const emitters = lighting.localLights?.emitters;
+    if (disposed || !emitters?.size) return;
+    const box = canvas.getBoundingClientRect();
+    const u = (clientX-box.left)/box.width, v = (clientY-box.top)/box.height;
+    if (!(u >= 0 && u < 1 && v >= 0 && v < 1)) return;
+    // Follow the actual presentation pixel centre through pixelOutput, including its guard band.
+    const x = Math.floor((Math.floor(u*canvas.width)+.5)*width/canvas.width + shift.x) + 1;
+    const y = Math.floor((canvas.height-Math.floor(v*canvas.height)-.5)*height/canvas.height + shift.y) + 1;
+    const ids = Array.from(new Set(emitters.values()));
+    if (ids.length > 254) throw new RangeError('At most 254 pickable fixtures per world');
+    // Borrow base alpha for one scissored texel. The normal paint pass keeps skinning, cutouts,
+    // wind, depth and instancing intact. No persistent attachment or extra per-frame pass.
+    const saved = Array.from(materials, material => material.uniforms.ink!);
+    const pixel = new Uint8Array(4);
+    let index = 0;
+    try {
+      for (const material of materials) {
+        const id = emitters.get(material);
+        material.uniforms.ink = { value:id ? (ids.indexOf(id)+1)/255 : 0 };
+      }
+      g.scissor.set(x,y,1,1);
+      g.scissorTest = true;
+      renderer.setRenderTarget(g);
+      renderer.clear();
+      renderer.render(scene,camera);
+      renderer.readRenderTargetPixels(g,x,y,1,1,pixel);
+      return ids[pixel[3]!-1];
+    } finally {
+      for (const material of materials) material.uniforms.ink = saved[index++]!;
+      g.scissorTest = false;
+      g.scissor.set(0,0,g.width,g.height);
+      renderer.setRenderTarget(null);
+    }
+  }
+
   function dispose() {
     if (disposed) return;
     disposed = true;
@@ -203,5 +241,5 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
     renderer.dispose();
     renderer.forceContextLoss();
   }
-  return {scene, view, lighting, canvas, paint, render, ray, dispose, woodland: woodland?.controller};
+  return {scene, view, lighting, canvas, paint, render, ray, pickLight, dispose, woodland: woodland?.controller};
 }

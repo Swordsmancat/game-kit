@@ -7,11 +7,15 @@ from scipy.ndimage import distance_transform_edt, find_objects, label
 from paint import pattern
 from .export import radiance, save
 from .reflections import mix
+from .source import pixels
 
 SHEEN = {'night':(84,151,183),'sun':(236,216,163),'rain':(145,185,202),'after':(182,223,216)}
 
 
-def export_pool(out, scene, colors, pads, flowers, glass, lamps, drops, *, top=None, inlay=0, shade=0):
+GLASS_SKIES = ('night','rain','after')
+
+
+def export_pool(out, scene, colors, pads, flowers, glass, lamps, drops, *, top=None, inlay=0, shade=0, previous=None):
     """Pack only water receivers, including the bed beneath authored floating leaves."""
     wet = scene.water
     mirror = scene.mirror
@@ -21,24 +25,26 @@ def export_pool(out, scene, colors, pads, flowers, glass, lamps, drops, *, top=N
     leaves = [[x.start,y.start,x.stop,y.stop] for y,x in find_objects(groups)]
     shape = (scene.shape[0]-top, scene.shape[1], 3)
     active = wet[top:]
-    u,v = scene.u[wet],scene.v[wet]
-    edge = v-scene.waterline[wet]
-    shadow = _shade(v,edge,scene.landing[wet],shade)
-    tone = 3.72+.63*np.sin(u*.048+np.sin(v*.059))+.42*np.sin(.031*v-.02*u)
-    tone -= shadow*1.99+(edge<6)*.867
     bed = np.zeros(shape,'f')
-    bed[active,0] = np.clip(tone*40+38,1,255)
-    bed[active,1] = distance_transform_edt(wet)[wet]*13
-    bed[active,2] = 128+inlay*127
-    save(out,'pool-bed',bed)
+    if not previous:
+        u,v = scene.u[wet],scene.v[wet]
+        edge = v-scene.waterline[wet]
+        shadow = _shade(v,edge,scene.landing[wet],shade)
+        tone = 3.72+.63*np.sin(u*.048+np.sin(v*.059))+.42*np.sin(.031*v-.02*u)
+        tone -= shadow*1.99+(edge<6)*.867
+        bed[active,0] = np.clip(tone*40+38,1,255)
+        bed[active,1] = distance_transform_edt(wet)[wet]*13
+        bed[active,2] = 128+inlay*127
+        save(out,'pool-bed',bed)
 
     row,col,visible = mirror.ambient_source()
     palette = {}
     dark = np.zeros(shape,'u1')
     for sky,pigments in colors.items():
-        image = scene.render(sky,reflections=False,stone=False,power=False)
-        dark[active] = image[row,col]*visible[:,None]
-        save(out,f'pool-{sky}',dark)
+        if not (out/f'pool-{sky}.png').exists():
+            image = scene.render(sky,reflections=False,stone=False,power=False)
+            dark[active] = image[row,col]*visible[:,None]
+            save(out,f'pool-{sky}',dark)
         palette[sky] = list(bytes.fromhex(pigments))
 
     # Broaden only surviving rays. Keep both switchable lamp channels
@@ -48,18 +54,39 @@ def export_pool(out, scene, colors, pads, flowers, glass, lamps, drops, *, top=N
         field = radiance(seed)[top:]
         field[reject] = 0
         return field
-    bed.fill(0)
-    for channel,seed in enumerate(glass):
-        bed[:,:,channel] = light(seed)
+    pool = dict(top=top,leaves=leaves,palette=palette,drops=drops)
+    if isinstance(glass,dict):
+        # The canal has one warm family. Pack separate weather channels only when needed.
+        if previous:
+            prior = pixels(out/'original'/'pool-glass.png')
+            bed[:] = prior if previous['pool'].get('glassBySky') else prior[:,:,:1]
+        for i,sky in enumerate(GLASS_SKIES):
+            if sky not in glass:
+                continue
+            same = next((j for j,key in enumerate(GLASS_SKIES[:i]) if glass.get(key) is glass[sky]),None)
+            bed[:,:,i] = light(glass[sky]).round().clip(0,255) if same is None else bed[:,:,same]
+        if np.array_equal(bed[:,:,0],bed[:,:,1]) and np.array_equal(bed[:,:,0],bed[:,:,2]):
+            bed[:,:,1:] = 0
+        else:
+            pool['glassBySky'] = True
+    else:
+        bed.fill(0)
+        for channel,seed in enumerate(glass):
+            bed[:,:,channel] = light(seed)
     save(out,'pool-glass',bed)
-    # With fewer than two groups the unused channels must not retain window light.
-    bed.fill(0)
-    for channel,seed in enumerate(lamps):
-        bed[:,:,channel] = light(seed)
-    bed[:,:,2] = groups[top:] + 128*(pads[top:] & flowers[top:])
-    save(out,'pool-lamps',bed)
+    if not previous:
+        # With fewer than two groups the unused channels must not retain window light.
+        bed.fill(0)
+        for channel,seed in enumerate(lamps):
+            bed[:,:,channel] = light(seed)
+        bed[:,:,2] = groups[top:] + 128*(pads[top:] & flowers[top:])
+        save(out,'pool-lamps',bed)
+    else:
+        records = json.loads((out/'original'/'projection.json').read_text(encoding='utf8'))
+        records.update(mirror.evidence)
+        mirror.evidence = records
     (out/'projection.json').write_text(json.dumps(mirror.evidence,allow_nan=False,indent=2)+'\n',encoding='utf8')
-    return dict(top=top,leaves=leaves,palette=palette,drops=drops)
+    return pool
 
 
 def _shade(v,edge,landing,shade_extra):

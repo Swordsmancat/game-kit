@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 import raster
-from selection_query import require, typed
+from selection_query import CONTRACT, require, typed
 from selection_ticket import signature
 from .export import SKIES, save, validate_look, write_json
 
@@ -37,7 +37,7 @@ def generator():
     files = [path for folder in (home, home/'environment', home/'clock_street')
              for path in folder.glob('*.py') if not path.name.startswith('test_')]
     files.extend(home.glob('*-night.json'))
-    return signature({path.relative_to(home).as_posix(): digest(path) for path in files})
+    return signature([CONTRACT, {path.relative_to(home).as_posix(): digest(path) for path in files}])
 
 
 def local(root, name, suffix):
@@ -67,10 +67,13 @@ def validate(source):
     lamps = 0
     for obj in objects:
         required = {'id','asset','label','at'}
-        require(type(obj) is dict and required <= obj.keys() <= required | {'locked'} and
+        require(type(obj) is dict and required <= obj.keys() <= required | {'locked','look','adjustments'} and
                 key(obj['id']) and obj['id'] not in ids and key(obj['asset']) and obj['asset'] in assets and
                 isinstance(obj['label'],str) and obj['label'].strip() and type(obj.get('locked',False)) is bool and
                 point(obj['at']), 'objects', 'unique id, known asset, label and plan coordinates')
+        if 'look' in obj or 'adjustments' in obj:
+            require(terrain['kind']=='canal' and assets[obj['asset']]['kind']=='building' and
+                    type(obj.get('adjustments',[])) is list, obj['id'], 'a canal building with local adjustments')
         ids.add(obj['id'])
         lamps += assets[obj['asset']]['kind'] == 'lamp'
     require(lamps <= 2, 'lamps', 'up to two switchable lights')
@@ -99,6 +102,10 @@ class Project:
                 if field in asset:
                     name = asset[field]
                     self.files[name] = local(self.root, name, suffix)
+        for obj in data['objects']:
+            if 'look' in obj:
+                name = obj['look']
+                self.files[name] = local(self.root,name,'.json')
         require(len({s.casefold() for s in self.files}) == len(self.files), 'assets', 'unique portable filenames')
         self.revision = self.fingerprint()
 
@@ -113,29 +120,78 @@ class Project:
             copyfile(path, target)
         write_json(dest/'source.json', self.data)
 
-    def inventory(self, owners=None):
+    def inventory(self, owners=None, shops=(), out=None):
         data = self.data
         info = {k:data[k] for k in ('id','title','width','height','ppm','level','camera')}
         objects = []
+        houses = {shop.idx:shop for shop in shops}
+        atlas = np.zeros((*owners.shape,3),'u1') if houses and out else None
+        slot = 0
         for i, item in enumerate(data['objects'], 1):
             obj = dict(item, kind=data['assets'][item['asset']]['kind'])
+            if 'look' in item:
+                obj['look'] = digest(self.files[item['look']])
+            if i in houses:
+                shop = houses[i]
+                front = owners[shop.area] == i
+                x,y = int(shop.area[1].start),int(shop.area[0].start)
+                obj['targets'] = []
+                for name,target in shop.targets.items():
+                    mask = target['mask'][shop.crop] & front
+                    box = bounds(mask)
+                    if not box:
+                        continue
+                    slot += 1
+                    require(slot<=255, item['id'], 'at most 255 visible facade targets', 'BUDGET')
+                    if atlas is not None:
+                        channel = target_channel(name,target['kind'])
+                        atlas[shop.area][:,:,channel][mask] = slot
+                    fields = {k:v for k,v in target.items() if k!='mask'}
+                    obj['targets'].append(dict(fields,id=name,slot=slot,pixels=int(mask.sum()),
+                                               bounds=[box[0]+x,box[1]+y,box[2]+x,box[3]+y]))
             if owners is not None:
                 visible = owners == i
                 obj.update(pixels=int(visible.sum()), bounds=bounds(visible))
             objects.append(obj)
+        if slot:
+            info['targets'] = True
+            if atlas is not None:
+                save(out,'targets',atlas)
         return dict(info, kind=EDITOR, revision=self.revision, objects=objects)
 
-    def render(self, out, models):
+    def inspect(self):
+        if self.data['terrain']['kind'] == 'court':
+            return self.inventory()
+        from .bridge_scene import Canal, Layout
+        from .projections import Projections
+        canal = Canal(Layout(self.data,self.root,Projections()),inspect=True)
+        return self.inventory(canal.owners,canal.shops)
+
+    def render(self, out, models, skies=SKIES, previous=None, changes=()):
+        shops = ()
         if self.data['terrain']['kind'] == 'court':
             from .court import build
             scene, owners = build(out, self.data, self.root)
         else:
             from .bridge_scene import build
-            scene, owners = build(out, self.data, self.root, models)
+            scene, owners, shops = build(out,self.data,self.root,models,skies,previous)
         scene.update({k:self.data[k] for k in ('id','title','look')})
+        info = self.inventory(owners,shops,out)
         if self.data.get('patches'):
-            apply_patches(self, out, owners, scene)
-        return scene, owners
+            apply_patches(self,out,owners,scene,skies,changes,info)
+        return scene,owners,info
+
+
+def target_channel(name,kind):
+    return 1 if kind=='power' else 2 if name.startswith('glass-') else 0
+
+
+def target_mask(info,atlas,qualified):
+    name,part = qualified.split('/')
+    obj = next(o for o in info['objects'] if o['id']==name)
+    target = next((t for t in obj.get('targets',[]) if t['id']==part),None)
+    require(target is not None,qualified,'a visible target at '+str(obj['at']),'EMPTY')
+    return atlas[:,:,target_channel(part,target['kind'])]==target['slot']
 
 
 def bounds(mask):
@@ -148,7 +204,7 @@ def pixels(path):
         return np.asarray(image)
 
 
-def apply_patches(project, out, owners, scene):
+def apply_patches(project,out,owners,scene,skies,changes,info):
     """Opaque retouches on fixed receivers only. Live water and moving foliage own their pixels."""
     data = project.data
     objects = {obj['id']:(i,obj['at']) for i,obj in enumerate(data['objects'],1)}
@@ -160,6 +216,7 @@ def apply_patches(project, out, owners, scene):
             a,b,c,d = max(0,-x), max(0,-y), min(w,data['width']-x), min(h,data['height']-y)
             if a < c and b < d:
                 static[y+b:y+d,x+a:x+c] &= atlas[v+b:v+d,u+a:u+c] == 255
+    targets = pixels(out/'targets.png') if info.get('targets') and changes else None
     for patch in data['patches']:
         idx, origin = objects.get(patch.get('on'), (0,[0,0]))
         x,y = np.rint(np.add(origin, patch['at'])*data['ppm']/16).astype(int)
@@ -174,7 +231,17 @@ def apply_patches(project, out, owners, scene):
         if idx:
             mask &= owners[region] == idx
         require(mask.any() and static[region][mask].all(), patch['image'], 'visible fixed pixels', 'SCOPE')
-        for sky in ([patch['sky']] if 'sky' in patch else SKIES):
+        for sky in skies:
+            if patch.get('sky',sky)!=sky:
+                continue
+            for edit in changes:
+                if edit.get('sky')!=sky:
+                    continue
+                name = edit['id']+'/'+edit['target']
+                conflict = mask & target_mask(info,targets,name)[region]
+                if conflict.any():
+                    j,i = np.argwhere(conflict)[0]
+                    require(False,f'{name} {sky} ({x+i},{y+j})',f'clear of hand paint {patch["image"]}','PROTECTED')
             plate = pixels(out/f'{sky}.png').copy()
             plate[region][mask] = rgba[mask,:3]
             save(out, sky, plate)

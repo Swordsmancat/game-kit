@@ -12,6 +12,8 @@
 
 ## 相关入口
 
+- [第六批整景局部改稿与实时灯光](plans/retro-diffusion-workflow-integration.md#第六批整景局部改稿与实时灯光)已接入并集中验收。[Pixel B 改窗与复用](../tools/asset-pipelines/README.md#在整景里改一扇窗) · [Pixel World 单灯调整](../packages/plugin-pixel-world/README.md#可选单灯调整)。运河分天气暖色倒影需要配套 Pixel Stage。
+
 - [第五批固定机位场景制作与局部返修](plans/retro-diffusion-workflow-integration.md#第五批从新场景起稿到局部返修)已接入。桥头移灯、保护、同刻重载和恢复通过。下一幅实际场景可从[项目源与改稿用法](../tools/asset-pipelines/README.md#从项目源搭景和返修)开始，游戏侧沿用原有运行时分层。
 
 - [《灵境饲兽》实战复盘](plans/session-0c92afcb-framework-audit.md#四项优化的交付与证据)与[角色改稿和同屏验收](plans/session-0c92afcb-framework-audit.md#概念图原生改稿与同屏验收)已交付。[既有精灵改版](../tools/asset-pipelines/README.md#既有像素精灵改版) · [概念图、局部修色、重绘与游戏预览](../tools/asset-pipelines/README.md#概念图转原生像素角色) · [青龙、朱雀对照](plans/session-0c92afcb-framework-audit.md#青龙与朱雀的同图对照)。推荐先审 34 高候选，尚未选稿或替换游戏资源。原双版本打包测试超时，发行另验。

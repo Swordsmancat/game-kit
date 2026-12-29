@@ -2,7 +2,7 @@ import {
   BoxGeometry, Color, DodecahedronGeometry, Group, InstancedBufferAttribute, InstancedMesh, Mesh, Object3D, PlaneGeometry, TorusGeometry,
   type BufferGeometry, type Matrix4,
 } from 'three';
-import { createPixelGrove, createPixelSecondaryRing, createPixelTerrain, woodlandTag, type PixelGroveTree, type PixelLight, type PixelPlanting, type PixelTerrain, type PixelWorld } from '@game-kit/plugin-pixel-world';
+import { createPixelGrove, createPixelSecondaryRing, createPixelTerrain, woodlandTag, type PixelGroveTree, type PixelLight, type PixelLightFixture, type PixelPlanting, type PixelTerrain, type PixelWorld } from '@game-kit/plugin-pixel-world';
 
 export type ValleyPlanting = (terrain: PixelTerrain) => PixelPlanting;
 export const valleyTag = {stone: woodlandTag.stone, brass: woodlandTag.brass, leaf: woodlandTag.leaf} as const;
@@ -41,7 +41,7 @@ for (let i=0;i<29;i++) {
   trees.push({x:Math.cos(a)*(13+i%3),z:Math.sin(a)*(13+i%4),scale:1+(i%5)*.19});
 }
 
-export function createValley(world: PixelWorld, plant?: ValleyPlanting) {
+export function createValley(world: PixelWorld, plant?: ValleyPlanting, fixtures?: PixelLightFixture[]) {
   const {scene, paint} = world;
   const heights = Float32Array.from({length:n*n},(_,i) => hill((i%n)*cell-extent,Math.floor(i/n)*cell-extent));
   const terrain = createPixelTerrain({columns:n,rows:n,heights,cellSize:cell,originX:-extent,originZ:-extent,rampThreshold:.36,topColor},paint);
@@ -76,7 +76,7 @@ export function createValley(world: PixelWorld, plant?: ValleyPlanting) {
   const bankLight={hex:0x93a39a,tag:valleyTag.stone}, bankDark={hex:0x767f79,tag:valleyTag.stone};
   const flame = paint({color:0xffda75,emissive:1});
   const flameGeometry = new DodecahedronGeometry(.18);
-  function lantern(x:number,y:number,z:number) {
+  function lantern(id:string,x:number,y:number,z:number) {
     block(x,y-.48,z,.112,.94,.112,0x6d4238);
     block(x,y-.21,z,.44,.085,.44,brass);
     block(x,y+.22,z,.51,.12,.51,slate);
@@ -84,7 +84,9 @@ export function createValley(world: PixelWorld, plant?: ValleyPlanting) {
     for (const side of [-1,1]) block(x+side*.17,y,z+.14,.042,.48,.042,0x71412c);
     const lamp = new Mesh(flameGeometry,flame);
     lamp.position.set(x,y,z); lamp.scale.y=1.36; scene.add(lamp);
-    lamps.push({x,y,z,radius:3.8,color:0xff9e40,intensity:1.4,halo:.92});
+    const light = {x,y,z,radius:3.8,color:0xff9e40,intensity:1.4,halo:.92};
+    lamps.push(light);
+    fixtures?.push({ id, light, emitters:[lamp] });
   }
   // Twin stone piers support a stepped arch framing a hanging solar astrolabe.
   const cx=-1.26, cz=-3.29, bottom=1.14;
@@ -100,7 +102,7 @@ export function createValley(world: PixelWorld, plant?: ValleyPlanting) {
     block(x,bottom+1.89,cz+.49,.048,.6,.035,brass);
     block(x,bottom+3.64,cz,.85,.25,.82,0x64854a);
     for (let j=0; j<7; j++) block(x-.48+j*.15,bottom+3.57+.055*(j%3),cz+.39,.23,.19,.32,j%2?0x94ad38:0x58884c,j*.13,rock);
-    lantern(cx+side*1.66,.96,.54);
+    lantern(side < 0 ? 'arch-west' : 'arch-east', cx+side*1.66,.96,.54);
   }
   const segments=15;
   for (let j=0; j<segments; j++) {
@@ -123,12 +125,16 @@ export function createValley(world: PixelWorld, plant?: ValleyPlanting) {
   dial.add(secondary.mesh, new Mesh(new TorusGeometry(.52,.076,6,48),brassRing(0xffbb48)));
   const sunGem = new Mesh(rock, flame);
   sunGem.scale.set(.27,.42,.21); dial.add(sunGem);
+  const dialGlass: Mesh<BufferGeometry, typeof flame>[] | undefined = fixtures && [sunGem];
   for(let j=0;j<12;j++) {
     const spike = new Mesh(box,flame), a=j*Math.PI/6;
     spike.position.set(.786*Math.cos(a),.786*Math.sin(a),0);
     spike.scale.set(j%3===0?.37:.19,.072,.064); spike.rotation.z=a; dial.add(spike);
+    dialGlass?.push(spike);
   }
-  lamps.push({x:cx,y:3.7,z:cz+.35,color:0xffba41,intensity:1.25,halo:1.8,radius:4});
+  const dialLight = {x:cx,y:3.7,z:cz+.35,color:0xffba41,intensity:1.25,halo:1.8,radius:4};
+  lamps.push(dialLight);
+  fixtures?.push({ id:'dial', light:dialLight, emitters:dialGlass });
   for (const side of [-1,1]) {
     for(let j=0;j<3;j++) {
       const x=cx+side*(3.2+j*.98);

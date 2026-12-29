@@ -26,7 +26,7 @@ DAYLIGHT = {'sun':1,'night':0,'rain':.605,'after':.83}
 
 
 class Canal:
-    def __init__(self, layout):
+    def __init__(self, layout, *, inspect=False):
         self.layout = layout
         self.ppm = ppm = layout.ppm
         self.shape = layout.shape
@@ -47,7 +47,6 @@ class Canal:
         self.shelter = np.zeros_like(self.shop)
         panes,lamps,step = (self.shop.copy() for _ in range(3))
         self.rise = np.zeros(self.shape,'f')
-        paint = np.zeros((*self.shape,3),'u1')
         model,self.posts = layout.geometry()
         depth,node,self.mat,self.normal,part,self.mirrored,tri,names = b.project(model,ppm,b.ROOT,self.shape[::-1],underside_level=layout.level)
         # Compare all buildings and procedural solids in the same camera depth buffer.
@@ -58,8 +57,9 @@ class Canal:
             depth[shop.area][closer] = z[closer]
         for shop in self.shops:
             shop.mask = self.owners[shop.area] == shop.idx
-            for plate,mask in [(self.shop,shop.visible),(self.shelter,shop.cover),(panes,shop.pane),
-                               (lamps,shop.lamp),(step,shop.floor),(self.rise,shop.rise),(paint,shop.plates['night'])]:
+            pane,lamp,_ = shop.signals['sun']
+            for plate,mask in [(self.shop,shop.visible),(self.shelter,shop.cover),(panes,pane),
+                               (lamps,lamp),(step,shop.floor),(self.rise,shop.rise)]:
                 shop.stamp(plate,mask)
         self.structure = (node>0) & ~self.shop
         self.mat[self.shop] = 0
@@ -78,6 +78,11 @@ class Canal:
         self.pads = self.water & (self.garden.pads!=255)
         self.owners[self.obstacle] = self.garden.foreground_ids[self.obstacle]
         self.owners[self.pads] = self.garden.pad_ids[self.pads]
+        if inspect:
+            for idx,_,x,y,_,_,ink in layout.sprites:
+                h,w = ink.shape
+                self.owners[y:y+h,x:x+w][ink!=255] = idx
+            return
         layout.coverage(self,step)
         self.wet = (self.bank|step|self.deck) & ~self.obstacle & ~self.shelter
         self.pier = part('pier') & self.structure & ~self.obstacle
@@ -93,7 +98,7 @@ class Canal:
         self.waves()
         self.paving()
         self.light_shade(node)
-        self.reflections(paint)
+        self.reflections()
 
     def shadows(self,tri,names):
         # Re-project all the solids against the Pixel B key on the street plane.
@@ -138,7 +143,7 @@ class Canal:
         # Evaluate spill in world metres and only on the actual receivers.
         x,z = self.x[self.bank],self.z[self.bank]
         pos = np.stack([x,np.zeros(len(x)),z],axis=1)
-        self.spill = sum(shop.light(pos)*.105 for shop in self.shops)
+        self.spills = [shop.light(pos)*.105 for shop in self.shops]
         self.bounces = []
         for posts in [self.posts[len(self.keys):], *[self.posts[i:i+1] for i in range(len(self.keys))]]:
             deck = np.zeros_like(tone)
@@ -190,28 +195,53 @@ class Canal:
         a,c = np.where(self.deck,dx,x),np.where(self.deck,dz,z)
         self.stone = Paving(a,c,self.echo)
 
-    def reflections(self,paint):
-        paint[self.mat==b.GLASS] = 255
+    def reflections(self):
+        # Rain impacts and surface geometry follow the fixtures even during a blackout.
         self.rise[self.structure] = self.deck_pos[:,1]*raster.VIEW[1,1]
-        self.seeds = {}
-        self.wet_lights = []
-        for key,mask in [('windows',self.panes),('shop',self.lamps),('posts',self.steady),
-                         *zip(self.keys,self.switches)]:
-            points = samples(paint,mask,self.rise)
-            self.seeds[key] = self.mirror.project(points,key)
-            if key not in ('windows','shop'):
-                # The raised lamps start their stone image at parapet height.
-                y,x,h,color = points
-                points = y,x,np.minimum(h,2.61),color
-            wet = self.echo.image(points)
-            if key == 'windows':
-                self.static = self.seeds[key].copy()
-                self.static_wet = wet
-            elif key in ('shop','posts'):
-                np.maximum(self.static,self.seeds[key],out=self.static)
-                np.maximum(self.static_wet,wet,out=self.static_wet)
+        self.seeds, self.wet_lights = {}, []
+        self.apertures = [(shop.name+'/'+name,shop.area,target['mask'][shop.crop] & shop.mask)
+                          for shop in self.shops for name,target in shop.targets.items() if target['kind']=='power']
+        for key,mask in [('posts',self.steady), *zip(self.keys,self.switches)]:
+            y,x = np.nonzero(mask)
+            h = -self.rise[y,x]
+            color = np.full((len(x),3),255,'u1')
+            self.seeds[key] = self.mirror.project((y,x,h,color),key)
+            wet = self.echo.image((y,x,np.minimum(h,2.61),color))
+            if key == 'posts':
+                self.post_wet = wet
             else:
                 self.wet_lights.append(wet)
+
+    def signals(self,sky):
+        panes, lamps = np.zeros_like(self.shop), np.zeros_like(self.shop)
+        paint = np.zeros((*self.shape,3),'u1')
+        spill = 0
+        for shop,light in zip(self.shops,self.spills):
+            pane,lamp,entry = shop.signals[sky]
+            shop.stamp(panes,pane)
+            shop.stamp(lamps,lamp)
+            shop.stamp(paint,shop.plates[sky])
+            if entry:
+                spill = spill + light
+        panes &= self.panes
+        lamps &= self.lamps
+        return panes,lamps,paint,spill
+
+    def illuminate(self,sky,signals):
+        panes,lamps,paint,self.spill = signals
+        self.live = panes | lamps
+        self.partial = bool(self.apertures) and not np.array_equal(self.live,self.panes|self.lamps)
+        self.static = self.seeds['posts'].copy()
+        self.static_wet = self.post_wet.copy()
+        for name,mask in [('windows',panes),('shop',lamps)]:
+            points = samples(paint,mask,self.rise)
+            key = name if sky=='night' else f'{name}-{sky}'
+            seed = self.mirror.project(points,key,apertures=self.apertures)
+            np.maximum(self.static,seed,out=self.static)
+            np.maximum(self.static_wet,self.echo.image(points),out=self.static_wet)
+            if name=='windows' and not hasattr(self,'rain_anchor'):
+                self.rain_anchor = seed if np.array_equal(panes,self.panes) else self.mirror.project(
+                    samples(paint,self.panes,self.rise),'fixtures')
 
     def switch(self,off):
         self.glass = self.steady.copy()
@@ -230,8 +260,15 @@ class Canal:
         self.post_light = np.rint(self.post_light.clip(0,1)*9)/9
         np.maximum(self.bank_light,self.spill,out=self.bank_light)
         self.stone_light *= self.stone.aperture
-        self.emitters = self.lamps | self.glass | self.panes
+        self.emitters = self.live | self.glass
         self.glow = gaussian_filter(self.emitters.astype('f'),self.ppm*.479)
+        # Powered enclosures retain their authored trim light behind the dividing piers.
+        # Outside them only the remaining emitters feed the diffuse wash.
+        if self.partial:
+            trim = gaussian_filter((self.panes|self.lamps|self.glass).astype('f'),self.ppm*.479)
+            for _,area,mask in self.apertures:
+                if (mask & self.live[area]).any():
+                    self.glow[area][mask] = trim[area][mask]
         self.halo = (self.glow>.019) & (self.shop|self.structure) & ~(self.shelter|self.wet|self.emitters|self.obstacle)
 
     def bridge_plate(self,pal,night,power):
@@ -267,7 +304,7 @@ class Canal:
         visible = rear!=255
         image[visible] = pal.reshape(-1,3)[rear[visible]]
         for shop in self.shops:
-            shop.stamp(image,shop.plates['unlit' if night else 'sun'])
+            shop.stamp(image,shop.ambient[mode])
         if reflections:
             palette = flood(image,WATER[mode],self.water,self.water_tone,self.foam,self.under)
             edge = self.froth & self.water
@@ -301,41 +338,61 @@ class Canal:
         types[self.shelter] = 3
         types[self.obstacle | self.pads] = 4
         rise[types==4] = 255
-        return np.dstack([rise,types,4*self.emitters.astype('u1')])
+        fixtures = self.panes | self.lamps | self.steady
+        for mask in self.switches:
+            fixtures |= mask
+        return np.dstack([rise,types,4*fixtures.astype('u1')])
 
-    def emit(self,out):
-        self.switch(0)
+    def emit(self,out,skies):
         surface = self.surface()
-        master = {sky:self.render(sky) for sky in SKIES}
+        master = {'sun':self.render('sun')} if 'sun' in skies else {}
         deltas = np.zeros(self.shape,bool) if self.layout.sprites else None
-        for off in range(1,1 << len(self.keys)):
-            self.switch(off)
-            for sky in SKIES[1:]:
-                image = self.render(sky)
-                changed = np.any(image!=master[sky],axis=2)
-                delta = np.zeros((*self.shape,4),'u1')
-                delta[changed,:3] = image[changed]
-                delta[changed,3] = 255
-                save(out,f'{sky}-{off}',delta)
-                if deltas is not None:
-                    deltas |= changed
+        groups = {}
+        self.fields = {}
+        for sky in ('night','rain','after'):
+            if sky not in skies:
+                continue
+            # Group identical emitter states. Non-luminous paint never changes the optical field.
+            identity = []
+            for shop in self.shops:
+                pane,lamp,entry = shop.signals[sky]
+                identity.extend((entry,np.packbits(pane).tobytes(),shop.plates[sky][pane|lamp].tobytes()))
+            groups.setdefault(tuple(identity),[]).append(sky)
+        for group in groups.values():
+            self.illuminate(group[0],self.signals(group[0]))
+            self.fields.update(dict.fromkeys(group,self.static))
+            for off in range(1 << len(self.keys)):
+                self.switch(off)
+                for sky in group:
+                    image = self.render(sky)
+                    if not off:
+                        master[sky] = image
+                        continue
+                    changed = np.any(image!=master[sky],axis=2)
+                    delta = np.zeros((*self.shape,4),'u1')
+                    delta[changed,:3] = image[changed]
+                    delta[changed,3] = 255
+                    save(out,f'{sky}-{off}',delta)
+                    if deltas is not None:
+                        deltas |= changed
         palettes = {sky:mix(self.noct,self.sun,DAYLIGHT[sky]).reshape(-1,3) for sky in SKIES}
         plants = self.layout.vegetation(out,self.owners,surface,master,deltas,palettes)
-        save(out,'surface',surface)
+        if not (out/'surface.png').exists():
+            save(out,'surface',surface)
         for sky,image in master.items():
             save(out,sky,image)
         return plants
 
 
-def build(out, data, root, models):
+def build(out, data, root, models, skies, previous):
     layout = Layout(data, root, models)
     canal = Canal(layout)
-    plants = canal.emit(out)
+    plants = canal.emit(out,skies)
     lights = [canal.seeds[key] for key in canal.keys]
     height, width = canal.shape
     top = int(canal.water.any(axis=1).argmax())
-    pool = export_pool(out,canal,WATER,canal.pads,canal.garden.flowers,(canal.static,),lights,
-                       [top,height-top,min(32,(width-1)//2)],top=top,shade=canal.shade)
+    pool = export_pool(out,canal,WATER,canal.pads,canal.garden.flowers,canal.fields,lights,
+                       [top,height-top,min(32,(width-1)//2)],top=top,shade=canal.shade,previous=previous)
     lamps = np.rint((b.ROOT + canal.posts[:len(lights)] @ raster.VIEW[:2].T)*layout.ppm).astype('i').tolist()
     aprons = []
     for _,at in layout.lamps:
@@ -346,13 +403,14 @@ def build(out, data, root, models):
             i = np.argmin((u-x)**2 + (v-y-layout.ppm*.25)**2)
             aprons.append([int(u[i]),int(v[i]),round(layout.ppm*.5)])
     reflections = []
-    for seed in (*reversed(lights),canal.seeds['posts'],canal.seeds['windows']):
+    for seed in (() if previous else (*reversed(lights),canal.seeds['posts'],canal.rain_anchor)):
         y,x = np.nonzero((seed>0) & ~canal.covered & ~canal.pads)
         if len(x):
             i = np.argmin((x-x.mean())**2 + (y-y.mean())**2)
             reflections.append([int(x[i]),int(y[i])])
     scene = dict(width=width,height=height,ppm=layout.ppm,level=layout.level,pool=pool,
-                 lamps=lamps,aprons=aprons,reflections=reflections,eaves=layout.eaves,petals=[])
+                 lamps=lamps,aprons=aprons,reflections=previous['reflections'] if previous else reflections,
+                 eaves=layout.eaves,petals=[])
     if plants:
         scene['plants'] = plants
-    return scene, canal.owners
+    return scene, canal.owners, canal.shops

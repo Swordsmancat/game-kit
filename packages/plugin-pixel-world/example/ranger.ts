@@ -110,7 +110,7 @@ function costumeBatch() {
   return { loft, block, build };
 }
 
-export function createRanger(paint: PixelPaint) {
+export function createRanger(paint: PixelPaint, separateLantern = false) {
   const root = new THREE.Group();
   const rig = new THREE.Object3D();
   const cloth = costumeBatch();
@@ -189,7 +189,8 @@ export function createRanger(paint: PixelPaint) {
 
   const lamp = joint(rig);
   loft(lamp, [[-0.407, 0.101, 0.101], [-0.359, 0.127, 0.127], [-0.331, 0.11, 0.11]], [midnight, brass]);
-  light.loft(lamp, [[-0.345, 0.095, 0.095], [-0.26, 0.122, 0.122], [-0.16, 0.093, 0.093]], [0xffb526, 0xfff59e]);
+  const glass = separateLantern ? costumeBatch() : light;
+  glass.loft(lamp, [[-0.345, 0.095, 0.095], [-0.26, 0.122, 0.122], [-0.16, 0.093, 0.093]], [0xffb526, 0xfff59e]);
   loft(lamp, [[-0.177, 0.137, 0.137], [-0.146, 0.131, 0.131], [-0.075, 0.05, 0.05], [0, 0.028, 0.028]], [brass, midnight, brass]);
   for (const x of [-0.089, 0.089]) block(lamp, leather, x, -0.26, 0.08, 0.024, 0.195, 0.025);
 
@@ -222,6 +223,8 @@ export function createRanger(paint: PixelPaint) {
   const luminous = light.build(paint({ vertexColors: true, emissive: 0.9, grain: 0, ink: 0.2 }));
   const trail = createBladeTrail(paint, { lifetime: 0.18, capacity: 4, subdivisions: 12 });
   root.add(body, luminous, trail.mesh);
+  const emitter = separateLantern ? glass.build(luminous.material) : undefined;
+  if (emitter) root.add(emitter);
   const lantern = { x: 0, y: 0, z: 0, radius: 2.2, intensity: 1.25, color: 0xffa32f, halo: 0.21 };
   const center = new THREE.Vector3();
 
@@ -313,5 +316,5 @@ export function createRanger(paint: PixelPaint) {
   function getBladeTip(out: THREE.Vector3) {
     return luminous.getVertexPosition(bladeTip, out).applyMatrix4(root.matrixWorld);
   }
-  return { root, update, lantern, getBladeTip };
+  return { root, update, lantern, emitter, getBladeTip };
 }

@@ -71,6 +71,7 @@ def dimensions(scene):
     if 'pool' in scene:
         pool = scene['pool']
         top = pool['top']
+        require(type(pool.get('glassBySky', False)) is bool, 'pool.glassBySky', 'boolean')
         require(type(top) is int and 0 <= top < height, 'pool.top', 'first row of the cropped water layers')
         require(len(pool['leaves']) <= 127 and len(pool['drops']) == 3, 'pool', 'floating groups and rain extent')
         for sky in SKIES:
@@ -119,7 +120,8 @@ def write_json(path, data):
 def finish(stage, scene, look):
     sizes = dimensions(scene)
     if 'pool' in scene:
-        save(stage, 'pool-waves', wave_tile())
+        if not (stage/'pool-waves.png').exists():
+            save(stage, 'pool-waves', wave_tile())
         sizes['pool-waves'] = 512, 256
     files = {}
     for key, size in sizes.items():
