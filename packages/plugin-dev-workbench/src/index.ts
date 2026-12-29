@@ -1,4 +1,6 @@
 export * from './pure';
+export { createActionTimeline } from './actionTimeline';
+export { mountValuePicker, type ValueTarget } from './valuePicker';
 export {
   createLiveBridge,
   type FrameBBox,

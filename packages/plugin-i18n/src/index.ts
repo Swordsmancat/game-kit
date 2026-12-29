@@ -12,6 +12,14 @@ export {
 } from './i18n';
 
 export {
+  inspectMessage,
+  pseudoLocalize,
+  type MessageInspection,
+  type MessageSample,
+  type PseudoLocaleOptions,
+} from './messageInspection';
+
+export {
   I18N_PLUGIN_ID,
   I18N_SERVICE,
   createI18nPlugin,

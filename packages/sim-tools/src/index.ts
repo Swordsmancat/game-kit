@@ -9,6 +9,7 @@ export {
   type ReproReplayResult,
   type ReproStep,
 } from './repro';
+export { compareRandomOpportunities, type RandomOpportunity } from './randomOpportunities';
 
 export {
   PlayableRouteError,
@@ -49,6 +50,14 @@ export {
   type AssetProvenanceManifest,
   type ValidateAssetManifestOptions,
 } from './assetManifest';
+
+export {
+  analyzeAssetImpact,
+  type AssetImpactConsumer,
+  type AssetImpactRecipe,
+  type AssetImpactReport,
+  type AssetImpactSnapshot,
+} from './assetImpact';
 
 export {
   actionChoiceKey,

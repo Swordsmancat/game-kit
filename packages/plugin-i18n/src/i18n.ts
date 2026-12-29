@@ -30,9 +30,11 @@ export interface I18nService<TLocale extends string = string> {
   onLocaleChange(listener: (locale: TLocale) => void): () => void;
 }
 
-function interpolate(template: string, params: MessageParams | undefined): string {
+export const messagePlaceholder = /\{([A-Za-z0-9_]+)\}/g;
+
+export function interpolate(template: string, params: MessageParams | undefined): string {
   if (!params) return template;
-  return template.replace(/\{([A-Za-z0-9_]+)\}/g, (raw, name: string) => {
+  return template.replace(messagePlaceholder, (raw, name: string) => {
     const value = params[name];
     return value === undefined ? raw : String(value);
   });

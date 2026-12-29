@@ -1,0 +1,27 @@
+{
+  "project": "dark-amber-pixel",
+  "manifest": "tools/asset-pipelines/presets/dark-amber-pixel/asset-provenance.json",
+  "outputRoot": "tools/asset-pipelines/presets/dark-amber-pixel",
+  "recipes": [
+    {
+      "id": "pxl/frame/frame",
+      "processor": "pxl",
+      "version": "21fee41f7ecce00bc868d7567f24ffd0f3acc8fa",
+      "inputs": ["tools/asset-pipelines/vendor/pxl/UPSTREAM_PIN.json", "tools/asset-pipelines/pxl_cli.mjs"]
+    },
+    {
+      "id": "pixel-font.theme",
+      "processor": "compile_visual_bible",
+      "versionFile": "tools/asset-pipelines/compile_visual_bible.py",
+      "inputs": ["tools/asset-pipelines/sprite_mode.py"],
+      "jsonInputs": [
+        { "path": "tools/asset-pipelines/presets/dark-amber-pixel/visual-bible.json", "key": "ui_chrome.texture_uri" }
+      ],
+      "outputs": ["test-results/pixel-font/theme.tokens.css"]
+    }
+  ],
+  "consumers": [
+    { "page": "余火工坊 / 九宫格面板和按钮", "uses": ["pixel-font.theme"], "checkIds": ["verify:pixel-font"] },
+    { "page": "暗夜琥珀 / CSS 和 TS 内联贴图对照", "uses": ["pxl/frame/frame", "pixel-font.theme"], "checkIds": ["tests/visualPipelineV2.test.ts"] }
+  ]
+}

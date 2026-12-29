@@ -1,6 +1,6 @@
 # game-kit 框架评估与当前基线
 
-**现有基底可直接用于 2D 单机 Web / Desktop（独立版与 Steam）游戏的立项与持续迭代；3D 路径已通过独立 WebGL2 实验切片验证，暂保留在 `experiments/` 隔离演进。**
+**当前优先 2D／2.5D 的 Web 与桌面作品。** 3D 有两条不同证据：[隔离 WebGL2 切片](../experiments/p1-3d-explorer/)验证分区与恢复；[Pixel World](../packages/plugin-pixel-world/README.md)提供可选的三维像素表现。两者都不能代替目标作品的长期负载、内容扩充或发行验收。
 
 本报告基于当前代码库与自动化实测结果更新（已替代早期 `0.1.0` 静态审阅基线）。后续建设与验收标准见[框架方向](FRAMEWORK.md)与[实施路线](ROADMAP.md)。
 
@@ -30,5 +30,5 @@
 | --- | --- | --- |
 | 真机分发与商店链路 | `npm run verify:p3` 已验证 Web 生产包、Electron Standalone（零 Steam 原生依赖）与 Steam 离线降级，但尚未包含签名安装包（Electron Builder）、真实 Steam 客户端在线成就/排行榜联调 | 首个作品准备对外发包或提审 Steam 时 |
 | 小游戏与异步存储宿主 | 已有抖音模板与同步存储桥，Web 模拟和构建结果不代表平台真机；尚无微信宿主与 IndexedDB 异步持久化层 | 明确渠道后单独验真机与旧档恢复；大存档 Web 项目另验异步存储 |
-| 3D 渲染插件化 | 3D 仍位于 `experiments/p1-3d-explorer`（已纳入根 `typecheck` 与 `check:boundaries`），未抽离为通用 `@game-kit/plugin-three-stage` | 立项正式 3D 作品且出现跨项目复用需求时 |
+| 3D 生产规模 | 现有像素世界不承诺通用三维角色、物理或导航后端 | 真实作品需要对应能力时，按镜头、内容和设备预算实测 |
 | 真人手感与长期美术验收 | 自动化测试仅能证明逻辑确定性、零崩溃与无遮挡，不能替代真人在目标设备上的手感与美术可读性试玩 | 每款游戏进入 Play & Polish 阶段时 |
