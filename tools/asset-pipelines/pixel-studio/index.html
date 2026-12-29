@@ -10,7 +10,7 @@
 <body>
 <header>
   <div class="brand"><i aria-hidden="true"></i><h1>像素调色台</h1></div>
-  <nav aria-label="选择渲染器"><button data-tab="b">方案 B <small>离线</small></button><button data-tab="world">Pixel World <small>实时</small></button></nav>
+  <nav aria-label="选择渲染器"><button data-tab="b">方案 B <small>离线</small></button><button data-tab="environment">动态场景 <small>定镜</small></button><button data-tab="world">Pixel World <small>实时</small></button></nav>
   <div class="files"><input id="file" type="file" accept=".json,application/json" hidden><button id="load">导入配方</button><button id="save">导出配方</button><button id="png" class="primary">保存 PNG</button></div>
 </header>
 <main>
@@ -20,16 +20,32 @@
         <select id="density" aria-label="像素密度"><option value="16">16 px/m</option><option value="24" selected>24 px/m</option></select>
         <select id="matte" aria-label="预览底色"><option value="grid">透明格</option><option value="dark">深色底</option><option value="light">浅色底</option></select>
       </div>
+      <div class="row" data-for="environment" id="envTransport" hidden>
+        <select id="environmentScene" aria-label="选择动态场景"></select>
+        <button id="envPlay" aria-pressed="false" title="播放或暂停（空格）">播放</button>
+        <button id="envRestart" title="回到第 0 秒">归零</button>
+        <button id="envStep" title="前进 1/30 秒（左右方向键可逐帧退进）">下一帧</button>
+      </div>
       <div class="row" data-for="world" hidden><strong id="woodName">日晷林地</strong><button id="play" aria-pressed="false">播放</button><button id="home">复位镜头</button></div>
       <button id="compare" aria-pressed="false" title="在当前视角切换原效果和调整结果">对照原版</button>
     </div>
     <div class="stage">
       <div data-for="b" id="paper" class="grid"><canvas id="sprite" hidden></canvas><canvas id="streetCanvas" hidden></canvas></div>
+      <div data-for="environment" id="environment" hidden></div>
       <div data-for="world" id="scene" hidden></div>
       <span id="original" hidden>原版对照</span>
       <div id="busy" role="status" hidden></div>
     </div>
-    <footer><span data-for="b" id="pickHint">点建筑选部件 · 点空白选整栋</span><span data-for="world" hidden>拖动旋转 · 滚轮缩放</span><output id="size"></output></footer>
+    <footer>
+      <span data-for="b" id="pickHint">点建筑选部件 · 点空白选整栋</span><span data-for="world" hidden>拖动旋转 · 滚轮缩放</span>
+      <div class="row" data-for="environment" id="envPreview" hidden>
+        <div class="pair" role="group" aria-label="动态预览范围">
+          <button data-env-mode="original">原版</button><button data-env-mode="water">仅水面</button><button data-env-mode="full">完整环境</button>
+        </div>
+        <span id="envTime"></span>
+      </div>
+      <output id="size"></output>
+    </footer>
   </div>
   <aside>
     <div class="bar"><h2>调整</h2><div class="row"><button id="undo" title="Ctrl + Z">撤销</button><button id="redo" title="Ctrl + Shift + Z">重做</button><button id="reset">全部还原</button></div></div>
@@ -81,6 +97,30 @@
         </section>
         <section><h3>建筑受光</h3><div id="offlineLight"></div><p id="nightHint">切到夜晚可调门灯与窗光。</p></section>
         </details>
+      </div>
+      <div data-for="environment" id="envSettings" hidden>
+        <section>
+          <div class="row"><h3>天气与灯光</h3><button data-env-toggle="rain">雨效</button></div>
+          <div class="pair" role="group" aria-label="天气">
+            <button data-env-sky="sun">晴日</button><button data-env-sky="rain">雨中</button><button data-env-sky="after">雨后</button><button data-env-sky="night">雨夜</button>
+          </div>
+          <div id="envLamps" class="row"></div>
+          <p id="envSunHint" hidden>晴日不亮灯，切换天气后恢复灯光设置。</p>
+        </section>
+        <section>
+          <div class="row"><h3>水面</h3><button data-env-toggle="water">水波</button><button data-env-toggle="reflection">倒影</button></div>
+          <div id="envWater"></div>
+        </section>
+        <section>
+          <div class="row"><h3>风与植被</h3><button data-env-toggle="plants">草木摇曳</button></div>
+          <div class="row"><label for="envDirection">风向</label><select id="envDirection"><option value="1">从右向左</option><option value="-1">从左向右</option></select></div>
+          <div id="envWind"></div>
+        </section>
+        <section>
+          <h3>定镜对照</h3>
+          <p>暂停后切换原版、仅水面与完整环境，查看同一时刻的变化。左右方向键可逐帧退进。</p>
+          <p>导出配方保留天气、灯光和环境参数。预览范围与播放时间只影响当前画面和 PNG。</p>
+        </section>
       </div>
       <div data-for="world" hidden>
         <section>

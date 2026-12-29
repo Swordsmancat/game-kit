@@ -1,4 +1,5 @@
 export * from './pure';
+export { loadPixelEnvironment, mountPixelEnvironment, type PixelEnvironment, type PixelEnvironmentLayer } from './environment/player';
 
 export { createPixelStage, type PixelStage, type PixelStageOptions, type StageTickHandler } from './stage';
 export { createLightPass, type LightPass, type LightPassOptions, type PointLight } from './lightPass';

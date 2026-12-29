@@ -109,13 +109,15 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     model = parser.add_mutually_exclusive_group()
-    model.add_argument('--model', type=Path, default=Path(__file__).with_name('shop.glb'))
+    model.add_argument('--model', type=Path)
     model.add_argument('--clock', dest='model', action='store_const', const=Path(__file__).with_name('clock.glb'),
                        help='Use the bundled clock shop with independent display and entrance lighting.')
     parser.add_argument('--recipe', type=Path, help='Defaults to a .json next to the GLB with the same stem.')
     parser.add_argument('--look', type=Path, help='Base look, e.g. a previously selected look.json.')
     parser.add_argument('--out', type=Path, help='Output directory, defaults to .local/pixel-b for ordinary renders.')
+    parser.add_argument('--lamp', choices=('edge', 'hidden'), help='Source lighting position for a sample environment.')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--environment', metavar='SCENE', help='Export bridge, court (with --model), or a layered scene JSON to a fresh --out. Optional --look.')
     mode.add_argument('--street', action='store_true',
                       help='Also export the street at day, dusk and night. Use --clock and a new --out; --look allowed.')
     mode.add_argument('--inspect', action='store_true', help='Print visible parts, lighting, colors and edit format as JSON.')
@@ -127,7 +129,14 @@ if __name__ == '__main__':
         sys.stdout.reconfigure(encoding='utf-8')
         sys.stdin.reconfigure(encoding='utf-8-sig')
     try:
-        run(args)
+        if args.environment is not None:
+            from environment.export import export_environment
+            export_environment(args.environment, args.out, args.model, args.recipe, args.lamp, args.look)
+        else:
+            require(args.lamp is None, '--lamp', '--environment bridge or court')
+            if args.model is None:
+                args.model = Path(__file__).with_name('shop.glb')
+            run(args)
     except (ValueError, OSError, KeyError, TypeError, RecursionError) as error:
         if not machine:
             parser.error(str(error))

@@ -9,6 +9,55 @@
 - 需要实时镜头和跨物体投影时，在框架根目录 `npm run pixel:world`。见 [实时像素世界](../../packages/plugin-pixel-world/README.md)。此路线直接用三维几何，不依赖 B 的输出或 Python。
 - 两套选稿都需显式开启：固定角度选[局部夜灯](#局部夜灯)，实时镜头选 [W3 穿林日色](../../packages/plugin-pixel-world/README.md#可选画法穿林日色)。不改旧项目、不把已经烘焙的夜景再次当作未受光底色。
 
+### 固定机位动态场景
+
+`npm run pixel:studio` 打开「动态场景」，第一次选用时从随附的书店和钟表铺模型生成雨后桥头。只打开旧页签不会生成场景。需要保存资源时，从根目录执行以下命令。仓外把命令换为 `gk:pixel-b` 和 `gk:pixel-studio`，它们调用所关联框架的出图工具。浏览器预览和游戏播放都只需导出文件。
+
+```sh
+npm run pixel:b -- --environment bridge --out .local/bridge
+npm run pixel:b -- --environment bridge --lamp hidden --out .local/bridge-moved
+npm run pixel:studio -- --environment .local/bridge/scene.json --environment .local/bridge-moved/scene.json
+```
+
+调色台和游戏使用同一套像素合成。先播放雨夜，暂停后用左右方向键按 1/30 秒前后看。选「原版」检查静态底板，选「仅水面」检查雨圈、灯影和浮叶，再看「完整环境」。切换晴日、雨中、雨后和雨夜，熄灭一盏灯检查灯体、湿石和水中亮带。`--lamp hidden` 从源头移动西灯，区别于关灯。重出时省略该项或传 `--lamp edge` 可恢复。`projection.json` 中的 `clear` 和 `flatPixels` 记录碎光扰动之前的可见投影样本和覆盖像素。镜水庭院用 `--environment court --model <本地兼容的 Vesper Hall GLB>`，需要与随附 `hall.json` 匹配的分区和开口。礼堂模型不随工具分发。
+
+调波幅、波速、碎光、风力、风向和枝叶摆幅，或分别停用水面、倒影、花木、降雨。对照原配方时停在当前时刻，返回调整后再播放。可导出当前原尺寸 PNG 和 `pixel-b/environment-look-v1` 配方。配方保存天气、开关、风与水参数，不保存画面时刻、游戏状态或镜头。将下载的配方放到工作目录，用下列命令重导，`--out` 须为新目录。
+
+```sh
+npm run pixel:b -- --environment .local/bridge/scene.json --look pixel-environment-look.json --out .local/bridge-v2
+npm run pixel:studio -- --environment .local/bridge-v2/scene.json
+```
+
+重打包已有分层时保持图层像素和锚点，重新生成周期波纹图。改地形、水位、遮挡或灯位时要从模型和标注重新绘制。源文件可从 [bridge_scene.py](pixel-b/environment/bridge_scene.py) 和 [court.py](pixel-b/environment/court.py) 学习固定方向、水平水面的镜像投影和灯组重绘。浏览器只读取明确列出的同目录 PNG，更新磁盘文件后重启调色台。渲染假设已上色的底板，避免再对整景叠一次光照。
+
+**自己的分层**　从导出的 `scene.json` 和相邻 PNG 开始。保留 `pixel-b/environment-v1` 的原生画幅、像素密度 `ppm`、水位 `level`、四份天气底板和 `surface`。`files` 用图层名指向同名 PNG，坐标以左上角为原点，向右、向下为正。无水场景可省略 `pool` 及其贴图，无植被可省略 `plants` 及其贴图。无灯组时 `lamps`、`aprons` 填空数组并省略断电差分。完整字段见[场景类型](../../packages/plugin-pixel-stage/src/environment/model.ts)。
+
+| 图层或标注 | 用法 |
+| --- | --- |
+| `sun`、`rain`、`after`、`night` | 全图原色底板，保留静态镜像，去掉空中雨丝。除晴日外，每种关灯组合提供一张同尺寸 RGBA 差分，如 `night-1`，只在替换像素处 alpha 为 255。最多两组独立灯，`off` 按 `lamps` 顺序取位。 |
+| `surface` | R 为到投影接地点的高度差，G 区分露天水面 1、湿石 2、檐下 3、前景 4、建筑 5、树冠 6、受遮雨保护的水面 7，B 的 255 标示额外挡雨区。水域中的固定墩柱始终留在池面之外。 |
+| `pool-*` | 自 `pool.top` 向下裁切。`bed` 的 R 为水色强度，零表示非水面，G 为离岸衰减，B 为池底暗纹。四天气同名水层保留未扰动的建筑反射，`glass` 三通道为暖光、青光和红光，`lamps` 的 RG 为两组灯影，B 的低七位为浮叶组序号（从 1 起），最高位为花头。`waves` 单独使用 512 × 256 周期图。 |
+| `vegetation*`、`flag`、`eaves` | 索引图按画序记录各组支点与矩形，255 为空白，`bare` 按晴、雨、雨后、夜顺序压紧被遮区域的原色，`shade` 标出树影和受影区域。檐滴由出发点和落地线决定。塔旗单独给出边界与固定端。 |
+
+**在游戏中使用**　将输出目录放入游戏的静态资源目录，使用包含此能力的 `@game-kit/plugin-pixel-stage` 和兼容的 PixiJS 8，在 `host` 元素就绪后挂载。使用已有舞台时直接传入该舞台即可。无需 Python、GLB 或 Three.js 运行时。
+
+```ts
+import { createPixelStage, loadPixelEnvironment, mountPixelEnvironment } from '@game-kit/plugin-pixel-stage';
+
+async function openGarden(host: HTMLElement) {
+  const player = await loadPixelEnvironment('./garden/scene.json');
+  const { width, height } = player.scene;
+  const stage = await createPixelStage({ host, viewport: { artWidth: width, artHeight: height } });
+  const layer = mountPixelEnvironment(stage, player);
+  layer.look.sky = 'after';
+  return () => stage.destroy();
+}
+```
+
+默认挂在像素空间 `backdrop`，每个实例使用一张原尺寸纹理。游戏可移动和缩放 `layer.sprite`，关闭自动推进用 `layer.playing = false`，再由表现时钟调用 `layer.draw(seconds, [{x, y, age, radius}])`。坐标和半径用原画像素，`age` 为 0–1 的当前进度，每帧传仍在生效的扰动。`stage.reducedMotion` 启用时保留静态底板。单独换景用 `layer.destroy()`，销毁舞台也会释放已挂载的画布和纹理。独立画布用 `player.draw(seconds, look, 'full')` 后显示 `player.canvas`，退出时由调用方 `player.destroy()`。不要让两个舞台共享一个播放器。玩法和碰撞由游戏决定。
+
+`npm run verify:pixel-environment` 从源重出桥头并检查灯位、四天气、同帧寻址、调色台、Pixi 显示和释放。传 `--model <礼堂 GLB>` 增加庭院，传 `--sdk <候选 manifest.json>` 从隔离安装的 SDK 复验。默认结果位于 `test-results/pixel-environment/`。
+
 ### 方案 B 由 AI 改稿
 
 **直接说画面目标**，例如「屋瓦试试陶红和靛蓝，花和书脊别跟着变。只在晚上让长窗暖一点」。由对话中的 AI 执行本地工具，不需要你填写色值。也可在调色台点选部件，点「看范围」查看归属，复制改稿单给 AI，内含当前配方。网页不连接模型，不会自动发出内容。AI 返回对比图和 `review.json` 后，可直接看图回复「第二版继续改」，也可在调色台导入看日夜、撤销或导出。点选稿名才应用，保护原有草稿不被静默替换。**本轮原稿**是传给 AI 的起点，**对照原版**始终指工具默认值。

@@ -2,7 +2,6 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
-| 框架像素出图管线 | [第四批：跨场景验证与接入顺序](plans/retro-diffusion-workflow-integration.md#第四批跨场景验证与接入顺序) | B 镜水庭院与 W3 森林池塘已授权试作，[二稿](../test-results/moon-sun-ripples/index.html)作对照。 | 验证移灯、降水位与恢复，复查桥头，交付看稿页。暂不接入正式工具。 |
 | 商业独游框架 | [第四批验收](plans/commercial-slice.md#第四批框架验收) · [使用与交接](PLAY_EVIDENCE.md#给下一位制作者的诊断交接) · [游戏侧交接](plans/commercial-slice.md#给神骸军团游戏侧-ai-的交接) | **四批框架验收完成**。呈现条件、投入收益、诊断交接和投影采样已落地；第一、三批曾在深谷回用 | 游戏接入和复测归游戏侧 AI；分段资源待独立需求，成品随实际发行另验。 |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
 | 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复已验证，HUD 建议已复核**。独立字体样张与实际控件接入分开验收 | 共享控件验收完成后，仍需项目从正常入口单独接入字库与主题。 |
@@ -13,6 +12,8 @@
 | 框架评测与模拟试玩 | [《灵境饲兽》反馈复测](plans/persona-playtest-panel.md#从试玩反馈到改版与复测) · [分档实测](plans/persona-playtest-panel.md#分档与框架验收) · [使用说明](PLAY_EVIDENCE.md#选择日常复测或里程碑) | 九项框架优化已验收。低思考档未显示稳定加速；优先脚本和小范围复测 | 游戏改动待授权；分别验证空台入口、首购按钮及既有陪伴体验。 |
 
 ## 相关入口
+
+- [第四批固定机位动态像素场景](plans/retro-diffusion-workflow-integration.md#固定机位动态场景接入判断)已接入。[Pixel B 分层导出、调色台和 Pixel Stage 用法](../tools/asset-pipelines/README.md#固定机位动态场景) · [庭院与桥头验收](../test-results/pixel-environment/paired/verification.json) · [仓外候选包复验](../test-results/pixel-environment/isolated/verification.json)。旧画法保持默认。具体游戏在目标设备复测，SDK 发布与自由转镜另行决定。
 
 - [框架自我蒸馏 P0–P4](plans/framework-distillation.md#本轮执行记录)已完成。[兼容建项](plans/external-game-consumption.md#日常多项目协同命令速查) · [逐对象与抽查](AI_GAME_TOOLS.md#哪个对象确实验过) · [返工反证](../.agents/skills/game-design/references/evidence-anchors.md#返工时先找能让自己改判的证据)。独立试包和改稿回退已验证，正式发版与商业游戏采用分别决定。
 

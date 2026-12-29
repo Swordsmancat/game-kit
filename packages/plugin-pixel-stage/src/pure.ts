@@ -22,6 +22,11 @@ export {
   type StageLayerSpec,
 } from './layers';
 
+export type {
+  PixelEnvironmentScene, PixelEnvironmentLook, PixelEnvironmentMode, PixelRipple, Sky as PixelEnvironmentSky,
+} from './environment/model';
+export { validatePixelEnvironmentLook, validatePixelEnvironmentScene } from './environment/validate';
+
 export { FloatingTextLayout, type FloatingTextLayoutOptions } from './layout/floatingTextLayout';
 
 export {

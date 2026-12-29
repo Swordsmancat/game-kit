@@ -64,6 +64,8 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 
 需要交互查看时 `npm run pixel:studio -- --review <review.json>`（仓外 `gk:pixel-studio`）。两类配方不可混用，不能拿网页草稿当源文件。见 `tools/asset-pipelines/README.md` 的「方案 B 由 AI 改稿」和「局部夜灯」。
 
+**固定机位动态场景**。需要水面、灯影、花木或天气时，先看 `tools/asset-pipelines/README.md` 的「固定机位动态场景」。`npm run pixel:b -- --environment bridge --out <新目录>` 可从随附素材起稿，`npm run pixel:studio -- --environment <目录>/scene.json` 可同刻看原版、仅水面和完整环境。仓外用 `gk:pixel-b`、`gk:pixel-studio`。沿用 `pixel-b/environment-look-v1` 配方和对应分层，移灯或改水位需从有标注的源文件重出。用 `@game-kit/plugin-pixel-stage` 的 `loadPixelEnvironment`、`mountPixelEnvironment` 挂载，在游戏中复查原速运动、桥下遮雨、关灯和还原。单张成图不含被遮住的底图，不能直接恢复整套分层。
+
 **实时 W3 穿林日色**。`pixel:world` 的示例地址加 `?style=woodland`，调色台选「Pixel World → W3 穿林日色」。原版 `pixel-world/v1` 只用 `applyPixelWorldLook(world.lighting, look)`；`pixel-world/woodland-v1` 先 `validatePixelWoodlandLook(look)`，按 `packages/plugin-pixel-world/README.md` 启用 `woodland`，传入 `look.brassHighlight`，再应用 `look.lighting`。仅收铜环高光用 `world.woodland.setBrassHighlight` 调整 `woodlandTag.brassRing`，不换石拱、角色材质或降低全景亮度。改坡后重建地形并重种受影响的植被；同姿势与转镜分别检查，旧项目不要默认启用。
 
 **林下追光**。`?style=passage` 或调色台「林下追光」查看 `pixel-world/woodland-v2`。使用 `validatePixelWoodlandLookV2` 校验，保留完整 `lighting`、`brassHighlight` 和独立的 `crownCutout`、`wideRing`。用 `createPixelCrownCutout` 的种植参数和世界坐标脚点、剑尖跟随角色；只处理树冠，不透实墙，不改太阳阴影。`createPixelSecondaryRing` 改日晷副环管径，不是调曝光。先按「穿枝」「回望」分别核对，再原速复看转镜。

@@ -1491,14 +1491,186 @@ python -B experiments/moon-sun/fourth/pack.py
 
 ###### 第四批跨场景验证与接入顺序
 
-**已确认先做两组跨场景试作，待看稿再决定正式接入。** 继续用已有 Pixel B 和 Pixel World 作为底座；在试作目录让原桥头与新场景共用各自的绘制逻辑，不为新场景复制一套，也不提前承诺公开接口。以 `moon-sun-ripples` 的二稿原图、实机帧和轨迹为回归依据，另存新一轮结果。正式工具、游戏与 SDK 不在本轮授权内。
+**两组跨场景试作已完成并收到画面反馈，正式接入另定。** 继续用已有 Pixel B 和 Pixel World 作为底座；在试作目录让原桥头与新场景共用各自的绘制逻辑，不为新场景复制一套，也不提前承诺公开接口。以 `moon-sun-ripples` 的二稿原图、实机帧和轨迹为回归依据，另存新一轮结果。正式工具、游戏与 SDK 不在本轮授权内。
 
 - **B 固定机位**：[镜像计算](../../experiments/moon-sun/fourth/canal/mirror.py)可沿用，但直接取[桥头的水位、投影原点与岸线](../../experiments/moon-sun/fourth/canal/bridge.py)，遮挡还假定有一面竖直岸墙。建议用礼堂前的浅水庭院，去掉桥，改水位和池沿退距。把一盏灯从池边移到矮墙后，核对可见时碎光随灯走、完全被挡时不硬补亮带。两档密度复看湿石、檐下干区与不受影响的建筑。水位、轮廓、遮挡和发光位置来自场景，不按建筑名字分支。
 - **W3 实时**：直接用[日晷林地现有池塘](../../packages/plugin-pixel-world/example/valley.ts)，无需另造一座桥。池面在 `Y = -0.32 m`；[二稿水面](../../experiments/moon-sun/fourth/river/flow.ts)按 `Y = 0` 计算反射，以 `|Z| < 1.83 m` 排除桥下雨圈，[遮挡与降雨](../../experiments/moon-sun/fourth/river/current.ts)还依赖双墩、桥阶和屋檐。原样移植会让无桥的池塘也有一条避雨带。用静水、曲岸和不同水位验灯影与转镜，查无桥影、无墩后尾流、无遮挡处可落雨；只换水位再恢复。回桥头确认分流、遮雨与手灯跟随仍在。
 
 **接入条件**　每条路线独立判断。原桥头四天气和湿石不退步，新场景只换场景数据便能完成上述返修和恢复，不改绘制算法、不在成图上补丁。B 交两档原图，W3 交同轨迹原速片和定镜对照。通过后再按授权将公共部分显式接入 B 出图与调色台、Pixel World 可选材质；桥型、灯位、特定岸线与构图留在样景。旧配方、默认画法和已有游戏不切换。正式入口须独立复现两景并核对关闭效果后的旧输出；不把试作验证当作发布或 SDK 升级。
 
-**看稿与复验安排**　两景合为《两处静水》，复用桥头的播放、转镜、分屏与定镜操作。庭院切至雨夜，将左庭灯移到矮墙后再移回；池塘以「临水」为主机位，降水位 46 厘米后恢复，另留「举灯挥剑」姿势观察水纹。每种天气提供常水位影片及低／常水位同轨迹对照。桥头图片从二稿留档单独取，正式复测另用本轮代码重绘，不能拿历史成图证明重绘相同。交付范围限离线看稿与技术验证，不替代用户选稿。
+**《两处静水》看稿反馈**　用户对礼堂庭院「满意」，对森林池塘评价「还可以」，认为四种天气都值得保留。这是对画面的认可，不是对操作、关卡或正式接入的验收。[镜水庭院](http://127.0.0.1:5206/#court) · [森林池塘](http://127.0.0.1:5206/#pond) · [本地入口](../../test-results/moon-sun-waters/index.html) · [离线 ZIP，224.5 MiB](../../test-results/moon-sun-waters.zip)。解压后打开 `index.html`，实机需 WebGL 2。两页切换保留天气，「同天气桥头」是上一轮留档；下面的回归数字来自本次重新渲染。审稿工具的时间轴、下拉框和下载链接留在画外，不是游戏 HUD。
+
+**B · 雨中礼堂 · 镜水庭院**　[四天气](../../test-results/moon-sun-waters/court/seasons.png) · [雨夜原大](../../test-results/moon-sun-waters/court/night-24.png) · [移灯前后局部](../../test-results/moon-sun-waters/court/lamp.png) · [证据与来源](../../test-results/moon-sun-waters/court/evidence.json)。点「矮墙移灯」再点「移灯到墙后」，或开「移灯对照」拖动分界线。另可在左侧选干石板、熄灯、无水中倒影。庭院按礼堂模型、池沿、回廊与灯位制作，和桥头共用[镜像与深度判断](../../experiments/moon-sun/fourth/canal/mirror.py)、[水纹、湿石与雨效](../../experiments/moon-sun/fourth/canal/water.py)。
+
+- 16／24 px/m 分别重绘。左灯从池边移到矮墙后，原来可见的 87／197 个镜像候选均被墙面挡住，单灯在水中不再产生亮点。右灯的 368／911 个亮斑像素、檐下、礼堂均未改变；移回后从源重绘，全图 RGB 零差异。
+- 24 档关闭倒影只改了水中 70,781 个像素；檐下 14,460 个铺地像素没有湿面或落雨差异。庭院水位 −0.42 m，桥头 −1.58 m。另将庭院水位降低 0.25 m，东灯候选投影平均下移 10.360 px，理论值 10.392 px。候选行在波纹和遮挡之前计算，不能当最终碎光的位移。
+- 限制：两景均用同方向的正交相机、水平水面和明确池沿。建筑暗部为源图采样，灯影取原相机可见发光面；未验证任意镜头、斜岸或不可见光源的完整反射。
+
+**W3 · 日晷林地 · 森林池塘**　[四天气](../../test-results/moon-sun-waters/pond/seasons.png) · [游侠路线](../../test-results/moon-sun-waters/pond/route.png) · [常水位和低水位](../../test-results/moon-sun-waters/pond/tide.png) · [实机测量](../../test-results/moon-sun-waters/pond/measurements.json)。在「临水」点「水位对照」或「降低水位」，看岸石、浮叶和灯影，再切「举灯挥剑 → 定镜观水」。自由行走可用 WASD、Q/E 和空格。四组双画面原速片左低右常：[晴日](../../test-results/moon-sun-waters/pond/sun-pair.webm)／[阴雨](../../test-results/moon-sun-waters/pond/rain-pair.webm)／[雨后](../../test-results/moon-sun-waters/pond/after-pair.webm)／[雨夜](../../test-results/moon-sun-waters/pond/night-pair.webm)。单画面影片为常水位标准路线，不是自由行走录屏。
+
+- [实景](../../experiments/moon-sun/waters/pond/grove.ts)使用已有林地地形与池塘。[水面](../../experiments/moon-sun/fourth/river/flow.ts)共用波峰、雨圈、浅滩、灯影和[湿面处理](../../experiments/moon-sun/fourth/river/current.ts)。无桥时不编译桥影、桥下避雨、桥墩分流和尾流。池塘用[实际地形与树冠三角面](../../experiments/moon-sun/waters/pond/bank.ts)生成俯视高度与暖色分布，树影为近似，不另绘一遍完整镜像场景。
+- 第 72 帧由 −0.32 m 降至 −0.78 m，固定灯红色增量重心移动 0.429 m，姿势与视角未动。恢复后材质和最终画面差异均为零。石构求交挡住 78 个候选，无漏光；另一个角度前景树遮去 2,080 个亮斑采样。遮挡时剩余亮点的重心不代表平水镜像点。
+- 阴雨在原桥面坐标带内有 728 个采样受雨圈影响，桥头同帧 3,921 个桥下样本无雨圈。晴天关倒影后定时转镜半圈，11,735 对共有水面采样中 1 对有微差，无单通道差超过 3/255。第 98 帧只推进环境半秒，水面 15,901 处变化，姿势不动，回位零差异。上述为光照前读回。另验停步、到岸受阻、反向走开、攻击、转向与返回路线。
+- Edge 156 / RTX 5060 Ti，480 × 270 逻辑、960 × 540 显示，每天气预热 24 帧，单画面测 144 个 `requestAnimationFrame` 间隔，中位数 10 ms，P95 10.1–10.2 ms。每组追踪 58 项场景资源，销毁后无残留。非 GPU 单帧，未测双画面开销或低端真机。
+
+**回归与交付检查**　[核对表](../../test-results/moon-sun-waters/proof/matches.json) · [桥头重绘](../../test-results/moon-sun-waters/proof/river/measurements.json) · [离线操作](../../test-results/moon-sun-waters/proof/review.json) · [21 状态主题审计](../../test-results/moon-sun-waters/proof/audit/ui-audit-report.json)。桥头 B 两稿各四天气两档共 16 张 RGB 一致；W3 二稿四种天气共 576 帧的 PNG 序列与姿态摘要均匹配，另核对两稿 48 张定帧。新页 60 张原大画面、19 组分屏两侧与源图相同，另验单画面导出、定镜进退、转镜、行走与 390 px 窄窗。8 段 VP9 各 144 帧、24 fps，逐帧核对时间戳，抽六处与源图比较，实际打开雨夜两段确认原速播放。主题审计无问题，离线包 109 项逐一核对，含许可。没有用户试玩、选稿或低端性能结论。
+
+**判断与下一步**　这两组已能在不改算法的情况下移灯或降水位并恢复。B 的固定水面反射与湿石、W3 的静水与流水材质是否接入分别决定，与礼堂能否作为可玩场景分开。未验证“只给任意新地图换个配方就能出图”：礼堂需要自己的池沿和遮挡标注，池塘需要岸线数据、树冠采样与遮挡处理，桥型与阶梯尺寸仍在桥景分支。正式接入时应由样景提供这些数据，不把特定桥宽、岸灯、游侠骨架或两处天气色板当成框架默认值。
+
+**复现**　保留前轮 `test-results/moon-sun-ripples` 作为只读对照。沿用原仓库依赖、Python、PyAV、系统 Edge 与本机礼堂 `.local/hd-pixel/sculta/vesper/academy.glb`。原始模型不随看稿包分发。顺序执行（尤其计时阶段不要并发其他视觉测试）：
+
+```sh
+python -B experiments/moon-sun/waters/court/build.py
+node node_modules/typescript/bin/tsc -p experiments/moon-sun/tsconfig.json
+node experiments/moon-sun/waters/build.mjs
+node experiments/moon-sun/fourth/river/record.mjs --bridge-check
+node experiments/moon-sun/fourth/river/record.mjs --pond
+node experiments/moon-sun/fourth/review.mjs --bridge-check
+node experiments/moon-sun/fourth/review.mjs --waters
+python -B experiments/moon-sun/waters/pack.py
+```
+
+###### 镜水庭院从看稿到可玩场景
+
+**用户已确认制作固定方向的可玩试作。** 保留 B 的正交取景、玫瑰窗、整片倒影和四天气。用分层像素图表现，用独立的地面、高度和物件数据判定行走与交互。范围包括多方向人物、行走与转身、阶高、动态遮挡、受光与水中倒影、避雨、坐凳、临水、开门进出、镜头跟随与局部放大、可分别查看的碰撞和遮挡。实现限于实验目录；不引入战斗、背包和任务，不扩建框架或升级游戏。自由转镜需另做背面和立体花木，暂不采用。
+
+**现有依据**　[庭院布局](../../experiments/moon-sun/waters/court/terrace.py)已有池沿折线、墙、灯、台阶、柱列和长椅；[离线合成](../../experiments/moon-sun/waters/court/painting.py)能区分礼堂台阶面、廊下受雨范围与可见水面，[花木](../../experiments/moon-sun/waters/court/orchard.py)含按机位绘制的前后景。[看稿区域图](../../test-results/moon-sun-waters/court/mask-16.png)是[构建脚本](../../experiments/moon-sun/waters/court/build.py)在成图上混色标示的可见区域，柱后地面被遮掉，湿石与檐下都可能可走。不能按颜色取通行规则，也不能从成图抠回被挡住的底图。现有移灯是离线重绘对照，不是游戏里可拖动的光源。
+
+**首段取舍与制作顺序**（按探索场景举例，不指定游戏类型或输入）：
+
+1. 用实际角色和目标视口试走东侧回廊、池边石路与门阶，保留直接进门和走到水边再折返两种意图。入口拟接回廊画外端；核实净宽、台阶接缝和停步转身空间，先移挡路的摆设或局部加宽路面，不先横跨池心铺桥。全景适合交代位置；若人物太小，先试局部取景，扩大场景时把出入口与邻图对齐。
+2. 同一套地面坐标标出可走面、阶高、池沿禁入边、柱脚与灯座占地、檐下范围、门槛、出生及返回点。按脚底和角色宽度判定，不拿整张人物图撞墙。只有点地移动或自主寻路确有需要时再建路径数据。四天气和两档像素密度共用这套空间关系。
+3. 从源重出干净底图、可遮人的近柱与矮墙、门扇及必要的发光与倒影分件。保留被遮挡的地面，按脚点、所在高度和前后关系合成；只在持续遮住角色处局部让景。门口的光作用于角色，不对已上色的整景重复布光。雨丝从底图移出，按天气播放；檐下停的是角色淋雨和地面溅点，远处仍下雨。水面只在池内动；若人物或提灯需入镜，按水面高度投影后裁掉被池沿遮住的部分。
+4. 游戏规则决定门能否开启、是否触发换景及返回状态；画面响应门扇、落光和脚步。室内分图可保留外景构图，室内本身另制。可选的第二个检验是单独开关一盏庭灯，核对灯体、湿石与水中亮斑同变，不能用目前整景熄灯图冒充。场景专属门槛和走法留在游戏，不先扩建通用编辑器。
+
+**镜水庭院行走试作已交付，反馈见[水面与环境动态](#镜水庭院的水面与环境动态)。** [本机游玩](http://127.0.0.1:5207/) · [单文件离线版](../../test-results/moon-sun-stroll/index.html) · [雨夜全景](../../test-results/moon-sun-stroll/proof/night.png) · [近景观水](../../test-results/moon-sun-stroll/proof/shore.png) · [坐下避雨](../../test-results/moon-sun-stroll/proof/bench.png) · [礼堂内](../../test-results/moon-sun-stroll/proof/chapel.png)。单文件内含画面、数据和 PixelFX 许可，不用启动服务器。庭院取 24 px/m，角色约 40 像素高。从礼堂和东庭灯之间起步，便于直接上阶或走向池岸。
+
+- `WASD` 或方向键走，`Shift` 快走，`E` 互动。鼠标或触屏点地面寻路，点物件会走近再互动。可点水面看提灯倒影、到紫藤回廊三张椅子上坐下，或在阴雨、雨后、雨夜开关两侧庭灯。晴日庭灯不供电。点门上五级台阶进礼堂，点祭台鸣钟，点地毯下端的门槛回到庭院。进出保留灯和天气，门外需要重新操作才会进入。
+- `1 / 2 / 3` 或滚轮切全景、跟随、近景，`H` 收起外框，`Esc` 恢复。`C` 显示[碰撞与可通行面](../../test-results/moon-sun-stroll/proof/collision.png)，`O` 查[当前遮挡](../../test-results/moon-sun-stroll/proof/overlap.png)。`M` 开关合成的雨声、脚步、门响和钟声，默认静音。`R` 回到初始雨夜。
+- [从源绘制](../../experiments/moon-sun/stroll/plates.py)沿用两处静水的礼堂、庭院、湿石与镜像，晴日基础层与上一轮 24 档原图匹配。分离雨丝，导出物件高度、接触面、门扇、植被标记及两盏灯组合的差分图，运行时采样水波和雨圈。人物按脚点和遮挡表合成，大片遮挡时局部透出剪影。共用[地面坐标和碰撞](../../experiments/moon-sun/stroll/src/core/ground.ts)，走路、动作、切图独立于天气绘制。[八向 96 帧](../../test-results/moon-sun-stroll/proof/traveler.png)含每帧灯芯位置。[室内](../../experiments/moon-sun/stroll/chapel.py)为专门绘制的固定视角地图，祭台阶梯是不可通行陈设。
+- [路线复测](../../test-results/moon-sun-stroll/proof/routes.json)覆盖晴日 11 段、另三天各 15 段，共 56 段点选，另测方向移动、贴岸、坐下起身、拒绝穿柱、走到西侧后折返、上下门阶与返回后停留。[Edge 156 离线验收](../../test-results/moon-sun-stroll/proof/check.json)记录 18 个画面状态，包括[灯前](../../test-results/moon-sun-stroll/proof/front.png)与[灯后](../../test-results/moon-sun-stroll/proof/post.png)、[熄灯](../../test-results/moon-sun-stroll/proof/lantern-off.png)与[重新点亮](../../test-results/moon-sun-stroll/proof/lantern-on.png)、开门与室内椅背。触控模拟从全景点池水并退出观水，另查 390 × 844、390 × 225、844 × 390 布局。未观察到页面错误或外网请求。
+
+[庭院实机连续录像](../../test-results/moon-sun-stroll/stroll.webm)从全景开始，经临水、熄灯、亮灯、回廊落座，回到礼堂开门。直接录制游戏画布，未录外框和声音。VP9，1056 × 720，完整解码 552 帧，末帧时间 19.049 秒，时间戳递增。室内另见实机截帧。重新录制的帧数取决于设备。
+
+**复现**　保留上文的本地礼堂 GLB、Python 依赖、Node 与系统 Edge。从仓库根目录依次运行下列命令。离线游玩只需 `index.html`。
+
+```sh
+python -B experiments/moon-sun/stroll/plates.py
+python -B experiments/moon-sun/stroll/traveler.py
+python -B experiments/moon-sun/stroll/chapel.py
+node node_modules/typescript/bin/tsc -p experiments/moon-sun/stroll/tsconfig.core.json
+node node_modules/typescript/bin/tsc -p experiments/moon-sun/stroll/tsconfig.json
+node experiments/moon-sun/stroll/routes.mjs
+node experiments/moon-sun/stroll/build.mjs
+node experiments/moon-sun/stroll/review.mjs
+node experiments/moon-sun/stroll/film.mjs
+```
+
+**试作范围**　只开放池北侧石路、两翼与廊下、门阶和室内，近景围墙外与水池不可走。人物倒影以投影和可见水面近似，遮挡按固定机位处理。空间边界、站位与交互由本景提供。未验证任意地图自动转换、实时自由转镜或低端设备性能。正式项目仍需核对礼堂源模型和衍生图的使用与分发范围。
+
+###### 镜水庭院的水面与环境动态
+
+**用户反馈与范围**　用户认可现有制作路线，礼堂室内「可以」。对室外的反馈是「有但是不多，水面没有动态的感觉，环境也没有动态的感觉」。先处理认可过的静态场景进入游戏后的样式，暂不评价角色和移动手感。保留四天气、正交构图、青绿色屋顶、玫瑰窗与彩色水影。用户已确认制作水面和环境专项，提供原版、仅水面和完整环境三种定镜与正常游玩。仅限庭院试作，暂不接入框架。
+
+**判断基准**　[雨夜原稿](../../test-results/moon-sun-waters/court/night-24.png)和[行走版全景](../../test-results/moon-sun-stroll/proof/night.png)中最醒目的水面形状是中央青橙窗影、左侧连续金色窗影与右侧孤立的庭灯倒影。先让人停在默认全景就能看出一阵风和一片水如何变化。关掉声音、不移动相机、不触发观水，也应成立。静帧用来保护构图与色阶，动感要看原速连续画面。
+
+**本轮看稿反馈**　用户评价水面「好多了」，能感觉到风穿过庭院，确认动态画面仍保留原静态像素画的精致感。以本轮完整环境作为固定机位的画质参照。该反馈仅覆盖庭院环境表现。框架接入、角色与操作手感分别判断。
+
+**动态试作**　[同机位对照](http://127.0.0.1:5208/) · [单文件离线版](../../test-results/moon-sun-motion/index.html) · [直接游玩](http://127.0.0.1:5208/?play) · [上一版](../../test-results/moon-sun-stroll/index.html)。默认 C 雨夜，静音、固定全景、隐藏人物。暂停可在同一时刻切换版本和天气，左右方向键逐帧前后看。「东灯亮」可单独熄灭右侧庭灯，晴日禁用。「进入游玩」回到可走动的庭院，「定镜对照」返回观察。
+
+| 原速无声定镜 | 观察位置 |
+| --- | --- |
+| [雨夜 A · 原版](../../test-results/moon-sun-motion/night-A.webm) | 记住两侧灯影与中央花窗水影的形状，保留原来的水纹和雨。 |
+| [雨夜 B · 仅水面](../../test-results/moon-sun-motion/night-B.webm) | 看右灯下方的金色亮带怎样断开再合上，再看青橙花窗水影、雨圈与睡莲。岸上沿用 A。 |
+| [雨夜 C · 完整环境](../../test-results/moon-sun-motion/night-C.webm) | 从右廊紫藤看向池面，再看左侧树冠。留意灯下斜雨、塔旗、岸边花草和风停后的回摆。 |
+| [雨后 C · 完整环境](../../test-results/moon-sun-motion/after-C.webm) | 没有持续降雨，单看檐滴间隔、水面余波和枝叶。 |
+
+**原版为什么看起来静**　上一轮[实机录像](../../test-results/moon-sun-stroll/stroll.webm)包含走动和推近，可以查最终画面，缺少同天气长时间定镜对照。结合用户观感、已验收的实机截帧和绘制路径，优先排查以下三处。
+
+- [成图的水](../../experiments/moon-sun/stroll/src/weather.ts)按短横段从同一行取色，整段小幅左右偏移并微调亮度。原稿的碎光、暗缝和池底已经合在一起，波峰很难让原来断开的窗影重新连上。雨圈在取色后叠上去，经过金色灯影时不会改变反射取样。更大的三圈波纹只在观水时出现。近看有细节，全景缺一块能连续追踪的变化。
+- [可动标记](../../experiments/moon-sun/stroll/plates.py)只选了部分前景。紫藤与浮叶在同一标记内取相邻一像素，取到边界外就跳过。花穗外缘无法离开原来的剪影，大片左侧树冠没有参与。单纯加快会让花纹闪得更勤。
+- [雨丝](../../experiments/moon-sun/stroll/rain.mjs)只取 PixelFX 的前层。空中雨线、[水面与石板落点](../../experiments/moon-sun/stroll/src/weather.ts)各走自己的时间。庭灯的[光晕](../../experiments/moon-sun/stroll/src/view.ts)会轻微变化，无法替代一滴雨从亮处落下到扰动水面的连续过程。[旧检查](../../experiments/moon-sun/stroll/review.mjs)按两帧间变化的颜色通道数判断局部更新，不能判断方向、轮廓、因果或变化是否醒目。
+
+**先做一池可辨认的静水**　保留清晰的镜像位置，让运动穿过它。优先把右侧庭灯、旁边的暗水和一组睡莲放在同一镜头里，再扩到中央玫瑰窗和左侧长窗。右灯可以独立熄灭，特别适合区分水本身在动、灯在闪和亮点漂移。
+
+| 层次 | 在全景里要能看到的变化 | 制作方法与限制 |
+| --- | --- | --- |
+| 平时的水 | 一段明暗相间的短波斜过暗水，先后经过相邻的亮斑。靠墙处少，开阔处更清楚 | 按池面坐标推进几组有方向、有长短的波。池底菱纹保持原位，只受微弱折射。池沿压住波纹，水体没有持续流向。 |
+| 反射 | 东灯正下方的亮带短暂分成几笔，暗缝走过去，亮带再合上。玫瑰窗的青和橙偶尔错开，仍能辨出花窗 | 固定投影和遮挡，让同一局部波面决定横向偏折、取哪一行、亮片的宽度与断续。短亮片成簇出现、收短、消退，保留暗间隙。用现有色阶和像素簇，不滚动整张纹理，不随机逐点闪白。 |
+| 雨点 | 少数大滴落进亮带，一点亮起，暗弧把光切开，近亮远暗的弧线向外展开，光在环后合拢 | 重点落点先改变局部反射，再补少量亮边。普通细雨只做小扰动。按池面透视压扁波环，截在池沿和叶缘。石板接雨留短促碎点，檐下保持干燥。 |
+| 浮物 | 波经过时，睡莲一侧先抬起，花头略迟一点落下，叶缘的暗线跟着走 | 分开叶簇及其水下暗部，按所在波面轻微倾斜回落，限制漂移。叶片遮住水纹，与旁边的水保留接触。 |
+
+**一阵风带起庭院**　以雨夜从右向左的一阵风为试稿，方向顺着现有斜雨。平时只保留小波和细雨。风起时右廊外侧几串紫藤先偏，雨丝在东灯光里显亮，池面局部变粗，左边铜山毛榉的外缘随后翻出较浅的一簇叶。风歇时细枝先回，花穗越过垂线再停，池面多留一段余波。下一阵改变间隔、强弱和覆盖范围。风向与到达时刻可以共享，植物、水纹和雨滴各自保留惯性。波纹按水面传播，不必和风走得一样快。
+
+- 紫藤保留吊点，中段弯曲，末端摆幅最大。树冠从迎风边缘挑几簇受光叶片和枝梢，枝干与大块暗部稳定。先做这两块，塔旗、前景细花只在主次仍清楚时增补。石柱、墙、屋瓦、窗框和灯座不变形。
+- 雨保留稀疏远层和有落点的近层。只给少数能追踪的近滴绑定起点、途经灯光、落点和余波。屋檐滴水落在檐外的石板，雨线和溅点尊重遮挡。无需把全屏雨滴都模拟成独立物体。
+- 四天气沿用[原稿](../../test-results/moon-sun-waters/court/seasons.png)的光色。晴日看微波上的天光与叶簇翻面，阴雨看斜雨掠过和水面变碎，雨后看渐平的水影与间歇檐滴，雨夜优先看彩窗碎光和灯下雨线。避免通用粒子铺满四景。
+
+**如何从静态稿进入游戏**　按会发生的变化决定导出内容。固定建筑和地面继续沿用 B 的像素画法。只重出会露底或改变形状的局部，并保留原画作为可切回的对照。
+
+1. [庭院绘制](../../experiments/moon-sun/waters/court/painting.py)合成前已有水色、池底、建筑暗影与各光源投影。[镜像](../../experiments/moon-sun/fourth/canal/mirror.py)可在按水纹取样前保留暗影和亮带强度，分别保留东西灯、长窗与花窗冷暖色。继续使用原来的水位、遮挡与湿石数据。重新计算露在可动叶片下的水面和反射，避免沿用含睡莲孔洞的旧水面遮罩。
+2. [原花木](../../experiments/moon-sun/waters/court/orchard.py)已有花串起点、长度、叶簇和浮叶位置。按组输出局部透明图、支点和干净背景，必要时从原绘制程序补出被挡住的廊柱或水面。用少量关键姿态定义弯折和受光，运行时按风的位置错开播放。保留前后遮挡，不拉扯整张成图。
+3. 先沿用现有固定机位和绘制入口。离线准备不随时间变的投影与遮罩，运行时只处理池面与可动局部。[森林池塘](../../experiments/moon-sun/fourth/river/flow.ts)可借用同一波峰改变灯影宽度、断续与落雨响应的做法。庭院保留自己的像素色阶与镜像位置，不引入桥墩、水流或自由转镜。是否需要 GPU 加速留给实测，暂不抽公共接口。
+
+**本次实现与取舍**　[水面分层](../../experiments/moon-sun/stroll/pool.py)保留池底、建筑暗影、长窗与玫瑰窗、两盏灯的投影，拆出 14 组浮叶。[水波](../../experiments/moon-sun/stroll/src/pool.ts)按局部波面重新采样，重点雨圈在取样时扰动反射。B 与 C 共享水面落点，B 保留旧版空中雨线，C 才将[近雨、落点与溅水](../../experiments/moon-sun/stroll/src/showers.ts)连起来。部分雨丝仅表现远景。沿用原构图，[分组花木](../../experiments/moon-sun/stroll/vegetation.py)和塔旗随[阵风](../../experiments/moon-sun/stroll/src/breeze.ts)从右往左先后响应。只处理这一固定机位，保留原版入口，未改公共框架。
+
+**验证与限制**
+
+- [四天气同刻截图与录像记录](../../test-results/moon-sun-motion/proof/compare.json)取自离线页面。暂停在 1.80 秒逐像素比较，四种天气的 A/B 在填实浮叶孔洞后的池区之外差异均为零。雨夜 C [熄东灯](../../test-results/moon-sun-motion/proof/east-off.png)时池内有 1,551 个像素改变，池外有 11,312 个，横坐标小于 700 的区域无变化。[复亮](../../test-results/moon-sun-motion/proof/east-restored.png)与[原帧](../../test-results/moon-sun-motion/proof/east-on.png)完全相同。结论限于这些采样时刻。
+- 四段均由页面暂停后按每秒 30 帧步进画布录制，1056 × 720，VP9，无声。每段完整解码 300 帧，时长 10 秒，时间戳符合原速。另在浏览器看过实时全景和雨夜 C 成片。录制帧率不代表设备实时帧率。
+- 两套类型检查和 56 段点选路线通过。[Edge 离线游玩](../../test-results/moon-sun-motion/proof/check.json)覆盖贴岸观水、灯前后遮挡、落座、开关灯、进出礼堂和触控模拟。[界面检查](../../test-results/moon-sun-motion/proof/audit/ui-audit-report.json)覆盖 7 个状态，未报告问题。另查 390 × 844、844 × 390、390 × 225、768 × 600、1366 × 920 两种模式的画布与按钮，未发现越界。未在低端手机实测。
+
+**复现**　先按[行走试作](#镜水庭院从看稿到可玩场景)准备庭院、人物和室内资源。沿用同一套依赖，录制另需 Edge 的 VP9 编码支持和 Python 的 PyAV。下列命令在仓库根目录执行，输出到 `test-results/moon-sun-motion/`。观看只需打开该目录的 `index.html`。
+
+```sh
+python -B experiments/moon-sun/stroll/pool.py
+python -B experiments/moon-sun/stroll/vegetation.py
+node experiments/moon-sun/stroll/build.mjs --motion
+node experiments/moon-sun/stroll/compare.mjs
+node experiments/moon-sun/stroll/review.mjs --motion
+```
+
+**迁移后保留的看稿方法**　先在默认全景原速看完雨夜，再用雨后复核。阵风方向、强度与节奏由场景选择。
+
+- 看第一眼能否说出哪片水正在变、风从哪里来。若只看见雨丝，先单看水，若只能看出亮度起伏，回去修亮带断开和恢复的形状。若水像河，锁住池底和反射中心，减弱同向搬移。若像噪点，先合并碎光和延长持续时间。
+- 熄东灯，右侧金色光带消失，水上的波仍能经过，左灯和玫瑰窗保持各自来源。停风后树叶、垂花与水面分先后复位。晴日再看没有灯雨时的明暗与浮叶，阴雨再查雨线会不会遮住主体。
+- 最后看实际游玩尺寸下的全景与跟随镜头，窄屏另看。暂停几处核对色阶、建筑轮廓、灯位与池沿，动态检查露底、双影、穿岸和循环跳变。只有局部放大才看得清的变化不足以解决本次反馈。
+
+###### 固定机位动态场景接入判断
+
+**第四批已接入**　[制作与游戏使用](../../tools/asset-pipelines/README.md#固定机位动态场景) · [验收命令](../../scripts/verify-pixel-environment.mjs) · [两景实测](../../test-results/pixel-environment/paired/verification.json) · [仓外复验](../../test-results/pixel-environment/isolated/verification.json)。本地结果按需重建，预览用 `npm run pixel:studio` 的「动态场景」。
+
+**用户确认接入框架，范围为固定方向的正交像素场景。** 用户已认可庭院的水面改善、阵风可感知与动态时的原画品质。接入 Pixel B 可选分层导出、二维环境播放、调色台预览与配方重导。保留静态出图、游戏原有画法和配方默认值。选用此流程的游戏可平移、跟随和放大画面。自由转镜的 [Pixel World](../../packages/plugin-pixel-world/README.md) 水体沿用[独立评估](#第四批跨场景验证与接入顺序)。不升级现有游戏或发布 SDK。
+
+**从试作到公共能力**　[桥头与庭院](#第四批跨场景验证与接入顺序)曾在 16、24 px/m 共用离线镜像、湿石与雨效。原试作依赖既有看稿图、庭院画幅和行走状态，按水中孔洞识别浮叶还会误选桥墩。正式工具从随附店铺或指定礼堂模型、各自的地形和标注重出。导出时明确浮叶与花头、水面受雨区和桥下保护区，记录灯位、檐线、支点及原画还原层。游戏只传表现时刻、配方与可选的涟漪列表。风向传播按实际画幅计算。调色台和 PixiJS 使用同一个二维合成器，游戏可按需挂载到像素层。
+
+| 归属 | 交付给制作者的能力 | 边界 |
+| --- | --- | --- |
+| [Pixel B 出图与调色台](../../tools/asset-pipelines/README.md#三维模型的两条像素路线) | 从有标注的源图层和模型导出可选的场景清单与配套图层，记录版本、画幅与密度、投影、水域与岸线、反射和独立灯组、干湿遮挡、可动部件支点及背后底图。能预览四天气、单灯和同刻对照，支持从源返修。 | 继续支持原有 PNG。场景提供水位、灯位、遮雨区、浮物与固定障碍的明确区分。单张合成图缺少被遮住的内容，不能保证自动还原。 |
+| 二维环境播放 | 由游戏传入表现时间、天气、灯组状态和局部扰动，让水波、倒影、雨圈、风与花木按同一时刻合成。[Pixel Stage 环境播放器](../../packages/plugin-pixel-stage/src/environment/player.ts)按需挂载，复用像素层、时钟、减弱动态和资源释放机制。 | 现有[精灵倒影](../../packages/plugin-pixel-stage/src/reflectionPass.ts)保留原行为。环境使用 Canvas 2D 合成后更新 PixiJS 纹理，成本见下表。渲染不改模拟，无需三维渲染器。 |
+| 样景与游戏 | 庭院保留色阶、构图、风向、灯位、檐口、植被与四天气节奏。游戏继续决定行走、碰撞、交互和进出室内。 | 不将角色、关卡、看稿控件或整套庭院资源加入核心。礼堂模型与衍生图的再分发范围需单独核实，外发示例可用权利明确的素材。 |
+
+**正式入口验收**　`npm run verify:pixel-environment -- --model <匹配的 Vesper Hall GLB> --out <新目录>`。省略模型时只验随附桥头。两景均为 1056 × 720、24 px/m。此前的 16 px/m 静态验证不能作为动态版的密度覆盖。
+
+- [调色台](../../test-results/pixel-environment/paired/court-studio.png)支持暂停、逐帧、原版静态底板、仅水面和完整环境。1.8 秒时与已看稿的[完整环境帧](../../test-results/moon-sun-motion/proof/compare.json)逐像素比较，晴日、雨中、雨后、雨夜各有 6、1610、1319、1632 个像素不同，整幅 760320 像素。晴日差异集中于右上花瓣，其余三幅每通道最大差分别为 8、2、8。雨夜与雨后另取第 0、54、103、142 帧，对应每通道最大差分别不超过 9 和 2。旧试作的原版和仅水面带有其他动画，正式对照则隔离静态层和水域，不能用旧 A、B 帧判等。看稿认可限于先前试作。
+- [庭院连续采样](../../test-results/pixel-environment/paired/court-motion.png)可见花穗移动、灯影断合及雨圈。[桥头连续采样](../../test-results/pixel-environment/paired/bridge-motion.png)中桥墩轮廓固定，桥旁水面和灯影变化。两景四天气下，仅水面模式未改池外像素。桥头在露天水面传入涟漪有效，在桥下保护区传入无变化。移动西灯后，[桥头岸线](../../test-results/pixel-environment/paired/bridge-hidden/projection.json)与[庭院矮墙](../../test-results/pixel-environment/paired/court-hidden/projection.json)分别挡住全部 148、197 个投影样本，另一灯投影通道逐像素不变。移回后清单、配方、投影记录及全部 PNG 与初始导出逐字节一致。
+- 调色台切换天气、关灯复亮、参数调整、原配方同刻对照、撤销与重做、导出 PNG、配方导回与错误值拒绝通过。重打包保留原层像素。Pixi 原尺寸回读与合成画布一致，已检查倒放定位、暂停恢复、减弱动态、双实例隔离、销毁与重挂。旧调色台回归和 21 项旧出图测试通过，包含单独补跑的两份外部礼堂 GLB 对照。
+- `--sdk <候选 manifest.json>` 创建临时仓外项目并安装候选包。`0.5.0-env.1` 实测由 `gk:pixel-b` 调用所关联框架工具生成桥头，与仓内清单及图层逐字节相同。仓外项目类型检查通过，按安装包 `dist` 构建播放器，完成两景 WebGL 播放、回读与释放。制作端依赖关联框架与 Python，运行端只用已导出的资源。未发布候选，也未改动现有游戏。
+
+**编辑器与框架回归**　默认启动仍为方案 B，切入「动态场景」前没有场景请求。首次进入自动生成桥头，往返原页复用缓存并保持暂停。Edge 与 Chrome 已实测暂停换景，Chrome 在同一时刻切到移灯版再返回，画面恢复一致。[调色台界面检查](../../test-results/pixel-environment/audit/ui-audit-report.json)的六个状态均已覆盖。游戏 HUD 审计每个状态各报一次既有通栏和 `Pixel World 实时` 标签过长，共 12 条，退出码为 1。保留制作用工具栏和原有标签，不将调色台作为游戏 HUD 交付。
+
+`npm run typecheck` 40 个项目、`npm run check:boundaries` 52 个入口、两种 starter 构建及环境与舞台 10 项定向测试通过。`npm run test:e2e` 的 Web 路径通过，两个 Electron 用例超过 30 秒。单独以 90 秒上限重跑两个用例通过，包含窗口重建、重启和设置保留。
+
+**全仓默认时限未过。** `npm test -- --maxWorkers=2` 共 1,131 项，首轮 1,092 通过、29 失败、10 跳过。12 个失败文件中有 6 个按原时限串行重跑通过。另 6 个涉及 SDK 打包和仓外项目、项目验收、浏览器试玩与回归。仅在补充运行的内存中将这些文件的用例与钩子限时延至 240 秒、两个命令行子进程限时延至 120 秒，39 项全部通过。仓库中的测试、断言和时限未改。补测覆盖了首轮失败和跳过的功能，未证明标准时限下稳定通过。
+
+**同机短测**　Edge 156、RTX 5060 Ti，原画尺寸，预热 6 帧后采 30 帧。单位为毫秒。帧间隔含浏览器调度，绘制时间含 CPU 合成与纹理更新请求。Pixi 提交中位数均为 0.1 ms，未同步等待 GPU 完成。
+
+| 工作区构建 | 静态 / 完整绘制中位数 | 静态 / 完整帧间隔中位数 | 静态 / 完整帧间隔 P95 |
+| --- | --- | --- | --- |
+| 雨后桥头 | 0.8 / 9.4 | 10.0 / 10.1 | 10.3 / 11.4 |
+| 镜水庭院 | 0.9 / 9.3 | 14.3 / 14.9 | 17.7 / 30.5 |
+
+每次全图更新的 RGBA 数据为 3,041,280 字节，浏览器堆快照约 62–76 MiB，含验证页与读回缓存。仓外复验两景完整绘制中位数 9.5、9.1 ms，帧间隔 P95 为 11.6、11.3 ms。采样波动明显，不能据此承诺稳帧或推算独占显存。具体游戏采用前需在目标设备复测实际镜头、同屏角色与其他负载。当前限制为有标注的固定视角、水平水面、最多两组独立环境灯。新场景要提供自己的遮挡与干净底图。低端设备、自由转镜及流水分流未验。
 
 #### 5.43.11 Sculta 内核借鉴
 

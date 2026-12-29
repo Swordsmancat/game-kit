@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { validatePixelEnvironmentScene, validatePixelEnvironmentLook,
+  type PixelEnvironmentLook, type PixelEnvironmentScene } from '@game-kit/plugin-pixel-stage/pure';
+
+const look: PixelEnvironmentLook = { kind: 'pixel-b/environment-look-v1', sky: 'night', off: 0,
+  wind: 1, direction: 1, wave: 1, speed: 1, breakup: 1, sway: 1, rain: true, plants: true, water: true, reflection: true };
+const files = Object.fromEntries(['surface', 'sun', 'rain', 'after', 'night'].map(name => [name, name+'.png']));
+const room: PixelEnvironmentScene = { kind: 'pixel-b/environment-v1', id: 'loft', title: 'Loft',
+  width: 144, height: 88, ppm: 16, level: 0, lamps: [], reflections: [], aprons: [], petals: [], eaves: [], files, look };
+
+describe('Pixel B scene interchange', () => {
+  it('rejects a disabled lamp that does not exist at the destination', () => {
+    const dark = { ...look, off: 2 };
+    validatePixelEnvironmentLook(dark, 2);
+    expect(() => validatePixelEnvironmentLook(dark, 1)).toThrow(/lamp/);
+    expect(() => validatePixelEnvironmentScene({ ...room, look: { ...look, off: 1 } })).toThrow(/lamp/);
+  });
+
+  it('refuses stale versions, unknown settings, and invalid playback multipliers', () => {
+    for (const patch of [{kind: 'pixel-world/v1'}, {sky:'fog'}, {direction:0}, {rain:1}, {speed:-1},
+      {wind:NaN}, {wave:2.001}, {sway:Infinity}, {breakup:null}, {playback:1}]) {
+      expect(() => validatePixelEnvironmentLook({ ...look, ...patch })).toThrow(TypeError);
+    }
+  });
+
+  it('requires the exact local PNG roster before starting image loads', () => {
+    validatePixelEnvironmentScene(room);
+    for (const patch of [{surface:'../surface.png'}, {sun:'https://invalid.test/sun.png'},
+      {sun:'night.png'}, {stale:'stale.png'}, {night:null}]) {
+      expect(() => validatePixelEnvironmentScene({...room, files:{...files, ...patch}})).toThrow(/layer/);
+    }
+    expect(() => validatePixelEnvironmentScene({...room, lamps:[[40,20]]})).toThrow(/layer/);
+  });
+
+  it('rejects a floating group on a cropped-out row before the water is sampled', () => {
+    const palette = Array.from({length:24}, (_, i) => 10*i);
+    const pool = { top:40, drops:[40,48,4], leaves:[[20,39,26,50]], palette:{sun:palette,rain:palette,after:palette,night:palette} };
+    expect(() => validatePixelEnvironmentScene({...room, pool})).toThrow(/floating group bounds/);
+  });
+});
