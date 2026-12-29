@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>守潮灯塔 · Beacon Run</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main>
+    <section id="bay" aria-label="灯塔防线">
+      <div class="moon"></div>
+      <header>
+        <div><h1>守潮灯塔</h1><small>BEACON RUN</small></div>
+        <div class="lights" aria-label="剩余灯火"><i></i><i></i><i></i></div>
+        <button id="restart" data-testid="restart" title="重新开始 (R)"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8a7 7 0 1 1 0 6M3 2v7h7"/></svg>重来</button>
+      </header>
+      <div id="forecast"></div>
+      <div id="water">
+        <div id="lanes">
+          <button id="lane-0" data-testid="lane-0"><span><kbd>1</kbd> 西航道</span></button>
+          <button id="lane-1" data-testid="lane-1"><span><kbd>2</kbd> 中航道</span></button>
+          <button id="lane-2" data-testid="lane-2"><span><kbd>3</kbd> 东航道</span></button>
+        </div>
+        <div id="ships"></div>
+        <div id="beams"></div>
+      </div>
+      <svg class="tower" viewBox="0 0 200 125" aria-hidden="true">
+        <defs><radialGradient id="halo"><stop stop-color="#fff3a5"/><stop offset="1" stop-color="#ffb124" stop-opacity="0"/></radialGradient></defs>
+        <path fill="#06172a" d="M0 125l45-18 16-18 59-6 33 22 47 20Z"/>
+        <path fill="#ffe4b8" d="M87 53h26l8 45-6 3H80Z"/><path fill="#ce5946" d="M84 72l31-9 2 13-35 9z"/>
+        <path fill="#1b2b47" opacity=".52" d="M101 56h13l7 42-18 3Z"/>
+        <path fill="#091c33" d="M77 52h46l-7 8H84zM95 101v-8a5 5 0 1 1 10 0v8zM80 32l18-15 2-15 2 15 18 15Z"/>
+        <circle cx="100" cy="43" r="45" fill="url(#halo)"/>
+        <path fill="#fff9bb" stroke="#523543" stroke-width="2" d="M86 32h28v20H86zM93 32v20m14-20v20"/>
+        <path stroke="#ffe3a0" stroke-width="2" d="M72 44H10m118 0h62"/>
+      </svg>
+      <div id="outcome" hidden><h2></h2><p></p><button id="again">再守一夜</button></div>
+    </section>
+    <section class="dock" aria-label="守灯台">
+      <div class="report" aria-live="polite"><strong id="feedback" data-testid="feedback"></strong><span id="status"></span></div>
+      <div class="loadout"><div id="weapons" aria-label="切换武器"></div>
+        <div class="detail"><span id="effect"></span><span>攻击 <b id="attack" data-testid="attack"></b></span></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

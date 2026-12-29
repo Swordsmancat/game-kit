@@ -42,7 +42,8 @@ export async function runtimeIdentity(scope, game) {
 
 export function captureRevision() {
   const digest = createHash('sha256');
-  for (const name of ['capture', 'tab', 'script', 'delivery', 'evidence', 'measurements', 'project', 'comparison', 'index', 'replay']) {
+  for (const name of ['capture', 'tab', 'script', 'delivery', 'evidence', 'measurements', 'project', 'comparison', 'index', 'replay',
+    'observation', 'observation-capture', 'observation-recipes']) {
     digest.update(readFileSync(join(import.meta.dirname, name + '.mjs')));
   }
   return digest.digest('hex');

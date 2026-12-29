@@ -14,6 +14,7 @@ import { studyDecisionPreview } from './study-view.mjs';
 const usage = `node scripts/play-evidence/index.mjs record [--project DIR] [--game ID] [--scenario ID --seed N | --start FILE]
   [--page trial.html --scene NAME --bridge controlled|readonly|observe]
   [--auto merchant|engineer|FILE | --seconds 30 --feedback] [--viewport 1280x720] [--dpr 1] [--touch] [--out DIR]
+node scripts/play-evidence/index.mjs observe outpost-compass|beacon-attack --before-project DIR --project DIR [--out DIR]
 node scripts/play-evidence/index.mjs compare DIR_A DIR_B [--project DIR] [--require FIELD ...] [--out DIR]
 node scripts/play-evidence/index.mjs review DIR_A DIR_B [--project DIR] [--before-project DIR] [--allow PATH ...] [--require FIELD ...] [--out DIR]
 node scripts/play-evidence/index.mjs retake DIR_A [--project DIR] [--before-project DIR] [--allow PATH ...] [--require FIELD ...] [--out DIR]
@@ -41,7 +42,8 @@ async function main() {
   if (!command || command === '--help') return console.log(usage);
   const review = command === 'review' || command === 'retake';
   const options = { out: { type: 'string' } };
-  if (review || ['record', 'compare'].includes(command)) options.project = { type: 'string' };
+  if (review || ['record', 'compare', 'observe'].includes(command)) options.project = { type: 'string' };
+  if (command === 'observe') options['before-project'] = { type: 'string' };
   if (review || command === 'compare') options.require = { type: 'string', multiple: true };
   if (command === 'fun-study') {
     options.trace = { type: 'string', multiple: true };
@@ -71,12 +73,23 @@ async function main() {
   if (Object.values(values).includes('') || (values.auto && (values.seconds || values.feedback))) throw new Error(usage);
   if (values.feedback && !process.stdin.isTTY) throw new Error('请在交互终端采集玩家自述');
   const required = validateRequired(values.require);
-  const scope = projectScope(values.project, values.game, values.bridge === 'observe');
+  const observation = command === 'observe' && await import('./observation.mjs');
+  if (observation && (!values.project || !values['before-project'] || positionals.length !== 1 ||
+      !Object.hasOwn(observation.recipes, positionals[0]))) throw new Error(usage);
+  const recipe = observation && observation.recipes[positionals[0]];
+  const scope = projectScope(values.project, recipe?.game ?? values.game, Boolean(observation) || values.bridge === 'observe');
   const out = resolve(values.out ?? join(scope?.root ?? framework, '.local', 'play-evidence'));
   const createDir = prefix => {
     mkdirSync(out, { recursive: true });
     return mkdtempSync(join(out, prefix));
   };
+  if (observation) {
+    const before = projectScope(values['before-project'], recipe.game, true);
+    const result = await observation.observeProjects(createDir('observe-'), recipe, before, scope);
+    console.log(JSON.stringify(result));
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
   // Project measurements, not verified replays or blind reviews. Never load code named by the data.
   let focus;
   if (values.step !== undefined || values.run !== undefined) {

@@ -3,6 +3,8 @@
  * Only advertises implemented commands and modes; returns `UNSUPPORTED_CAPABILITY` for unknown ones.
  * ZERO DOM / ZERO Node I/O.
  */
+import { describeSemanticActions } from '@game-kit/plugin-selector/generate';
+import type { SemanticActionSpec } from '@game-kit/plugin-selector/pure';
 import {
   CONSOLE_PROTOCOL_VERSION,
   type ConsoleResponse,
@@ -39,8 +41,10 @@ export interface InspectGameData {
   readonly contentVersion: string;
   readonly modes: readonly string[];
   readonly defaultScenario: string;
+  readonly selectorDomains?: readonly string[];
+  readonly content?: { readonly source: string; readonly tables: readonly string[] };
   readonly scenarios: readonly { readonly id: string; readonly description: string; readonly origin: string; readonly defaultSeed: number }[];
-  readonly actions: readonly { readonly kind: string; readonly description: string; readonly example: Readonly<Record<string, unknown>> }[];
+  readonly actions: readonly (SemanticActionSpec & { readonly description: string; readonly example: Readonly<Record<string, unknown>> })[];
   readonly parameters: readonly {
     readonly id: string;
     readonly description: string;
@@ -70,6 +74,7 @@ export function inspectGameAdapter(
       error: { code: 'GAME_NOT_FOUND', message: `Unknown game "${gameId}"` },
     };
   }
+  const bindings = new Map(describeSemanticActions(adapter.actions, adapter.selectors).map(a => [a.kind, a.semantic]));
   return {
     protocolVersion: CONSOLE_PROTOCOL_VERSION,
     requestId,
@@ -82,6 +87,8 @@ export function inspectGameAdapter(
       contentVersion: adapter.contentVersion,
       modes: adapter.modes,
       defaultScenario: adapter.defaultScenario,
+      ...(adapter.selectors && { selectorDomains: adapter.selectors.domains() }),
+      ...(adapter.content && { content: { source: adapter.content.source, tables: Object.keys(adapter.content.tables) } }),
       scenarios: adapter.scenarios.map((s) => ({
         id: s.id,
         description: s.description,
@@ -92,6 +99,7 @@ export function inspectGameAdapter(
         kind: a.kind,
         description: a.description,
         example: a.example,
+        ...(bindings.has(a.kind) && { semantic: bindings.get(a.kind) }),
       })),
       parameters: adapter.parameters.parameters.map((p) => ({
         id: p.id,

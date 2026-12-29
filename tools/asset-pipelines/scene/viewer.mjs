@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 /** Build a file:// preview. Shared layers and masks have one payload even across paths. */
-export function renderSceneViewer(manifest, images) {
+export function renderSceneViewer(manifest, images, ticket, applied) {
   const files = Object.create(null);
   const unique = new Map();
   for (const [path, buffer] of images) {
@@ -11,7 +11,12 @@ export function renderSceneViewer(manifest, images) {
   }
 
   // Keep all manifest strings in inert JSON, including titles containing </script>.
-  const data = JSON.stringify({ manifest, files, pngs: [...unique.keys()] }).replaceAll('<', '\\u003c');
+  const model = ticket ? { ...manifest, ticket, applied } : manifest;
+  const data = JSON.stringify({ manifest: model, files, pngs: [...unique.keys()] }).replaceAll('<', '\\u003c');
   const page = readFileSync(new URL('./viewer.html', import.meta.url), 'utf8');
-  return page.replace('<!--scene-data-->', () => data);
+  const panel = ticket ? readFileSync(new URL('./selection-panel.js', import.meta.url), 'utf8') : '';
+  return page.replace('/*selection-image*/', ticket ? 'markedImage(frame) ?? ' : '')
+    .replace('/*selection-update*/', ticket ? 'showTargets(frame, solo, mode);\n  ' : '')
+    .replace('/*selection-panel*/', () => panel)
+    .replace('<!--scene-data-->', () => data);
 }

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -91,6 +91,20 @@ describe('new-game scaffold generates isolated games without manual path edits',
       ]);
       expect(cli(['replay', 'run', '--game', beta.slug, '--record', '-'], repro))
         .toMatchObject({ verifiedCheckpoints: true, finalState: repro.checkpoints[2].value });
+
+      // A generated game uses its own revised economy in both the live catalog and headless replay.
+      const path = join(beta.targetDir, 'src/core/rewards.json');
+      const rewards = JSON.parse(await readFile(path, 'utf8'));
+      Object.assign(rewards.tables.rewards[0], { scorePerPoint: 7, goldPerPoint: 0 });
+      await writeFile(path, JSON.stringify(rewards));
+      await prepareGameKitBundle(root, 'cli');
+      const found = cli(['content', 'find', '回合奖励', '--game', beta.slug]);
+      expect(found.matches).toMatchObject([{ id: 'roll', row: { scorePerPoint: 7, goldPerPoint: 0 } }]);
+      const rolled = cli(['execute', '--game', beta.slug, '--plan', '-', '--include-repro'], {
+        seed: 5, steps: [{ action: { kind: 'roll' } }],
+      }).repro.checkpoints[1].value;
+      expect(rolled.score).toBe(rolled.lastRoll * 7);
+      expect(rolled.gold).toBe(repro.checkpoints[0].value.gold);
 
       // 4. Independent typecheck + web build + standalone Electron build for both games.
       for (const game of [alpha, beta]) {

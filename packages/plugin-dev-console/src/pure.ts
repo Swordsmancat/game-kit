@@ -28,7 +28,9 @@ export {
   type ScenarioDefinition,
 } from './protocol';
 
+export type { ProjectContent, ContentDocument, ContentIssue, ContentTable } from '@game-kit/plugin-selector/pure';
 export { replayGameRecord, type ReplayGameData } from './replay';
+export type { SemanticPreview, SemanticPreviewData, SemanticStepPreview, SessionSemantics } from './semantic';
 
 export {
   VALID_ASSERTION_OPS,

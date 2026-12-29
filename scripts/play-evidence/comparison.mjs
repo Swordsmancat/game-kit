@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { checkPair, saveJson } from './evidence.mjs';
 import { compareDelivery } from './delivery.mjs';
+import { difference } from './difference.mjs';
 import { assertProject, framework } from './project.mjs';
 import { render } from './review.mjs';
 import { presentationFields } from './tab.mjs';
@@ -17,13 +18,6 @@ export function reconstruct(runs, scopes, review = false) {
   if (worker.error) throw worker.error;
   if (worker.status !== 0) throw new Error(worker.stderr.trim() || '回放验证中断');
   return JSON.parse(worker.stdout);
-}
-
-function difference(a, b, project = item => item) {
-  let common = 0;
-  while (common < a.length && common < b.length && equal(project(a[common]), project(b[common]))) common++;
-  const same = common === a.length && common === b.length;
-  return { common, same, first: same ? null : common + 1, lengths: [a.length, b.length] };
 }
 
 function input({ ms, pointerId, ...event }) {

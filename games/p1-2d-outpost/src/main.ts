@@ -2,6 +2,7 @@ import { createGameHost, createMemoryStorage, createSettingsStore } from '@game-
 import { AUDIO_SERVICE, createAudioPlugin } from '@game-kit/plugin-audio';
 import type { GameAdapter } from '@game-kit/plugin-dev-console/pure';
 import {
+  createActionTimeline,
   createConsoleTuningSurface,
   createLiveBridge,
   type LiveBridge,
@@ -27,10 +28,11 @@ import {
 } from '@game-kit/plugin-runtime';
 import { createUiCorePlugin, UI_CORE_SERVICE } from '@game-kit/plugin-ui-core';
 import type { ReproRecord } from '@game-kit/sim-tools';
-import { buildOutpostLocales } from './core/contentCatalog';
+import { buildOutpostLocales, CORE_SHOP_ITEMS } from './core/contentCatalog';
 import {
   applyOutpostAction,
   createInitialOutpostState,
+  MERCHANT_OPENING_GOLD,
   type OutpostAction,
   type OutpostDomainEvent,
   type OutpostState,
@@ -47,7 +49,9 @@ import {
   SETTINGS_STORAGE_KEY,
 } from './gameConfig';
 import { createOutpostDevAdapter, type OutpostCheckpoint } from './dev/adapter';
+import { inspectOutpost } from './dev/valueInspection';
 import { renderOutpostView } from './ui/outpostView';
+import { shopMedia } from './ui/shopMedia';
 import { createStressStageRenderer } from './ui/stressStage';
 
 interface OutpostSettings {
@@ -76,6 +80,7 @@ const EN_MESSAGES: Readonly<Record<string, string>> = {
   'btn.skip_anim': 'Skip Animation',
   'btn.settle': 'Settle Run',
   'btn.restart': 'Restart Run',
+  'event.preview': '{title}: accept for +{gold} gold, hull {hull}',
   'copy.long':
     'Long-text localization resilience verification banner: Expedition logistics and arcane relic inventory must wrap cleanly without overflowing or occluding primary controls across narrow and wide viewports.',
 };
@@ -131,8 +136,9 @@ export const DEFAULT_OUTPOST_REPRO: ReproRecord<
     { input: { kind: 'buy_item', itemId: 'relic-compass' } },
   ],
   checkpoints: [
-    { stepIndex: 1, value: { phase: 'playing', turn: 1, gold: 40, hull: 10, score: 0, bag: [] } },
-    { stepIndex: 2, value: { phase: 'playing', turn: 1, gold: 25, hull: 10, score: 40, bag: ['relic-compass'] } },
+    { stepIndex: 1, value: { phase: 'playing', turn: 1, gold: MERCHANT_OPENING_GOLD, hull: 10, score: 0, bag: [] } },
+    { stepIndex: 2, value: { phase: 'playing', turn: 1, gold: MERCHANT_OPENING_GOLD - CORE_SHOP_ITEMS[0].cost, hull: 10,
+      score: CORE_SHOP_ITEMS[0].scoreBonus, bag: ['relic-compass'] } },
   ],
 };
 
@@ -186,8 +192,8 @@ async function boot(): Promise<void> {
     )
     .use(createUiCorePlugin())
     .use(
-      createAudioPlugin<'buy' | 'decide' | 'settle' | 'modal', 'strategy' | 'stress'>({
-        assets: { buy: '', decide: '', settle: '', modal: '' },
+      createAudioPlugin<'buy' | 'coin' | 'decide' | 'settle' | 'modal', 'strategy' | 'stress'>({
+        assets: { buy: '', coin: '', decide: '', settle: '', modal: '' },
         initialScene: 'strategy',
         scenes: {
           strategy: { bgmKey: null },
@@ -195,6 +201,10 @@ async function boot(): Promise<void> {
         },
         synthSfx: (key, synth) => {
           if (key === 'buy') synth.tone(0, 520, 780, 0.08, 'triangle', 0.14);
+          else if (key === 'coin') {
+            synth.tone(0, 1130, 1070, 0.045, 'sine', 0.11);
+            synth.tone(0.046, 1620, 1540, 0.09, 'sine', 0.08);
+          }
           else if (key === 'settle') synth.tone(0, 440, 880, 0.14, 'sine', 0.16);
           else if (key === 'modal') synth.tone(0, 320, 260, 0.06, 'sine', 0.1);
           else synth.tone(0, 380, 440, 0.05, 'triangle', 0.1);
@@ -235,6 +245,13 @@ async function boot(): Promise<void> {
             cameraPulsePx: 2,
             lightPulseIntensity: 0.16,
             audio: { sfxKey: 'buy', comboScale: 'pentatonic' },
+          },
+          {
+            kind: 'coin_purchase',
+            cascadeStaggerMs: 80,
+            cameraPulsePx: 2,
+            lightPulseIntensity: 0.16,
+            audio: { sfxKey: 'coin' },
           },
           {
             kind: 'run_settled',
@@ -283,7 +300,7 @@ async function boot(): Promise<void> {
   let cameraPulseRemainingMs = 0;
   feel.setPort({
     onAudio(cue, stepIndex) {
-      audio.playSfx(cue.sfxKey as 'buy' | 'decide' | 'settle' | 'modal', {
+      audio.playSfx(cue.sfxKey as 'buy' | 'coin' | 'decide' | 'settle' | 'modal', {
         volume: cue.volume,
         pitchJitter: cue.pitchJitter,
         comboStep: cue.comboScale ? stepIndex : undefined,
@@ -321,6 +338,7 @@ async function boot(): Promise<void> {
   let modalOpen = false;
   let closeModalLayer: (() => void) | null = null;
   let lastToast = '';
+  let lastEvents: readonly OutpostDomainEvent[] = [];
   let gameIntentHits = 0;
   let modalIntentHits = 0;
   let savedBanner = '';
@@ -338,6 +356,12 @@ async function boot(): Promise<void> {
   } else if (initialLoad.status === 'corrupt' || initialLoad.status === 'incompatible_future') {
     savedBanner = `Save protected (${initialLoad.status}): existing slot will not be overwritten.`;
   }
+
+  const pseudo = import.meta.env.DEV && new URLSearchParams(location.search).get('pseudo');
+  const messagePreview = pseudo === 'rtl' || pseudo === 'ltr' ? { rtl: pseudo === 'rtl', translations: EN_MESSAGES } : undefined;
+  const inspector = import.meta.env.DEV && new URLSearchParams(location.search).get('inspectValues') === '1'
+    ? inspectOutpost(root, () => state, Boolean(initialLoad.state))
+    : undefined;
 
   let stressState: RealtimeStressState = createRealtimeStressState(2026, 120);
   stressRenderer.draw(stressState);
@@ -412,7 +436,11 @@ async function boot(): Promise<void> {
     render();
   };
 
-  const present = (next: OutpostState, events: readonly OutpostDomainEvent[], restored: boolean): void => {
+  const timing = import.meta.env.DEV && !liveMode && new URLSearchParams(location.search).get('traceActions') === '1'
+    ? createActionTimeline() : undefined;
+  if (timing) window.addEventListener('pagehide', () => timing.dispose(), { once: true });
+  const present = (next: OutpostState, events: readonly OutpostDomainEvent[], restored: boolean,
+    mark?: (phase: string, event?: string) => void): void => {
     if (restored) {
       playback.clear();
       feel.clear();
@@ -420,15 +448,19 @@ async function boot(): Promise<void> {
       closeModal();
       lastToast = savedBanner = '';
     }
+    inspector?.transition(next, events, restored ? 'session' : undefined);
     state = next;
+    lastEvents = events;
     const savedOk = saveStore.save(state);
+    mark?.('save');
     if (!savedOk && storageAvailable) {
       savedBanner = 'Warning: failed to persist run progress.';
     }
     const feelEvents: { kind: string; sourceId?: string }[] = [];
     for (const ev of events) {
       if (ev.kind === 'item_bagged') {
-        feelEvents.push({ kind: 'item_bagged', sourceId: ev.itemId });
+        const kind = shopMedia.get(ev.itemId)?.sound === 'coin' ? 'coin_purchase' : 'item_bagged';
+        feelEvents.push({ kind, sourceId: ev.itemId });
         playback.enqueue(ev, 1200);
         lastToast = `Animating bag: ${ev.itemId}`;
       } else if (ev.kind === 'run_settled') {
@@ -440,13 +472,17 @@ async function boot(): Promise<void> {
       }
     }
     if (feelEvents.length > 0) feel.emitCascade(feelEvents);
+    mark?.('feedback', events[0]?.kind);
     render();
+    mark?.('projection');
   };
 
   const dispatch = (action: OutpostAction): void => {
     if (live) return live.dispatch(action);
+    const mark = timing?.begin(action.kind);
     const outcome = applyOutpostAction(state, action);
-    if (outcome.state !== state || outcome.events.length) present(outcome.state, outcome.events, false);
+    mark?.('rules', outcome.events[0]?.kind);
+    if (outcome.state !== state || outcome.events.length) present(outcome.state, outcome.events, false, mark);
   };
 
   const render = (): void => {
@@ -458,6 +494,9 @@ async function boot(): Promise<void> {
       {
         activeView,
         state,
+        events: lastEvents,
+        sourceNames: CATALOG_LOCALES['zh-CN'],
+        messagePreview,
         stressState,
         locale: i18n.getLocale(),
         longTextMode: settings.longTextMode,
@@ -522,7 +561,10 @@ async function boot(): Promise<void> {
         },
         onContinue: () => {
           const loaded = saveStore.load();
-          if (loaded.state && !live) state = loaded.state;
+          if (loaded.state && !live) {
+            inspector?.transition(loaded.state, [], 'save');
+            state = loaded.state;
+          }
           savedBanner = '';
           activeView = 'strategy';
           render();

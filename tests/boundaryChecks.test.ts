@@ -57,6 +57,9 @@ export function add(a: number, b: number): number { return a + b; }
     const discovered = discoverTypecheckConfigs(ws);
     expect(discovered.some((p) => p.replace(/\\/g, '/').endsWith('packages/plugin-good/tsconfig.json'))).toBe(true);
 
+    await writeFile(join(goodDir, 'src', 'prices.json'), JSON.stringify({ document: 'window', cost: 15 }));
+    await writeFile(join(goodDir, 'src', 'prices.ts'), `import catalog from './prices.json'; export const price = catalog.cost;`);
+    await writeFile(join(goodDir, 'src', 'pure.ts'), `export { price } from './prices';`, { flag: 'a' });
     const cleanResult = checkWorkspaceBoundaries(ws);
     expect(cleanResult.violations).toEqual([]);
 

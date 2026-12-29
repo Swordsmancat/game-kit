@@ -1,5 +1,8 @@
 import { mixSeed, Rng } from '@game-kit/core';
 import { createInitialState, type StarterGameState } from './state';
+import content from './rewards.json' with { type: 'json' };
+
+const reward = content.tables.rewards.find(row => row.id === 'roll');
 
 export type GameAction =
   | { readonly kind: 'roll' }
@@ -23,11 +26,12 @@ export function applyAction(state: StarterGameState, action: GameAction): Action
     case 'roll': {
       const rng = new Rng(mixSeed(state.seed, state.turn, 0x524f4c4c));
       const roll = rng.range(1, 6);
-      const goldGain = roll * 2;
+      if (!reward) throw new Error('Missing rewards/roll');
+      const goldGain = roll * reward.goldPerPoint;
       const next: StarterGameState = {
         ...state,
         turn: state.turn + 1,
-        score: state.score + roll * 10,
+        score: state.score + roll * reward.scorePerPoint,
         gold: state.gold + goldGain,
         lastRoll: roll,
       };

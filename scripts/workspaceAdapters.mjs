@@ -71,6 +71,7 @@ export const adapterRegistryId = 'virtual:game-kit-adapters';
 export function renderAdapterRegistry(manifests) {
   const imports = manifests.map(({ devAdapterEntry }, i) =>
     `import * as adapter${i} from ${JSON.stringify(devAdapterEntry)};`);
-  const entries = manifests.map(({ id }, i) => `{ id: ${JSON.stringify(id)}, exports: adapter${i} }`);
+  const entries = manifests.map(({ id, packageDir }, i) =>
+    `{ id: ${JSON.stringify(id)}, packageDir: ${JSON.stringify(packageDir)}, exports: adapter${i} }`);
   return `${imports.join('\n')}\nexport const registry = [${entries.join(',\n')}];`;
 }

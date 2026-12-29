@@ -1,0 +1,57 @@
+:root { --gk-ui-surface:#09242e; --cream:#fff1c4; --gold:#ffca62; --aqua:#8cf1df; font-family:Georgia,'KaiTi','STKaiti',serif; background:var(--gk-ui-surface); color:var(--cream) }
+* { box-sizing:border-box }
+body,h1,p,ol { margin:0 }
+main { display:flex; flex-direction:column; min-height:580px; height:100dvh; align-items:center; padding-bottom:clamp(8px,2.6vh,32px) }
+header { position:absolute; z-index:1; display:flex; width:100%; padding:clamp(8px,2vh,20px) 4vw; align-items:center; justify-content:space-between; color:#461731; font-weight:bold }
+h1 { font-size:clamp(24px,3.4vw,46px); letter-spacing:.12em }
+button { cursor:pointer; color:inherit; font:inherit; border:0; padding:0; background:none; touch-action:manipulation; font-weight:bold; min-height:44px }
+button:focus-visible { outline:3px solid currentColor; outline-offset:2px }
+button svg { width:1.1em; fill:none; stroke:currentColor; stroke-linejoin:round; stroke-width:2.4; vertical-align:middle; margin-right:.35em }
+#reset:hover { color:#aa1a29 }
+.sky { overflow:hidden; position:relative; width:100%; flex:1; background:linear-gradient(#ffb466,#ffe697 44%,#f67749 86%); display:grid; justify-items:center; align-items:end }
+.land,.sun { position:absolute; width:100%; height:100% }
+.sun { width:min(125vw,100% + 90px); height:calc(100% - 56px); overflow:visible }
+.enemy,.incoming { z-index:1; font-weight:bold; position:absolute; font-size:clamp(16px,1.5vw,24px) }
+.enemy { top:clamp(52px,9vh,90px); color:#fff5c5; padding:4px 24px; background:#702530; clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%) }
+.enemy b { font-size:1.22em }
+.enemy span,small { font-size:.8em }
+.incoming { bottom:0; display:flex; align-items:center; padding:7px 25px; background:var(--gk-ui-surface); clip-path:polygon(5% 0,95% 0,100% 100%,0 100%); white-space:nowrap }
+#power { color:var(--gold); margin:0 14px 0 4px; font-size:1.35em }
+#skyline { display:flex; padding:0; gap:5px; list-style:none; font-family:Georgia,serif }
+li { display:grid; place-items:center; width:1.42em; height:1.45em; color:#fff5d0; background:#30515b; clip-path:polygon(50% 0,100% 20%,100% 80%,50% 100%,0 80%,0 20%) }
+li.spent { color:#7895a0; background:none; text-decoration:line-through }
+li.current { background:var(--gold); color:#591e26; transform:scale(1.15) }
+.altar { display:flex; align-items:center; justify-content:center; gap:clamp(12px,5vw,50px); padding:clamp(5px,1.4vh,18px) 0; font-weight:bold; font-size:clamp(16px,2vw,24px) }
+.meter b { color:var(--gold); font-size:1.3em }
+.meter:last-child b { color:var(--aqua) }
+#mirror { display:flex; gap:6px; padding:9px 7px; border-bottom:3px double #63cecc; border-radius:40% }
+#mirror i { height:clamp(18px,3vh,36px); width:clamp(14px,3vw,24px); background:#315563; clip-path:polygon(50% 0,100% 36%,50% 100%,0 36%) }
+#mirror .filled { background:linear-gradient(115deg,#f1ffff 50%,#71f1cc 50%); rotate:8deg }
+#report { font-size:clamp(15px,1.6vw,22px); font-weight:bold; text-align:center; min-height:1.5em }
+.moves { display:flex; justify-content:center; gap:6px; margin:clamp(9px,1.7vh,20px) 0; width:min(97%,520px) }
+.moves button { position:relative; flex:1; font-size:clamp(20px,2.4vw,28px); background:var(--aqua); color:#102939; padding:8px 0 10px; clip-path:polygon(12% 0,100% 0,93% 100%,0 100%) }
+.moves button:focus-visible { box-shadow:inset 0 0 0 5px white; color:#751037 }
+.moves button:enabled:hover { filter:brightness(1.16) }
+.moves button:enabled:active { transform:translateY(3px) }
+.moves small { display:block; font:700 clamp(13px,1.35vw,16px) 'Microsoft YaHei',sans-serif; margin-top:4px }
+#reflect { background:var(--gold); clip-path:polygon(0 0,88% 0,100% 100%,7% 100%) }
+.moves button:disabled,#reflect:disabled { color:#bed7d8; background:#294450; cursor:default }
+footer { text-align:center; font:clamp(12px,1.28vw,16px)/1.6 'Microsoft YaHei',sans-serif; color:#b7d4d3 }
+#bird,.disc,#ray { transform-box:fill-box; transform-origin:center }
+#ray { opacity:0; filter:drop-shadow(0 0 7px #ff4426) }
+.won #bird { opacity:.12; transform:translateY(24px) rotate(18deg) }
+.won .disc { opacity:.4 }
+.lost .sky { filter:saturate(.45) }
+@media (prefers-reduced-motion:no-preference) {
+  .disc { animation:drift 5s ease-in-out infinite alternate }
+  @keyframes drift { to { transform:translateY(-6px) } }
+}
+@media(max-width:520px) {
+  .land { width:165% }
+  .sun { height:calc(100% - 68px); bottom:12px }
+  .enemy { top:56px }
+  header { padding:6px 4vw }
+  .incoming { padding-inline:16px }
+  #skyline { gap:3px }
+  footer { font-size:clamp(11px,3.45vw,14px) }
+}

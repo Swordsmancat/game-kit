@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "tables": {
+    "items": [
+      {
+        "id": "relic-compass",
+        "nameEn": "Relic Compass",
+        "nameZh": "遗物罗盘",
+        "cost": 15,
+        "scoreBonus": 40,
+        "unlockMetaRuns": 0,
+        "requires": "",
+        "icon": "sprites/outpost-relics.png",
+        "sfx": "audio/pickup-chime.aud"
+      },
+      {
+        "id": "ember-flask",
+        "nameEn": "Ember Flask",
+        "nameZh": "余烬烧瓶",
+        "cost": 20,
+        "scoreBonus": 55,
+        "unlockMetaRuns": 0,
+        "requires": "relic-compass",
+        "icon": "sprites/outpost-relics.png",
+        "sfx": "audio/trade-coin.aud"
+      },
+      {
+        "id": "aegis-plate",
+        "nameEn": "Aegis Plate",
+        "nameZh": "神盾装甲",
+        "cost": 25,
+        "scoreBonus": 70,
+        "unlockMetaRuns": 0,
+        "requires": "ember-flask",
+        "icon": "sprites/outpost-hull.png",
+        "sfx": "audio/trade-coin.aud"
+      },
+      {
+        "id": "solar-astrolabe",
+        "nameEn": "Solar Astrolabe",
+        "nameZh": "日晷星盘",
+        "cost": 30,
+        "scoreBonus": 85,
+        "unlockMetaRuns": 1,
+        "requires": "relic-compass",
+        "icon": "sprites/outpost-relics.png",
+        "sfx": "audio/pickup-chime.aud"
+      }
+    ]
+  }
+}

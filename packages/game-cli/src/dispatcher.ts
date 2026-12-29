@@ -19,6 +19,9 @@ import { createUniqueRequestId, writeArtifactJson } from './artifactStore';
 import { runSimulationCommand, type ExperimentSpec } from './simulationCommands';
 import { runAuditCommand, type AuditCommandRequest } from './auditCommand';
 import { verifyPlayable } from './playableVerification';
+import { runSelectorCommand } from './selectorCommand';
+import { runContentCommand, verifyWorkspaceContent } from './contentCommand';
+import type { MapDocument } from './selectorMap';
 
 export type { ExperimentSpec } from './simulationCommands';
 
@@ -26,6 +29,22 @@ export interface DispatchRequest extends Pick<AuditCommandRequest, 'profiles' | 
   readonly command: string;
   readonly requestId?: string;
   readonly game?: string;
+  readonly domain?: string;
+  readonly intent?: string;
+  readonly candidate?: string;
+  readonly choices?: Readonly<Record<string, string>>;
+  readonly context?: unknown;
+  readonly from?: string;
+  readonly saveAs?: string;
+  readonly map?: MapDocument;
+  readonly edit?: unknown;
+  readonly approve?: unknown;
+  readonly apply?: unknown;
+  readonly view?: 'summary' | 'focus' | 'detail' | 'trace' | 'guide' | 'snapshot';
+  readonly verify?: boolean;
+  readonly undo?: unknown;
+  readonly program?: unknown;
+  readonly args?: unknown;
   readonly session?: string;
   readonly scenario?: string;
   readonly seed?: number;
@@ -44,6 +63,7 @@ export interface DispatchRequest extends Pick<AuditCommandRequest, 'profiles' | 
   readonly op?: 'list' | 'describe' | 'set' | 'reset' | 'diff' | 'export';
   readonly id?: string;
   readonly group?: string;
+  readonly query?: string;
   readonly tag?: string;
   readonly overrides?: Readonly<Record<string, ParameterValue>>;
   readonly ids?: readonly string[];
@@ -79,7 +99,8 @@ export interface DispatchRequest extends Pick<AuditCommandRequest, 'profiles' | 
 
 export interface GameCliDispatcher {
   readonly manager: SessionManager;
-  dispatch(req: DispatchRequest): ConsoleResponse;
+  /** Local CLI output only. Never derive this path from a serialized command. */
+  dispatch(req: DispatchRequest, evidenceDir?: string): ConsoleResponse;
 }
 
 function makeErr(
@@ -96,9 +117,17 @@ function makeErr(
   };
 }
 
+function withReproArtifact(response: ConsoleResponse, artifactDir?: string): ConsoleResponse {
+  const repro = (response.data as { readonly repro?: unknown } | undefined)?.repro;
+  if (!artifactDir || !repro) return response;
+  return { ...response, artifacts: { ...response.artifacts, repro: writeArtifactJson(artifactDir, response.requestId, 'repro.json', repro) } };
+}
+
 export function createGameCliDispatcher(options: {
   readonly adapters: readonly GameAdapter[];
   readonly defaultArtifactDir?: string;
+  /** Host privilege. Never inferred from a request, including a preview approval. */
+  readonly allowContentWrites?: boolean;
 }): GameCliDispatcher {
   const manager = createSessionManager();
   for (const adapter of options.adapters) {
@@ -108,7 +137,7 @@ export function createGameCliDispatcher(options: {
 
   return {
     manager,
-    dispatch(req) {
+    dispatch(req, evidenceDir) {
       const requestId = typeof req?.requestId === 'string' ? req.requestId : createUniqueRequestId('cli');
       if (req?.mode === 'visual' || req?.command === 'capture') {
         return makeErr(requestId, 'UNSUPPORTED_CAPABILITY', 'Use a direct visual client with --cdp and an opted-in development tab');
@@ -131,12 +160,29 @@ export function createGameCliDispatcher(options: {
                   gameVersion: a.gameVersion,
                   contentVersion: a.contentVersion,
                   modes: a.modes,
+                  ...(a.selectors && { selectorDomains: a.selectors.domains() }),
+                  ...(a.content && { contentTables: Object.keys(a.content.tables) }),
                 })),
               },
             };
           }
           return inspectGameAdapter(manager, req.game, requestId);
         }
+        case 'content':
+          if (req.game === undefined) {
+            if (!req.verify) return makeErr(requestId, 'INVALID_PLAN', 'Workspace verification requires verify:true');
+            return verifyWorkspaceContent(manager.listAdapters(), req.view, requestId);
+          }
+          return runContentCommand(manager.getAdapter(req.game), req, requestId, options.allowContentWrites === true, evidenceDir);
+        case 'selector':
+        case 'selector-map':
+          return runSelectorCommand(manager, req, requestId);
+        case 'semantic.preview':
+          return manager.previewSemantic({ session: req.session!, intent: req.intent, program: req.program, args: req.args,
+            choices: req.choices, context: req.context, expectedRevision: req.expectedRevision, requestId });
+        case 'semantic.apply':
+          return withReproArtifact(manager.applySemantic({ session: req.session!, approve: req.approve, expectedRevision: req.expectedRevision,
+            includeRepro: req.includeRepro, requestId }), artifactDir);
         case 'session.start': {
           if (!req.game) return makeErr(requestId, 'INVALID_PLAN', 'session.start requires game');
           return manager.startSession({
@@ -195,15 +241,7 @@ export function createGameCliDispatcher(options: {
           } finally {
             if (!req.session) manager.stopSession(session, `${requestId}:cleanup`);
           }
-          const payloadData = res.data as { readonly repro?: unknown } | undefined;
-          if (artifactDir && payloadData?.repro) {
-            const reproPath = writeArtifactJson(artifactDir, requestId, 'repro.json', payloadData.repro);
-            return {
-              ...res,
-              artifacts: { ...(res.artifacts ?? {}), repro: reproPath },
-            };
-          }
-          return res;
+          return withReproArtifact(res, artifactDir);
         }
         case 'query.state': {
           if (!req.session) return makeErr(requestId, 'INVALID_PLAN', 'query.state requires session');

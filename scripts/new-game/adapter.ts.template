@@ -15,6 +15,23 @@ export function createStarterDevAdapter(): GameAdapter<StarterGameState, GameAct
     title: GAME_TITLE,
     gameVersion: STARTER_GAME_VERSION,
     contentVersion: STARTER_CONTENT_VERSION,
+    content: {
+      source: 'src/core/rewards.json', domain: 'starter-roll/v1', maxChanges: 1,
+      tables: {
+        rewards: {
+          schema: { key: 'id', facts: { id: 'string', scorePerPoint: 'number', goldPerPoint: 'number' },
+            terms: { names: ['奖励'], facts: { id: { values: { roll: ['回合奖励'] } } } } },
+          fields: {
+            id: {},
+            scorePerPoint: { writable: true, integer: true, min: 0, max: 10000 },
+            goldPerPoint: { writable: true, integer: true, min: 0, max: 10000 },
+          },
+          requiredIds: ['roll'], consumers: ['回合结算'], checks: ['按点数结算积分和金币，续玩保留已得奖励'],
+        },
+      },
+      validate: ({ tables }) => tables.rewards!.length === 1 ? []
+        : [{ code: 'LIMIT', table: 'rewards', expected: '仅一条 roll 奖励' }],
+    },
     modes: ['headless', 'replay'],
     defaultScenario: 'standard',
     scenarios: [{

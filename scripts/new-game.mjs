@@ -15,6 +15,7 @@ const COPY_FILES = [
   'src/main.ts',
   'src/core/state.ts',
   'src/core/actions.ts',
+  'src/core/rewards.json',
   'electron/main.ts',
   'electron/preload.ts',
   'e2e/smoke.spec.ts',
@@ -135,6 +136,10 @@ export function scaffoldNewGame(options) {
   };
   if (options.devTools) {
     gamePkg.gameKit = { id: slug };
+    const cli = `node "${toPosixRelative(targetDir, join(repoRoot, 'scripts/game-kit.mjs'))}" --project .`;
+    gamePkg.scripts['gk:content'] = `${cli} content`;
+    gamePkg.scripts['gk:verify'] = `${cli} content verify`;
+    gamePkg.scripts['gk:execute'] = `${cli} execute --game ${slug}`;
     gamePkg.devDependencies = { ...tplPkg.devDependencies };
     for (const plugin of ['plugin-dev-console', 'plugin-dev-workbench']) {
       const pkg = JSON.parse(readFileSync(join(repoRoot, 'packages', plugin, 'package.json'), 'utf8'));
@@ -296,8 +301,10 @@ function runCli() {
   console.log(`[new:game] Created ${res.packageName} at ${res.targetDir}`);
   console.log(`[new:game] appId=${res.appId}, settingsKey=${res.settingsKey}, saveKey=${res.saveKey}, port=${res.devPort}`);
   console.log('[new:game] Automatically covered by npm run check. Run npm install if linking workspace scripts.');
+  console.log('[new:game] Edit rewards/roll in src/core/rewards.json.');
   if (parsed.devTools) {
     console.log(`[new:game] Start Vite in the game directory and open /?gameKitDev=1 (paused). Adapter id: ${res.slug}`);
+    console.log('[new:game] In the game directory, run npm run gk:content -- guide rewards roll or npm run gk:verify after editing a tracked project.');
   }
 }
 

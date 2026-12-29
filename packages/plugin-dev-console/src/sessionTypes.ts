@@ -14,6 +14,7 @@ import type {
   OriginTag,
 } from './protocol';
 import type { StateDiffResult } from './query';
+import type { SessionSemantics } from './semantic';
 
 export interface SessionSnapshotRecord<
   TState = unknown,
@@ -112,7 +113,7 @@ export interface ExecuteSessionOptions {
   readonly requestId?: string;
 }
 
-export interface SessionManager {
+export interface SessionManager extends SessionSemantics {
   registerAdapter<TState, TAction extends { readonly kind: string }, TEvent, TCheckpoint>(
     adapter: GameAdapter<TState, TAction, TEvent, TCheckpoint>,
   ): void;

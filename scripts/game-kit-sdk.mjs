@@ -5,8 +5,8 @@
  * packages for feedback iteration, and upgrade cleanly across releases.
  *
  * Usage:
- *   npm run sdk:pack [-- --version 0.2.0]
- *   npm run sdk:init -- <target-dir> [--slug my-game] [--title "My Game"] [--plugins audio,feel] [--install]
+ *   npm run sdk:pack -- --version <unused-version> [--only core,plugin-runtime,plugin-dev-console,sim-tools]
+ *   npm run sdk:init -- <target-dir> --version <compatible-version> [--release-root <candidate-root>] [--plugins audio,feel] [--install]
  *   npm run sdk:adopt -- --project <dir> --version 0.2.0 --pkgs dev-console --adapter src/dev/adapter.ts --scripts inspect,audit [--apply] [--install]
  *   npm run sdk:upgrade -- --project <dir> [--version 0.2.0] [--dry-run] [--install]
  *   npm run sdk:sync-skills -- --project <dir> [--dry-run]
@@ -14,9 +14,10 @@
  *   npm run sdk:unlink -- --project <dir> --version 0.2.0 [--dry-run]
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
-import { applyProject, digest, externalDirectory, readProject } from './sdkProject.mjs';
+import { applyProject, digest, externalDirectory, jsonText, readProject } from './sdkProject.mjs';
+import { checkStarterSdk } from './sdk-consumer.mjs';
 import { syncSkillFiles } from './sdkSkills.mjs';
 import { discoverExternalAdapterManifest } from './workspaceAdapters.mjs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -58,7 +59,7 @@ function loadReleaseManifest(repoRoot, version, releaseRoot) {
   if (version !== undefined && !/^[0-9][\w.+-]*$/.test(version)) throw new Error('Invalid --version');
   const root = resolve(releaseRoot ?? join(repoRoot, '.local', 'sdk-releases'));
   const path = version ? join(root, version, 'manifest.json') : join(root, 'latest.json');
-  if (!existsSync(path)) throw new Error(`Missing SDK release: ${path}. Use sdk:pack explicitly.`);
+  if (!existsSync(path)) throw new Error(`Missing SDK release: ${path}. Select an existing --version <version> and, for a candidate, --release-root <root>.`);
   const manifest = JSON.parse(readFileSync(path, 'utf8'));
   if (manifest.schemaVersion !== 1 || !manifest.packages || !manifest.version || (version && manifest.version !== version)) {
     throw new Error(`Invalid SDK release: ${path}`);
@@ -74,7 +75,7 @@ function resolveTransitiveGameKitPackages(manifest, requestedNames) {
     if (!name || resolved.has(name)) continue;
     const entry = manifest.packages[name];
     if (!entry) {
-      throw new Error(`Unknown @game-kit SDK package "${name}". Available: ${Object.keys(manifest.packages).join(', ')}`);
+      throw new Error(`Unknown @game-kit SDK package "${name}" in SDK ${manifest.version}. Choose a --version containing it. Available: ${Object.keys(manifest.packages).join(', ')}`);
     }
     if (entry.name !== name || entry.version !== manifest.version || !existsSync(entry.tarball) ||
         digest(readFileSync(entry.tarball)) !== entry.sha256) throw new Error(`Missing or invalid SDK tarball: ${name}`);
@@ -126,6 +127,8 @@ function gameScripts(repoRoot, slug) {
   return {
     'gk:inspect': `${cli} inspect`,
     'gk:execute': `${cli} execute --game ${slug}`,
+    'gk:content': `${cli} content`,
+    'gk:verify': `${cli} content verify`,
     'gk:replay': `${cli} replay run --game ${slug}`,
     'gk:audit': `${cli} audit --game ${slug}`,
     'gk:upgrade': `node "${root}/scripts/game-kit-sdk.mjs" upgrade --project .`,
@@ -147,6 +150,27 @@ function installDependencies(projectDir) {
   });
 }
 
+function writeStarter(dir, slug, title) {
+  const compilerOptions = { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', lib: ['ES2022'],
+    strict: true, noUncheckedIndexedAccess: true, verbatimModuleSyntax: true, isolatedModules: true, skipLibCheck: true, noEmit: true };
+  writeFileSync(join(dir, 'tsconfig.core.json'), jsonText({ compilerOptions, include: ['src/core/**/*.ts'] }));
+  writeFileSync(join(dir, 'tsconfig.json'), jsonText({
+    compilerOptions: { ...compilerOptions, lib: ['ES2022', 'DOM', 'DOM.Iterable'], types: ['vite/client'] }, include: ['src/**/*.ts'],
+  }));
+  mkdirSync(join(dir, 'src', 'core'), { recursive: true });
+  mkdirSync(join(dir, 'src', 'dev'), { recursive: true });
+  for (const [template, destination] of [
+    ['action-style.css', 'style.css'], ['action-main.ts', 'main.ts'],
+    ['action-state.ts', 'core/state.ts'], ['action-adapter.ts', 'dev/adapter.ts'],
+  ]) {
+    copyFileSync(join(import.meta.dirname, 'new-game', `${template}.template`), join(dir, 'src', destination));
+  }
+  writeFileSync(join(dir, 'src', 'gameConfig.ts'),
+    `export const GAME_ID = ${JSON.stringify(slug)};\nexport const GAME_TITLE = ${JSON.stringify(title)};\n`);
+  const rewards = { version: 1, tables: { rewards: [{ id: 'act', minScore: 10, maxScore: 25 }] } };
+  writeFileSync(join(dir, 'src', 'core', 'rewards.json'), jsonText(rewards));
+}
+
 export async function initExternalGame(options) {
   const repoRoot = resolve(options.repoRoot);
   const targetDir = resolve(options.targetDir);
@@ -161,7 +185,7 @@ export async function initExternalGame(options) {
   const requestedRuntime = [
     '@game-kit/core',
     '@game-kit/plugin-runtime',
-    ...(options.plugins ?? ['audio']).map(normalizePkgName).filter(Boolean),
+    ...(options.plugins ?? (manifest.packages['@game-kit/plugin-audio'] ? ['audio'] : [])).map(normalizePkgName).filter(Boolean),
   ];
   if (
     (requestedRuntime.includes('@game-kit/plugin-pixel-stage') || requestedRuntime.includes('@game-kit/plugin-ui-kit')) &&
@@ -218,60 +242,20 @@ export async function initExternalGame(options) {
     overrides,
   };
 
-  mkdirSync(join(targetDir, 'src', 'core'), { recursive: true });
-  mkdirSync(join(targetDir, 'src', 'dev'), { recursive: true });
+  const prepare = dir => writeStarter(dir, slug, title);
+  try {
+    await checkStarterSdk(repoRoot, overrides, prepare);
+  } catch (error) {
+    throw new Error(`SDK ${manifest.version}: ${error.message}\nNo project files written. Choose a compatible SDK:\n` +
+      `npm run sdk:init -- "${targetDir}" --version <compatible-version> [--release-root <candidate-root>]`, { cause: error });
+  }
+  mkdirSync(targetDir, { recursive: true });
+  prepare(targetDir);
 
   writeFileSync(join(targetDir, 'package.json'), `${JSON.stringify(pkgJson, null, 2)}\n`, 'utf8');
   writeFileSync(
     join(targetDir, 'vite.config.ts'),
     `import { defineConfig } from 'vite';\n\nexport default defineConfig({\n  base: './',\n});\n`,
-    'utf8',
-  );
-  writeFileSync(
-    join(targetDir, 'tsconfig.core.json'),
-    `${JSON.stringify(
-      {
-        compilerOptions: {
-          target: 'ES2022',
-          module: 'ESNext',
-          moduleResolution: 'Bundler',
-          lib: ['ES2022'],
-          strict: true,
-          noUncheckedIndexedAccess: true,
-          verbatimModuleSyntax: true,
-          isolatedModules: true,
-          skipLibCheck: true,
-          noEmit: true,
-        },
-        include: ['src/core/**/*.ts'],
-      },
-      null,
-      2,
-    )}\n`,
-    'utf8',
-  );
-  writeFileSync(
-    join(targetDir, 'tsconfig.json'),
-    `${JSON.stringify(
-      {
-        compilerOptions: {
-          target: 'ES2022',
-          module: 'ESNext',
-          moduleResolution: 'Bundler',
-          lib: ['ES2022', 'DOM', 'DOM.Iterable'],
-          types: ['vite/client'],
-          strict: true,
-          noUncheckedIndexedAccess: true,
-          verbatimModuleSyntax: true,
-          isolatedModules: true,
-          skipLibCheck: true,
-          noEmit: true,
-        },
-        include: ['src/**/*.ts'],
-      },
-      null,
-      2,
-    )}\n`,
     'utf8',
   );
   writeFileSync(
@@ -285,36 +269,19 @@ export async function initExternalGame(options) {
     'utf8',
   );
   writeFileSync(
-    join(targetDir, 'src', 'style.css'),
-    `* { box-sizing: border-box; user-select: none; }\nhtml, body, #app {\n  margin: 0;\n  padding: 0;\n  width: 100vw;\n  height: 100vh;\n  overflow: hidden;\n  background: #090d16;\n}\n#stage-canvas {\n  display: block;\n  width: 100%;\n  height: 100%;\n}\n`,
-    'utf8',
-  );
-  writeFileSync(
-    join(targetDir, 'src', 'core', 'state.ts'),
-    `import { Rng, mixSeed } from '@game-kit/core';\n\nexport interface GameState {\n  readonly seed: number;\n  readonly tick: number;\n  readonly actionCount: number;\n  readonly score: number;\n}\n\nexport type GameAction =\n  | { readonly kind: 'step'; readonly dtSec: number }\n  | { readonly kind: 'act' };\n\nexport function createInitialState(seed = 101): GameState {\n  return { seed, tick: 0, actionCount: 0, score: 0 };\n}\n\nexport function applyAction(state: GameState, action: GameAction): GameState {\n  if (action.kind === 'step') {\n    return { ...state, tick: state.tick + 1 };\n  }\n  const nextActionCount = state.actionCount + 1;\n  const rng = new Rng(mixSeed(state.seed, nextActionCount));\n  const gain = rng.range(10, 25);\n  return { ...state, actionCount: nextActionCount, score: state.score + gain };\n}\n`,
-    'utf8',
-  );
-  writeFileSync(
-    join(targetDir, 'src', 'main.ts'),
-    `import './style.css';\nimport { createFixedStepClock } from '@game-kit/plugin-runtime/pure';\nimport { applyAction, createInitialState, type GameState } from './core/state';\n\nconst app = document.querySelector<HTMLDivElement>('#app')!;\nconst canvas = document.createElement('canvas');\ncanvas.id = 'stage-canvas';\napp.appendChild(canvas);\nconst ctx = canvas.getContext('2d')!;\n\nlet state: GameState = createInitialState(101);\nconst clock = createFixedStepClock({ stepMs: 1000 / 60 });\n\nfunction resize(): void {\n  canvas.width = window.innerWidth;\n  canvas.height = window.innerHeight;\n}\nresize();\nwindow.addEventListener('resize', resize);\nwindow.addEventListener('blur', () => clock.onBlur());\ncanvas.addEventListener('pointerdown', () => {\n  state = applyAction(state, { kind: 'act' });\n});\n\nlet lastTs = performance.now();\nfunction frame(now: number): void {\n  const dtMs = Math.min(50, Math.max(0, now - lastTs));\n  lastTs = now;\n  clock.advance(dtMs, (_step, dtSec) => {\n    state = applyAction(state, { kind: 'step', dtSec });\n  });\n  ctx.fillStyle = '#090d16';\n  ctx.fillRect(0, 0, canvas.width, canvas.height);\n  requestAnimationFrame(frame);\n}\nrequestAnimationFrame(frame);\n`,
-    'utf8',
-  );
-  writeFileSync(
-    join(targetDir, 'src', 'dev', 'adapter.ts'),
-    `import type { GameAdapter } from '@game-kit/plugin-dev-console/pure';\nimport { applyAction, createInitialState, type GameAction, type GameState } from '../core/state';\n\nexport function createGameDevAdapter(): GameAdapter<GameState, GameAction> {\n  return {\n    id: ${JSON.stringify(slug)},\n    title: ${JSON.stringify(title)},\n    gameVersion: '0.1.0',\n    contentVersion: 'c1',\n    modes: ['headless', 'replay'],\n    defaultScenario: 'opening',\n    scenarios: [\n      {\n        id: 'opening',\n        description: 'Default deterministic start',\n        origin: 'gameplay',\n        defaultSeed: 101,\n        createInitialState: (seed) => createInitialState(seed),\n      },\n    ],\n    actions: [\n      { kind: 'step', description: 'Advance one fixed tick', example: { kind: 'step', dtSec: 1 / 60 } },\n      { kind: 'act', description: 'Execute primary player action', example: { kind: 'act' } },\n    ],\n    parameters: { version: '1', parameters: [] },\n    policies: [],\n    metrics: [],\n    applyAction: (state, action) => ({ state: applyAction(state, action), events: [] }),\n    summarizeState: (state) => ({ tick: state.tick, score: state.score }),\n    extractCheckpoint: (state) => ({ tick: state.tick, score: state.score }),\n  };\n}\n`,
-    'utf8',
-  );
-  writeFileSync(
     join(targetDir, 'AGENTS.md'),
     `# ${title} — Project Rules
 
 - Keep deterministic gameplay in \`src/core/\` (no DOM or renderer imports; verify via \`tsconfig.core.json\`).
+- Known target: edit \`src/core/rewards.json\` directly by stable ID, then run \`npm run gk:verify -- --group rewards --id act\`. Add \`--fields minScore,maxScore\` only if changing exactly those fields. Without a Git baseline, first run \`npm run gk:content -- snapshot --output ../before.json\` and add \`--previous ../before.json\` to the verification command.
+- Unknown source: use \`npm run gk:content -- find act\`; for constraints use \`npm run gk:content -- guide rewards act\`. For approval or undo receipts choose \`gk:content\` preview → apply → undo (see \`npm run gk:content -- --help\`). Direct edits have no tool receipt.
+- \`gk:verify\`, \`gk:inspect\` and \`gk:audit\` use the framework workspace. An installed adapter input match does not prove equivalent behavior. Check the actual project separately: install dependencies (\`npm ci\` with a lock, otherwise \`npm install\`), run \`npm run typecheck\` and \`npm run build\`, then test the built game from its normal entry.
 - Start with \`.agents/skills/game-design/SKILL.md\`. Choose gameplay space, camera, art medium and UI treatment independently. Installed plugins are capabilities, not style decisions.
 - Before playable UI, read \`references/art-direction.md\` and \`references/art-ui.md\` in that skill. Test the same action and a contrasting outcome in the actual scene, including the busiest moment. Avoid dashboard layouts.
 - For local ComfyUI edits, read \`.agents/skills/local-art/SKILL.md\` and run \`npm run gk:art -- --help\` from the game root. Keep originals and compare one candidate in the same scene at gameplay size before replacing assets.
 - Compile the project Visual Bible with \`npm run gk:compile-bible\`. For PNGs use \`gk:prepare-sprite\` and \`gk:audit-visual\`; set \`style_anchor.sprite_mode\` to \`smooth\` for painted or vector exports, \`pixel\` for palette-locked sprites. Only use \`pixel-art\` and \`pixelfx\` for the pixel layers of a confirmed pixel/HD-Pixel direction.
 - Check normal gameplay and each open DOM panel with \`npm run gk:audit-ui -- --url <URL> --require-theme --click <trigger> --expect-visible <panel>\`. Use \`--forbid-system-fonts\` for required custom fonts. Only pixel UI requires \`--pixel\`, a matching font grid and pixel 9-slice. Inspect canvas content in motion separately.
-- Refresh framework skills with \`npm run gk:sync-skills\`; upgrade SDK packages explicitly with \`npm run gk:upgrade\`.
+- Refresh framework skills with \`npm run gk:sync-skills\`; upgrade SDK packages explicitly with \`npm run gk:upgrade -- --version <version>\`.
 `,
     'utf8',
   );
@@ -343,7 +310,8 @@ export async function initExternalGame(options) {
     });
   }
 
-  return { targetDir, slug, sdkVersion: manifest.version, packages: allPackages, skills: skillsMeta.skills };
+  return { targetDir, slug, sdkVersion: manifest.version, packages: allPackages, skills: skillsMeta.skills,
+    installed: !!options.install, templateCheck: 'isolated-sdk', projectTypecheck: 'not-run', projectBuild: 'not-run' };
 }
 
 const kitNames = group => Object.keys(group ?? {}).filter(name => name.startsWith('@game-kit/'));

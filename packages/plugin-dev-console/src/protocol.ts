@@ -4,6 +4,7 @@
  * ZERO DOM / ZERO Node I/O.
  */
 import type { HostStorageBridge, Rng } from '@game-kit/core';
+import type { ProjectContent, SelectorLanguage, SelectorView, SemanticBinding } from '@game-kit/plugin-selector/pure';
 import type { ParameterBoundary, ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pure';
 import type {
   BuildDivergenceOptions,
@@ -123,6 +124,7 @@ export interface ExecutionPlan<TAction = Record<string, unknown>> {
 
 export interface ActionSpec {
   readonly kind: string;
+  readonly semantic?: SemanticBinding;
   readonly description: string;
   readonly example: Readonly<Record<string, unknown>>;
   readonly validate?: (action: Readonly<Record<string, unknown>>) => string | null;
@@ -251,6 +253,11 @@ export interface GameAdapter<
   readonly contentVersion: string;
   readonly modes: readonly ConsoleMode[];
   readonly defaultScenario: string;
+  /** Offline project authoring, never interpreted as a runtime state write. */
+  readonly content?: ProjectContent;
+  /** Public project vocabulary. Only a caller requesting a preview needs access to a view. */
+  readonly selectors?: SelectorLanguage;
+  readonly selectorView?: (state: TState, domain: string, revision: string) => SelectorView<unknown>;
   readonly scenarios: readonly ScenarioDefinition<TState>[];
   /** Omitted means unknown. An explicit empty list declares a game without win goals. */
   readonly playableLevels?: readonly PlayableLevel<TState>[];

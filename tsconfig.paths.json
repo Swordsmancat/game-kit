@@ -46,6 +46,9 @@
       "@game-kit/plugin-pixelfx/fx/status": [
         "./packages/plugin-pixelfx/src/generated/fx/status.ts"
       ],
+      "@game-kit/plugin-selector/generate": [
+        "./packages/plugin-selector/src/generation.ts"
+      ],
       "@game-kit/plugin-dev-console/pure": [
         "./packages/plugin-dev-console/src/pure.ts"
       ],
@@ -105,6 +108,9 @@
       ],
       "@game-kit/plugin-pixelfx/fx/ui": [
         "./packages/plugin-pixelfx/src/generated/fx/ui.ts"
+      ],
+      "@game-kit/plugin-selector/pure": [
+        "./packages/plugin-selector/src/pure.ts"
       ],
       "@game-kit/plugin-steam/preload": [
         "./packages/plugin-steam/src/preload.ts"
@@ -171,6 +177,9 @@
       ],
       "@game-kit/plugin-fairness": [
         "./packages/plugin-fairness/src/index.ts"
+      ],
+      "@game-kit/plugin-selector": [
+        "./packages/plugin-selector/src/index.ts"
       ],
       "@game-kit/plugin-tutorial": [
         "./packages/plugin-tutorial/src/index.ts"

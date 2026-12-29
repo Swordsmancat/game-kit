@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "tables": {
+    "rewards": [
+      { "id": "roll", "scorePerPoint": 10, "goldPerPoint": 2 }
+    ]
+  }
+}

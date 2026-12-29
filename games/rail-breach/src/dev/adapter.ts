@@ -6,8 +6,10 @@ import type {
 } from '@game-kit/plugin-dev-console/pure';
 import type { ParameterSchema } from '@game-kit/plugin-tuning/pure';
 import { createHumanizedPolicy } from '@game-kit/sim-tools';
+import { createRailSelectors, railSelectorView } from './selectors';
 import {
   applyRailBreachAction,
+  computeBoardAffordances,
   createClimaxReproState,
   createInitialRailBreachState,
   findRailBreachIssues,
@@ -16,6 +18,7 @@ import {
   resampleRailBreachHidden,
   validateRailBreachState,
 } from '../core/railBreach';
+import { GRID_SIZE } from '../core/types';
 import type {
   RailBreachAction,
   RailBreachEvent,
@@ -32,6 +35,8 @@ export interface RailBreachCheckpoint {
   readonly friendlyFireKills: number;
   readonly ricochetKills: number;
 }
+
+const coordinate = { type: 'number', integer: true, min: 0, max: GRID_SIZE - 1 } as const;
 
 const PARAM_SCHEMA: ParameterSchema = {
   version: '0.2.0',
@@ -98,6 +103,8 @@ export function createRailBreachDevAdapter(): GameAdapter<
     contentVersion: '0.2.0',
     modes: ['headless', 'replay'],
     defaultScenario: 'standard',
+    selectors: createRailSelectors(),
+    selectorView: railSelectorView,
     scenarios: [
       {
         id: 'standard',
@@ -135,10 +142,31 @@ export function createRailBreachDevAdapter(): GameAdapter<
       },
     ],
     actions: [
-      { kind: 'ram', description: 'Dash-ram along cardinal direction to launch enemy', example: { kind: 'ram', dir: 'right' } },
-      { kind: 'reposition', description: 'Move 1-2 tiles orthogonally', example: { kind: 'reposition', x: 2, y: 1 } },
-      { kind: 'pull', description: 'Spend 2 magnet charge to pull enemy 1 tile closer', example: { kind: 'pull', enemyId: 1 } },
-      { kind: 'end_turn', description: 'Hold position and resolve enemy intents', example: { kind: 'end_turn' } },
+      {
+        kind: 'ram', description: 'Dash-ram along cardinal direction to launch enemy', example: { kind: 'ram', dir: 'right' },
+        semantic: {
+          aliases: ['撞击'], patterns: ['向{dir}撞击', '撞击{dir}'],
+          parameters: { dir: { type: 'enum', values: { up: ['上'], down: ['下'], left: ['左'], right: ['右'] } } },
+        },
+      },
+      {
+        kind: 'reposition', description: 'Move 1-2 tiles orthogonally', example: { kind: 'reposition', x: 2, y: 1 },
+        semantic: {
+          aliases: ['移动到'], patterns: ['移动到{x},{y}', '移动到({x},{y})', '移动到（{x}，{y}）'],
+          parameters: { x: coordinate, y: coordinate },
+        },
+      },
+      {
+        kind: 'pull', description: 'Spend 2 magnet charge to pull enemy 1 tile closer', example: { kind: 'pull', enemyId: 1 },
+        semantic: {
+          aliases: ['拉近', '拉过来'], patterns: ['把{target}拉近', '把{target}拉过来', '拉近{target}', '拉过来{target}'],
+          target: { domain: 'rail-breach/v1', kind: 'enemy', parameter: 'enemyId' },
+        },
+      },
+      {
+        kind: 'end_turn', description: 'Hold position and resolve enemy intents', example: { kind: 'end_turn' },
+        semantic: { aliases: ['结束回合'] },
+      },
       { kind: 'restart', description: 'Restart run', example: { kind: 'restart', seed: 101 } },
     ],
     parameters: PARAM_SCHEMA,
@@ -241,14 +269,37 @@ export function createRailBreachDevAdapter(): GameAdapter<
     },
     isWin: (s) => s.phase === 'won',
     previewAction: (state, action) => {
-      const p = previewRailBreachAction(state, action);
-      if (!p.legal) return { legal: false, reason: p.reason ?? 'illegal', deltas: [] };
-      const deltas = [];
-      if (p.hullDelta !== 0) {
-        deltas.push({ targetId: 'player', field: 'hull', before: state.hull, after: state.hull + p.hullDelta, tag: p.hullDelta < 0 ? ('risk' as const) : ('synergy' as const) });
+      const blocked = (reason: string) => ({ legal: false, reason, deltas: [] });
+      if (action.kind !== 'restart' && state.phase !== 'play') return blocked('战斗已结束');
+      if (action.kind === 'reposition' && !computeBoardAffordances(state).moveCells.some(c => c.x === action.x && c.y === action.y)) {
+        return blocked('只能沿无阻挡的直线移动一到两格');
       }
-      if (p.killedIds.length > 0) {
-        deltas.push({ targetId: 'board', field: 'kills', before: 0, after: p.killedIds.length, tag: p.chainCount >= 2 ? ('synergy' as const) : ('positive' as const) });
+      const { state: next, events } = applyRailBreachAction(state, action);
+      if (next === state) {
+        if (action.kind === 'pull') {
+          if (state.magnetCharge < 2) return blocked('磁能不足，拉取需要 2 点磁能');
+          if (!state.enemies.some(e => e.id === action.enemyId)) return blocked('目标敌人不存在');
+          return blocked('拉取落点已被占用');
+        }
+        return blocked('撞击方向上没有敌人');
+      }
+      const deltas = [];
+      if (next.magnetCharge !== state.magnetCharge) {
+        deltas.push({ targetId: 'player', field: 'magnetCharge', before: state.magnetCharge, after: next.magnetCharge });
+      }
+      if (action.kind === 'pull') {
+        const pull = events.find(e => e.type === 'magnet_pull');
+        if (pull) {
+          const field = pull.from.x === pull.to.x ? 'y' : 'x';
+          deltas.push({ targetId: String(pull.enemyId), field, before: pull.from[field], after: pull.to[field] });
+        }
+      }
+      if (next.hull !== state.hull) {
+        deltas.push({ targetId: 'player', field: 'hull', before: state.hull, after: next.hull, tag: next.hull < state.hull ? ('risk' as const) : ('synergy' as const) });
+      }
+      const kills = next.totalKills - state.totalKills;
+      if (kills > 0) {
+        deltas.push({ targetId: 'board', field: 'kills', before: 0, after: kills, tag: next.lastChain >= 2 ? ('synergy' as const) : ('positive' as const) });
       }
       return { legal: true, deltas };
     },

@@ -13,12 +13,17 @@ import type { ParameterSchema, ParameterValue } from '@game-kit/plugin-tuning/pu
 import { createHumanizedPolicy, validateAssetManifest, validateContentPack, type EconomyMovement } from '@game-kit/sim-tools';
 import {
   buildOutpostContentPack,
+  CORE_SHOP_ITEMS,
   EXISTING_OUTPOST_ASSETS,
   OUTPOST_ASSET_MANIFEST,
+  OUTPOST_EVENTS,
   OUTPOST_ITEMS,
+  SHOP_ROWS,
 } from '../core/contentCatalog';
 import {
   applyOutpostAction,
+  BASE_GOLD,
+  MERCHANT_BONUS,
   canPurchaseOffer,
   createInitialOutpostState,
   resampleOutpostHidden,
@@ -30,6 +35,9 @@ import {
   type OutpostState,
 } from '../core/outpostState';
 import { CONTENT_VERSION, GAME_VERSION } from '../gameConfig';
+import { shopContent } from './shopContent';
+
+const [compassItem, flaskItem] = CORE_SHOP_ITEMS;
 
 export interface OutpostCheckpoint {
   readonly phase: string;
@@ -51,8 +59,8 @@ export const OUTPOST_PARAMETER_SCHEMA: ParameterSchema = {
       min: 1,
       max: 50,
       step: 1,
-      defaultValue: 15,
-      defaultSource: 'games/p1-2d-outpost/src/core/contentCatalog.ts#relic-compass',
+      defaultValue: compassItem.cost,
+      defaultSource: `${shopContent.source}#items/relic-compass`,
       group: 'shop',
       tags: ['economy', 'compass'],
       boundary: 'nextRun',
@@ -65,8 +73,8 @@ export const OUTPOST_PARAMETER_SCHEMA: ParameterSchema = {
       min: 1,
       max: 60,
       step: 1,
-      defaultValue: 20,
-      defaultSource: 'games/p1-2d-outpost/src/core/contentCatalog.ts#ember-flask',
+      defaultValue: flaskItem.cost,
+      defaultSource: `${shopContent.source}#items/ember-flask`,
       group: 'shop',
       tags: ['economy', 'flask'],
       boundary: 'nextRun',
@@ -79,8 +87,8 @@ export const OUTPOST_PARAMETER_SCHEMA: ParameterSchema = {
       min: 5,
       max: 50,
       step: 1,
-      defaultValue: 20,
-      defaultSource: 'games/p1-2d-outpost/src/core/outpostState.ts#createInitialOutpostState',
+      defaultValue: BASE_GOLD,
+      defaultSource: 'games/p1-2d-outpost/src/core/outpostState.ts#BASE_GOLD',
       group: 'opening',
       tags: ['economy'],
       boundary: 'nextRun',
@@ -93,8 +101,8 @@ export const OUTPOST_PARAMETER_SCHEMA: ParameterSchema = {
       min: 0,
       max: 50,
       step: 1,
-      defaultValue: 20,
-      defaultSource: 'games/p1-2d-outpost/src/core/outpostState.ts#choose_opening',
+      defaultValue: MERCHANT_BONUS,
+      defaultSource: 'games/p1-2d-outpost/src/core/outpostState.ts#MERCHANT_BONUS',
       group: 'opening',
       tags: ['economy', 'doctrine'],
       boundary: 'nextAction',
@@ -121,7 +129,7 @@ export const OUTPOST_PARAMETER_SCHEMA: ParameterSchema = {
       min: 0,
       max: 8,
       step: 1,
-      defaultValue: 4,
+      defaultValue: -OUTPOST_EVENTS[0]!.hullDelta,
       defaultSource: 'games/p1-2d-outpost/src/core/contentCatalog.ts#convoy-t2',
       group: 'survival',
       tags: ['tension', 'hull', 'event'],
@@ -133,8 +141,8 @@ export const OUTPOST_PARAMETER_SCHEMA: ParameterSchema = {
       id: 'compass-not-more-expensive-than-flask',
       description: 'Relic Compass must remain <= Ember Flask cost to preserve prerequisite progression',
       validate: (values) => {
-        const compass = Number(values['shop.relic-compass.cost'] ?? 15);
-        const flask = Number(values['shop.ember-flask.cost'] ?? 20);
+        const compass = Number(values['shop.relic-compass.cost'] ?? compassItem.cost);
+        const flask = Number(values['shop.ember-flask.cost'] ?? flaskItem.cost);
         return compass <= flask ? null : `shop.relic-compass.cost (${compass}) > shop.ember-flask.cost (${flask})`;
       },
     },
@@ -148,13 +156,13 @@ function toRuleOverrides(params: Readonly<Record<string, ParameterValue>>): Outp
   if (cached) return cached;
   const resolved: OutpostRuleOverrides = {
     shopCostOverrides: {
-      'relic-compass': Number(params['shop.relic-compass.cost'] ?? 15),
-      'ember-flask': Number(params['shop.ember-flask.cost'] ?? 20),
+      'relic-compass': Number(params['shop.relic-compass.cost'] ?? compassItem.cost),
+      'ember-flask': Number(params['shop.ember-flask.cost'] ?? flaskItem.cost),
     },
-    baseGold: Number(params['opening.baseGold'] ?? 20),
-    merchantBonusGold: Number(params['opening.merchant.bonusGold'] ?? 20),
+    baseGold: Number(params['opening.baseGold'] ?? BASE_GOLD),
+    merchantBonusGold: Number(params['opening.merchant.bonusGold'] ?? MERCHANT_BONUS),
     scoutHullCost: Number(params['turn.scout.hullCost'] ?? 2),
-    convoyHullDamage: Number(params['event.convoy.hullDamage'] ?? 4),
+    convoyHullDamage: Number(params['event.convoy.hullDamage'] ?? -OUTPOST_EVENTS[0]!.hullDelta),
   };
   ruleOverridesCache.set(params, resolved);
   return resolved;
@@ -353,6 +361,7 @@ export function createOutpostDevAdapter(): GameAdapter<
       },
     ],
     parameters: OUTPOST_PARAMETER_SCHEMA,
+    content: shopContent,
     economyResources: ['gold'],
     observeEconomy(resource, state, action) {
       if (resource !== 'gold') return null;
@@ -578,14 +587,15 @@ export function createOutpostDevAdapter(): GameAdapter<
       const assetReport = validateAssetManifest(OUTPOST_ASSET_MANIFEST, {
         packagedPaths: EXISTING_OUTPOST_ASSETS,
       });
-      const ok = contentReport.ok && assetReport.ok;
+      const shopIssues = shopContent.validate!({ version: 1, tables: { items: SHOP_ROWS } });
+      const ok = contentReport.ok && assetReport.ok && !shopIssues.length;
       return {
         id: 'content-and-assets',
         status: ok ? 'pass' : 'fail',
         summary: ok
           ? `Content pack (${contentReport.totalEntries} entries) and asset manifest valid`
-          : `Content issues=${contentReport.issues.length}, asset issues=${assetReport.issues.length}`,
-        details: { contentIssues: contentReport.issues, assetIssues: assetReport.issues },
+          : `Content issues=${contentReport.issues.length}, asset issues=${assetReport.issues.length}, shop issues=${shopIssues.length}`,
+        details: { contentIssues: contentReport.issues, assetIssues: assetReport.issues, shopIssues },
       };
     },
     diagnostics: [

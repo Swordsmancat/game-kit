@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "tables": {
+    "weapons": [
+      { "id": "tide", "name": "潮矛", "rarity": "rare", "attack": 100, "unlockKills": 0 },
+      { "id": "flare", "name": "流火", "rarity": "rare", "attack": 80, "unlockKills": 0 },
+      { "id": "bell", "name": "回钟", "rarity": "common", "attack": 60, "unlockKills": 0 },
+      { "id": "dawn", "name": "破晓", "rarity": "common", "attack": 180, "unlockKills": 5 }
+    ],
+    "enemies": [
+      { "id": "skiff", "name": "鬼帆", "hp": 180, "behavior": "rush", "child": "" },
+      { "id": "shard", "name": "碎鳍", "hp": 60, "behavior": "rush", "child": "" },
+      { "id": "shell", "name": "双生螺", "hp": 100, "behavior": "split", "child": "shard" }
+    ],
+    "spawns": [
+      { "id": "first", "turn": 0, "lane": 1, "distance": 4, "enemy": "skiff" },
+      { "id": "fork", "turn": 3, "lane": 0, "distance": 5, "enemy": "shell" },
+      { "id": "scout", "turn": 4, "lane": 2, "distance": 5, "enemy": "shard" },
+      { "id": "sail", "turn": 6, "lane": 1, "distance": 5, "enemy": "skiff" },
+      { "id": "twins", "turn": 8, "lane": 2, "distance": 5, "enemy": "shell" },
+      { "id": "west", "turn": 10, "lane": 0, "distance": 5, "enemy": "skiff" },
+      { "id": "last", "turn": 12, "lane": 1, "distance": 5, "enemy": "shell" },
+      { "id": "shoal", "turn": 13, "lane": 2, "distance": 3, "enemy": "shard" },
+      { "id": "tail", "turn": 14, "lane": 2, "distance": 5, "enemy": "shard" }
+    ],
+    "feedback": [
+      { "id": "hit", "label": "命中", "color": "#ffcf68" }
+    ]
+  }
+}

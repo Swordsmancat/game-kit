@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "撞击后按磁能拉取",
+  "parameters": {
+    "direction": { "type": "enum", "values": { "up": ["上"], "down": ["下"], "left": ["左"], "right": ["右"] } }
+  },
+  "steps": [
+    { "id": "ram", "intent": "向${direction}撞击" },
+    { "after": ["ram"], "when": { "exists": "可拉取的敌人" }, "intent": "拉近可拉取的敌人中最近的一个" }
+  ]
+}

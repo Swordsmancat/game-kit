@@ -1,0 +1,110 @@
+:root { --gk-ui-surface:#06172a; --gold:#ffda87; --ivory:#fff2cf; --mint:#9eedeb; color:var(--ivory); background:var(--gk-ui-surface); font:16px 'Trebuchet MS','Microsoft YaHei',sans-serif; }
+* { box-sizing:border-box }
+body,h1,h2,p { margin:0 }
+button { color:inherit; font:inherit; border:0; background:none; cursor:pointer; touch-action:manipulation; padding:0; }
+button:focus-visible { outline:3px solid white; outline-offset:1px }
+button:disabled { cursor:default }
+main { display:flex; flex-direction:column; height:100dvh; min-height:580px; overflow:hidden }
+#bay { position:relative; flex:1; isolation:isolate; background:url('./harbor.svg') center/100% 100% no-repeat }
+.moon { position:absolute; z-index:-1; bottom:74%; left:50%; transform:translateX(-50%); width:min(12vw,17vh); aspect-ratio:1; border-radius:50%; background:linear-gradient(#fffde1,#ffd096); box-shadow:0 0 70px #ffd28580; clip-path:inset(-50% -50% 0); }
+header { display:flex; align-items:center; padding:clamp(14px,3vh,38px) 4vw; gap:clamp(18px,3vw,52px); text-shadow:0 2px 6px #041421 }
+h1 { font:900 clamp(22px,2.45vw,42px) Georgia,'STKaiti','KaiTi',serif; letter-spacing:.18em }
+small { font:bold clamp(10px,1vw,16px) Georgia,serif; color:var(--gold); letter-spacing:.34em }
+.lights { display:flex; gap:10px; margin-left:auto }
+.lights i { width:19px; height:32px; background:linear-gradient(#ff9950,#fff6a4 55%,#ff9853); clip-path:polygon(50% 0,100% 24%,85% 27%,85% 84%,100% 86%,50% 100%,0 86%,15% 84%,15% 27%,0 24%); }
+.lights .out { background:#607084 }
+#restart { display:flex; align-items:center; gap:6px; min-height:44px }
+#restart:hover { color:var(--gold) }
+#forecast { position:absolute; top:27%; left:50%; transform:translate(-50%,-50%); white-space:nowrap; font-weight:bold; padding:5px 26px; background:linear-gradient(90deg,transparent,#122e45ee 12% 88%,transparent); font-size:clamp(13px,1.25vw,18px) }
+#water { position:absolute; top:29%; bottom:9%; width:min(74%,940px); left:50%; transform:translateX(-50%) }
+#lanes, #ships, #beams { position:absolute; inset:0; display:flex }
+#lanes button { flex:1; position:relative; display:flex; justify-content:center; align-items:end; padding-bottom:4px; font-weight:bold; letter-spacing:.08em }
+#lanes button::before { content:''; position:absolute; width:12px; inset:4% auto 12%; background:radial-gradient(ellipse at center,#a6dce39c 0 24%,transparent 30%) center/100% 20% }
+#lanes button.active { background:linear-gradient(90deg,transparent,#62dfec28,transparent) }
+#lanes span { padding:8px 18px; background:#173e54; clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%); white-space:nowrap }
+#lanes .active span { background:var(--gold); color:#132f43 }
+#lanes button:active span { transform:translateY(2px) }
+kbd { font:bold 1.12em Georgia,serif }
+#ships,#beams,.tower { pointer-events:none }
+.ship { position:absolute; transform:translate(-50%,-50%); height:16%; display:flex; align-items:center; gap:3px; transition:top .26s cubic-bezier(.2,.85,.3,1); white-space:nowrap; font-size:clamp(14px,1.25vw,19px) }
+.ship[hidden] { display:none }
+.ship svg { height:100%; width:auto; filter:drop-shadow(0 6px 5px #071c36a3); animation:float 3.8s ease-in-out infinite }
+.ship b { font-size:1.15em; font-variant-numeric:tabular-nums; padding:1px 6px; border-radius:3px; background:#0a243bea }
+.ship em { display:block; font:bold .8em 'Microsoft YaHei',sans-serif; color:var(--gold); text-shadow:1px 1px 2px #051528; text-align:center }
+.ship.danger b { background:#b03835; color:white }
+.ship.lit svg { filter:drop-shadow(0 0 7px var(--gold)) }
+.ship.lit b { color:#11263b; background:var(--gold) }
+@keyframes float { 50% { transform:translateY(-3px) rotate(-2deg) } }
+#beams i { position:absolute; bottom:-6%; left:50%; height:4px; background:#ffffed; transform-origin:0 50%; animation:fire .34s ease-out both; box-shadow:0 0 10px 3px currentColor }
+@keyframes fire { from { scale:0 1 } 24% { scale:1 1; opacity:1 } to { scale:1 2; opacity:0 } }
+.tower { position:absolute; height:15%; bottom:-2%; left:50%; transform:translateX(-50%); clip-path:inset(0 0 14%) }
+#outcome { position:absolute; inset:26% 0 12%; background:linear-gradient(transparent,#081f35ec 28% 77%,transparent); text-align:center; align-content:center }
+h2 { font:900 clamp(28px,4vw,56px) Georgia,'KaiTi',serif; letter-spacing:.12em; color:var(--gold) }
+#outcome p { margin:12px 4% 22px }
+#again { padding:12px 36px; background:var(--gold); color:#0d2438; font-weight:bold; clip-path:polygon(8% 0,100% 0,92% 100%,0 100%) }
+#again:hover { background:var(--ivory) }
+.dock { position:relative; width:min(93%,1100px); margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0 0 clamp(14px,3vh,36px) }
+.report { display:grid; gap:8px }
+#feedback { font-size:clamp(17px,1.8vw,24px) }
+#status,.detail { color:#bbd6dd; font-size:clamp(14px,1.23vw,17px) }
+.loadout { min-width:45% }
+#weapons { display:flex; align-items:stretch; justify-content:space-between; gap:8px }
+#weapons button { position:relative; flex:1; display:grid; justify-items:center; padding:5px 9px; color:#b3dedf; min-width:65px }
+#weapons button:disabled { color:#98a4b4 }
+#weapons button:enabled:hover { color:white }
+#weapons button[aria-pressed=true] { background:linear-gradient(#ffc66205,#ffc66220); color:var(--gold); border-bottom:2px solid var(--gold) }
+#weapons svg { height:32px; width:42px }
+#weapons small { font:13px 'Microsoft YaHei',sans-serif; letter-spacing:0; color:inherit }
+.detail { display:flex; justify-content:space-between; gap:12px; margin-top:8px }
+#attack { color:var(--gold); font-size:1.15em }
+@media (max-width:820px) {
+  #water { width:95% }
+  .dock { flex-direction:column; gap:8px; padding-bottom:12px }
+  .report { text-align:center; gap:2px }
+  .loadout { width:min(100%,520px) }
+  #weapons { gap:1px }
+  #weapons button { font-size:14px; padding:2px; min-width:0 }
+  #weapons svg { height:25px }
+  .detail { margin-top:3px; font-size:13px }
+  #lanes span { font-size:14px; padding:7px 10px; letter-spacing:0 }
+  .ship svg { width:min(14vw,70px) }
+  .ship b { font-size:14px; padding:1px 3px }
+  .lights { gap:4px }
+  .lights i { width:14px; height:25px }
+  .moon { width:min(15vw,10vh) }
+}
+@media (max-width:540px) {
+  #bay { background-size:149% 100% }
+  #water { width:100% }
+  .ship { gap:0 }
+  .ship svg { width:12vw }
+  #status { font-size:13px }
+  .tower { height:13% }
+}
+@media (max-height:579px) and (min-width:540px) {
+  main { min-height:320px; flex-direction:row }
+  #bay { min-width:0; background-size:140% 100% }
+  header { padding:8px 3%; gap:12px }
+  h1 { font-size:18px }
+  small { font-size:9px }
+  .lights { gap:3px }
+  .lights i { width:12px; height:21px }
+  #restart { min-height:36px; font-size:14px }
+  #forecast { font-size:12px; padding-block:2px }
+  #water { width:100%; top:30%; bottom:10% }
+  #lanes span { font-size:12px; padding:4px 10px; letter-spacing:0 }
+  .ship svg { width:auto }
+  .ship b { font-size:14px; padding:1px 3px }
+  .tower { height:13% }
+  .dock { width:clamp(190px,30%,290px); flex-direction:column; justify-content:center; padding:0 6px; gap:12px }
+  .report { gap:4px; text-align:center }
+  #feedback { font-size:16px }
+  #status { font-size:13px }
+  #weapons { display:grid; grid-template-columns:repeat(2,1fr); gap:3px }
+  #weapons button { padding:1px; font-size:14px }
+  #weapons svg { height:20px }
+  .detail { display:grid; gap:2px; text-align:center; font-size:13px }
+}
+#beams b { position:absolute; width:48px; height:48px; border:4px solid currentColor; border-radius:50%; animation:ripple .38s ease-out both }
+@keyframes ripple { from { transform:translate(-50%,-50%) scale(.3) } to { transform:translate(-50%,-50%) scale(2); opacity:0 } }
+@media (prefers-reduced-motion:reduce) { .ship,.ship svg { transition:none; animation:none } #beams { display:none } }

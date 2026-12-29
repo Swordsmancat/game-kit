@@ -1,0 +1,16 @@
+{
+  "name": "@game-kit/plugin-selector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed selector language, domain vocabularies and deterministic read-only queries.",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts",
+    "./generate": "./src/generation.ts"
+  },
+  "dependencies": {
+    "@game-kit/core": "0.1.0"
+  }
+}

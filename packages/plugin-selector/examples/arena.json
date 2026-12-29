@@ -1,0 +1,32 @@
+{
+  "domains": {
+    "arena/v1": {
+      "unit": {
+        "key": "id",
+        "facts": { "id": "string", "hostile": "boolean", "distance": "number", "burning": "boolean" },
+        "relations": { "carries": "item" },
+        "terms": {
+          "names": ["单位", "角色"],
+          "subjects": { "敌人": "hostile", "敌方单位": "hostile" },
+          "facts": {
+            "hostile": { "names": ["敌对"], "derived": "与玩家阵营敌对" },
+            "distance": { "names": ["距离玩家", "距玩家", "距离", "玩家周围", "玩家周边"], "unit": "米", "asc": ["最近"], "desc": ["最远"], "derived": "到玩家的距离" },
+            "burning": { "names": ["燃烧", "着火"] }
+          },
+          "relations": { "carries": ["持有", "携带"] }
+        }
+      },
+      "item": {
+        "facts": { "category": "string", "rarity": "string", "level": "number" },
+        "terms": {
+          "names": ["物品", "道具"],
+          "facts": {
+            "category": { "names": ["种类"], "values": { "weapon": ["武器"], "key": ["钥匙"], "torch": ["火把"], "sword": ["宝剑"] } },
+            "rarity": { "names": ["品质"], "values": { "rare": ["稀有"], "legendary": ["传说"], "common": ["普通"] } },
+            "level": { "names": ["等级"] }
+          }
+        }
+      }
+    }
+  }
+}

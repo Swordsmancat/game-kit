@@ -14,6 +14,13 @@
 
 ## 相关入口
 
+- [框架自我蒸馏 P0–P4](plans/framework-distillation.md#本轮执行记录)已完成。[兼容建项](plans/external-game-consumption.md#日常多项目协同命令速查) · [逐对象与抽查](AI_GAME_TOOLS.md#哪个对象确实验过) · [返工反证](../.agents/skills/game-design/references/evidence-anchors.md#返工时先找能让自己改判的证据)。独立试包和改稿回退已验证，正式发版与商业游戏采用分别决定。
+
+- [框架机制蒸馏：四批交付与验收](plans/framework-distillation.md#四批交付结果)已完成。[反查、项目验收、资产、SDK 和成品用法](plans/framework-distillation.md#使用与验收边界) · [三组定位对照](plans/framework-distillation.md#从症状定位三组对照)。旧报价题能区分存档与新默认，不要求先读取完整报告。商业游戏的接入、版本兼容和发行放行仍按项目确认。
+
+- [直接开发中的定位和验收](plans/semantic-selectors.md#直接开发中的定位和验收)已完成。[按名称找对象](AI_GAME_TOOLS.md#按名称找对象) · [工作区和单项验收](AI_GAME_TOOLS.md#直接编辑后验收) · [九对实操](plans/semantic-selectors.md#不预告文件名的九对操作)。直接编辑后可一次按差异验收。先用 `find` 仅 4 对更快，保留为按需查询。
+- [《河湾初猎》接入复盘与优化建议](plans/semantic-selectors.md#河湾初猎接入后的优化建议) · 已确认实施。按阶段和结算核对、回放首次偏差、调参对照三批推进，隔离验证故障与正常路径。
+
 - 像素出图研究：[模型取舍](plans/retro-diffusion-workflow-integration.md#539-模型取舍与本地权重) · [五组首稿](plans/retro-diffusion-workflow-integration.md#541-同模型-low-档的五组绘画实验) · [潮港集市扩样](plans/retro-diffusion-workflow-integration.md#542-潮港集市的两组扩样) · [Sculta 试作](plans/retro-diffusion-workflow-integration.md#5431-建模工具选型-blender-与-sculta) · [礼堂两种填色](plans/retro-diffusion-workflow-integration.md#5432-钟塔礼堂的两种像素填色) · [复用 B](plans/retro-diffusion-workflow-integration.md#5433-复用分材质填色) · [画风与外部模型](plans/retro-diffusion-workflow-integration.md#5434-跨画风与外部三维模型) · [技术对比](plans/retro-diffusion-workflow-integration.md#5435-离线填色与实时三维像素渲染) · [B 与实时像素世界](plans/retro-diffusion-workflow-integration.md#5436-保留-b-与可选实时像素世界) · [code-pixel-art 取舍](plans/retro-diffusion-workflow-integration.md#544-code-pixel-art-的场景制作取舍) · [灯潮巷三组](plans/retro-diffusion-workflow-integration.md#545-灯潮巷的三种二维画法)。
 
 - [方案 B 优先由 AI 改稿](plans/retro-diffusion-workflow-integration.md#5438-方案-b-优先由-ai-改稿)：[查询与改稿命令](../tools/asset-pipelines/README.md#方案-b-由-ai-改稿)已验证局部隔离、昼夜对照与选稿续改。`npm run pixel:studio` 可看稿、复制改稿单或[手调 Pixel World](plans/retro-diffusion-workflow-integration.md#5437-手动调色与布光)。

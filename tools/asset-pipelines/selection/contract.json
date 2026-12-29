@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "limits": {"nodes": 128, "depth": 16},
+  "types": {"number": ["eq", "gt"], "string": ["eq"], "boolean": ["eq"]},
+  "domains": {
+    "probe/v1": {"item":{"facts":{"score":"number","active":"boolean"}}},
+    "pxl-scene/v1": {
+      "light": {"facts":{"power":"number","reflect":"number"},"relations":{"anchoredTo":"placement"}},
+      "placement": {"facts":{"id":"string"},"relations":{"supportedBy":"placement","lights":"light"}}
+    },
+    "pixel-b/v1": {"pixel":{"facts":{"role":"string","material":"string","alignment":"number","fill":"boolean"}}}
+  },
+  "rules": {
+    "lamp": {"version":1,"domain":"pxl-scene/v1","kind":"light","where":{"all":[
+      {"test":["power","gt",0]},
+      {"some":["anchoredTo",{"some":["supportedBy",{"test":["id","eq","countertop"]}]}]}
+    ]}},
+    "roof": {"version":1,"domain":"pixel-b/v1","kind":"pixel","where":{"all":[
+      {"test":["role","eq","mainCover"]},
+      {"any":[{"test":["material","eq","roof"]},{"test":["material","eq","rooflit"]},{"test":["material","eq","roofdark"]}]},
+      {"test":["alignment","gt",0.999]},
+      {"not":{"test":["fill","eq",true]}}
+    ]}}
+  },
+  "mapping": {"mainCover":["Slope_sslate","Slope_sflashing"],"pitchAxis":"+Z"}
+}

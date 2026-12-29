@@ -4,12 +4,149 @@ AI 用同一套命令发现游戏、运行正式规则、保存失败证据、�
 
 | 想回答的问题 | 操作与证据 |
 | --- | --- |
+| 知道文件和要改的值？ | 直接修改后[按差异验收](#直接编辑后验收)。无相应 Git 原稿先留快照；只有需要版本保护、批准或撤销时才走[事务](#通过预览提交与撤销)。 |
+| 怎样让 AI 按对象含义生成查询？ | [AI 语义生成](../packages/plugin-selector/README.md#ai-语义生成)支持 `node scripts/game-kit.mjs selector --game rail-breach --intent "距离玩家3格内最近的两个敌人"`。MCP 使用 `game_selector`，先只传 `game` 读取词表。 |
+| 怎样继续筛选或编辑二维地图？ | [连续指令与地图编辑](../packages/plugin-selector/README.md#连续指令与地图编辑)用 `context` 或 `from` 限定范围。`selector-map` 和 `game_selector_map` 支持按空间关系查询，先预览，再显式提交并取回新地图。游戏场景查询保持只读。 |
+| 怎样让 AI 操作当前局面并保存一套指令？ | [语义动作与可复用指令](../packages/plugin-selector/README.md#语义动作与可复用指令)用 `inspect` 发现已注册短语，`selector --session` 读取当前选区，`semantic preview` 推演整段指令，核对目标和影响后用 `semantic apply` 提交。保存 `data.program` 可在下一局重新绑定。 |
+| 只知道玩家看到的名字，怎样找正式数据？ | [按名称找对象](#按名称找对象)用 `content find` 查询当前文件，返回表名、主键、位置和当前值。 |
+| 为什么这一局的标价或扣款不同？ | [从画面查来源](plans/framework-distillation.md#使用与验收边界)：哨站开发页加 `?inspectValues=1`，按 F8 点选商品或车队预告，再正常操作核对实收。 |
+| 新项目怎样声明自己的复验和编辑器提示？ | [项目选路与 Schema](plans/framework-distillation.md#使用与验收边界)：适配器声明选路，开发模块提供独立判据。`node scripts/content-schema.mjs --project DIR` 只输出结构约束。 |
+| 怎样永久改价、增添解锁物品或批量平衡武器？ | [项目内容创作](#项目内容创作)用 `content` 或 `game_content` 查正式来源和引用，预览、提交或撤销。 |
+| 是否能用这次开发检查证明正式 SDK 或成品可用？ | 不能。[分别核对](plans/external-game-consumption.md#日常多项目协同命令速查)工作区、实际安装入口、项目自身构建和最终制品。 |
 | 同一局面换操作会怎样？ | 下文第 2 节 `snapshot fork` 后分别 `execute`，保留两份 `replay record` |
 | 关卡能从正式入口打通吗？ | [逐关回放](#逐关回放)，核对起点、动作、检查点与结算 |
 | 加上输入限制还能赶到吗？ | [操作余量](#操作余量)，用同种子对照四条轨迹 |
 | 动作、声音和画面在同一时刻发生了吗？ | [录制与对照](PLAY_EVIDENCE.md)，保留原始输入与视听证据 |
 | 当前玩法适合哪些检查？ | [品类诊断](AUDIT_PROFILES.md)，运行前定范围，分开看硬错误、警告和未覆盖项 |
 | 哪些结论已确认，怎样查上次的依据？ | [设计记忆与对照实验](DESIGN_WORKFLOW.md#设计记忆的读写) |
+
+## 项目内容创作
+
+`inspect` 列出已接入项目的 `contentTables`。指定游戏后可见 `content.source` 和表名。`content` 按需返回数量、权限、动作短语和复验建议，`--group` 取一张表及其约束，附加 `--id` 取该行、JSON 指针、正反向引用。只读发现返回 `valid` 和 `issues`，描述的是本次读到的正式文件。关联检查限于项目声明的字段和规则。
+
+### 按名称找对象
+
+知道源文件和目标时，直接编辑后[按差异验收](#直接编辑后验收)。只知道显示名时，可以用普通项目搜索，或在已接入内容源的游戏中查询当前记录。需要批准、版本保护或逐笔撤销时，走[预览和提交](#通过预览提交与撤销)。
+
+```sh
+node scripts/game-kit.mjs content find 遗物罗盘 --game p1-2d-outpost
+node scripts/game-kit.mjs content find 鬼帆 --group enemies --game beacon-run
+```
+
+MCP 通过 `game_content` 传 `{"game":"beacon-run","query":"鬼帆","group":"enemies"}`。`group` 可省略。查询在当前内容表中匹配主键、项目声明的值别名和非引用短文本。`source` 指向文件，`matches` 中每项给出表名、主键、JSON 指针 `pointer`、命中字段 `matched` 和行数据 `row`。指针只对应本次 `revision`。例如 `遗物罗盘` 对应 `src/core/shop.json` 的 `items` 表和 `relic-compass`。
+
+先看 `total`，最多展示 12 项。多个候选时核对 `matched`，例如 `relic` 既能命中罗盘主键，也能命中其他商品共用的图标路径。用正式表名或更完整的名字缩小范围。零匹配时可搜索项目源码或本地化文件。查询本身不修改项目。
+
+### 一次查到对象和改法
+
+需要约束、引用和编辑模板时，用 `content guide TABLE ID`。省略 ID 可查表内样例，省略表名可查项目的表、键、字段和权限。`content --help --group TABLE --id ID` 带游戏或项目时也会返回这份指南。MCP 调用 `game_content`，参数可用 `{"game":"p1-2d-outpost","view":"guide","group":"items","id":"relic-compass"}`。
+
+```sh
+node scripts/game-kit.mjs content guide items relic-compass --game p1-2d-outpost
+node scripts/game-kit.mjs content guide spawns --game beacon-run
+```
+
+如果项目只有一张表，指南也接受源文件名或去掉 `.json` 的文件名。例如 `content guide shop relic-compass --game p1-2d-outpost` 返回 `group: "items"`，模板仍以 `items` 为目标。多表项目须明确表名，写入始终使用正式表名。
+
+`row` 或 `rows` 来自当前文件。先看宿主是否允许写入 `writable`，再看可改字段 `writableFields`、约束 `constraints`、可用引用 `references` 和引用者 `incoming`。复制 `edits` 中相应模板并替换目标值。`update` 模板沿用原值，`create` 样例需再由项目预览校验。`next` 给出预览、批准和撤回方法。表、样例、引用按类最多展示 12 项，字段最多 24 个，过长内容或部分敏感字段会省略。遇到 `omitted` 或 `omittedTables` 时按键再查，完整行列表用 `--group TABLE --view focus`。已熟悉格式时可以直接预览。指南不缓存旧版本，不会自动批准。
+
+### 直接编辑后验收
+
+`content verify` 是只读的开发检查。`environment: "workspace"` 表示规则与浏览器走框架源码别名和隔离的 Vite 配置，哪怕项目自己锁了 SDK。`unchanged` 或 `skipped` 不是执行成功的验收路线。已知目标不用先查 `guide`；只想看核对方式可用 `node scripts/game-kit.mjs content verify --help`。
+
+已接入的可信 Git 项目可以在直接修改后运行一次命令。默认对照该项目在 `HEAD` 下的正式内容文件，以及 `src/` 和 `index.html` 的工作区差异，包含已暂存和未暂存改动及未忽略的新文件。多入口项目在 `verification.files` 登记的其他根目录 HTML 也参与 Git 对照和快照。不会暂存、撤销、提交或改写项目。若只要验证本次改动，编辑前先保存快照，避免把原来就有的变更算进去。
+
+```sh
+node scripts/game-kit.mjs content verify
+node scripts/game-kit.mjs content verify --game beacon-run --view trace
+node scripts/game-kit.mjs content verify --game p1-2d-outpost --group items --id relic-compass --fields cost --view summary
+```
+
+- **工作区**。省略 `--game` 和 `--project` 时，按已加载的游戏适配器逐个对照 Git。`projects` 保留有差异或出错的项目，`unchanged` 列出没有有效变化的项目，`skipped` 列出未接入内容源的游戏。一个项目失败仍处理其他项目，整条命令以非零退出。没有可验收的内容项目也会失败。MCP 对 `game_content` 传 `{"verify":true}`。
+- **单个项目**。指定 `--game GAME` 或 `--project DIR`。工作区默认简报，单项目用 `--view summary` 可保留改动行、字段名、检查结果和证据路径。核对前后值、影响链或耗时时用 `detail` 或 `trace`。
+- **限定改动**。上例最后一条要求只更新罗盘售价。MCP 对应 `{"game":"p1-2d-outpost","verify":true,"group":"items","id":"relic-compass","fields":["cost"],"view":"summary"}`。`--group` 指定表，`--id` 可进一步限定记录。`--fields cost,scoreBonus` 要求实际更新的字段并集恰好为所列字段，新增或删除记录也会超出这项约束。未指定字段时按表或行检查。未改动、越界、缺字段、重排行或另有源码差异时，先看 `scope` 和 `changes`，此时尚未启动实机。检查只约束相对原稿仍可见的差异，不能防止并发覆盖，也不保证价格改成了期望值。
+
+独立副本或没有对应 Git 原稿时，用快照记录原始内容和源码摘要。把快照和报告放在项目外，使用新的输出路径。下例中间一步由制作者直接编辑副本。
+
+```sh
+node scripts/authoring-bench/index.mjs prepare price --project .local/direct-price
+node scripts/game-kit.mjs content snapshot --project .local/direct-price --output .local/direct-before.json
+# 修改 .local/direct-price/src/core/shop.json 或项目源码后运行
+node scripts/game-kit.mjs content verify --project .local/direct-price --previous .local/direct-before.json --output .local/direct-report.json
+```
+
+也可把 `--previous` 指向未改动的内容 JSON 原件，此时 `baseline.kind` 为 `document`，仅比较内容表。快照必须来自同一项目，校验和用于检出意外改写。MCP 用 `game_content` 的 `view: "snapshot"` 取得 `data`，编辑后传 `{game, verify: true, previous: data}`。省略 `previous` 使用 Git。MCP 不接受本地路径作为原稿。直接验收支持只读宿主，不能同时传入编辑、批准或撤销参数。
+
+- 详细结果的 `changes` 按各表的键列出新增、删除和改值，`impact` 包含两版引用影响和计划检查。未限定改动时，仅空白或对象字段顺序不同会返回 `unchanged: true`，不会启动浏览器。`files` 列出内容表之外检测到的源码变化，`reordered` 标记原有行重排。`applied` 为假，直接编辑没有工具事务回执。
+- 灯塔战斗源码触发武器解锁、合法胜法和界面检查，入口和样式按文件选择。商店消费逻辑、存档、入口、图标和声音按文件选取以罗盘为代表的实机路径，存档迁移文件另验旧物品重命名及 v1 到 v2 回写。源码检查覆盖指定行为，无法推断每一行代码的业务意图。
+- 未覆盖的文件、重排或项目会返回非零和 `unverified`，已登记的其他检查仍执行。缺少原稿或数据不合法时先处理诊断。`verification` 含逐项结果与证据，失败后保留本地编辑。仓库根配置、`src/` 外的其他资源及无内容适配器的项目需另行验收。
+
+### 哪个对象确实验过
+
+`impact.affected` 是依赖影响，`--group`、`--id`、`--fields` 限制文件差异。两者都不能证明实机买到了这件商品。项目自定义检查可在 `verification.scope` 里按检查 ID 声明范围：
+
+| `checks[].scope` | 能支持的结论 |
+| --- | --- |
+| `target` | 每个本次触发的表与主键必须有实测身份和数值，见 `checks[].targets`。详细报告按触发原因列各自结果 |
+| `representative` | 代表性抽查，不承诺每个对象 |
+| `aggregate` | 整体条件，如收入总额，不保证逐行正确 |
+| `route` | 未声明范围的既有检查，只说明路线执行结果 |
+
+例如 `verification: { fields: { goods: { cost: ['purchase'] } }, scope: { purchase: 'target' } }`。项目 `src/dev/content-checks.mjs` 的处理器收到去重后的 `targets`，前置检查也收到相应目标。一次批量读取可核对多件；读取实际成交记录后，对每个对象调用 `observe('成交价', receipt.price, expectedPrice, { target, observed: { table: 'goods', id: receipt.sku } })`。`target` 来自本次目标，`receipt.sku` 必须来自实际收据或规则结果，期望由独立判据给出。不要把请求中的键复制成结果；键值相同不证明来源独立。数字键与文本键不互换。
+
+缺观测或漏一件为 `unverified`；明确买错对象（即使同价）或金额错误为 `failed`。没有逐行目标的纯文件改动应单独登记整体或代表检查。`--view summary` 保留检查范围和逐对象状态；详查 `coverage` 和对应样本见证据文件。[完整商店用例](../tests/projectVerification.test.mjs)。
+
+### 通过预览提交与撤销
+
+下面用独立副本操作。命令从仓库根目录运行，输出路径须为新文件。只读预览的 `INVALID_PLAN` 语法错误直接显示，不占用预览路径。已生成诊断文件的校验失败需要换新路径。提交前先看 `changes`、`impact` 和 `issues`。同一个预览不能移到另一份项目。
+
+用 `node scripts/game-kit.mjs --help` 查看命令，用 `content --help` 看创作示例，加 `--game` 看该项目的表和权限。帮助不会执行写入。指定单一 `--project DIR` 时可省略 `--game`。CLI 用 `--view`，MCP 用 `view`。`summary` 查看数量与权限，`focus` 查看数据、约束与引用，`detail` 保留完整定义（默认），`trace` 追加各阶段毫秒数。`guide` 和 `snapshot` 是独立只读查询。预览的各档始终显示全部实际变更及诊断。提交时 `focus`、`summary` 只保留摘要和回执。CLI 的 `--human` 只影响终端显示，`content --output` 始终保存 JSON。
+
+```sh
+node scripts/authoring-bench/index.mjs prepare price --project .local/outpost-12
+node scripts/game-kit.mjs content --project .local/outpost-12 --group items --id relic-compass --view focus
+node scripts/game-kit.mjs content preview --project .local/outpost-12 --intent "把远征罗盘的售价改为12" --output .local/price-preview.json
+node scripts/game-kit.mjs content apply .local/price-preview.json --project .local/outpost-12 --verify --output .local/price-receipt.json
+node scripts/authoring-bench/index.mjs grade price --project .local/outpost-12 --undo .local/price-receipt.json
+node scripts/game-kit.mjs content undo .local/price-receipt.json --project .local/outpost-12
+```
+
+`impact.affected` 沿原稿和候选的反向引用查找直接和间接受影响对象。`impact.verification` 是预计执行的检查。`--verify` 在提交后用新进程执行，检查结果见 `data.verification`。失败或未覆盖会返回非零状态，此时若 `data.applied` 为真，内容已落盘。保留回执，先看证据，再决定是否撤销。不能在失败后直接重复提交。MCP 可传 `{game, apply: preview.data, verify: true}`，只接受结构化输入。`content` 仍支持重复原请求加 `--approve`。新旧项目和不同版本的预览不要混用。
+
+| 已登记的改动 | 复验范围 |
+| --- | --- |
+| [新项目的回合或行动奖励](#5-新游戏和-mcp-接入) | 按种子对照配置与纯规则。回合模板检查掷骰、读档和重置，行动模板检查点击、空格和回车后的增量及总分。 |
+| 远征商店的价格、解锁、前置物品 | 重新加载、实机买入与扣款、余额不足、重复购买、旧档报价与重开。前置依赖变化时检查关联商品。 |
+| 远征收支、结算与存档升级 | 对照多次购买和回合收支，检查提前结算、奖励档位与跨局累计。升级旧档时核对背包、售出状态、旧报价、改名和补偿。检查损坏档和更高版本存档未被覆盖。 |
+| 商品图标、交易音 | 图标绑定、解码、透明边缘和可见性。购买前静音、购买后的合成音及 Web Audio 总线信号。 |
+| 守潮灯塔的武器、敌人、出场表 | 检查伤害、击杀、解锁、分裂顺序和胜法。组合检查跟踪连续换装与多目标命中。改出场表还会走到失败，检查终局禁止开火、重试焦点、重开和再次开火。难度按新旧胜法分别对照相同输入。 |
+| 改动影响显示和点击 | 在桌面、窄竖屏和矮横屏检查文字、颜色、可见区域和多个命中点。只改命中反馈时可以省去通关验收。 |
+
+仅对可信项目执行复验。实机默认使用系统 Edge，可用 `E2E_CHANNEL` 指定已装的 Playwright 浏览器通道。`data.verification.checks` 逐项列出 `passed`、`failed`、`unverified`、原因和证据文件。`data.verification.evidence` 指向系统临时目录的总报告，需长期保存时复制整个报告目录。`data.trace.timingsMs` 记录启动、读取、校验、提交和复验。
+
+看总耗时用 `data.verification.durationMs`。`data.verification.timings` 解释时间花在哪里，各项有重叠，不能直接相加。
+
+- `startupMs` 是服务与浏览器并行启动的总等待时间，`serverMs` 和 `browserMs` 分别记录两者的耗时。`pageCloseMs`、`browserCloseMs` 和 `serverCloseMs` 分别记录关闭所有页面、浏览器和服务的耗时。
+- `playMs` 包含新页面进入游戏的 `navigationMs` 和截图的 `screenshotMs`，通关搜索另列 `searchMs`。
+- `launches` 和 `browserReuses` 分别计浏览器启动与跨项目复用。`entries` 只计从正常入口进场，`navigations` 还计入重载和回放。`reuses` 计复用页面，`routeReuses` 计直接引用已走过的路线证据，`screenshots` 计截图。
+
+一次工作区验收可共用浏览器进程，各项目使用独立页面与存储。战斗通过游戏内按钮重开并核对初态。分裂路线已验证同一敌人的伤害时，伤害报告用 `evidenceCheck`、`firstSample` 和 `sampleCount` 指向原始样本。商店在图标和视口检查后，可核对开局状态再继续购买。失败页面会关闭。下一次命令重新加载，不沿用旧结论。比较整条命令用时请计外部耗时，避免把共享启动成本算两遍。
+
+有多个 HTML 入口时，在项目 `src/dev/content-checks.mjs` 中给 `runtime.visit` 第三个参数传入 `{ entry: 'hunt.html', query: { seed: 261 } }`，直接加载该入口。可用 `prepare(page)` 在导航前设定视口或 Playwright 时钟。复用页面时，入口或查询参数改变就另开一页。入口只能是项目内的普通 HTML 文件。另把入口文件名与对应的检查登记到 `verification.files`，以便仅修改该页面时也能选中相应检查。
+
+未登记项目、超出 5 次连续结算的商店实机路线、搜索 4,000 个局面仍找不到胜法、难度对照证据不足时，相关项标为未验证。难度对照只描述采样路线。声音验收没有测量实体扬声器。复验覆盖的是本次正式数据编辑，整套发版验收仍须另行执行。
+
+`--edit` 可接 JSON 文件、标准输入 `-`、单个操作或有序数组。`where` 接非空等值条件或 `select weapons where rarity == "rare"` 这类选择器，全部对象要显式写 `select weapons where true`。更新可直接给目标值，也可用 `add` 或 `multiply`。创建用 `rows` 提供完整记录，删除用 `where` 精确限定。一个请求中，后一步基于前一步的候选选对象，所有行合计受 `maxChanges` 限制，重复目标也计数。整批完成后验证引用与项目规则。
+
+```json
+{"operation":"update","target":"weapons","where":{"rarity":"rare"},"changes":{"attack":{"multiply":1.1}}}
+```
+
+在 `beacon-run` 中也可用 `--intent "把所有稀有武器的攻击力提高10%"`。保存 `data.program`，用 `--program`、`--args` 传入[语义动作](../packages/plugin-selector/README.md#语义动作与可复用指令)相同的类型参数、依赖与条件。只能使用 `content` 返回的项目短语。每一步都重选目标，无法解析或定位时停止。项目通过 `GameAdapter.content` 注册一个版本化 JSON 文件、稳定键和标量字段、读写限制、外键和纯校验函数。`requiredIds` 只保护行的存在，`protectedIds` 禁止对该标识的任何修改。玩法规则仍在项目 `src/core`。
+
+候选失败时不写文件。`data.repair` 仅在修正数值边界或还原错误引用后，重新运行整批规则通过时给出。逐项核对新差异，将 `repair.edit` 作为新请求预览。建议不自动提交。`impact.checks` 是项目推荐的后续检查，验收结果需另看实际复测。
+
+本地 CLI 能提交。MCP 的 `game_content` 使用同一参数结构，默认只读。只在可信项目上启动 `GAME_KIT_CONTENT_WRITE=1 node scripts/game-kit.mjs --mcp --project DIR` 开启提交，重复原请求并附 `approve: data.approval`。撤销单独传 `game` 和 `undo: data.undo`。本地守护进程默认只读。工具请求不能选择文件路径。写入时复查项目、原始字节、范围、候选与策略，锁定单文件后原子替换。历史保留在项目 `.local/game-kit-content/`，请勿提交。发现后续改动时停止撤销。长驻进程与已开局游戏仍使用加载时的规则，需重启后验证，不要把会话覆盖或预览当作新局结果。
 
 ## 1. 从购买异常到可重放记录
 
@@ -220,6 +357,23 @@ npm --prefix games/paper-boat run dev
 ```
 
 `--dev-tools` 为新项目装入模板规则适配器和开发桥。按第 3 节连接 `/?gameKitDev=1`，先 `resume`，点击掷骰，再 `pause`、`replay record`、`replay run`。开发页从内存存档开始。模板提供状态、掷骰、重置和检查点。胜负、关卡、策略与指标留给游戏定义。省略开关仍走轻量路径。运行 `node scripts/verify-new-game.mjs` 在隔离项目复验真实点击、错误检查点与两种生产预览。
+
+仓内模板和 `sdk:init` 创建的仓外项目都从 `src/core/rewards.json` 读取 `tables.rewards`。保留主键 `id`，直接编辑奖励数值。仓内精简模板保留配置和纯规则，以下三个 `gk:*` 命令随仓内 `--dev-tools` 和仓外 SDK 模板提供。
+
+| 生成方式 | 固定 ID | 可编辑字段 | 单步动作 |
+| --- | --- | --- | --- |
+| `new:game` | `roll` | 每点积分 `scorePerPoint`、每点金币 `goldPerPoint` | `{"kind":"roll"}` |
+| `sdk:init` | `act` | 单次得分下限 `minScore`、上限 `maxScore` | `{"kind":"act"}` |
+
+在生成的项目目录执行。首次提交前先保存快照，编辑后按行验收。有对应的 Git 原稿时，可省略快照与 `--previous`。仓外项目把下面的 `roll` 换成 `act`。
+
+```sh
+npm run gk:content -- snapshot --output ../before-rewards.json
+# 编辑 src/core/rewards.json 后运行
+npm run gk:verify -- --previous ../before-rewards.json --group rewards --id roll
+```
+
+只跑规则时，给 `npm run gk:execute -- --plan -` 的标准输入传入 `{"steps":[{"action":{"kind":"roll"}}]}`。这个命令无需启动游戏页面。模板验收只覆盖上述动作和反馈，新增玩法需提供相应的项目规则和验收路线。
 
 手工接入时，在 `games/<id>/src/dev/adapter.ts` 或 `experiments/<id>/src/dev/adapter.ts` 导出唯一的 `create*DevAdapter()` 或默认工厂，返回的 `id` 与目录名一致。自定义路径和 ID 写在游戏 `package.json` 的 `gameKit.devAdapter` 和 `gameKit.id`。参见 [2D 适配器](../games/p1-2d-outpost/src/dev/adapter.ts) 和 [3D 适配器](../experiments/p1-3d-explorer/src/dev/adapter.ts)。重启常驻进程后用 `inspect` 检查注册结果。手工接入实机还需在开发客户端使用 `createLiveBridge`。
 

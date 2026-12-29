@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>双闸蓄潮</title>
+    <style>
+      * { box-sizing: border-box }
+      body { margin: 0; min-height: 100svh; display: grid; place-items: center; color: #fff1cb; background: radial-gradient(ellipse at 50% 8%, #2a5860, #112b40 58%, #081825); font: 16px/1.6 system-ui; text-align: center }
+      main { width: min(90vw, 30rem); padding: 1rem 0 }
+      h1 { font: 600 clamp(2rem,8vw,3rem)/1.3 serif; letter-spacing: .2em; margin: .3em }
+      p { margin: .6rem 0 }
+      #status { letter-spacing: .4em; color: #ffce8a }
+      #wave { color: #b5faff; font-weight: 700 }
+      section { display: flex; gap: 1rem; margin: 1rem auto; padding: 0 4% }
+      button { cursor: pointer; color: inherit; border: 1px solid #87b7ae; background: transparent; font: inherit }
+      section button { position: relative; isolation: isolate; width: 50%; height: clamp(11rem, 35vh, 20rem); border-radius: 50% 50% .5rem .5rem / 18% 18% .5rem .5rem; overflow: hidden; text-shadow: 0 1px 3px #132b40; background: #071a29 }
+      section button::before { position: absolute; content: ''; z-index: -1; inset: auto 0 0; background: linear-gradient(#319795, #195073); border-top: 3px solid #82f3dd; height: var(--level); transition: height .25s }
+      button:enabled:hover, button:focus-visible { outline: 3px solid #ffce8a; outline-offset: 3px }
+      button:disabled { cursor: default }
+      b { display: block; font: 600 3rem/1.4 Georgia }
+      #reset { padding: .4rem 2rem; border-radius: 2rem }
+      small { display: block; color: #c5d9db; margin-bottom: 1rem; text-wrap: balance }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="status" aria-live="polite"></div>
+      <h1>双闸蓄潮</h1>
+      <p id="wave"></p>
+      <section>
+        <button id="left">开西闸<b id="west"></b>目标 5</button>
+        <button id="right">开东闸<b id="east"></b>目标 6</button>
+      </section>
+      <small>点一扇闸接潮。上回合的闸会再进 1 格水。<br>超过 6 格就漫堤，最后两池都要正好达标。</small>
+      <button id="reset">重新蓄潮</button>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

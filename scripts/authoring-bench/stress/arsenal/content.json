@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "tables": {
+    "weapons": [
+      { "id": "w01", "rarity": "rare", "attack": 10 },
+      { "id": "w02", "rarity": "rare", "attack": 20 },
+      { "id": "w03", "rarity": "rare", "attack": 30 },
+      { "id": "w04", "rarity": "rare", "attack": 40 },
+      { "id": "w05", "rarity": "rare", "attack": 50 },
+      { "id": "w06", "rarity": "rare", "attack": 60 },
+      { "id": "w07", "rarity": "rare", "attack": 70 },
+      { "id": "w08", "rarity": "rare", "attack": 80 },
+      { "id": "w09", "rarity": "rare", "attack": 90 },
+      { "id": "w10", "rarity": "rare", "attack": 100 },
+      { "id": "w11", "rarity": "rare", "attack": 110 },
+      { "id": "w12", "rarity": "rare", "attack": 120 },
+      { "id": "w13", "rarity": "rare", "attack": 130 },
+      { "id": "w14", "rarity": "rare", "attack": 140 },
+      { "id": "w15", "rarity": "rare", "attack": 150 },
+      { "id": "w16", "rarity": "rare", "attack": 160 },
+      { "id": "w17", "rarity": "rare", "attack": 170 },
+      { "id": "w18", "rarity": "rare", "attack": 180 },
+      { "id": "w19", "rarity": "rare", "attack": 190 },
+      { "id": "w20", "rarity": "rare", "attack": 295 },
+      { "id": "sling", "rarity": "common", "attack": 30 }
+    ],
+    "enemies": [
+      { "id": "guard", "hp": 310, "weapon": "w20" }
+    ]
+  }
+}

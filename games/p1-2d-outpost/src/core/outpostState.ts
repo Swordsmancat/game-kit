@@ -1,5 +1,15 @@
 import { mixSeed, Rng } from '@game-kit/core';
-import { OUTPOST_EVENTS, OUTPOST_ITEMS, OUTPOST_QUESTS } from './contentCatalog';
+import type { RandomOpportunity } from '@game-kit/sim-tools/pure';
+import {
+  ASTROLABE, CORE_SHOP_ITEMS, EXTRA_SHOP_ITEMS, OUTPOST_EVENTS, OUTPOST_QUESTS, ROTATING_ITEMS, type OutpostItemDef,
+} from './contentCatalog';
+
+const MAX_TURNS = 4;
+const MAX_HARVEST = 18;
+export const BASE_GOLD = 20;
+export const MERCHANT_BONUS = 20;
+export const MERCHANT_OPENING_GOLD = BASE_GOLD + MERCHANT_BONUS;
+export const MAX_SHOP_GOLD = MERCHANT_OPENING_GOLD + MAX_HARVEST * (MAX_TURNS - 1) + OUTPOST_EVENTS[0]!.rewardGold;
 
 export type OutpostPhase = 'opening' | 'playing' | 'settled';
 export type OpeningDoctrine = 'merchant' | 'engineer' | 'alchemist';
@@ -85,70 +95,40 @@ export interface CreateOutpostOptions {
   readonly overrides?: OutpostRuleOverrides;
 }
 
-const CORE_SHOP_IDS: readonly string[] = ['relic-compass', 'ember-flask', 'aegis-plate'];
-
 export function buildShopFromCatalog(
   seed: number,
   metaCompletedRuns = 0,
   shopCostOverrides?: Readonly<Record<string, number>>,
+  observe?: (draw: RandomOpportunity) => void,
 ): readonly ShopOffer[] {
   const offers: ShopOffer[] = [];
-  const seen = new Set<string>();
-
-  const resolveCost = (id: string, defaultCost: number): number => {
-    const override = shopCostOverrides?.[id];
-    return typeof override === 'number' && Number.isFinite(override) && override >= 0 ? override : defaultCost;
-  };
-
-  // Core Batch 1 offers from catalog
-  for (const id of CORE_SHOP_IDS) {
-    const def = OUTPOST_ITEMS.find((item) => item.id === id);
-    if (!def || def.unlockMetaRuns > metaCompletedRuns) continue;
-    seen.add(def.id);
+  function offer(item: OutpostItemDef): void {
+    if (item.unlockMetaRuns > metaCompletedRuns) return;
+    const override = shopCostOverrides?.[item.id];
     offers.push({
-      id: def.id,
-      nameKey: def.nameKey,
-      cost: resolveCost(def.id, def.cost),
-      scoreBonus: def.scoreBonus,
-      requires: def.requires,
+      id: item.id,
+      nameKey: item.nameKey,
+      cost: typeof override === 'number' && Number.isFinite(override) && override >= 0 ? override : item.cost,
+      scoreBonus: item.scoreBonus,
+      requires: item.requires,
       sold: false,
     });
   }
 
-  // Deterministically rotate 2 additional eligible items from the expanded catalog
-  const pool = OUTPOST_ITEMS.filter(
-    (item) => !seen.has(item.id) && item.cost > 0 && item.unlockMetaRuns <= metaCompletedRuns,
-  );
-  if (pool.length > 0) {
-    const rng = new Rng(mixSeed(seed, metaCompletedRuns + 1, 0x51a7));
-    for (let i = 0; i < Math.min(2, pool.length); i += 1) {
-      const pick = pool[rng.range(0, pool.length - 1)]!;
-      if (seen.has(pick.id)) continue;
-      seen.add(pick.id);
-      offers.push({
-        id: pick.id,
-        nameKey: pick.nameKey,
-        cost: pick.cost,
-        scoreBonus: pick.scoreBonus,
-        requires: pick.requires,
-        sold: false,
-      });
-    }
+  for (const item of CORE_SHOP_ITEMS) offer(item);
+  // Keep the two original draws with replacement, including the astrolabe once unlocked.
+  const pool = ROTATING_ITEMS.filter(item => item.unlockMetaRuns <= metaCompletedRuns);
+  const shopSeed = mixSeed(seed, metaCompletedRuns + 1, 0x51a7);
+  const rng = new Rng(shopSeed);
+  const poolKey = observe && JSON.stringify(pool.map(item => item.id));
+  for (let i = 0; i < Math.min(2, pool.length); i++) {
+    const pick = pool[rng.range(0, pool.length - 1)]!;
+    observe?.({ stream: 'shop', seed: shopSeed, ordinal: i, purpose: 'rotating-offer', opportunity: `slot-${i}`,
+      pool: poolKey!, result: pick.id });
+    if (!offers.some(existing => existing.id === pick.id)) offer(pick);
   }
-
-  // Surface solar-astrolabe when permanently unlocked
-  const astrolabe = OUTPOST_ITEMS.find((item) => item.id === 'solar-astrolabe');
-  if (astrolabe && !seen.has(astrolabe.id) && astrolabe.unlockMetaRuns <= metaCompletedRuns) {
-    offers.push({
-      id: astrolabe.id,
-      nameKey: astrolabe.nameKey,
-      cost: astrolabe.cost,
-      scoreBonus: astrolabe.scoreBonus,
-      requires: astrolabe.requires,
-      sold: false,
-    });
-  }
-
+  if (!offers.some(existing => existing.id === ASTROLABE.id)) offer(ASTROLABE);
+  for (const item of EXTRA_SHOP_ITEMS) offer(item);
   return offers;
 }
 
@@ -168,8 +148,8 @@ export function createInitialOutpostState(seed = 101, options: CreateOutpostOpti
     phase: 'opening',
     doctrine: null,
     turn: 1,
-    maxTurns: 4,
-    gold: options.overrides?.baseGold ?? 20,
+    maxTurns: MAX_TURNS,
+    gold: options.overrides?.baseGold ?? BASE_GOLD,
     hull: 10,
     score: 0,
     bag: [],
@@ -183,6 +163,10 @@ export function createInitialOutpostState(seed = 101, options: CreateOutpostOpti
   };
 }
 
+export function acceptedEventHull(hull: number, card: OutpostEventCard): number {
+  return Math.max(1, hull + card.hullDelta);
+}
+
 export function applyOutpostAction(
   state: OutpostState,
   action: OutpostAction,
@@ -191,7 +175,7 @@ export function applyOutpostAction(
   switch (action.kind) {
     case 'choose_opening': {
       if (state.phase !== 'opening') return { state, events: [] };
-      const bonusGold = action.doctrine === 'merchant' ? (overrides?.merchantBonusGold ?? 20) : 0;
+      const bonusGold = action.doctrine === 'merchant' ? (overrides?.merchantBonusGold ?? MERCHANT_BONUS) : 0;
       const bonusHull = action.doctrine === 'engineer' ? 4 : 0;
       const starterBag = action.doctrine === 'alchemist' ? ['starter-vial'] : [];
       const next: OutpostState = {
@@ -231,7 +215,7 @@ export function applyOutpostAction(
       const next: OutpostState = {
         ...state,
         gold: action.accept ? state.gold + ev.rewardGold : state.gold,
-        hull: action.accept ? Math.max(1, state.hull + ev.hullDelta) : state.hull,
+        hull: action.accept ? acceptedEventHull(state.hull, ev) : state.hull,
         score: action.accept ? state.score + 30 : state.score + 10,
         activeEvent: null,
       };
@@ -246,7 +230,7 @@ export function applyOutpostAction(
       let scoreDelta = 0;
       const scoutHullCost = overrides?.scoutHullCost ?? 2;
       if (action.decision === 'harvest') {
-        goldDelta = rng.range(10, 18);
+        goldDelta = rng.range(10, MAX_HARVEST);
         hullDelta = -1;
         scoreDelta = 20;
       } else if (action.decision === 'scout') {

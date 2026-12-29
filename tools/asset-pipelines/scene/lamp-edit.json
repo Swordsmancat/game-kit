@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "period": "night",
+  "variants": "all",
+  "field": "color",
+  "color": [96, 208, 255],
+  "protect": [12],
+  "unique": false,
+  "rule": {
+    "version": 1,
+    "domain": "pxl-scene/v1",
+    "kind": "light",
+    "where": {"all": [
+      {"test": ["power", "gt", 0]},
+      {"some": ["anchoredTo", {"some": ["supportedBy", {"test": ["id", "eq", "countertop"]}]}]}
+    ]}
+  }
+}

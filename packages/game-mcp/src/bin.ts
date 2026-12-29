@@ -4,6 +4,7 @@ import { createGameMcpServer } from './server';
 
 const dispatcher = createGameCliDispatcher({
   adapters: loadBuiltinGameAdapters(),
+  allowContentWrites: process.env.GAME_KIT_CONTENT_WRITE === '1',
   defaultArtifactDir: 'test-results/game-kit',
 });
 const server = createGameMcpServer(dispatcher, dispatchVisual);

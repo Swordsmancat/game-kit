@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>正常入口 · 实机对照</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;color:#edf3fc;background:#101623}body{max-width:1500px;margin:auto;padding:1rem 3vw 5rem}
+h1,h2,p{margin:.65rem 0}a{color:#94d4ff}section{border-top:1px solid #41536b;margin-top:1.5rem;padding-top:.7rem}video,img{width:100%;display:block;background:#090e16}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}strong{color:#8eedd4}.bad{color:#ffad8d}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}small{color:#adc1d6}
+@media(max-width:700px){.pair{grid-template-columns:1fr}}
+</style>
+<h1>正常入口 · 实机对照</h1><p id="summary"></p><pre id="issue" class="bad"></pre>
+<p><a href="report.json">机器报告</a> · <a href="before/timeline.json">改前时间线</a> · <a href="after/timeline.json">改后时间线</a></p>
+<p>两次独立开局按同一时间表点击。节点按动作对齐，下方标出实际采样区间。帧差按像素计，动态差取同侧相邻截图的变化量。视频保留两次操作的实际节奏。</p>
+<div class="pair"><div>改前<video controls preload="metadata" src="before/play.webm"></video></div><div>改后<video controls preload="metadata" src="after/play.webm"></video></div></div>
+<main></main><small>检查覆盖指定时刻、控件命中点和游戏回报。资源范围见机器报告的 delivery。未验证发布包、音效同步和玩家理解。</small>
+<script>
+const report = /*REPORT*/;
+const labels = ['改前','改后'];
+const main = document.querySelector('main');
+function add(parent, name, text, cls) {
+  const el = document.createElement(name);
+  if (text != null) el.textContent = text;
+  if (cls) el.className = cls;
+  parent.append(el);
+  return el;
+}
+add(document.querySelector('#summary'), 'strong', `${report.game} · ${report.recipe} · ${report.ok ? '指定检查通过' : '未通过'}`, report.ok ? '' : 'bad');
+if (!report.ok) document.querySelector('#issue').textContent = `首处异常 ${JSON.stringify(report.firstAnomaly, null, 2)}`;
+for (const s of report.samples) {
+  const section = add(main, 'section');
+  add(section, 'h2', `${s.name} · 计划 ${s.at} ms`);
+  const issues = report.issues.filter(e => e.name === s.name);
+  if (issues.length) add(section, 'pre', JSON.stringify(issues, null, 2), 'bad');
+  const pair = add(section, 'div', '', 'pair');
+  for (const [i, side] of ['before','after'].entries()) {
+    const shot = s.shots[i], click = s.clicks[i], col = add(pair, 'div');
+    if (!shot) { add(col, 'p', `${labels[i]} 缺失`, 'bad'); continue; }
+    const a = add(col, 'a', `${labels[i]} · 录像 ${shot.ms}–${shot.endMs} ms`);
+    a.href = `${side}/${s.name}.png`;
+    add(a, 'img').src = a.href;
+    if (click) add(col, 'p', `点击 ${click.target} (${click.x}, ${click.y}) · 录像 ${click.ms} ms`);
+  }
+  if (s.frame) add(section, 'p', `改前后 ${s.frame.changed} px 变化` + (s.region ? `，${s.region} 内 ${s.frame.inRegion} px` : '') +
+    (s.motionDelta == null ? '' : ` · 相邻帧 ${s.motion[0].changed} → ${s.motion[1].changed} px，差值 ${s.motionDelta} px`));
+  if (s.motionRegion && s.motionDelta != null) add(section, 'p', `${s.motionRegion} 内相邻帧变化 ${s.motion[0].inRegion} → ${s.motion[1].inRegion} px`);
+  if (s.differences) add(section, 'pre', s.differences.map(d => `${d.path}  ${JSON.stringify(d.before)} → ${JSON.stringify(d.after)}`).join('\n') || '本节点观察字段一致');
+  const more = add(section, 'details'); add(more, 'summary', '采样时刻、范围与摘要'); add(more, 'pre', JSON.stringify(s, null, 2));
+}
+</script></html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>蚀日镜 · 七击破金乌</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>蚀日镜</h1>
+      <div><b id="status"></b>　<strong id="turn"></strong> / 7</div>
+      <button id="reset"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2 6M4 4v8h8"/></svg>重来</button>
+    </header>
+    <section class="sky" aria-label="七击之内，击落金乌">
+      <svg class="land" viewBox="0 0 1000 430" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <path id="cloud" d="M0 0h100q-8-26 27-24 37-48 69 5 18-9 42 12l83 7ZM64 9h147l-20 4H92Z"/>
+          <g id="cliff"><path fill="#26434b" d="M0 0l80 38 43 52 15-3 28 58 33 10 37 58 76 32H0Z"/><path fill="#102f3a" d="M0 4l36 66 25 12 25 60 6-30 34 57 16-9 42 67 51 22H0Z"/><path fill="#0b252e" d="M0 106l57 75 16-3 43 42 189 32H0Z"/></g>
+        </defs>
+        <g fill="#fff2c0" opacity=".62"><use href="#cloud" x="32" y="187"/><use href="#cloud" x="599" y="117"/><use href="#cloud" x="781" y="241"/></g>
+        <path fill="#c6654e" d="M0 170l97 60 39-13 74 42 37-51 69 65 25-10 42 27 66 5 120 14 91-44 23 6 94-91 59 49 8-10 91-56 65 47v200H0Z"/>
+        <path fill="#73404a" d="M0 220l86-20 91 103 64-36 44 41 40-13 89 41 120 8 75-23 62-73 24 19 12-11 38 47 67-46 121-29 67 5v180H0Z"/>
+        <path fill="#2b4950" d="M0 361h1000v69H0Z"/>
+        <path fill="#efa967" d="M300 363h413l-196 4 120 3-142 4 51 3-174-1 93-6Z"/>
+        <use href="#cliff" y="148"/><use href="#cliff" transform="translate(1000 178) scale(-1 1)"/>
+        <path fill="#09242e" d="M0 383l200 18 56-17 78 16 96-6 64 9 84-13 63 13 49-11 86 6 93-22 131 18v36H0Z"/>
+      </svg>
+      <svg class="sun" viewBox="0 0 560 400" aria-hidden="true">
+        <defs>
+          <linearGradient id="fire" x2="0" y2="1"><stop stop-color="#fb6548"/><stop offset="1" stop-color="#8e2633"/></linearGradient>
+          <g id="wing">
+            <path fill="#702b32" d="M276 190Q169 170 30 51q35 73 82 103l-51-19 78 61-47-5q76 40 138 33l-69 47 73-11 46-24Z"/>
+            <path fill="#102937" d="M275 207L179 115l10 46Q97 108 27 31q35 101 151 144L58 128q41 58 151 67l-100-8q47 31 117 23l-61 37 69-17 38 9Z"/>
+            <path fill="#376068" d="M27 31Q68 107 183 163L93 126 177 173Q70 132 27 31ZM65 135l128 54-101-36Z"/>
+            <path fill="#ffcc69" d="M242 194L107 111l79 42-13-66 44 73 24 10-52-20 11 17ZM70 152l91 35-42-10ZM151 208l61-9 19 8Z"/>
+            <path fill="#ed5834" d="M206 111l45 43 12 40-21-25ZM177 228l56-8-15 10Z"/>
+            <path stroke="#fffaad" fill="none" stroke-width="2" d="M195 129l-6-24 26 44 23 12"/>
+          </g>
+        </defs>
+        <g class="disc"><circle cx="280" cy="172" r="132" fill="url(#fire)"/><circle cx="280" cy="172" r="140" stroke="#fff3ab" stroke-width="2" fill="none" stroke-dasharray="3 7"/><circle cx="280" cy="172" r="111" stroke="#fcb454" stroke-width="3" fill="none"/><circle cx="280" cy="172" r="103" fill="#542838"/><path fill="#ffce69" d="M276 14h8l-4 95ZM132 169v6l66-3ZM428 169v6l-66-3Z"/></g>
+        <g id="bird">
+          <path fill="#8b2735" d="M278 186q74 40 69 111l-41-54 15 87-39-57-11 62-22-86-50 55Z"/>
+          <path fill="#fbb249" d="M278 205l35 117-44-68-8 34-4-56Z"/>
+          <use href="#wing"/><use href="#wing" transform="translate(560) scale(-1 1)"/>
+          <path fill="#081e2e" d="M280 93l18 50 38-35-18 67-38 88-41-93-17-64 45 41Z"/>
+          <path fill="#de4a31" d="M280 78l13 84 28-29-21 67-20 35-23-41-17-66 29 36Z"/>
+          <path fill="#ffda70" d="M280 102l7 73 39-26-18 36-28 52-29-52-17-36 39 26Z"/>
+          <path fill="#0a2733" d="M280 158l11 24 41-29-26 45-26 20-26-20-30-45 46 29Z"/>
+          <path fill="#fffacc" d="M250 180l23 8-10 5ZM310 180l-23 8 10 5ZM280 187l8 17-8 19-8-19Z"/>
+        </g>
+        <path id="ray" d="M280 220V400" stroke="#fffaad" stroke-width="6"/>
+      </svg>
+      <div class="enemy">金乌 <b id="boss"></b> <span> / 15</span></div>
+      <div class="incoming">来袭 <b id="power"></b><ol id="skyline" aria-label="七次光力"></ol></div>
+    </section>
+    <section class="altar">
+      <div class="meter">命火 <b id="hp"></b><small> / 6</small></div>
+      <div id="mirror" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="meter">镜光 <b id="charge"></b><small> / 4</small></div>
+    </section>
+    <p id="report" aria-live="polite"></p>
+    <section class="moves">
+      <button id="catch"><svg viewBox="0 0 32 32"><path d="M4 16a12 12 0 0 0 24 0M16 1v19m-6-7 6 7 6-7"/></svg>纳光<small></small></button>
+      <button id="reflect"><svg viewBox="0 0 32 32"><path d="M2 26h28M4 5l9 15L25 4m-10 3 10-3v11"/></svg>回照<small></small></button>
+    </section>
+    <footer>纳光满 4 后溢出扣命　·　回照以镜光 × 来袭先攻<br>击杀免伤，否则承受来袭。七击耗尽前击落金乌。</footer>
+  </main>
+  <script type="module" src="./src/main.mjs"></script>
+</body>
+</html>

@@ -213,6 +213,11 @@ function tokenizeJs(code) {
 function parseRuntimeModule(absFile) {
   const raw = readFileSync(absFile, 'utf8');
   const ext = extname(absFile);
+  if (ext === '.json') {
+    // Imported catalogs are data. Validate the syntax without interpreting keys as runtime globals.
+    JSON.parse(raw);
+    return { tokens: [], imports: [] };
+  }
   const loader = ext === '.tsx' ? 'tsx' : ext === '.ts' || ext === '.mts' ? 'ts' : 'js';
   const transformed = transformSync(raw, {
     loader,

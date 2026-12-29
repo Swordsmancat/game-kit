@@ -1,11 +1,15 @@
-import type { I18nService } from '@game-kit/plugin-i18n';
+import { inspectMessage, type I18nService } from '@game-kit/plugin-i18n';
 import type { UiCoreService } from '@game-kit/plugin-ui-core';
-import { canPurchaseOffer, type OutpostAction, type OutpostState } from '../core/outpostState';
+import { acceptedEventHull, canPurchaseOffer, type OutpostAction, type OutpostDomainEvent, type OutpostState } from '../core/outpostState';
 import type { RealtimeStressState } from '../core/realtimeStress';
+import { shopMedia } from './shopMedia';
 
 export interface OutpostViewModel {
   readonly activeView: 'strategy' | 'stress' | 'exited';
   readonly state: OutpostState;
+  readonly events: readonly OutpostDomainEvent[];
+  readonly sourceNames: Readonly<Record<string, string>>;
+  readonly messagePreview?: { readonly rtl: boolean; readonly translations: Readonly<Record<string, string>> };
   readonly stressState: RealtimeStressState;
   readonly locale: string;
   readonly longTextMode: boolean;
@@ -42,6 +46,24 @@ export interface OutpostViewHandlers {
   readonly onDispatch: (action: OutpostAction) => void;
 }
 
+function eventPreview(ui: UiCoreService, i18n: I18nService, vm: OutpostViewModel) {
+  const card = vm.state.activeEvent!;
+  const key = 'event.preview';
+  const source = '{title}：接受后 +{gold} 金币，船体 {hull}';
+  const params = {
+    title: i18n.t(card.titleKey, vm.sourceNames[card.titleKey] ?? card.id),
+    gold: card.rewardGold,
+    hull: acceptedEventHull(vm.state.hull, card) - vm.state.hull,
+  };
+  const options = vm.messagePreview;
+  if (!options) return ui.el('span', { testId: 'event-preview' }, i18n.t(key, source, params));
+  const translation = vm.locale === i18n.sourceLocale ? source : options.translations[key];
+  const report = inspectMessage({ key, source, translation, params }, options);
+  return ui.el('span', { testId: 'event-preview', attrs: {
+    dir: report.dir, 'data-message': report.ok ? 'ok' : 'invalid', title: JSON.stringify(report),
+  } }, report.preview);
+}
+
 export function renderOutpostView(
   root: HTMLElement,
   ui: UiCoreService,
@@ -64,6 +86,7 @@ export function renderOutpostView(
       hull: state.hull,
       score: state.score,
       bag: state.bag,
+      events: vm.events,
       pendingAnimCount: vm.pendingAnimCount,
       modalOpen: vm.modalOpen,
       gameIntentHits: vm.gameIntentHits,
@@ -125,6 +148,7 @@ export function renderOutpostView(
         ui.el('span', { class: 'badge', testId: 'stat-phase' }, `Phase: ${state.phase}`),
         ui.el('span', { class: 'badge', testId: 'stat-turn' }, `Turn ${state.turn}/${state.maxTurns}`),
         ui.el('span', { class: 'badge', testId: 'stat-gold' }, `Gold ${state.gold}`),
+        ui.el('span', { class: 'badge', testId: 'stat-hull' }, `Hull ${state.hull}`),
         ui.el('span', { class: 'badge', testId: 'stat-score' }, `Score ${state.score}`),
         ui.el('span', { class: 'badge', testId: 'stat-bag' }, `Bag (${state.bag.length}): ${state.bag.join(', ') || '-'}`),
         ui.el(
@@ -177,7 +201,7 @@ export function renderOutpostView(
         ? ui.el(
             'div',
             { class: 'actions-row', testId: 'event-actions' },
-            ui.el('span', null, i18n.t(state.activeEvent.titleKey, '补给车队事件 (+18 金币, -1 船体)')),
+            eventPreview(ui, i18n, vm),
             ui.button({ testId: 'btn-event-accept', onClick: () => handlers.onDispatch({ kind: 'resolve_event', accept: true }) }, 'Accept'),
             ui.button({ testId: 'btn-event-decline', onClick: () => handlers.onDispatch({ kind: 'resolve_event', accept: false }) }, 'Decline'),
           )
@@ -193,7 +217,10 @@ export function renderOutpostView(
                   disabled: !canPurchaseOffer(state, offer),
                   onClick: () => handlers.onDispatch({ kind: 'buy_item', itemId: offer.id }),
                 },
-                `${i18n.t(offer.nameKey, offer.id)} (${offer.cost}g) ${offer.sold ? '[SOLD]' : ''}`,
+                shopMedia.has(offer.id) && ui.el('img', { class: 'item-icon', attrs: {
+                  alt: '', src: shopMedia.get(offer.id)!.icon, width: '18', height: '18',
+                } }),
+                `${i18n.t(offer.nameKey, vm.sourceNames[offer.nameKey] ?? offer.id)} (${offer.cost}g) ${offer.sold ? '[SOLD]' : ''}`,
               ),
             ),
           )

@@ -1,0 +1,28 @@
+import { Rng, mixSeed } from '@game-kit/core';
+import content from './rewards.json' with { type: 'json' };
+
+export interface GameState {
+  readonly seed: number;
+  readonly tick: number;
+  readonly actionCount: number;
+  readonly score: number;
+}
+
+export type GameAction =
+  | { readonly kind: 'step'; readonly dtSec: number }
+  | { readonly kind: 'act' };
+
+export function createInitialState(seed = 101): GameState {
+  return { seed, tick: 0, actionCount: 0, score: 0 };
+}
+
+const reward = content.tables.rewards.find(row => row.id === 'act');
+
+export function applyAction(state: GameState, action: GameAction): GameState {
+  if (action.kind === 'step') return { ...state, tick: state.tick + 1 };
+  if (!reward || reward.minScore > reward.maxScore) throw new Error('Invalid rewards/act');
+  const nextActionCount = state.actionCount + 1;
+  const rng = new Rng(mixSeed(state.seed, nextActionCount));
+  const gain = rng.range(reward.minScore, reward.maxScore);
+  return { ...state, actionCount: nextActionCount, score: state.score + gain };
+}

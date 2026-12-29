@@ -10,15 +10,12 @@ This directory inside the `game-kit` framework repository is **strictly reserved
 Do **not** develop commercial games inside `e:\game-kit\games\`. Create standalone repositories outside the framework and consume versioned `@game-kit/*` SDK packages instead:
 
 ```bash
-# 1. Build/refresh local versioned SDK tarballs
-npm run sdk:pack
-
-# 2. Initialize a clean standalone game repository outside the framework
-npm run sdk:init -- E:\projects\my-game --title "My Game" --plugins runtime,audio,pixel-stage,pixelfx --install
-
-# 3. Sync new framework releases & AI skills to any external game project
-npm run sdk:upgrade -- --project E:\projects\my-game --install
-npm run sdk:sync-skills -- --project E:\projects\my-game
+# Select an existing compatible release. The template already includes core and runtime.
+npm run sdk:init -- E:\projects\my-game --version <version> --title "My Game" --install
+npm --prefix E:\projects\my-game run typecheck
+npm --prefix E:\projects\my-game run build
 ```
+
+If no compatible release exists, use an [isolated candidate](../docs/plans/external-game-consumption.md#日常多项目协同命令速查). Creating a game does not require publishing a release, upgrading existing games or replacing their skills.
 
 Historical exam/prototype games (`slapblade`, `maze-forge`, `vector-breach`, `inc-td`, `mag-storm`, `mysteamgame`) were archived cleanly in git commit `a64e9c6`.

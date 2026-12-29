@@ -86,6 +86,8 @@
 
 ### 设计记忆的读写
 
+返工时按[四种误判的最小对照](../.agents/skills/game-design/references/evidence-anchors.md#返工时先找能让自己改判的证据)复核。来源分别是[旧报价与新局](plans/framework-distillation.md#从症状定位三组对照)、[右键菜单漏帧](plans/persona-playtest-panel.md#这次试跑暴露的误判)、[深谷换阵](plans/commercial-slice.md#第三批在神骸军团的实际验证)和[面盖返修练习](../.agents/skills/game-design/references/art-tech-review.md#用一次返修检验量产)。后者是教学例，不是玩家报告。确定的错误留在相应回归；项目偏好只进本项目，反复遇到同一条件再评估共享。没有新判断不重复登记。
+
 ```bash
 node scripts/design-memory.mjs show playoffs
 node scripts/design-memory.mjs contracts playoffs

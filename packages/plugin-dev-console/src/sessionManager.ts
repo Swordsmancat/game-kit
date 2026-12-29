@@ -4,6 +4,8 @@
  * ZERO DOM / ZERO Node I/O.
  */
 import { createMemoryStorage } from '@game-kit/core';
+import { describeSemanticActions } from '@game-kit/plugin-selector/generate';
+import { createSessionSemantics } from './semantic';
 import { createTuningSession, type TuningSession } from '@game-kit/plugin-tuning/pure';
 import { executeValidatedPlan, validateExecutionPlan } from './planExecutor';
 import type { ConsoleMode, ConsoleResponse, ExecutionPlan, GameAdapter } from './protocol';
@@ -52,8 +54,19 @@ export function createSessionManager(): SessionManager {
 
   const nextRequestId = (explicit?: string): string => explicit ?? `req-${++seq}`;
 
-  return {
+  const manager: SessionManager = {
+    ...createSessionSemantics(sessions, nextRequestId, options => manager.executeInSession(options)),
     registerAdapter(adapter) {
+      const bindings = describeSemanticActions(adapter.actions, adapter.selectors);
+      if (bindings.some(action => action.semantic?.target) && (!adapter.selectors || !adapter.selectorView)) {
+        throw new Error(`Game "${adapter.id}" requires selectors and selectorView for targeted actions`);
+      }
+      if (bindings.length && new Set(adapter.actions.map(a => a.kind)).size !== adapter.actions.length) {
+        throw new Error(`Game "${adapter.id}" requires unique action kinds for semantic actions`);
+      }
+      if (bindings.length && !adapter.isLegalAction && !adapter.listAvailableActions && !adapter.previewAction) {
+        throw new Error(`Game "${adapter.id}" requires a legality check for semantic actions`);
+      }
       adapters.set(adapter.id, adapter as unknown as GameAdapter);
     },
     listAdapters() {
@@ -603,4 +616,5 @@ export function createSessionManager(): SessionManager {
       });
     },
   };
+  return manager;
 }

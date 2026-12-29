@@ -51,7 +51,7 @@ async function checkVideo(browser, file) {
 export async function capture(root, dir, options) {
   const { scope, game = scope?.game ?? 'p1-2d-outpost', auto, scenario, seed, start, seconds = '30', viewport, dpr, touch,
     bridge = 'controlled', page: entry = 'index.html', scene, retakeOf, driver, plugins } = options;
-  if (driver && (auto || bridge !== 'readonly')) throw new Error('项目操作驱动仅用于独立只读场景，不能同时指定 --auto');
+  if (driver && (auto || bridge === 'controlled')) throw new Error('项目操作驱动仅用于只读或无桥观察，不能同时指定 --auto');
   if (!/^[a-z0-9][a-z0-9-]*$/.test(game) || (scope && game !== scope.game)) throw new Error('无效游戏目录');
   if (!['controlled', 'readonly', 'observe'].includes(bridge)) throw new Error('无效 --bridge');
   if (start && (scenario !== undefined || seed !== undefined || bridge !== 'controlled')) throw new Error('--start 仅供可控桥，不能同时设置 --scenario 或 --seed');
@@ -105,7 +105,7 @@ export async function capture(root, dir, options) {
     await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
     const { initial, initialGeneration } = await startRecording(page, game, bridge, scenario, seed, record);
     if (initial) saveJson(join(dir, 'start.json'), initial);
-    const measurements = driver && measurementWriter(dir, game, scope?.identity, initialGeneration);
+    const measurements = driver && !observationOnly ? measurementWriter(dir, game, scope?.identity, initialGeneration) : undefined;
     const recordedAt = new Date().toISOString();
     capture.settings = await page.evaluate(beginCapture, { automated: Boolean(script), prefix: initial?.steps.length ?? 0,
       observationOnly, initialGeneration, fields: presentationFields,
@@ -116,7 +116,7 @@ export async function capture(root, dir, options) {
       // Only a trusted Node caller supplies this function. Never execute code
       // referenced by a recording. Keep the interrupted tab for diagnosis.
       try {
-        await driver.play({ page, dir, script, shots, measure: measurements.measure });
+        await driver.play({ page, dir, script, shots, measure: measurements?.measure });
       } catch (error) {
         console.error(error.message);
         errors.push(`项目路线在第 ${script.length} 次输入后中断`);
@@ -155,6 +155,7 @@ export async function capture(root, dir, options) {
     if (interrupted) throw new Error(`RUN_FAILED ${interrupted}`);
     const source = script ? 'auto' : 'manual';
     if (observationOnly) {
+      await driver?.analyze?.(browser);
       const report = { game, recordedAt, source, status: 'observation-only', errors };
       saveJson(join(dir, 'observation.json'), report);
       return report;

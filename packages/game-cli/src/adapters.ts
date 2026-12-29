@@ -7,7 +7,13 @@ export {
   type DiscoveredAdapterManifest,
 } from '../../../scripts/workspaceAdapters.mjs';
 
-function instantiateAdapter({ id, exports }: (typeof registry)[number]): GameAdapter {
+// Only a discovered adapter has an authoring root. Never trust paths supplied by a tool call.
+const roots = new WeakMap<GameAdapter, string>();
+export function projectRoot(adapter: GameAdapter): string | undefined {
+  return roots.get(adapter);
+}
+
+function instantiateAdapter({ id, exports, packageDir }: (typeof registry)[number]): GameAdapter {
   const factories = Object.keys(exports).filter((name) => /^create\w*DevAdapter$/.test(name));
   const factory = exports[factories[0] ?? 'default'];
   if (factories.length > 1 || typeof factory !== 'function') {
@@ -17,6 +23,7 @@ function instantiateAdapter({ id, exports }: (typeof registry)[number]): GameAda
   if (adapter?.id !== id) {
     throw new Error(`Adapter "${id}" returned id "${adapter?.id}". Set gameKit.id to match the adapter.`);
   }
+  if (adapter.content) roots.set(adapter, packageDir);
   return adapter;
 }
 

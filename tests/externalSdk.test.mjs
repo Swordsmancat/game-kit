@@ -5,7 +5,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { packLocalSdk } from '../scripts/pack-local-sdk.mjs';
+import { runNpm, tsc } from '../scripts/sdk-consumer.mjs';
+import { digest } from '../scripts/sdkProject.mjs';
 import {
+  adoptExternalGame,
   initExternalGame,
   syncSkillsToProject,
   upgradeExternalGame,
@@ -16,17 +19,129 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artCommand = `python "${repoRoot.replaceAll('\\', '/')}/tools/asset-pipelines/local_art.py"`;
 const skills = ['game-design', 'pixel-art', 'pixelfx', 'local-art'];
 
+it.runIf(process.platform === 'win32' || process.env.E2E_CHANNEL)(
+  'fits the new viewport even when the canvas bitmap still has the previous orientation', async () => {
+    const { chromium } = await import('@playwright/test');
+    const channel = process.env.E2E_CHANNEL ?? 'msedge';
+    const browser = await chromium.launch(channel === 'bundled' ? {} : { channel });
+    try {
+      const page = await browser.newPage();
+      for (const [width, height, previousWidth, previousHeight] of [[844, 390, 375, 812], [375, 812, 844, 390]]) {
+        await page.setViewportSize({ width, height });
+        // Freeze just the interval before the resize handler updates the drawing buffer.
+        await page.setContent(`<div id="app"><canvas id="stage-canvas" width="${previousWidth}" height="${previousHeight}"></canvas></div>`);
+        await page.addStyleTag({ path: join(repoRoot, 'scripts/new-game/action-style.css.template') });
+        expect(await page.locator('#stage-canvas').boundingBox()).toEqual({ x: 0, y: 0, width, height });
+      }
+    } finally { await browser.close(); }
+  }, 15000);
+
 describe('external game SDK decoupling & multi-project sync', () => {
   const tmpRoot = mkdtempSync(join(tmpdir(), 'gk-sdk-test-'));
-  const releaseRoot = join(tmpRoot, 'releases');
-  const subset = ['core', 'plugin-runtime', 'plugin-tuning', 'plugin-dev-console', 'sim-tools', 'plugin-pixel-world'];
+  const outRoot = join(tmpRoot, 'releases');
+  let releaseRoot, upgradeRoot;
+  const subset = ['core', 'plugin-runtime', 'plugin-tuning', 'plugin-selector', 'plugin-dev-console', 'sim-tools', 'plugin-pixel-world'];
   let v1;
   beforeAll(async () => {
-    const pack = version => packLocalSdk({ repoRoot, version, outRoot: releaseRoot, only: subset });
+    const pack = version => packLocalSdk({ repoRoot, version, outRoot, only: subset });
     v1 = await pack('0.9.0-test');
-    await pack('0.9.1-test');
+    releaseRoot = dirname(v1.releaseDir);
+    upgradeRoot = dirname((await pack('0.9.1-test')).releaseDir);
   }, 60_000);
   afterAll(() => rmSync(tmpRoot, { recursive: true, force: true }));
+
+  it('distinguishes workspace analysis, absent installation, locked entry bytes and a stale project pin', async () => {
+    const dir = join(tmpRoot, 'audit-consumer');
+    mkdirSync(dir);
+    const core = v1.packages['@game-kit/core'];
+    const kit = { '@game-kit/core': `file:${core.tarball}` };
+    const pkg = { name: 'audit-consumer', type: 'module', private: true, gameKit: { id: 'audit-consumer' },
+      dependencies: kit, overrides: kit };
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+    const metadata = join(dir, '.game-kit.json');
+    writeFileSync(metadata, JSON.stringify({ sdkVersion: v1.version }));
+    mkdirSync(join(dir, 'src/core'), { recursive: true });
+    mkdirSync(join(dir, 'src/dev'));
+    copyFileSync(join(repoRoot, 'scripts/new-game/action-adapter.ts.template'), join(dir, 'src/dev/adapter.ts'));
+    copyFileSync(join(repoRoot, 'scripts/new-game/action-state.ts.template'), join(dir, 'src/core/state.ts'));
+    writeFileSync(join(dir, 'src/gameConfig.ts'), `export const GAME_ID='audit-consumer', GAME_TITLE='SDK Audit';`);
+    writeFileSync(join(dir, 'src/core/rewards.json'), JSON.stringify({ version: 1, tables: { rewards: [{ id: 'act', minScore: 10, maxScore: 25 }] } }));
+    const compare = status => {
+      const probe = spawnSync(process.execPath, ['scripts/sdk-consumption.mjs', '--project', dir], { encoding:'utf8', cwd: repoRoot });
+      expect(probe.status, probe.stderr || probe.stdout).toBe(status);
+      return JSON.parse(probe.stdout);
+    };
+    expect(compare(1)).toMatchObject({ workspace:{ok:true}, installed:{ok:false} });
+    await runNpm(dir, ['install', '--no-fund', '--no-audit']);
+    expect(compare(0)).toMatchObject({ scope: { equivalence: 'not-compared', projectTypecheck: 'not-run', projectBuild: 'not-run' },
+      installed:{ok:true,fileIdentity:'matched',packages:[{name:core.name,version:v1.version,fileIdentity:'matched'}]} });
+    // A passing runtime audit cannot cover the adapter's type-only dependency.
+    await expect(tsc(dir, ['--noEmit', '--skipLibCheck', '--module', 'ESNext', '--moduleResolution', 'Bundler', 'src/dev/adapter.ts']))
+      .rejects.toThrow(/Cannot find module '@game-kit\/plugin-dev-console\/pure'/);
+    writeFileSync(metadata, JSON.stringify({ sdkVersion:'0.9.1-test' }));
+    expect(compare(1).installed.reason).toContain('differs');
+    writeFileSync(metadata, JSON.stringify({ sdkVersion: v1.version }));
+    const entry = join(dir, 'node_modules/@game-kit/core/dist/index.js');
+    writeFileSync(entry, readFileSync(entry, 'utf8') + '\n');
+    expect(compare(1)).toMatchObject({ workspace:{ok:true}, installed:{ok:false, reason:expect.stringContaining('bytes differ')} });
+  }, 30000);
+
+  it('checks template capabilities in the tarball before writing, not the SDK version, inventory or unrelated plugins', async () => {
+    const root = mkdtempSync(join(tmpRoot, 'starter-'));
+    const manifest = structuredClone(v1);
+    delete manifest.packages['@game-kit/plugin-pixel-world'];
+    manifest.packageCount = Object.keys(manifest.packages).length;
+    for (const entry of Object.values(manifest.packages)) delete entry.files;
+    const manifestPath = join(root, 'latest.json');
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const targetDir = join(root, 'new-game');
+    const init = { repoRoot, releaseRoot: root, targetDir };
+    const healthy = join(root, 'compatible');
+    await expect(initExternalGame({ ...init, targetDir: healthy })).resolves.toMatchObject({ installed: false });
+    expect(existsSync(join(healthy, 'node_modules'))).toBe(false);
+    expect(existsSync(join(healthy, 'package-lock.json'))).toBe(false);
+    await expect(initExternalGame({ ...init, plugins: ['pixel-world'] })).rejects.toThrow(/plugin-pixel-world/);
+
+    // Repack the same SDK with a narrower public type surface, keeping the
+    // runtime and GameAdapter export intact. Never rely on a local release.
+    const pins = json(join(healthy, 'package.json')).overrides;
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ private: true, dependencies: pins, overrides: pins }));
+    await runNpm(root, ['install', '--no-fund', '--no-audit']);
+    const entry = manifest.packages['@game-kit/plugin-dev-console'];
+    const dir = join(root, 'node_modules', entry.name);
+    const pkg = json(join(dir, 'package.json'));
+    const types = join(dir, 'dist/legacy.d.ts');
+    writeFileSync(types, `export type { GameAdapter } from '.${pkg.exports['./pure'].types.slice('./dist'.length).replace(/\.d\.ts$/, '.js')}';`);
+    pkg.exports['./pure'].types = './dist/legacy.d.ts';
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+    const repack = async () => {
+      const [packed] = JSON.parse(await runNpm(dir, ['pack', '--json']));
+      entry.tarball = join(dir, packed.filename);
+      entry.sha256 = digest(readFileSync(entry.tarball));
+      entry.integrity = packed.integrity;
+      writeFileSync(manifestPath, JSON.stringify(manifest));
+    };
+    await repack();
+    await expect(initExternalGame({ ...init, install: true })).rejects.toThrow(/Incompatible starter template[\s\S]*ProjectContent[\s\S]*sdk:init .*--version/);
+    expect(existsSync(targetDir)).toBe(false);
+
+    // Existing consumers of the older API need not adopt the new template.
+    const released = join(root, manifest.version);
+    mkdirSync(released);
+    copyFileSync(manifestPath, join(released, 'manifest.json'));
+    const projectDir = existing();
+    adoptExternalGame({ repoRoot, projectDir, version: manifest.version, releaseRoot: root, pkgs: ['dev-console'], apply: true, install: true });
+    writeFileSync(join(projectDir, 'contract.ts'), `import type { GameAdapter } from '@game-kit/plugin-dev-console/pure';
+      export type ExistingAdapter = GameAdapter<{score: number}, {kind: 'act'}>;`);
+    await tsc(projectDir, ['--noEmit', '--skipLibCheck', '--module', 'ESNext', '--moduleResolution', 'Bundler', 'contract.ts']);
+    rmSync(types);
+    await repack();
+    mkdirSync(targetDir);
+    writeFileSync(join(targetDir, 'keep'), 'untouched');
+    await expect(initExternalGame(init)).rejects.toThrow(/unverified: missing entry or declaration/);
+    expect(readdirSync(targetDir)).toEqual(['keep']);
+    expect(readFileSync(join(targetDir, 'keep'), 'utf8')).toBe('untouched');
+  }, 20_000);
 
   it('makes the Three.js peer and its types available when a new game selects the pixel world', async () => {
     const targetDir = join(tmpRoot, 'forest');
@@ -100,6 +215,23 @@ describe('external game SDK decoupling & multi-project sync', () => {
     const auditJson = JSON.parse(auditOut);
     expect(auditJson.ok).toBe(true);
 
+    const rewards = join(extGameDir, 'src/core/rewards.json');
+    const range = JSON.parse(readFileSync(rewards, 'utf8'));
+    const reward = range.tables.rewards.find(row => row.id === 'act');
+    const query = (...args) => spawnSync(process.execPath, ['scripts/game-kit.mjs', '--project', extGameDir, ...args],
+      { cwd: repoRoot, encoding: 'utf8' });
+    Object.assign(reward, { minScore: 31, maxScore: 30 });
+    writeFileSync(rewards, JSON.stringify(range));
+    expect(JSON.parse(query('content', 'snapshot').stdout)).toMatchObject({ ok: false,
+      data: { issues: [expect.objectContaining({ code: 'RANGE', field: 'maxScore' })] } });
+    reward.maxScore = 31;
+    writeFileSync(rewards, JSON.stringify(range));
+    const plan = { seed: 101, steps: [{ action: { kind: 'act' } }, { action: { kind: 'step', dtSec: 1 / 60 } }, { action: { kind: 'act' } }] };
+    const result = spawnSync(process.execPath, ['scripts/game-kit.mjs', '--project', extGameDir,
+      'execute', '--game', initResult.slug, '--plan', '-', '--include-repro'],
+      { cwd: repoRoot, encoding: 'utf8', input: JSON.stringify(plan) });
+    expect(JSON.parse(result.stdout).data.repro.checkpoints.map(row => row.value.score)).toEqual([0, 31, 31, 62]);
+
     const image = join(extGameDir, 'transparent.png');
     const python = process.platform === 'win32' ? 'python' : 'python3';
     execFileSync(python, ['-c', 'from PIL import Image; import sys; Image.new("RGBA",(4,4),(80,12,44,90)).save(sys.argv[1])', image]);
@@ -122,7 +254,7 @@ describe('external game SDK decoupling & multi-project sync', () => {
       repoRoot,
       projectDir: extGameDir,
       version: '0.9.1-test',
-      releaseRoot,
+      releaseRoot: upgradeRoot,
       install: false,
     });
     expect(up.fromVersion).toBe('0.9.0-test');
@@ -136,7 +268,7 @@ describe('external game SDK decoupling & multi-project sync', () => {
     expect(execSync('npm run --silent gk:art -- --help', { cwd: extGameDir, encoding: 'utf8' })).toContain('--help');
     upgradedPkg.scripts['gk:art'] = 'node studio-art.mjs';
     writeFileSync(join(extGameDir, 'package.json'), JSON.stringify(upgradedPkg));
-    await upgradeExternalGame({ repoRoot, projectDir: extGameDir, version: up.toVersion, releaseRoot });
+    await upgradeExternalGame({ repoRoot, projectDir: extGameDir, version: up.toVersion, releaseRoot: upgradeRoot });
     expect(json(join(extGameDir, 'package.json')).scripts['gk:art']).toBe('node studio-art.mjs');
     expect(readFileSync(projectRules, 'utf8')).toBe('Project-specific paper cutouts.');
     const report = execSync('npm run --silent gk:audit-visual -- --mode sprite --bible paint.json --image finished.png',
@@ -156,7 +288,8 @@ describe('external game SDK decoupling & multi-project sync', () => {
   }, 60_000);
 
   const sdk = (project, command, args, code = 0) => {
-    const release = ['adopt', 'upgrade', 'unlink'].includes(command) ? ['--release-root', releaseRoot] : [];
+    const root = args.includes('0.9.1-test') ? upgradeRoot : releaseRoot;
+    const release = ['adopt', 'upgrade', 'unlink'].includes(command) ? ['--release-root', root] : [];
     const result = spawnSync(process.execPath, ['scripts/game-kit-sdk.mjs', command, '--project', project, ...release, ...args],
       { encoding: 'utf8', cwd: repoRoot });
     expect(result.status, result.stderr || result.stdout).toBe(code);
@@ -185,7 +318,7 @@ describe('external game SDK decoupling & multi-project sync', () => {
     const original = readFileSync(pkg), originalLock = readFileSync(lock);
     const preview = sdk(dir, 'adopt', [...adoption, '--install']);
     expect(preview.dryRun).toBe(true);
-    expect(preview.updatedPackages).toEqual(['@game-kit/core', '@game-kit/plugin-dev-console', '@game-kit/plugin-tuning', '@game-kit/sim-tools']);
+    expect(preview.updatedPackages).toEqual(['@game-kit/core', '@game-kit/plugin-dev-console', '@game-kit/plugin-selector', '@game-kit/plugin-tuning', '@game-kit/sim-tools']);
     expect(readFileSync(pkg)).toEqual(original);
     expect(existsSync(join(dir, '.game-kit.json'))).toBe(false);
     expect(existsSync(join(dir, 'node_modules'))).toBe(false);
@@ -215,7 +348,7 @@ describe('external game SDK decoupling & multi-project sync', () => {
     expect(json(pkg).scripts['gk:art']).toBeUndefined();
     const linked = sdk(dir, 'link', ['--pkgs', 'core']);
     const link = json(pkg).overrides['@game-kit/core'];
-    const build = dirname(dirname(link.slice(5)));
+    const build = resolve(dirname(link.slice(5)), '..', '..', '..');
     if (dirname(build) === join(repoRoot, '.local/sdk-dev-links')) onTestFinished(() => rmSync(build, { recursive: true, force: true }));
     expect(linked.linked).toEqual(['@game-kit/core']);
     expect(link).toContain('0.0.0-dev');

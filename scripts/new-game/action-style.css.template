@@ -1,0 +1,18 @@
+* { box-sizing: border-box; user-select: none; }
+html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+#app {
+  display: grid;
+  /* The previous canvas bitmap may still be portrait during a landscape reflow. */
+  grid-template: 100% / 100%;
+  place-items: center;
+  background: radial-gradient(ellipse at center, #14283e, #090d16 72%);
+  color: #f3f7fe;
+  font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#stage-canvas, #score, #hint { grid-area: 1 / 1; }
+#stage-canvas { display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; }
+#stage-canvas:focus-visible { outline: 3px solid #8ce8d4; outline-offset: -5px; }
+#score, #hint { pointer-events: none; }
+#score { font-size: clamp(28px, 7vmin, 56px); font-weight: 700; transform: translateY(-35%); }
+#hint { color: #8ce8d4; font-size: clamp(16px, 3vmin, 22px); transform: translateY(125%); }

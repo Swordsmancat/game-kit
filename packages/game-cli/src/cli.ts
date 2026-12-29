@@ -3,7 +3,8 @@
  * Writes strictly machine-readable JSON to stdout (unless `--human` is passed);
  * operational logs go to stderr. Returns standard exit codes 0 / 1 / 2 / 3.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   BUILTIN_COMMANDS,
   CONSOLE_PROTOCOL_VERSION,
@@ -15,6 +16,7 @@ import {
 import type { ParameterBoundary, ParameterValue } from '@game-kit/plugin-tuning/pure';
 import type { BalanceParamValue, ReproRecord } from '@game-kit/sim-tools';
 import { loadBuiltinGameAdapters } from './adapters';
+import { commandHelp } from './commandHelp';
 import { dispatchVisual } from './visual';
 import { createUniqueRequestId } from './artifactStore';
 import { sendDaemonRequest, startLocalDaemon } from './daemon';
@@ -38,7 +40,9 @@ export interface ParsedCliCommand {
   readonly startDaemon?: boolean;
   readonly human: boolean;
   readonly outputPath?: string;
+  readonly evidenceDir?: string;
   readonly parseError?: string;
+  readonly help?: { readonly topic: string; readonly game?: string };
 }
 
 function parsePrimitive(raw: string): BalanceParamValue {
@@ -54,9 +58,9 @@ function readJsonInput(pathOrDash: string): unknown {
   return JSON.parse(text);
 }
 
-const booleanOptions = ['human', 'json', 'trace', 'matched-expectation'];
+const booleanOptions = ['help', 'human', 'json', 'trace', 'matched-expectation'];
 const valueOptions = [
-  'output', 'port', 'value', 'artifact-dir',
+  'output', 'port', 'value', 'artifact-dir', 'evidence-dir',
   'session-dir', 'persona', 'action', 'expectation', 'observation', 'comprehension',
 ];
 for (const command of BUILTIN_COMMANDS) {
@@ -77,7 +81,10 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     if (arg.startsWith('--')) {
       const eq = arg.indexOf('=');
       const key = arg.slice(2, eq === -1 ? undefined : eq);
-      if ((key === 'profiles' || key === 'goals') && flags.has(key)) {
+      if (key === 'evidence-dir' && flags.has(key)) {
+        return { request: null, human: boolFlags.has('human'), parseError: 'Use --evidence-dir only once' };
+      }
+      if ((key === 'profiles' || key === 'goals' || key === 'fields') && flags.has(key)) {
         return { request: null, human: boolFlags.has('human'), parseError: `Use one comma-separated --${key} list` };
       }
       if (eq !== -1) {
@@ -105,6 +112,14 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
   for (const [key, value] of flags) {
     if (!valueOptions.includes(key) || !value.trim()) return { request: null, human, parseError: `Invalid option --${key}` };
   }
+  if (boolFlags.has('help')) {
+    const game = flags.get('game');
+    if (positionals.length === 1 && positionals[0] === 'content' && game && flags.has('group')) {
+      // Help never resolves file arguments, forwards writes or reserves an output path.
+      return { request: { command: 'content', game, group: flags.get('group'), id: flags.get('id'), view: 'guide' }, human };
+    }
+    return { request: null, human, help: { topic: positionals.join(' '), game } };
+  }
   const shortTune = positionals[0] === 'tune' && positionals[1] === 'set';
   if ((flags.has('value') && !shortTune) || (positionals[0] === 'tune' && (flags.has('value') || flags.has('param')) &&
       (!shortTune || !flags.has('value') || !flags.has('param') || flags.has('overrides')))) {
@@ -120,6 +135,41 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
   }
   const cmd0 = positionals[0];
   const cmd1 = positionals[1];
+  const evidenceDir = flags.get('evidence-dir');
+  if (evidenceDir && (cmd0 !== 'content' || cmd1 !== 'verify' || !flags.has('game') || daemonPort !== undefined ||
+      flags.has('cdp') || flags.get('view') === 'snapshot')) {
+    return { request: null, human, parseError: '--evidence-dir requires local content verify for one game' };
+  }
+  if (evidenceDir && outputPath && resolve(outputPath) === resolve(evidenceDir)) {
+    return { request: null, human, parseError: 'Use a separate --output file and --evidence-dir directory' };
+  }
+  if (cmd0 === 'content') {
+    if (outputPath && flags.has('port')) return { request: null, human, parseError: 'Save receipts on the direct CLI only.' };
+    const preview = cmd1 === 'preview' && positionals.length === 2 && ['edit', 'intent', 'program'].some(key => flags.has(key)) &&
+      !['apply', 'approve', 'undo'].some(key => flags.has(key));
+    if (cmd1 === 'find' && positionals.length === 3 && !flags.has('query')) {
+      flags.set('query', positionals[2]!);
+    } else if (cmd1 === 'verify' && positionals.length === 2) {
+      if (['apply', 'approve', 'undo', 'edit', 'intent', 'program'].some(key => flags.has(key))) {
+        return { request: null, human, parseError: 'content verify is read-only. Use content apply PREVIEW --verify to commit.' };
+      }
+      boolFlags.add('verify');
+    } else if (cmd1 === 'snapshot' && positionals.length === 2 && !flags.has('view')) {
+      flags.set('view', 'snapshot');
+    } else if (cmd1 === 'guide' && positionals.length <= 4 && !flags.has('view') &&
+        !(positionals[2] && flags.has('group')) && !(positionals[3] && flags.has('id'))) {
+      flags.set('view', 'guide');
+      if (positionals[2]) flags.set('group', positionals[2]);
+      if (positionals[3]) flags.set('id', positionals[3]);
+    } else if ((cmd1 === 'apply' || cmd1 === 'undo') && positionals.length === 3 && !flags.has(cmd1)) {
+      flags.set(cmd1, positionals[2]!);
+    } else if (positionals.length !== 1 && !preview) {
+      return { request: null, human, parseError: 'Use content find TEXT | guide [TABLE [ID]] | snapshot | verify [--previous FILE] | preview --edit JSON | apply PREVIEW | undo RECEIPT.' };
+    }
+  }
+  if (cmd0 === 'selector-map' && outputPath && flags.has('map') && resolve(flags.get('map')!) === resolve(outputPath)) {
+    return { request: null, human, parseError: 'Use a separate --output path to keep the source map intact' };
+  }
   if (!cmd0) {
     return { request: null, human, parseError: 'Missing command. Try: inspect --game p1-2d-outpost --json' };
   }
@@ -166,6 +216,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
   let command = cmd0;
   if (
     cmd0 === 'session' ||
+    cmd0 === 'semantic' ||
     cmd0 === 'snapshot' ||
     cmd0 === 'replay' ||
     cmd0 === 'sim' ||
@@ -181,6 +232,17 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
 
   try {
     const tableInput = (field: string) => flags.has(field) ? readJsonInput(flags.get(field)!) : undefined;
+    function selectorInput(field: string, resultField = field) {
+      const arg = flags.get(field);
+      if (!arg) return;
+      const input: unknown = /^[{\[]/.test(arg.trimStart()) ? JSON.parse(arg) : readJsonInput(arg);
+      if (input && typeof input === 'object' && 'ok' in input && 'data' in input && input.data && typeof input.data === 'object') {
+        if (field === 'apply' && input.ok === true) return input.data;
+        const committed = field === 'undo' && 'applied' in input.data && input.data.applied === true;
+        if ((input.ok === true || committed) && Object.hasOwn(input.data, resultField)) return Reflect.get(input.data, resultField);
+      }
+      return input;
+    }
     const planFlag = flags.get('plan');
     const plan = planFlag ? (readJsonInput(planFlag) as ExecutionPlan<Record<string, unknown>>) : undefined;
     const expFlag = flags.get('experiment');
@@ -209,6 +271,22 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       command,
       requestId: flags.get('request-id'),
       game: flags.get('game'),
+      domain: flags.get('domain'),
+      intent: flags.get('intent'),
+      candidate: flags.get('candidate'),
+      choices: selectorInput('choices'),
+      context: selectorInput('context'),
+      from: flags.get('from'),
+      saveAs: flags.get('save-as'),
+      map: selectorInput('map'),
+      edit: selectorInput('edit'),
+      approve: selectorInput('approve', command === 'content' ? 'approval' : 'preview'),
+      apply: selectorInput('apply'),
+      verify: boolFlags.has('verify') || undefined,
+      view: flags.get('view') as DispatchRequest['view'],
+      undo: selectorInput('undo'),
+      program: selectorInput('program'),
+      args: selectorInput('args'),
       session: flags.get('session'),
       scenario: flags.get('scenario'),
       seed: flags.has('seed') ? Number(flags.get('seed')) : undefined,
@@ -227,6 +305,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       op: (cmd0 === 'tune' ? cmd1 : flags.get('op')) as DispatchRequest['op'],
       id: flags.get('id') ?? (cmd0 === 'tune' && cmd1 === 'describe' ? positionals[2] : undefined),
       group: flags.get('group'),
+      query: flags.get('query'),
       tag: flags.get('tag'),
       overrides,
       ids,
@@ -264,7 +343,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       searchBudget: flags.has('search-budget') ? Number(flags.get('search-budget')) : undefined,
     };
 
-    return { request, daemonPort, human, outputPath };
+    return { request, daemonPort, human, outputPath, evidenceDir };
   } catch (err) {
     return {
       request: null,
@@ -297,11 +376,17 @@ export async function runCli(
 ): Promise<{ readonly exitCode: 0 | 1 | 2 | 3; readonly stdout: string; readonly response?: ConsoleResponse }> {
   const parsed = parseCliArgs(argv);
   const localDispatcher = () => dispatcher ?? createGameCliDispatcher({
-    adapters: parsed.request?.command === 'sim.table' ? []
-      : loadBuiltinGameAdapters([], parsed.request?.game ?? parsed.request?.experiment?.game),
+    adapters: parsed.request?.command === 'sim.table' || parsed.request?.command === 'selector-map' ? []
+      : loadBuiltinGameAdapters([], parsed.help?.game ?? parsed.request?.game ?? parsed.request?.experiment?.game),
     defaultArtifactDir: 'test-results/game-kit',
+    allowContentWrites: !parsed.startDaemon,
   });
 
+  if (parsed.help) {
+    const response = commandHelp(parsed.help.topic, parsed.help.game, localDispatcher);
+    return { exitCode: exitCodeForResponse(response), response,
+      stdout: parsed.human ? formatHumanResponse(response) : JSON.stringify(response, null, 2) };
+  }
   if (parsed.startDaemon) {
     const handle = await startLocalDaemon(localDispatcher(), parsed.daemonPort ?? 0);
     const out = JSON.stringify({ protocolVersion: CONSOLE_PROTOCOL_VERSION, ok: true, daemon: { host: handle.host, port: handle.port } });
@@ -334,17 +419,31 @@ export async function runCli(
 
   const req = { ...parsed.request, requestId: parsed.request.requestId ?? createUniqueRequestId() };
   let response: ConsoleResponse;
+  let receipt: number | undefined;
   try {
+    // Reserve a new file before committing. An existing source, preview or undo receipt must survive a typo.
+    const output = req.command === 'content' && parsed.outputPath;
+    const writing = req.apply !== undefined || req.approve !== undefined || req.undo !== undefined;
+    if (output && writing) receipt = openSync(output, 'wx');
     response = parsed.daemonPort ? await sendDaemonRequest(parsed.daemonPort, req)
-      : req.mode === 'visual' && req.cdp ? await dispatchVisual(req) : localDispatcher().dispatch(req);
+      : req.mode === 'visual' && req.cdp ? await dispatchVisual(req) : localDispatcher().dispatch(req, parsed.evidenceDir);
+    // Syntax errors have no preview to save. Let the caller correct and retry with the same path.
+    if (output && !writing && response.error?.code !== 'INVALID_PLAN') receipt = openSync(output, 'wx');
   } catch (err) {
-    const timeout = (err as NodeJS.ErrnoException)?.code === 'ETIMEDOUT';
+    const code = (err as NodeJS.ErrnoException)?.code;
     response = { protocolVersion: CONSOLE_PROTOCOL_VERSION, requestId: req.requestId, ok: false,
-      error: { code: timeout ? 'TIME_LIMIT_EXCEEDED' : 'INTERNAL_ERROR', message: err instanceof Error ? err.message : String(err) } };
+      error: code === 'EEXIST' && req.command === 'content' && parsed.outputPath && receipt === undefined
+        ? { code: 'REQUEST_CONFLICT', message: 'Output already exists. Choose a new --output path.' }
+        : { code: code === 'ETIMEDOUT' ? 'TIME_LIMIT_EXCEEDED' : 'INTERNAL_ERROR', message: err instanceof Error ? err.message : String(err) } };
   }
 
-  const stdout = parsed.human ? formatHumanResponse(response) : JSON.stringify(response, null, 2);
-  if (parsed.outputPath) {
+  const compact = req.view === 'summary' || req.view === 'focus' || req.view === 'guide' || req.query !== undefined ||
+    (req.command === 'content' && req.verify && !req.game && !req.view);
+  const json = parsed.human && receipt === undefined ? '' : JSON.stringify(response, null, compact ? 0 : 2);
+  const stdout = parsed.human ? formatHumanResponse(response) : json;
+  if (receipt !== undefined) {
+    try { writeFileSync(receipt, `${json}\n`, 'utf8'); } finally { closeSync(receipt); }
+  } else if (parsed.outputPath && req.command !== 'content') {
     writeFileSync(parsed.outputPath, `${stdout}\n`, 'utf8');
   }
   return { exitCode: exitCodeForResponse(response), stdout, response };

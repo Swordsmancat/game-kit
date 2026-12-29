@@ -20,6 +20,20 @@ Start-Process $pair.file
 - 上一帧、下一帧按两条 WebM 实际视频帧的时间并集移动。静态画面可能数百毫秒没有新帧。一侧停留在原画面很常见。
 - 画面下的音量图每 20 毫秒取解码后的各声道绝对峰值，纵向按平方根显示。先定位声音，再对照画面和规则。展开底部面板可看当前适配器按回放重建的终态。
 
+## 正式内容改动的实机对照
+
+用 [项目内容创作](AI_GAME_TOOLS.md#项目内容创作)准备副本，提交后、撤销前执行。第一条路线比较商人购买罗盘的两个版本。第二条在独立游戏中对两件稀有武器执行同一指令，观察潮矛首发。
+
+```sh
+node scripts/play-evidence/index.mjs observe outpost-compass --before-project games/p1-2d-outpost --project .local/outpost-12 --out test-results/observe
+node scripts/authoring-bench/index.mjs prepare enemy --project .local/beacon-110
+node scripts/game-kit.mjs content --game beacon-run --project .local/beacon-110 --intent "把所有稀有武器的攻击力提高10%" --output .local/weapons.json
+node scripts/game-kit.mjs content --game beacon-run --project .local/beacon-110 --intent "把所有稀有武器的攻击力提高10%" --approve .local/weapons.json --output .local/weapons-receipt.json
+node scripts/play-evidence/index.mjs observe beacon-attack --before-project experiments/beacon-run --project .local/beacon-110 --out test-results/observe
+```
+
+两个浏览器上下文都通过普通入口进入，按相同时间表点击同一坐标。报告 `index.html` 并排显示录像、截图、相邻帧变化和操作回执。`report.json` 中 `firstDifference` 记录最早观察到差异的采样点，`firstAnomaly` 记录最早不满足验收条件的位置。先检查 `issues`，再看当时可见的文字、按钮遮挡、领域事件和状态。比较只覆盖[路线](../scripts/play-evidence/observation-recipes.mjs)声明的目标与采样节点。每个控件取五个命中点，时间容差 150 毫秒。录制无法证明逐帧无异常、音效同步或玩家已理解规则。新项目应自行声明正常入口的操作和两侧期望。
+
 ## 仓外试玩与改版复查
 
 仅选择可信本地项目；Vite 配置和适配器会作为代码运行。`--project` 从 `package.json#gameKit` 或 `src/dev/adapter.ts` 选单个适配器。录制、对照、复拍及[交接](AUDIT_PROFILES.md#关联交接与证据)都显式传同一目录，不会从证据文件指定的位置加载代码。仓外资源相对该目录，仓内仍相对框架根。录制绑定真实项目目录摘要，移动整个工程需重录。实测示例运行 `node tests/playEvidenceExternal.mjs`，临时建立一个独立小项目，成功后删除测试项目，保留对照页截图。

@@ -1,0 +1,52 @@
+import './style.css';
+import { createFixedStepClock } from '@game-kit/plugin-runtime/pure';
+import { applyAction, createInitialState } from './core/state';
+
+const app = document.querySelector<HTMLDivElement>('#app')!;
+const canvas = document.createElement('canvas');
+canvas.id = 'stage-canvas';
+canvas.tabIndex = 0;
+canvas.setAttribute('role', 'button');
+canvas.setAttribute('aria-label', '获得积分');
+const score = document.createElement('output');
+score.id = 'score';
+const hint = document.createElement('span');
+hint.id = 'hint';
+app.append(canvas, score, hint);
+
+let state = createInitialState();
+const clock = createFixedStepClock({ stepMs: 1000 / 60 });
+function present(gain?: number): void {
+  score.value = `积分 ${state.score}`;
+  hint.textContent = gain === undefined ? '点击画面或按空格' : `本次 +${gain}`;
+}
+function act(): void {
+  const previous = state.score;
+  state = applyAction(state, { kind: 'act' });
+  present(state.score - previous);
+}
+function resize(): void {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+present();
+window.addEventListener('resize', resize);
+window.addEventListener('blur', () => clock.onBlur());
+canvas.addEventListener('pointerdown', act);
+canvas.addEventListener('keydown', event => {
+  if (event.code !== 'Space' && event.code !== 'Enter') return;
+  event.preventDefault();
+  if (!event.repeat) act();
+});
+
+let lastTs = performance.now();
+function frame(now: number): void {
+  const dtMs = Math.min(50, Math.max(0, now - lastTs));
+  lastTs = now;
+  clock.advance(dtMs, (_step, dtSec) => {
+    state = applyAction(state, { kind: 'step', dtSec });
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

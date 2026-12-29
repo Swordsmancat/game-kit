@@ -218,7 +218,7 @@ function changeFrame() {
 }
 function asset(frame, mode) {
   if (layer.value) return frame.layers.find(item => item.id === layer.value);
-  const scene = mode === 'raw' ? frame.base : frame.lit;
+  const scene = mode === 'raw' ? frame.base : /*selection-image*/frame.lit;
   return { png: mask.value ? frame.masks[mask.value] : scene, x: 0, y: 0 };
 }
 async function load(path) {
@@ -267,7 +267,7 @@ async function render() {
   const canCompare = base && variant.value !== 'base' && (!mask.value || Object.hasOwn(base.masks, mask.value));
   if (!canCompare) comparison = '';
   const frame = comparison === 'compare' ? base : frameFor(variant.value);
-  const current = asset(frame, mode);
+  /*selection-update*/const current = asset(frame, mode);
   const reference = comparison === 'diff' ? asset(base, mode) : null;
   for (const id of ['raw', 'lit']) {
     $(id).disabled = solo;
@@ -342,7 +342,7 @@ function release() {
 }
 window.addEventListener('keyup', event => { if (event.code === 'Space') release(); });
 window.addEventListener('blur', release);
-changeFrame();
+/*selection-panel*/changeFrame();
 </script>
 </body>
 </html>

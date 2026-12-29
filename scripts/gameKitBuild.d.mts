@@ -1,1 +1,1 @@
-export function prepareGameKitBundle(repoRoot: string, transport: 'cli' | 'api' | 'mcp' | 'bench' | 'calibrate' | 'calibrate-experience' | 'generation' | 'personas', game?: string, projectDir?: string): Promise<string>;
+export function prepareGameKitBundle(repoRoot: string, transport: 'cli' | 'api' | 'mcp' | 'bench' | 'calibrate' | 'calibrate-experience' | 'generation' | 'personas' | 'selector', game?: string, projectDir?: string, installedAdapter?: Uint8Array): Promise<string>;

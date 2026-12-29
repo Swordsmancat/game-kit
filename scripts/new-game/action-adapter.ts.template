@@ -1,0 +1,40 @@
+import type { GameAdapter, ProjectContent } from '@game-kit/plugin-dev-console/pure';
+import { applyAction, createInitialState, type GameAction, type GameState } from '../core/state';
+import { GAME_ID, GAME_TITLE } from '../gameConfig';
+
+const score = { writable: true, integer: true, min: 0, max: 10000 };
+const content: ProjectContent = {
+  source: 'src/core/rewards.json', domain: 'starter-action/v1', maxChanges: 1,
+  tables: {
+    rewards: {
+      schema: { key: 'id', facts: { id: 'string', minScore: 'number', maxScore: 'number' },
+        terms: { names: ['奖励'], facts: { id: { values: { act: ['行动奖励'] } } } } },
+      fields: { id: {}, minScore: score, maxScore: score }, requiredIds: ['act'],
+      consumers: ['行动得分'], checks: ['每次行动奖励在指定的闭区间内，时间步不改变积分'],
+    },
+  },
+  validate({ tables }) {
+    const rows = tables.rewards!;
+    if (rows.length !== 1) return [{ code: 'LIMIT', table: 'rewards', expected: '仅一条 act 奖励' }];
+    const row = rows[0]!;
+    return Number(row.minScore) > Number(row.maxScore)
+      ? [{ code: 'RANGE', table: 'rewards', id: 'act', field: 'maxScore', expected: 'maxScore >= minScore' }] : [];
+  },
+};
+
+export function createGameDevAdapter(): GameAdapter<GameState, GameAction> {
+  return {
+    id: GAME_ID, title: GAME_TITLE, content,
+    gameVersion: '0.1.0', contentVersion: 'c1',
+    modes: ['headless', 'replay'], defaultScenario: 'opening',
+    scenarios: [{ id: 'opening', description: 'Default deterministic start', origin: 'gameplay', defaultSeed: 101, createInitialState }],
+    actions: [
+      { kind: 'step', description: 'Advance one fixed tick', example: { kind: 'step', dtSec: 1 / 60 } },
+      { kind: 'act', description: 'Execute primary player action', example: { kind: 'act' } },
+    ],
+    parameters: { version: '1', parameters: [] }, policies: [], metrics: [],
+    applyAction: (state, action) => ({ state: applyAction(state, action), events: [] }),
+    summarizeState: (state) => ({ tick: state.tick, score: state.score }),
+    extractCheckpoint: (state) => ({ tick: state.tick, score: state.score }),
+  };
+}

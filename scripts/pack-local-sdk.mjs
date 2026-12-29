@@ -1,310 +1,240 @@
 /**
- * Builds and packs all publishable `@game-kit/*` SDK packages into standard npm `.tgz` tarballs
- * under `.local/sdk-releases/<version>/` (ready for offline local multi-project consumption AND
- * verbatim `npm publish` to GitHub Packages / npm later).
- *
- * Usage:
- *   npm run sdk:pack [-- --version 0.2.0] [--out <dir>] [--only core,plugin-runtime]
+ * npm run sdk:pack -- --version 0.2.0 [--out <dir>] [--only core,plugin-runtime]
+ * Full releases are immutable. Subsets (including their SDK dependencies) are
+ * candidates with their own --release-root and never advance latest.json.
  */
-import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
+  copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { promisify } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 import { build } from 'esbuild';
+import { checkPackageImports, consumeTarballs, runNpm, tsc } from './sdk-consumer.mjs';
+import { digest, jsonText } from './sdkProject.mjs';
 
 const execFileAsync = promisify(execFile);
+const INTERNAL_ONLY = new Set(['game-cli', 'game-mcp', 'fun-calibration']);
+const posix = path => path.replaceAll('\\', '/');
+const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
+const sdkName = name => name.startsWith('@game-kit/');
 
-/** Internal host-runner / calibration packages stay in the framework repo rather than game node_modules. */
-const INTERNAL_ONLY_PACKAGES = new Set(['game-cli', 'game-mcp', 'fun-calibration']);
-
-const ALWAYS_EXTERNAL = [
-  'electron',
-  'esbuild',
-  'koffi',
-  'pixi.js',
-  'steamworks-ffi-node',
-  'typescript',
-  'node:*',
-  '@game-kit/*',
-];
-
-function sha256File(filePath) {
-  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
+async function gitCommit(repoRoot) {
+  if (!existsSync(join(repoRoot, '.git'))) return null;
+  const { stdout } = await execFileAsync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repoRoot });
+  return stdout.trim();
 }
 
-function toPosix(p) {
-  return p.replaceAll('\\', '/');
-}
-
-async function getGitCommit(repoRoot) {
-  try {
-    const { stdout } = await execFileAsync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repoRoot });
-    return stdout.trim();
-  } catch {
-    return null;
-  }
-}
-
-function normalizeExportEntry(rawTarget) {
-  if (typeof rawTarget === 'string') {
-    return { default: rawTarget, types: null };
-  }
-  if (rawTarget && typeof rawTarget === 'object') {
-    return {
-      default: typeof rawTarget.default === 'string' ? rawTarget.default : null,
-      types: typeof rawTarget.types === 'string' ? rawTarget.types : null,
+function selectPackages(repoRoot, only, version, rootPkg) {
+  const root = join(repoRoot, 'packages');
+  const dirs = new Set(readdirSync(root, { withFileTypes: true })
+    .filter(d => d.isDirectory() && !INTERNAL_ONLY.has(d.name)).map(d => d.name));
+  const selected = new Set(only ? only.map(token => token.replace(/^@game-kit\//, '')) : dirs);
+  if (!selected.size) throw new Error('No SDK packages selected');
+  const packages = [];
+  for (const dir of selected) {
+    if (!dirs.has(dir)) throw new Error(`Unknown SDK package: ${dir}`);
+    const pkgDir = join(root, dir);
+    const raw = readJson(join(pkgDir, 'package.json'));
+    if (raw.name !== `@game-kit/${dir}`) throw new Error(`Unexpected package name: ${raw.name} in ${dir}`);
+    const pkg = {
+      name: raw.name, version, description: raw.description ?? '', type: 'module',
+      license: raw.license ?? 'UNLICENSED', files: ['dist'], exports: {},
     };
-  }
-  return { default: null, types: null };
-}
-
-function srcRelToDist(relSrcPath) {
-  const clean = toPosix(relSrcPath).replace(/^\.\//, '');
-  if (!clean.startsWith('src/')) return clean;
-  return clean.slice(4);
-}
-
-async function buildAndPackOne({ repoRoot, dirName, version, stageRoot, releaseDir, tscBin, npmBin }) {
-  const pkgDir = join(repoRoot, 'packages', dirName);
-  const rawPkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
-  const pkgName = rawPkg.name;
-  const stageDir = join(stageRoot, dirName);
-  const dtsTmpDir = join(stageRoot, `_dts_${dirName}`);
-  const distDir = join(stageDir, 'dist');
-
-  rmSync(stageDir, { recursive: true, force: true });
-  rmSync(dtsTmpDir, { recursive: true, force: true });
-  mkdirSync(distDir, { recursive: true });
-
-  // 1. Emit TypeScript declarations (.d.ts) using the package's own tsconfig
-  await execFileAsync(
-    process.execPath,
-    [
-      tscBin,
-      '-p',
-      join(pkgDir, 'tsconfig.json'),
-      '--noEmit',
-      'false',
-      '--declaration',
-      '--emitDeclarationOnly',
-      '--rootDir',
-      join(repoRoot, 'packages'),
-      '--outDir',
-      dtsTmpDir,
-    ],
-    { cwd: repoRoot, maxBuffer: 16 << 20 },
-  );
-
-  const emittedSrcDts = join(dtsTmpDir, dirName, 'src');
-  if (existsSync(emittedSrcDts)) {
-    cpSync(emittedSrcDts, distDir, { recursive: true });
-  }
-  rmSync(dtsTmpDir, { recursive: true, force: true });
-
-  // 2. Compile each declared export target with esbuild (bundling package-internal files, externalizing deps)
-  const rawExports = rawPkg.exports && typeof rawPkg.exports === 'object' ? rawPkg.exports : { '.': './src/index.ts' };
-  const outExports = {};
-  const tsJobs = [];
-
-  for (const [subpath, rawTarget] of Object.entries(rawExports)) {
-    const entry = normalizeExportEntry(rawTarget);
-    if (!entry.default) continue;
-    const relNoSrc = srcRelToDist(entry.default);
-    const absIn = resolve(pkgDir, entry.default);
-
-    if (entry.default.endsWith('.ts') || entry.default.endsWith('.tsx')) {
-      const jsRel = relNoSrc.replace(/\.tsx?$/, '.js');
-      const dtsRel = relNoSrc.replace(/\.tsx?$/, '.d.ts');
-      const absOut = join(distDir, jsRel);
-      mkdirSync(dirname(absOut), { recursive: true });
-      tsJobs.push({ absIn, absOut });
-      outExports[subpath] = {
-        types: `./dist/${toPosix(dtsRel)}`,
-        default: `./dist/${toPosix(jsRel)}`,
-      };
-    } else {
-      // Native .mjs / asset export (e.g. desktop-host/build or plugin-douyin/build)
-      const absOut = join(distDir, relNoSrc);
-      mkdirSync(dirname(absOut), { recursive: true });
-      cpSync(absIn, absOut);
-      let typesOut = null;
-      if (entry.types) {
-        const typesRel = srcRelToDist(entry.types);
-        const absTypesIn = resolve(pkgDir, entry.types);
-        const absTypesOut = join(distDir, typesRel);
-        mkdirSync(dirname(absTypesOut), { recursive: true });
-        if (existsSync(absTypesIn)) cpSync(absTypesIn, absTypesOut);
-        typesOut = `./dist/${toPosix(typesRel)}`;
+    for (const group of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+      if (!raw[group]) continue;
+      pkg[group] = { ...raw[group] };
+      for (const dep of Object.keys(pkg[group])) {
+        if (!sdkName(dep)) continue;
+        selected.add(dep.slice('@game-kit/'.length));
+        pkg[group][dep] = version;
       }
-      outExports[subpath] = typesOut
-        ? { types: typesOut, default: `./dist/${toPosix(relNoSrc)}` }
-        : `./dist/${toPosix(relNoSrc)}`;
+    }
+    if (raw.peerDependenciesMeta) pkg.peerDependenciesMeta = { ...raw.peerDependenciesMeta };
+    // The workspace supplies these host-only tools at the root. Consumers
+    // need them for Electron declarations/main/preload or the /build helper.
+    if (dir === 'desktop-host') {
+      for (const tool of ['electron', 'esbuild']) {
+        (pkg.peerDependencies ??= {})[tool] ??= rootPkg.devDependencies[tool];
+        (pkg.peerDependenciesMeta ??= {})[tool] ??= { optional: true };
+      }
+    }
+    packages.push({ dir, pkgDir, pkg, targets: raw.exports });
+  }
+  return packages;
+}
+
+function sourcePath(path) {
+  if (!path?.startsWith('./src/') || path.includes('..') || path.includes('\\')) {
+    throw new Error(`Expected an SDK entry below ./src/: ${path}`);
+  }
+  return path.slice(2);
+}
+
+async function buildAndPackOne({ dir, pkgDir, pkg, targets }, repoRoot, stage, output) {
+  const packageRoot = join(stage, 'packages', dir);
+  const dist = join(packageRoot, 'dist');
+  const declarations = join(stage, 'declarations', dir);
+  mkdirSync(dist, { recursive: true });
+  if (!targets?.['.']) throw new Error(`Missing root export for ${pkg.name}`);
+  const entries = new Set();
+  for (const [subpath, target] of Object.entries(targets)) {
+    const entry = sourcePath(typeof target === 'string' ? target : target.default);
+    if (!/\.(?:tsx?|m?js)$/.test(entry)) throw new Error(`Unsupported SDK entry: ${entry}`);
+    entries.add(entry);
+    const types = target.types ? sourcePath(target.types) : entry.replace(/\.[^.]+$/, '.d.ts');
+    const js = entry.slice('src/'.length).replace(/\.[^.]+$/, '.js');
+    pkg.exports[subpath] = { types: `./dist/${types}`, default: `./dist/${js}` };
+  }
+
+  await tsc(repoRoot, ['-p', join(pkgDir, 'tsconfig.json'), '--noEmit', 'false', '--declaration', '--emitDeclarationOnly',
+    '--rootDir', join(repoRoot, 'packages'), '--outDir', declarations]);
+  // Preserve src/ relative to vendor/ for authored declaration imports. tsc
+  // emits imported workspaces too; never ship those as a resolution fallback.
+  const emitted = join(declarations, dir, 'src');
+  if (existsSync(emitted)) renameSync(emitted, join(dist, 'src'));
+  for (const { types } of Object.values(pkg.exports)) {
+    const dest = join(packageRoot, types);
+    if (existsSync(dest)) continue;
+    const authored = join(pkgDir, types.slice('./dist/'.length));
+    if (!existsSync(authored)) throw new Error(`${pkg.name}: missing declaration ${types}`);
+    mkdirSync(dirname(dest), { recursive: true });
+    copyFileSync(authored, dest);
+  }
+
+  // Bundle local .mjs siblings as well as TS. Externalize bare imports before
+  // tsconfig paths can substitute sources from other game-kit packages.
+  const { metafile } = await build({
+    absWorkingDir: pkgDir, entryPoints: [...entries], outbase: 'src', outdir: dist,
+    bundle: true, format: 'esm', platform: 'neutral', target: 'es2022', packages: 'external',
+    external: ['@game-kit/*'], sourcemap: true, metafile: true,
+  });
+  const notices = {};
+  const inputs = Object.keys(metafile.inputs);
+  if (inputs.some(input => !input.startsWith('src/') && !input.startsWith('vendor/'))) {
+    throw new Error(`${pkg.name}: bundled code outside src/ or vendor/`);
+  }
+  if (inputs.some(input => input.startsWith('vendor/'))) {
+    mkdirSync(join(packageRoot, 'vendor'));
+    for (const file of ['vendor/LICENSE', 'vendor/NOTICE.md']) {
+      const bytes = readFileSync(join(pkgDir, file));
+      if (!bytes.length) throw new Error(`Empty ${pkg.name} ${file}`);
+      notices[file] = digest(bytes);
+      writeFileSync(join(packageRoot, file), bytes);
+      pkg.files.push(file);
     }
   }
-
-  // Bundle all TS export entrypoints for this package
-  const externalSet = new Set([
-    ...ALWAYS_EXTERNAL,
-    ...Object.keys(rawPkg.dependencies ?? {}),
-    ...Object.keys(rawPkg.peerDependencies ?? {}),
-    ...Object.keys(rawPkg.optionalDependencies ?? {}),
-  ]);
-
-  await Promise.all(
-    tsJobs.map(({ absIn, absOut }) =>
-      build({
-        entryPoints: [absIn],
-        outfile: absOut,
-        bundle: true,
-        format: 'esm',
-        platform: 'neutral',
-        target: 'es2022',
-        mainFields: ['module', 'main'],
-        external: Array.from(externalSet),
-        sourcemap: true,
-      }),
-    ),
-  );
-
-  // 3. Emit clean publishable package.json (strips private:true, pins @game-kit/* deps to release version)
-  const dependencies = {};
-  for (const [dep, depVer] of Object.entries(rawPkg.dependencies ?? {})) {
-    dependencies[dep] = dep.startsWith('@game-kit/') ? version : depVer;
-  }
-
-  const stagedPkg = {
-    name: pkgName,
-    version,
-    description: rawPkg.description ?? '',
-    type: 'module',
-    license: rawPkg.license ?? 'MIT',
-    files: ['dist'],
-    exports: outExports,
-    ...(Object.keys(dependencies).length > 0 ? { dependencies } : {}),
-    ...(rawPkg.peerDependencies ? { peerDependencies: rawPkg.peerDependencies } : {}),
-    ...(rawPkg.optionalDependencies ? { optionalDependencies: rawPkg.optionalDependencies } : {}),
-  };
-  writeFileSync(join(stageDir, 'package.json'), `${JSON.stringify(stagedPkg, null, 2)}\n`, 'utf8');
-
-  // 4. Pack genuine npm tarball (.tgz)
-  const { stdout } = await execFileAsync(
-    npmBin,
-    ['pack', '--pack-destination', releaseDir, '--json'],
-    { cwd: stageDir, shell: process.platform === 'win32', maxBuffer: 16 << 20 },
-  );
-  const packed = JSON.parse(stdout.trim());
-  const info = Array.isArray(packed) ? packed[0] : packed;
-  const tarballPath = join(releaseDir, info.filename);
-
+  checkPackageImports(pkg, pkgDir, dist, metafile);
+  writeFileSync(join(packageRoot, 'package.json'), jsonText(pkg));
+  const [packed] = JSON.parse(await runNpm(packageRoot, ['pack', '--json']));
+  const tarball = join(output, packed.filename);
+  renameSync(join(packageRoot, packed.filename), tarball);
   return {
-    name: pkgName,
-    dir: dirName,
-    version,
-    filename: info.filename,
-    tarball: toPosix(tarballPath),
-    size: info.size,
-    unpackedSize: info.unpackedSize,
-    sha256: sha256File(tarballPath),
-    dependencies,
-    peerDependencies: rawPkg.peerDependencies ?? {},
+    name: pkg.name, dir, version: pkg.version, filename: packed.filename, size: packed.size,
+    unpackedSize: packed.unpackedSize, sha256: digest(readFileSync(tarball)), integrity: packed.integrity,
+    dependencies: pkg.dependencies ?? {}, peerDependencies: pkg.peerDependencies ?? {},
+    peerDependenciesMeta: pkg.peerDependenciesMeta ?? {}, optionalDependencies: pkg.optionalDependencies ?? {},
+    license: pkg.license, notices,
+    files: Object.fromEntries(packed.files.map(({ path }) => [path, digest(readFileSync(join(packageRoot, path)))])),
   };
+}
+
+async function buildPackages(selected, repoRoot, stage, output) {
+  const queue = selected.values();
+  const packages = {};
+  let failure;
+  async function worker() {
+    for (const item of queue) {
+      if (failure) break;
+      try {
+        packages[item.pkg.name] = await buildAndPackOne(item, repoRoot, stage, output);
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+  }
+  // Drain in-flight tsc/esbuild/npm processes before removing this run's stage.
+  const jobs = Math.min(4, availableParallelism(), selected.length);
+  await Promise.all(Array.from({ length: jobs }, worker));
+  if (failure) throw failure;
+  return Object.fromEntries(Object.entries(packages).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+function requireNewVersion(releaseDir) {
+  if (lstatSync(releaseDir, { throwIfNoEntry: false })) {
+    throw new Error(`Immutable SDK version already exists: ${releaseDir}. Choose an unused --version or use --only for an isolated candidate.`);
+  }
 }
 
 export async function packLocalSdk(options) {
   const repoRoot = resolve(options.repoRoot);
-  const rootPkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
-  const version = options.version ?? rootPkg.version ?? '0.1.0';
-  const releasesRoot = resolve(options.outRoot ?? join(repoRoot, '.local', 'sdk-releases'));
-  const releaseDir = join(releasesRoot, version);
-  const stageRoot = join(repoRoot, '.local', 'sdk-stage');
-  const tscBin = join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
-  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-
-  mkdirSync(releaseDir, { recursive: true });
-  mkdirSync(stageRoot, { recursive: true });
-
-  const allDirs = readdirSync(join(repoRoot, 'packages'), { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(repoRoot, 'packages', d.name, 'package.json')))
-    .map((d) => d.name)
-    .filter((name) => !INTERNAL_ONLY_PACKAGES.has(name))
-    .sort();
-
-  const selected = options.only?.length
-    ? allDirs.filter((d) => options.only.includes(d) || options.only.includes(`@game-kit/${d}`))
-    : allDirs;
-
-  const jobs = Math.min(4, availableParallelism(), Math.max(1, selected.length));
-  const queue = selected.values();
-  const results = [];
-
-  async function worker() {
-    for (const dirName of queue) {
-      const res = await buildAndPackOne({
-        repoRoot,
-        dirName,
-        version,
-        stageRoot,
-        releaseDir,
-        tscBin,
-        npmBin,
-      });
-      results.push(res);
+  const rootPkg = readJson(join(repoRoot, 'package.json'));
+  const version = options.version ?? rootPkg.version;
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[\da-z-]+(?:\.[\da-z-]+)*)?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i.test(version)) {
+    throw new Error(`Invalid SDK version: ${version}`);
+  }
+  const outRoot = resolve(options.outRoot ?? join(repoRoot, '.local', 'sdk-releases'));
+  const candidate = options.only !== undefined;
+  if (candidate && !Array.isArray(options.only)) throw new Error('Expected an array of SDK packages for --only');
+  const releaseRoot = candidate ? join(outRoot, 'candidates', randomUUID()) : outRoot;
+  const releaseDir = join(releaseRoot, version);
+  requireNewVersion(releaseDir);
+  const selected = selectPackages(repoRoot, options.only, version, rootPkg);
+  mkdirSync(outRoot, { recursive: true });
+  const stage = mkdtempSync(join(outRoot, '.stage-'));
+  try {
+    const output = join(stage, 'release');
+    mkdirSync(output);
+    const packages = await buildPackages(selected, repoRoot, stage, output);
+    const verification = await consumeTarballs(repoRoot, output, packages);
+    for (const entry of Object.values(packages)) {
+      entry.tarball = posix(join(releaseDir, entry.filename));
+      if (digest(readFileSync(join(output, entry.filename))) !== entry.sha256) throw new Error(`SDK tarball changed: ${entry.name}`);
     }
+    const manifest = {
+      schemaVersion: 1, version, candidate, builtAt: new Date().toISOString(), gitCommit: await gitCommit(repoRoot),
+      frameworkRoot: posix(repoRoot), releaseDir: posix(releaseDir), packageCount: selected.length, packages, verification,
+    };
+    const json = jsonText(manifest);
+    writeFileSync(join(output, 'manifest.json'), json);
+    const next = join(stage, 'latest.json');
+    if (candidate) mkdirSync(releaseRoot, { recursive: true });
+    else writeFileSync(next, json);
+
+    // No partial directory can win the same-version race: the destination of
+    // a successful rename is non-empty and cannot be replaced by a contender.
+    requireNewVersion(releaseDir);
+    renameSync(output, releaseDir);
+    if (!candidate) {
+      try {
+        renameSync(next, join(outRoot, 'latest.json'));
+      } catch (error) {
+        renameSync(releaseDir, output);
+        throw error;
+      }
+    }
+    return manifest;
+  } finally {
+    rmSync(stage, { force: true, recursive: true });
   }
-
-  await Promise.all(Array.from({ length: jobs }, () => worker()));
-  results.sort((a, b) => a.name.localeCompare(b.name));
-
-  const packages = {};
-  for (const item of results) {
-    packages[item.name] = item;
-  }
-
-  const manifest = {
-    schemaVersion: 1,
-    version,
-    builtAt: new Date().toISOString(),
-    gitCommit: await getGitCommit(repoRoot),
-    frameworkRoot: toPosix(repoRoot),
-    releaseDir: toPosix(releaseDir),
-    packageCount: results.length,
-    packages,
-  };
-
-  writeFileSync(join(releaseDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  writeFileSync(join(releasesRoot, 'latest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  return manifest;
-}
-
-function parseArgs(argv) {
-  const opts = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === '--version') opts.version = argv[++i];
-    else if (a === '--out') opts.outRoot = argv[++i];
-    else if (a === '--only') opts.only = (argv[++i] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  }
-  return opts;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const opts = parseArgs(process.argv.slice(2));
+  const { values } = parseArgs({ options: { version: { type: 'string' }, out: { type: 'string' }, only: { type: 'string' } } });
+  if (values.only === undefined && !values.version) {
+    console.error('A full SDK release requires an explicit unused --version. To try an isolated starter candidate instead:\n' +
+      'npm run sdk:pack -- --version <version> --only core,plugin-runtime,plugin-dev-console,sim-tools');
+    process.exit(2);
+  }
   const started = Date.now();
-  const manifest = await packLocalSdk({ repoRoot, ...opts });
+  const manifest = await packLocalSdk({ repoRoot, version: values.version, outRoot: values.out,
+    only: values.only?.split(',').map(s => s.trim()) });
   const totalKb = (Object.values(manifest.packages).reduce((sum, p) => sum + p.size, 0) / 1024).toFixed(1);
-  console.log(
-    `[sdk:pack] Packed ${manifest.packageCount} packages (v${manifest.version}, ${totalKb} KB total) in ${Date.now() - started}ms -> ${relative(repoRoot, manifest.releaseDir) || manifest.releaseDir}`,
-  );
+  const kind = manifest.candidate ? 'Candidate' : 'Release';
+  console.log(`[sdk:pack] ${kind}: ${manifest.packageCount} packages (v${manifest.version}, ${totalKb} KB) in ${Date.now() - started}ms -> ${relative(repoRoot, manifest.releaseDir)}`);
+  if (manifest.candidate) console.log(`[sdk:pack] --release-root "${dirname(manifest.releaseDir)}" --version ${manifest.version}`);
 }

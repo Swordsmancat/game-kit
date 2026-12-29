@@ -1,0 +1,6 @@
+{
+  "name": "authoring-arsenal",
+  "private": true,
+  "type": "module",
+  "gameKit": { "id": "authoring-arsenal" }
+}

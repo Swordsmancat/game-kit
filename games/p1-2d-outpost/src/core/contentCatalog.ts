@@ -1,11 +1,12 @@
 /**
  * P2 2D Outpost expanded content catalog (Batch 1 stable IDs + Batch 2 expansion).
- * - 3 cross-referenced tables: items (120), events (100), quests (100) = 320 entries.
+ * - Published item order determines legacy random offers and quest rewards.
  * - Full en-US & zh-CN localization dictionaries.
  * - Asset provenance manifest with 2D sprites & audio.
  * Pure, deterministic, ZERO DOM / ZERO Node I/O.
  */
 import type { AssetProvenanceManifest, ContentPackSpec } from '@game-kit/sim-tools';
+import shop from './shop.json' with { type: 'json' };
 
 export interface OutpostItemDef {
   readonly id: string;
@@ -49,48 +50,22 @@ export const EXISTING_OUTPOST_ASSETS: readonly string[] = [
   'audio/trade-coin.aud',
 ];
 
-const BATCH1_ITEMS: readonly OutpostItemDef[] = [
-  {
-    id: 'relic-compass',
-    nameKey: 'item.compass',
-    icon: 'sprites/outpost-relics.png',
-    sfx: 'audio/pickup-chime.aud',
-    cost: 15,
-    scoreBonus: 40,
-    unlockMetaRuns: 0,
-    requires: [],
-  },
-  {
-    id: 'ember-flask',
-    nameKey: 'item.flask',
-    icon: 'sprites/outpost-relics.png',
-    sfx: 'audio/trade-coin.aud',
-    cost: 20,
-    scoreBonus: 55,
-    unlockMetaRuns: 0,
-    requires: ['relic-compass'],
-  },
-  {
-    id: 'aegis-plate',
-    nameKey: 'item.plate',
-    icon: 'sprites/outpost-hull.png',
-    sfx: 'audio/trade-coin.aud',
-    cost: 25,
-    scoreBonus: 70,
-    unlockMetaRuns: 0,
-    requires: ['ember-flask'],
-  },
-  {
-    id: 'starter-vial',
-    nameKey: 'item.starter_vial',
-    icon: 'sprites/outpost-relics.png',
-    sfx: 'audio/pickup-chime.aud',
-    cost: 0,
-    scoreBonus: 15,
-    unlockMetaRuns: 0,
-    requires: [],
-  },
-];
+export const SHOP_ROWS = shop.tables.items;
+export const PUBLISHED_SHOP_IDS = ['relic-compass', 'ember-flask', 'aegis-plate', 'solar-astrolabe'] as const;
+
+// Existing saves carry these short keys. New items derive a stable key from their ID.
+const legacyKeys: Readonly<Record<string, string>> = {
+  'relic-compass': 'item.compass', 'ember-flask': 'item.flask', 'aegis-plate': 'item.plate',
+};
+export function shopNameKey(id: string): string {
+  return Object.hasOwn(legacyKeys, id) ? legacyKeys[id]! : `item.${id.replaceAll('-', '_')}`;
+}
+
+const shopItems = new Map<string, OutpostItemDef>();
+for (const { id, icon, sfx, cost, scoreBonus, unlockMetaRuns, requires } of SHOP_ROWS) {
+  shopItems.set(id, { id, nameKey: shopNameKey(id), icon, sfx, cost, scoreBonus, unlockMetaRuns,
+    requires: requires ? [requires] : [] });
+}
 
 const BATCH2_ITEMS: readonly OutpostItemDef[] = Array.from({ length: 116 }, (_, idx) => {
   const n = idx + 1;
@@ -108,20 +83,25 @@ const BATCH2_ITEMS: readonly OutpostItemDef[] = Array.from({ length: 116 }, (_, 
   };
 });
 
-export const OUTPOST_ITEMS: readonly OutpostItemDef[] = [
-  ...BATCH1_ITEMS,
-  ...BATCH2_ITEMS,
+export const CORE_SHOP_ITEMS = [shopItems.get('relic-compass')!, shopItems.get('ember-flask')!, shopItems.get('aegis-plate')!] as const;
+export const ASTROLABE = shopItems.get('solar-astrolabe')!;
+export const ROTATING_ITEMS: readonly OutpostItemDef[] = [...BATCH2_ITEMS, ASTROLABE];
+export const EXTRA_SHOP_ITEMS = [...shopItems.values()].filter(item => !PUBLISHED_SHOP_IDS.some(id => id === item.id));
+const publishedItems: readonly OutpostItemDef[] = [
+  ...CORE_SHOP_ITEMS,
   {
-    id: 'solar-astrolabe',
-    nameKey: 'item.solar_astrolabe',
+    id: 'starter-vial',
+    nameKey: 'item.starter_vial',
     icon: 'sprites/outpost-relics.png',
     sfx: 'audio/pickup-chime.aud',
-    cost: 30,
-    scoreBonus: 85,
-    unlockMetaRuns: 1,
-    requires: ['relic-compass'],
+    cost: 0,
+    scoreBonus: 15,
+    unlockMetaRuns: 0,
+    requires: [],
   },
+  ...ROTATING_ITEMS,
 ];
+export const OUTPOST_ITEMS: readonly OutpostItemDef[] = [...publishedItems, ...EXTRA_SHOP_ITEMS];
 
 const BATCH1_EVENTS: readonly OutpostEventDef[] = [
   {
@@ -136,7 +116,7 @@ const BATCH1_EVENTS: readonly OutpostEventDef[] = [
 const BATCH2_EVENTS: readonly OutpostEventDef[] = Array.from({ length: 99 }, (_, idx) => {
   const n = idx + 1;
   const id = `event-${String(n).padStart(3, '0')}`;
-  const targetItem = OUTPOST_ITEMS[n % OUTPOST_ITEMS.length]!;
+  const targetItem = publishedItems[n % publishedItems.length]!;
   return {
     id,
     titleKey: `event.${id}`,
@@ -152,7 +132,7 @@ export const OUTPOST_QUESTS: readonly OutpostQuestDef[] = Array.from({ length: 1
   const n = idx + 1;
   const id = `quest-${String(n).padStart(3, '0')}`;
   const ev = OUTPOST_EVENTS[idx % OUTPOST_EVENTS.length]!;
-  const item = OUTPOST_ITEMS[(idx * 3) % OUTPOST_ITEMS.length]!;
+  const item = publishedItems[(idx * 3) % publishedItems.length]!;
   return {
     id,
     titleKey: `quest.${id}`,
@@ -164,22 +144,19 @@ export const OUTPOST_QUESTS: readonly OutpostQuestDef[] = Array.from({ length: 1
 
 export function buildOutpostLocales(): Readonly<Record<'en-US' | 'zh-CN', Readonly<Record<string, string>>>> {
   const en: Record<string, string> = {
-    'item.compass': 'Relic Compass',
-    'item.flask': 'Ember Flask',
-    'item.plate': 'Aegis Plate',
     'item.starter_vial': 'Starter Vial',
-    'item.solar_astrolabe': 'Solar Astrolabe',
     'event.convoy': 'Stranded Convoy',
   };
   const zh: Record<string, string> = {
-    'item.compass': '遗物罗盘',
-    'item.flask': '余烬烧瓶',
-    'item.plate': '神盾装甲',
     'item.starter_vial': '起始药瓶',
-    'item.solar_astrolabe': '日晷星盘',
     'event.convoy': '遇险商队',
   };
 
+  for (const { id, nameEn, nameZh } of SHOP_ROWS) {
+    const key = shopNameKey(id);
+    en[key] = nameEn;
+    zh[key] = nameZh;
+  }
   for (const item of BATCH2_ITEMS) {
     en[item.nameKey] = `Outpost Relic ${item.id}`;
     zh[item.nameKey] = `前哨遗物 ${item.id}`;

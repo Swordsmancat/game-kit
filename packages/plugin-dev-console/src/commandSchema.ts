@@ -9,6 +9,7 @@ type Property =
   | { readonly type: 'number'; readonly minimum?: number; readonly maximum?: number }
   | { readonly type: 'boolean' }
   | { readonly type: readonly ['number', 'string', 'boolean'] }
+  | { readonly type: readonly ['object', 'array']; readonly minItems: number; readonly minProperties: number }
   | { readonly type: 'array'; readonly items: Property; readonly minItems?: number; readonly uniqueItems?: boolean }
   | {
       readonly type: 'object';
@@ -62,7 +63,21 @@ const fields = {
   game: text, session: text, scenario: text, level: text, seed: { ...nonnegative, maximum: 0xffffffff }, expectedRevision: nonnegative,
   requestId: text, cdp: text, mode: text, plan: payload, includeRepro: flag,
   fields: strings, full: flag, fromSnapshot: text, name: text, newSession: text,
-  cursor: nonnegative, limit: positive, op: text, id: text, group: text, tag: text,
+  domain: text, intent: text, candidate: text, context: payload, from: text, saveAs: text,
+  choices: { type: 'object', additionalProperties: text },
+  map: { ...payload, required: ['board', 'rows'], additionalProperties: false, properties: {
+    board: payload, rows: { type: 'array', items: payload }, revision: nonnegative, protectedIds: strings,
+  } },
+  edit: { ...payload, required: ['op'], properties: { op: { type: 'string', enum: ['set', 'mark', 'create', 'delete'] } } },
+  approve: payload, undo: payload, verify: flag,
+  apply: { type: 'object', required: ['game', 'request', 'approval', 'changes', 'impact', 'revision', 'source', 'valid', 'issues'],
+    properties: { game: text, request: payload, approval: payload, changes: { type: 'array', items: payload, minItems: 1 },
+      impact: payload, revision: text, source: text, valid: flag, issues: { type: 'array', items: payload } } },
+  view: { type: 'string', enum: ['summary', 'focus', 'detail', 'trace'] },
+  program: { ...payload, required: ['version', 'steps'], properties: { version: { type: 'integer', minimum: 1, maximum: 1 },
+    steps: { type: 'array', items: payload, minItems: 1 }, name: text, parameters: { type: 'object' } }, additionalProperties: false },
+  args: { type: 'object', additionalProperties: parameter },
+  cursor: nonnegative, limit: positive, op: text, id: text, group: text, tag: text, query: text,
   overrides: { type: 'object', additionalProperties: parameter }, ids: { ...strings, minItems: 1 },
   boundary: { type: 'string', enum: ['immediate', 'nextTick', 'nextAction', 'nextBattle', 'nextRun', 'reload'] },
   record: payload, allowVersionMismatch: flag, experiment, split: text, param: text,
@@ -80,7 +95,7 @@ type Field = keyof typeof fields;
 export function input(
   required: readonly Field[] = [],
   optional: readonly Field[] = [],
-  options: { modes?: readonly ConsoleMode[]; op?: string; analyzer?: string } = {},
+  options: { modes?: readonly ConsoleMode[]; op?: string; analyzer?: string; contentEdit?: boolean; contentQuery?: boolean } = {},
 ): CommandSchema {
   const properties: Record<string, Property> = { requestId: text };
   for (const key of required) properties[key] = fields[key];
@@ -89,6 +104,8 @@ export function input(
   if (options.op) properties.op = { type: 'string', enum: [options.op] };
   if (options.op === 'set') properties.overrides = { ...fields.overrides, minProperties: 1 };
   if (options.analyzer) properties.analyzer = { type: 'string', enum: [options.analyzer] };
+  if (options.contentEdit) properties.edit = { type: ['object', 'array'], minItems: 1, minProperties: 1 };
+  if (options.contentQuery) properties.view = { type: 'string', enum: [...fields.view.enum, 'guide', 'snapshot'] };
   return { type: 'object', required, properties, additionalProperties: false };
 }
 
@@ -152,6 +169,7 @@ function accepts(field: Property, value: unknown): boolean {
       return true;
     }
     default:
+      if (field.type[0] === 'object') return Array.isArray(value) ? value.length > 0 : isObject(value) && Object.keys(value).length > 0;
       return typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
   }
 }

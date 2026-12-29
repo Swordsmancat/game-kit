@@ -1,6 +1,6 @@
 # game-kit
 
-game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏的设计、美术与实际制作**，中体量 3D 是后续目标。当前提供 TypeScript 核心、Electron 桌面宿主、PixiJS 2D 舞台、按需插件和离线资产工具。玩法空间、镜头和画风分别选择；像素是可选工艺。3D 目前只有隔离实验。
+game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏的设计、美术与实际制作**。当前提供 TypeScript 核心、Electron 桌面宿主、PixiJS 2D 舞台、按需插件和离线资产工具。像素是可选工艺。可交互的三维像素场景已有 [Pixel World](packages/plugin-pixel-world/README.md)，中体量 3D 生产和设备负载仍需目标项目验证。
 
 ## 先选当前任务
 
@@ -8,10 +8,11 @@ game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏
 
 | 任务 | 最短入口 | 何时再扩展 |
 | --- | --- | --- |
+| 修改已有项目的内容 | 知道文件和目标就直接改。已接入的项目有 Git 原稿时在游戏目录执行 `npm run gk:verify -- --view summary`；没有原稿先[留快照](docs/AI_GAME_TOOLS.md#直接编辑后验收) | 不知道对象再查名称；需审批或撤销时走[预览提交](docs/AI_GAME_TOOLS.md#通过预览提交与撤销)。工作区检查不是锁包或发行物验收 |
 | 验证玩法 | 规则放在游戏的 `src/core/`。固定步进直接用 `@game-kit/plugin-runtime/pure` 的 `createFixedStepClock`；短促合成音用 `@game-kit/plugin-audio` 的 `TonePlayer` | 不需要先装配宿主。[轻量用法](docs/ARCHITECTURE.md#轻量原型) |
 | 调试一款游戏 | `node scripts/game-kit.mjs inspect --game p1-2d-outpost`。先看支持的动作、场景和模式，再选 [execute、回放](docs/AI_GAME_TOOLS.md) 或 [audit](docs/AUDIT_PROFILES.md) | 省略游戏名列出全部游戏与实验；常驻多项目用 MCP / daemon |
 | 排查动态遮挡或选择价值 | `node scripts/play-evidence/index.mjs readability 轨迹.json` 或 `decision 样本.json` | [采样、输入示例与复验](docs/PLAY_EVIDENCE.md#动态可读性与决策收益)。只分析已采数据，不给游戏打分 |
-| 外部独立建商业游戏（推荐） | 先 `npm run sdk:pack` 打本地版本包，再 `npm run sdk:init -- E:\games\my-game --install` 在仓外建独立项目 | 已选像素舞台与特效才追加 `--plugins audio,pixel-stage,pixelfx,feel`。锁版本、联调和显式同步见[解耦方案](docs/plans/external-game-consumption.md) |
+| 外部独立建商业游戏（推荐） | 选已有兼容版本，`npm run sdk:init -- E:\games\my-game --version <版本> --install`。没有兼容包时先[隔离试包](docs/plans/external-game-consumption.md#日常多项目协同命令速查) | `latest` 指本机制品，不是当前源码。不要为新建项目覆盖旧版本或发布正式版。按需追加 `--plugins audio,pixel-stage,pixelfx,feel` |
 | 选择像素渲染路线 | 固定机位素材 `npm run pixel:b`；三维交互场景 `npm run pixel:world` | 现有 PixiJS 二维舞台保留。三维项目可选 `--plugins audio,pixel-world`。见[相机、光照、地形、植被和动画接入](packages/plugin-pixel-world/README.md) |
 | 已有游戏接入，不重建工程 | `npm run sdk:adopt -- --project E:\games\my-game --version 0.2.0 --pkgs dev-console` 默认只预览 | 选择已打包版本。确认差异后追加 `--apply`，安装另加 `--install`。[适配器、脚本、回退与技能同步](docs/plans/external-game-consumption.md#已有项目接入与回退) |
 | 建框架内实验/模板项目 | `npm run new:game -- ember-tactics --dev-tools`；不需要开发桥时省略末项 | 共享音轨、手感、界面等按需[组合插件](docs/ARCHITECTURE.md)；抖音另用 [douyin-game](templates/douyin-game/package.json) |
@@ -41,7 +42,8 @@ game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏
 | --- | --- | --- |
 | **Core 底座** | `@game-kit/core` | 零 DOM/Electron 依赖：类型化插件宿主 `GameHost`、确定性 PRNG (`Rng`/`mixSeed`)、显示规格、存储桥接、校验设置库、超时控制 |
 | **Desktop 宿主壳** | `@game-kit/desktop-host` | Electron 主进程 + 沙箱 Preload 壳：单实例锁、三态显示切换/快捷键/防抖记忆、原子文件存储+坏档隔离、主进程插件挂载、esbuild 打包工具 |
-| **核心运行时与表现插件** | `@game-kit/plugin-runtime`、`@game-kit/plugin-audio`、`@game-kit/plugin-feel`、`@game-kit/plugin-pixel-stage`、`@game-kit/plugin-pixelfx` | 场景生命周期与焦点栈、固定步进时钟、引用计数资源、版本化防覆写存档与跨槽对账；Web Audio 三总线/合成降级/`TonePlayer`；规则事件驱动手感反馈；PixiJS v8 HD-Pixel 双轨舞台与 2D 光影；程序化像素特效运行时 |
+| **核心运行时与表现插件** | `@game-kit/plugin-runtime`、`@game-kit/plugin-audio`、`@game-kit/plugin-feel`、`@game-kit/plugin-pixel-stage`、`@game-kit/plugin-pixel-world`、`@game-kit/plugin-pixelfx` | 场景和输入、固定步进和播放、资源释放、存档与跨槽对账；音频与手感；PixiJS 2D 舞台、可选 Three.js 像素世界、程序化像素特效 |
+| **选择与内容** | `@game-kit/plugin-selector` | 只读选择、语义动作、结构化内容与项目验收声明；永久写入由宿主单独授权 |
 | **UI、本地化与局外插件** | `@game-kit/plugin-ui-core`、`@game-kit/plugin-ui-kit`、`@game-kit/plugin-i18n`、`@game-kit/plugin-meta-profile`、`@game-kit/plugin-tutorial`、`@game-kit/plugin-fairness`、`@game-kit/plugin-telemetry` | 无框架安全 DOM 原语与主题控件（面板/按钮/追赶数值条）；占位符本地化；坏档拒覆盖跨局档案与成就；状态推导新手引导；公平性工具；用户同意范围内的本地试玩遥测导出 |
 | **平台与联机插件** | `@game-kit/plugin-steam`、`@game-kit/plugin-steam-ghost`、`@game-kit/plugin-douyin` | Steamworks SDK 生命周期、离线降级、成就/排行榜与按需 UGC 附件（`standalone` 零加载）；零服务器 Steam 异步 Ghost 联机；抖音小游戏画布/存储/开放能力适配 |
 | **AI 调试、模拟与校准工具** | `@game-kit/plugin-tuning`、`@game-kit/plugin-dev-console`、`@game-kit/plugin-dev-workbench`、`@game-kit/sim-tools`、`@game-kit/game-cli`、`@game-kit/game-mcp`、`@game-kit/fun-calibration`、`@game-kit/cli-guards` | 参数热调与边界快照；自描述控制台协议与会话/回放；开发期验收工作台；无界面批量模拟/配对实验/体验诊断；统一 CLI 与 MCP 入口；体验与乐趣校准套件；AST 文案守卫与 E2E 夹具 |

@@ -104,7 +104,7 @@ export function* composeScenes(scene) {
         layers.push({ name: `reflection:${scene.water.surface}`, x: 0, y: 0, image: water.image });
       }
       const lit = illuminate(base, lights[theme], nodes, water);
-      yield { theme, variant, base, lit, nodes, images, masks, layers };
+      yield { theme, variant, base, lit, nodes, images, masks, layers, water };
     }
   }
 }

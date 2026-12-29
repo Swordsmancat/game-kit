@@ -4,9 +4,9 @@
 
 ## 结论
 
-**完全可行，且是支撑“多商业项目并行 + 长期演进”的最合理形态。** 当前仓库核心包职责已经清晰，离“外部项目标准引用”只差 **分发打包、外部项目模式 CLI、技能同步与仓库内历史游戏剥离** 四块工程补齐，无需重写任何现有运行时或工具包。
+**新游戏选兼容的本地版本包，已有游戏保留自己的锁包。** 日常操作见[命令速查](#日常多项目协同命令速查)与[已有项目接入](#已有项目接入与回退)。维护者从命令行发布完整版本须明确 `--version`；普通建项无需发版。下方选型与首批打包数字是历史记录，不能作为当前模板的兼容清单。
 
-## 现状差距核查（基于当前仓库）
+## 实施前的差距（历史快照）
 
 1. **包导出直指 TS 源码且标为 `private: true`**：[packages/core/package.json](../../packages/core/package.json) 等 25 个包当前 `exports` 指向 `./src/index.ts`，依赖同仓 [workspaceAliases.mjs](../../scripts/workspaceAliases.mjs) 和根 `tsconfig.paths.json`。外部独立仓库无法直接按标准 `node_modules` 消费编译产物与类型声明。
 2. **适配器发现仅扫框架仓内目录**：[workspaceAdapters.mjs](../../scripts/workspaceAdapters.mjs#L13) 写死扫描 `repoRoot/games` 和 `repoRoot/experiments`，尚不支持读取外部游戏目录的 `package.json#gameKit.devAdapter`。
@@ -50,7 +50,7 @@
 1. **先本机离线优先，稳定后再发云端**：采用本机版本化 `.tgz` 发版仓库（`.local/sdk-releases/<version>/`），零常驻服务、离线秒级安装；产物结构为标准 npm 包（去除了 `"private": true`，内置 `dist/*.js` + `dist/*.d.ts` 与严格版本号），后续稳定后可直接 `npm publish` 至 GitHub Packages / 私有 npm registry，无需改任何源码。
 2. **同步清理框架仓内历史考题游戏**：将 `games/{slapblade,maze-forge,vector-breach,inc-td,mag-storm,mysteamgame}` 及其 5 个单游戏测试清出当前工作树（完整保留于 git 历史提交 `a64e9c6`），框架仓 `games/` 仅保留 `p1-2d-outpost` 与 `rail-breach` 两项最小内部集成回归夹具（见 [games/README.md](../../games/README.md)）。
 
-## 已落地工程清单
+## 初次落地工程清单（历史版本）
 
 | 能力 | 实现文件 / 命令 | 说明 |
 | --- | --- | --- |
@@ -89,6 +89,8 @@ npm --prefix $p run gk:inspect
 
 ### 升级、联调与技能分开决定
 
+完整 `sdk:pack` 成功后版本不可覆盖。`--only` 子集只生成隔离候选，需使用打印出的 `--release-root`，不更新正式 `latest`。普通 `--project inspect/audit` 是工作区分析，不证明已安装 SDK。用 `node scripts/sdk-consumption.mjs --project DIR` 分开核对工作区与实际锁包消费，参见[使用与验收边界](framework-distillation.md#使用与验收边界)。
+
 ```powershell
 npm run sdk:upgrade -- --project $p --version 0.2.1 --dry-run
 npm run sdk:upgrade -- --project $p --version 0.2.1 --install
@@ -107,21 +109,30 @@ npm run sdk:sync-skills -- --project $p
 
 ## 日常多项目协同命令速查
 
-```bash
-# 1. 在 E:\game-kit 发一个本地版本（首次或反哺改动后）
-npm run sdk:pack -- --version 0.1.0
+**建项目不等于发版。** 从框架根目录选一个已存在、满足模板和所选插件的版本。省略版本会读本机 `latest.json`，不保证是工作区源码。不知道是否兼容时不要删除、覆盖或降级旧包。以下 `<…>` 替换为实值。
 
-# 2. 在框架外任意目录建商业游戏独立仓（可同时开多个）
-npm run sdk:init -- E:\games\my-balatro --title "My Balatro" --plugins audio,feel --install
-
-# 3. 某项目发现需要增强框架：改完 E:\game-kit 后先在当前项目联调验证
-npm run sdk:link -- --project E:\games\my-balatro --pkgs plugin-runtime,plugin-pixel-stage --install
-
-# 4. 验证满意后给框架发新版本，其他并行项目按需一键同步（不互相破坏）
-npm run sdk:pack -- --version 0.2.0
-npm run sdk:upgrade -- --project E:\games\my-balatro --version 0.2.0 --install
-npm run sdk:upgrade -- --project E:\games\my-diver --version 0.2.0 --install
+```powershell
+npm run sdk:init -- E:\games\harbor --version <已有版本> --install
+npm --prefix E:\games\harbor run typecheck
+npm --prefix E:\games\harbor run build
 ```
+
+`sdk:init` 写项目前先在隔离目录核对模板与所选包。检查需要本机离线依赖可用。缺少制品、依赖或声明时先看具体缺项，不要把离线环境未准备好误判为游戏损坏。`templateCheck: "isolated-sdk"` 不代替项目本身的 `typecheck` 和 `build`。是否安装见 `installed`；这两个项目检查没有运行时会标 `not-run`。已有游戏仍可按自身 API 和原锁包验收，不以当前模板的兼容性为升级依据。
+
+**没有合适的包，先隔离试用。** 默认模板需要核心、运行时、音频和开发依赖。`--only` 自动带上传递依赖，输出独立的候选目录，按终端打印的 `--release-root` 和 `--version` 建新目录。选了额外插件就把相应包加进 `--only`，在 `sdk:init` 时指定 `--plugins`。项目锁文件引用实际制品，仍在使用时别移走它。
+
+```powershell
+npm run sdk:pack -- --only core,plugin-runtime,plugin-audio,plugin-dev-console,sim-tools --version 0.0.0-trial
+npm run sdk:init -- E:\games\harbor-trial --release-root <候选根目录> --version 0.0.0-trial --install
+```
+
+**已有项目先保留原版。** 用[接入与回退](#已有项目接入与回退)处理 `adopt`、升级和联调。只有维护者决定发版时才用 `npm run sdk:pack -- --version <未使用的新版本>`，完整打包会更新对应库的 `latest`；勿把旧版本号当刷新命令。升级包与同步技能是不同决定。
+
+| 你要确认什么 | 用哪份证据 |
+| --- | --- |
+| 开发中的改动是否符合项目登记的检查 | `gk:verify`，使用工作区框架别名；不是成品 |
+| 游戏安装了什么 | 项目自身的类型检查、构建和运行；`node scripts/sdk-consumption.mjs --project DIR` 补查适配器实际加载的 SDK 入口，不覆盖其他运行入口、类型导入或业务结果等价 |
+| 玩家拿到哪个版本 | 对实际输出目录跑[无开发桥验收](framework-distillation.md#使用与验收边界)，桌面、安装升级和在线渠道各验自己的发行物 |
 
 新项目按需选择 `ui-kit`、`pixel-stage`、`pixelfx`，不从插件猜画风。`gk:prepare-sprite` 和 `gk:audit-visual` 使用 [2D 资产管线](../../tools/asset-pipelines/README.md)。框架脚手架生成的项目显式升级补齐缺失的这两个命令，保留项目同名脚本及自写规则；通过 `adopt` 接入的项目显式选脚本。`sdk:sync-skills` 不会重写项目的 UI 约定；如旧约定无条件要求 `--pixel`，先由项目确认 UI 工艺再调整。工具脚本直连本地框架，不随 `.tgz` 一起冻结。
 

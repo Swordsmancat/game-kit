@@ -1,0 +1,15 @@
+{
+  "revision": 1,
+  "board": { "width": 40, "height": 32, "near": 2 },
+  "protectedIds": ["river"],
+  "rows": [
+    { "id": "river", "type": "river", "x": 16, "y": 0, "width": 4, "height": 32, "facing": "south", "opaque": false, "marked": false },
+    { "id": "mill", "type": "building", "x": 10, "y": 1, "width": 6, "height": 4, "facing": "south", "opaque": true, "marked": false },
+    { "id": "hut", "type": "building", "x": 13, "y": 8, "width": 2, "height": 2, "facing": "south", "opaque": true, "marked": false },
+    { "id": "inn", "type": "building", "x": 22, "y": 11, "width": 5, "height": 4, "facing": "south", "opaque": true, "marked": false },
+    { "id": "shop", "type": "building", "x": 12, "y": 17, "width": 4, "height": 3, "facing": "south", "opaque": true, "marked": false },
+    { "id": "north-hall", "type": "building", "x": 20, "y": 21, "width": 9, "height": 8, "facing": "north", "opaque": true, "marked": false },
+    { "id": "hill-fort", "type": "building", "x": 1, "y": 20, "width": 8, "height": 10, "facing": "south", "opaque": true, "marked": false },
+    { "id": "willow", "type": "tree", "x": 14, "y": 12, "width": 1, "height": 1, "facing": "east", "opaque": true, "marked": false }
+  ]
+}

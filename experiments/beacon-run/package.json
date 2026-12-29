@@ -1,0 +1,14 @@
+{
+  "name": "@game-kit/experiment-beacon-run",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "gameKit": { "id": "beacon-run" },
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run --root ../.. tests/beaconRun.test.ts",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "build": "vite build --base ./"
+  },
+  "dependencies": { "@game-kit/plugin-dev-console": "0.1.0" }
+}
