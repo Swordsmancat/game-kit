@@ -9,9 +9,9 @@ from looks import LIGHT
 from paint import Grid, colorize, pattern
 from pixel_selection import Pixels, bind_selections
 from render import load_inputs
-from revisions import fingerprint
+from revisions import fingerprint, shop_source
 from selection_query import load
-from .bridge import BOOK, CLOCK, ROOT
+from .bridge import ROOT
 
 
 def count(mask):
@@ -24,15 +24,13 @@ def mix(a,b,t):
 
 
 class Building:
-    def __init__(self, kind, ppm):
-        self.model = raster.HOME/f'{kind}.glb'
-        recipe = self.model.with_suffix('.json')
-        surface, finish, parts = load_inputs(self.model,recipe,fingerprint(self.model,recipe))
+    def __init__(self, model, recipe, ppm):
+        revision = fingerprint(model,recipe)
+        surface, finish, parts = load_inputs(model,recipe,revision)
         g = Grid(surface, ppm, finish)
-        origin = BOOK if kind == 'shop' else CLOCK
-        self.offset = np.rint((origin - [raster.OX,raster.OY])*ppm).astype(int)
-        self.pos = avenue.ground(*(origin-ROOT))
-        if kind == 'shop':
+        self.mesh = raster.read_scene(model)[0]
+        self.depth = g.depth
+        if revision == shop_source():
             rules = bind_selections(load(raster.HOME/'shop-night.json')['variants'][0]['selections'])
             pixels = Pixels(g, f'shop-{ppm}', parts.openings)
             day,night = (np.asarray(colorize(pixels.render(rules,period,LIGHT)[0])) for period in ('day','night'))
@@ -46,13 +44,21 @@ class Building:
             self.fan = ([5.85,1.74,0.], [], 5.79, 1.056)
             floor = g.role('Paving_','East_Portal_step','East_Portal_edge')
             canopy = ('Canopy_',)
-        else:
+        elif parts.openings and parts.openings.circuits:
             frame = CircuitFrame(g,parts.openings)
             day,night = (np.asarray(colorize(a)) for a in (frame.day, frame.open))
             lamp,pane,unlit = frame.cores,frame.glazing,frame.closed
             self.fan = (frame.source,frame.obstacles,frame.run,frame.width)
             floor = g.role('Stone_','Portico_step','Portico_edge')
             canopy = ('Porch_','Arcade_')
+        else:
+            day, night = (np.asarray(colorize(g.indices(n))) for n in (False,True))
+            unlit = g.indices(True,lamps=0,windows=0)
+            lamp = g.material('lamp')
+            pane = g.material('amber','aqua','ice','wine','coral','lilac','deepglass','inkglass')
+            self.fan = None
+            floor = g.role('Paving_','Stone_','Foundation_','_step','_edge')
+            canopy = ('Canopy_','Porch_','Arcade_')
         off = np.asarray(colorize(unlit))
         self.plates = dict(sun=day[:,:,:3],night=night[:,:,:3],unlit=off[:,:,:3])
         self.visible = day[:,:,3]>0
@@ -63,8 +69,10 @@ class Building:
         # Top-down footprint of the actual canvas, porch canopy and heavy arcade fascia.
         x,y,z = g.world.transpose(2,0,1)
         self.cover = np.zeros(x.shape,bool)
-        for name, (lo,hi) in surface.bounds.items():
+        self.roofs = []
+        for name, (lo,hi) in getattr(surface,'bounds',{}).items():
             if name.startswith(canopy) and lo[1]>3.05:
+                self.roofs.append((lo,hi))
                 self.cover |= (x>=lo[0]) & (x<=hi[0]) & (z>=lo[2]) & (z<=hi[2])
         self.cover &= self.floor
         self.rise = raster.VIEW[1,1]*y
@@ -78,16 +86,27 @@ class Building:
             rgba[self.lamp | self.pane] = self.plates['night'][self.lamp | self.pane]
             self.plates[state] = rgba
 
-    def stamp(self, image, layer):
-        x,y = self.offset
+    def place(self, at, ppm, shape):
+        from copy import copy
+        instance = copy(self)
+        origin = np.asarray(at)/16
+        instance.pos = avenue.ground(*(origin-ROOT))
+        x,y = np.rint((origin - [raster.OX,raster.OY])*ppm).astype(int)
         h,w = self.visible.shape
-        crop = slice(max(0,-y),h)
-        area = image[max(0,y):y+h,x:x+w]
-        mask = self.visible[crop]
-        area[mask] = layer[crop][mask]
+        left, top = max(0,x), max(0,y)
+        right, bottom = min(shape[1],x+w), min(shape[0],y+h)
+        if left >= right or top >= bottom:
+            raise ValueError('Building outside the frame')
+        instance.area = np.s_[top:bottom, left:right]
+        instance.crop = np.s_[top-y:bottom-y,left-x:right-x]
+        return instance
+
+    def stamp(self, image, layer):
+        mask = self.mask
+        image[self.area][mask] = layer[self.crop][mask]
 
     def light(self, pos):
-        return spill(pos-self.pos,*self.fan)
+        return spill(pos-self.pos,*self.fan) if self.fan else 0
 
 
 def samples(image, mask, rise):

@@ -1,6 +1,5 @@
 """Produce a relocatable environment from annotated layers or a Pixel B sample."""
 import json
-from pathlib import Path
 import re
 
 import numpy as np
@@ -8,7 +7,6 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, maximum_filter, uniform_filter1d
 
 from selection_query import load, require, typed
-from selection_ticket import publish
 
 
 SKIES = ('sun', 'rain', 'after', 'night')
@@ -114,39 +112,23 @@ def from_layers(out, source):
     return scene
 
 
-def export_environment(name, out, model, recipe, lamp, look_path):
-    require(out is not None, '--out', 'a new directory for the layered scene')
-    require(recipe is None, '--recipe', 'omit for environment export')
-    require((model is not None) == (name == 'court'), '--model', 'the hall GLB for court only')
-    require(lamp is None or name in ('court', 'bridge'), '--lamp', 'a built-in scene')
-    look = load(look_path) if look_path else None
-    if look_path:
-        validate_look(look, 2)
-    with publish(out) as stage:
-        if name == 'court':
-            from .court import produce
-        elif name == 'bridge':
-            from .bridge_scene import produce
-        else:
-            produce = None
-        if produce:
-            scene = produce(stage, model, lamp or 'edge')
-        else:
-            scene = from_layers(stage, Path(name))
-        sizes = dimensions(scene)
-        if 'pool' in scene:
-            save(stage, 'pool-waves', wave_tile())
-            sizes['pool-waves'] = 512, 256
-        files = {}
-        for key, size in sizes.items():
-            with Image.open(stage / f'{key}.png') as image:
-                require(image.size == size, key, f'PNG with dimensions {size}')
-            files[key] = f'{key}.png'
-        if look is None:
-            look = scene.get('look', DEFAULT_LOOK)
-        validate_look(look, len(scene['lamps']))
-        scene.update(kind=SCENE, files=files, look=look)
-        for filename, data in [('scene.json', scene), ('look.json', look)]:
-            (stage / filename).write_text(json.dumps(data, ensure_ascii=False, allow_nan=False,
-                                         separators=(',', ':'))+'\n', encoding='utf8')
-    print(out / 'scene.json')
+def write_json(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',', ':'))+'\n', encoding='utf8')
+
+
+def finish(stage, scene, look):
+    sizes = dimensions(scene)
+    if 'pool' in scene:
+        save(stage, 'pool-waves', wave_tile())
+        sizes['pool-waves'] = 512, 256
+    files = {}
+    for key, size in sizes.items():
+        with Image.open(stage / f'{key}.png') as image:
+            require(image.size == size, key, f'PNG with dimensions {size}')
+        files[key] = f'{key}.png'
+    if look is None:
+        look = scene.get('look', DEFAULT_LOOK)
+    validate_look(look, len(scene['lamps']))
+    scene.update(kind=SCENE, files=files, look=look)
+    write_json(stage / 'scene.json', scene)
+    write_json(stage / 'look.json', look)

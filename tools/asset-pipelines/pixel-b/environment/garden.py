@@ -5,7 +5,23 @@ from random import Random
 import numpy as np
 from PIL import Image, ImageDraw
 from clock_street import avenue
-from .bridge import WIDTH, HEIGHT, shoreline, landing
+from .bridge import landing
+
+
+class Brush:
+    """Paint the same snapped strokes into the selectable object plane."""
+    def __init__(self, draw, owners):
+        self.draw = draw
+        self.owners = ImageDraw.Draw(owners)
+        self.owner = 0
+
+    def line(self, path, color, width):
+        self.draw.line(path, color, width)
+        self.owners.line(path, self.owner, width)
+
+    def ellipse(self, bounds, color):
+        self.draw.ellipse(bounds, color)
+        self.owners.ellipse(bounds, self.owner)
 
 
 class Foliage:
@@ -58,14 +74,23 @@ class Foliage:
             self.ell(p-.6,q-.63,.688,.39,list(avenue.COLORS).index('sand')*7+6)
 
 
+PADS = [(12,349,26),(62,332,11),(341,463,21),(371,454,13),(673,369,26),(623,398,11),(494,420,8)]
+IVY = [(16,25),(37,11),(118,13),(182,9),(310,8),(508,7),(645,9),(684,14),(705,21)]
+
+
 class Garden(Foliage):
-    def __init__(self, ppm):
-        super().__init__(ppm,(WIDTH*ppm,HEIGHT*ppm),5104)
-        self.forest()
+    def __init__(self, ppm, shape, furnished, groups):
+        super().__init__(ppm,shape[::-1],5104)
+        self.groups = groups
+        if furnished:
+            self.forest()
         self.rear = np.array(self.image)
         self.draw.rectangle((0,0,*self.image.size),255)
-        self.quayside()
+        foreground = Image.new('L',self.image.size)
+        self.draw = Brush(self.draw,foreground)
+        self.quayside(furnished)
         self.front = np.array(self.image)
+        self.foreground_ids = np.array(foreground)
 
     def forest(self):
         rand = self.rng.uniform
@@ -91,19 +116,24 @@ class Garden(Foliage):
             self.line([(x,y+.59*r),(x-3,y-r*.7)],iron+1,r*.163)
             self.clump(x,y-r*.72,r,s)
 
-    def quayside(self):
+    def quayside(self, furnished):
         rand = self.rng.uniform
-        for x,r in [(16,25),(37,11),(118,13),(182,9),(310,8),(508,7),(645,9),(684,14),(705,21)]:
-            self.ivy(x,shoreline(x)-1,r)
-        for x,r in [(12,24),(19,17),(187,8),(233,15),(249,19),(270,14)]:
-            self.ivy(x,landing(x)+2,r)
+        for idx,(x,y),r in self.groups['ivy']:
+            self.draw.owner = idx
+            self.ivy(x,y,r)
+        self.draw.owner = 0
+        if furnished:
+            for x,r in [(12,24),(19,17),(187,8),(233,15),(249,19),(270,14)]:
+                self.ivy(x,landing(x)+2,r)
         # Record the painted pads separately. Closed holes in the water mask
         # can also be masonry, and must never be exported as floating leaves.
-        bank = self.image
+        bank, pen = self.image, self.draw
         self.image = Image.new('L',bank.size,255)
-        self.draw = ImageDraw.Draw(self.image)
+        owners = Image.new('L',bank.size)
+        self.draw = Brush(ImageDraw.Draw(self.image),owners)
         leaf,sand,pine = (list(avenue.COLORS).index(s)*7 for s in ['leaf','sand','pine'])
-        for x,y,r in [(12,349,26),(62,332,11),(341,463,21),(371,454,13),(673,369,26),(623,398,11),(494,420,8)]:
+        for idx,(x,y),r in self.groups['lily']:
+            self.draw.owner = idx
             for i in range(int(r*.51)):
                 u,v = x+rand(-r,r),y+rand(-r*.41,r*.41)
                 rad = rand(2.69,7.47)
@@ -114,10 +144,12 @@ class Garden(Foliage):
                     for t in [-1,1,0]:
                         self.ell(u+1.77*t,v-1.33,1.469,2.21,sand+5)
                     self.ell(u-.45,v-1.45,1,.8,sand+3)
-        self.pads = np.asarray(self.image)
+        self.pad_ids = np.array(owners)
+        self.pads = np.array(self.image)
         self.flowers = (self.pads==sand+5) | (self.pads==sand+3)
-        self.image = bank
-        self.draw = ImageDraw.Draw(bank)
+        self.image, self.draw = bank, pen
+        if not furnished:
+            return
         for x,y,r,s in [(-19,464,57,'pine'),(686,490,54,'leaf'),(705,447,37,'russet'),(605,507,44,'pine'),(49,507,40,'russet')]:
             self.clump(x,y,r,s,-.44)
         # Two sweeping willow limbs frame the river without covering the shops.

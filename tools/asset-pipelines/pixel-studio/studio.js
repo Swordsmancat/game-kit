@@ -4,7 +4,7 @@ import { environment } from './environment.js';
 import { realtime } from './world.js';
 
 const editors = {}, loading = {};
-const factories = { b:offline, environment, world:realtime };
+const factories = { b:offline, world:realtime };
 const messages = {
   b:'正在计算可见面与阴影…', world:'正在载入林地…',
   environment:STUDIO_MODEL.sample ? '正在准备桥头示例，首次打开需生成图层…' : '正在载入场景图层…',
@@ -14,9 +14,10 @@ for (const [index, entry] of STUDIO_MODEL.scenes.entries()) {
   scene.add(new Option(STUDIO_MODEL.scenes.length === 1 ? entry.title : `${index+1} · ${entry.title}`, index));
 }
 const actions = ['load','save','png','compare','undo','redo','reset','day','night','density','matte','play','home',
-  'environmentScene','envPlay','envRestart','envStep'].map($);
+  'environmentScene','envPlay','envRestart','envStep','envReload','envRecover'].map($);
+$('envReload').hidden = $('envRecover').hidden = STUDIO_MODEL.sample;
 actions.push(...document.querySelectorAll('[data-env-mode]'));
-let mode, active;
+let mode, active, previousScene, sceneRequest;
 let importId = 0;
 $('model').textContent = STUDIO_MODEL.name;
 function refresh() {
@@ -35,43 +36,77 @@ function refresh() {
   active.buttons();
 }
 
-async function switchMode(reloadScene = false) {
+function activate(state, from) {
+  active = state;
+  for (const action of actions) action.disabled = false;
+  active.activate(from);
+}
+
+async function switchMode(reloadScene = false, recover = false) {
   const next = location.hash === '#world' ? 'world' :
     location.hash === '#environment' || (!location.hash && !STUDIO_MODEL.sample) ? 'environment' : 'b';
   if (next === mode && !reloadScene) return;
   mode = next;
   const id = ++importId;
   $('load').textContent = mode === 'b' ? '导入改稿 / 配方' : '导入配方';
-  if (reloadScene) {
-    editors.environment?.dispose();
-    delete loading.environment;
-    delete editors.environment;
-  } else active?.deactivate?.();
+  sceneRequest?.abort();
+  const current = editors.environment;
+  if (reloadScene) current?.suspend();
+  else active?.deactivate?.();
   active = null;
   for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== mode;
   for (const button of document.querySelectorAll('[data-tab]')) button.setAttribute('aria-pressed', String(button.dataset.tab === mode));
   for (const action of actions) action.disabled = true;
   $('controls').disabled = true;
-  $('controls').scrollTop = 0;
+  if (!reloadScene) $('controls').scrollTop = 0;
   $('original').hidden = true;
   $('busy').hidden = false;
   $('busy').textContent = messages[next];
   $('size').textContent = '';
+  let candidate;
   try {
+    if (next === 'environment') {
+      sceneRequest = new AbortController();
+      candidate = recover ? previousScene : current && !reloadScene ? current :
+        await environment(refresh, current, previousScene, sceneRequest.signal);
+      if (id !== importId) {
+        if (candidate !== current && candidate !== previousScene) candidate.dispose();
+        return;
+      }
+      const changed = candidate !== current;
+      if (changed) current?.detach();
+      candidate.comparing = false;
+      activate(candidate, changed ? current : undefined);
+      if (changed) {
+        if (previousScene !== candidate) previousScene?.dispose();
+        previousScene = current;
+        editors.environment = candidate;
+      } else if (reloadScene) notify('当前已是最新导出。');
+      $('envRecover').disabled = !previousScene;
+      return;
+    }
     loading[next] ??= Promise.resolve(factories[next](refresh));
     editors[next] = await loading[next];
     if (id !== importId) return;
-    active = editors[next];
-    active.comparing = false;
-    for (const action of actions) action.disabled = false;
-    active.activate();
+    editors[next].comparing = false;
+    activate(editors[next]);
   } catch (error) {
+    if (next === 'environment') {
+      if (id !== importId) return;
+      if (candidate && candidate !== current && candidate !== previousScene) candidate.dispose();
+      if (current) {
+        activate(current);
+        $('envRecover').disabled = !previousScene;
+        notify(`未切换，已保留当前版本。${error.message}`);
+        return;
+      }
+    }
     delete loading[next];
     if (id === importId) {
       let hint = next === 'world' ? '请检查 WebGL 2 支持。' : '';
       if (next === 'environment') {
         if (STUDIO_MODEL.sample) hint = '桥头示例需要方案 B 的 Python 依赖，请查看调色台终端。';
-        scene.disabled = false;
+        scene.disabled = $('envReload').disabled = false;
       }
       $('busy').textContent = hint + error.message;
     }
@@ -80,9 +115,15 @@ async function switchMode(reloadScene = false) {
 }
 for (const button of document.querySelectorAll('[data-tab]')) button.onclick = () => { location.hash = button.dataset.tab; };
 scene.onchange = () => switchMode(true);
+$('envReload').onclick = () => switchMode(true);
+$('envRecover').onclick = () => switchMode(true, true);
 window.addEventListener('hashchange', () => switchMode());
 window.addEventListener('pagehide', event => {
-  if (!event.persisted) for (const state of Object.values(editors)) state.dispose?.();
+  if (event.persisted) return;
+  importId++;
+  sceneRequest?.abort();
+  previousScene?.dispose();
+  for (const state of Object.values(editors)) state.dispose?.();
 });
 $('compare').onclick = () => {
   if (!active.comparing) active.deactivate?.();

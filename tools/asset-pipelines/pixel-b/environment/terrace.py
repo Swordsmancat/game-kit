@@ -2,6 +2,7 @@
 from math import cos, pi, sin
 
 import numpy as np
+import raster
 from clock_street.avenue import Model, ground
 
 WIDTH, HEIGHT = 44, 30
@@ -16,10 +17,52 @@ GALLERY = (491,167)
 BAY = 3.22
 BAYS = 6
 DEPTH = 3.8
+LENGTH = BAY*BAYS
+END = .82
+OVERHANG = .86
+RIDGE = 7.9
+PITCH = 1.65
+PLATFORM = .63
+WALLS = (
+    ('parapet', (69,279), (150,279), 5), ('east', (590,294), (662,294), 5),
+    ('front', (51,370), (186,437.5), 8), ('return', (542,440), (670,376), 8),
+)
 
 
 def point(u,v):
     return ground(*(np.array([u,v])/16-ROOT))
+
+
+def screen(xyz, ppm):
+    return (ROOT + np.asarray(xyz) @ raster.VIEW[:2].T)*ppm
+
+
+def eave(x, y, z, floor, ppm):
+    # Rain starts at the lip and lands along the parallel line below it.
+    u, v = screen((x,y,z), ppm)
+    slope = raster.VIEW[1,0]/raster.VIEW[0,0]
+    _, target = screen((x,floor,z), ppm)
+    return [round(u), round(v), float(slope), round(target-slope*u)]
+
+
+def gallery_eave(ppm):
+    x,_,z = point(*GALLERY)
+    return eave(x-END, RIDGE-PITCH, z+OVERHANG, 0, ppm)
+
+
+def under_roof(x, z):
+    a,_,b = point(*GALLERY)
+    return (x>=a-END) & (x<=a+LENGTH+END) & (abs(z-b+DEPTH/2)<=DEPTH/2+OVERHANG)
+
+
+def on_wall(p):
+    for _,start,end,_ in WALLS:
+        a = point(*start)
+        axis = point(*end)-a
+        t = np.clip((p-a) @ axis / (axis @ axis), 0, 1)
+        if np.linalg.norm(p-a-t*axis) < .48:
+            return True
+    return False
 
 
 def pool(u):
@@ -38,11 +81,11 @@ def inlay(x, z):
 
 def gallery(model):
     x,_,z = point(*GALLERY)
-    length = BAY*BAYS
+    length = LENGTH
     mid = x+length/2
     box,rod = model.box,model.lathe
     for i,(y,h,d,m) in enumerate([(.105,.21,DEPTH+1.6,STONE),(.27,.12,DEPTH+1.16,TRIM),
-                                  (.43,.2,DEPTH+.72,ASH),(.58,.1,DEPTH+.82,TRIM)]):
+                                  (.43,.2,DEPTH+.72,ASH),(PLATFORM-.05,.1,DEPTH+.82,TRIM)]):
         box('step'+str(i),m,(mid,y,z-DEPTH/2),(length+1.6,h,d))
     for i in range(BAYS+1):
         a = x+BAY*i
@@ -68,7 +111,7 @@ def gallery(model):
             model.solid(f'arch{i}.{n}',TRIM if n%3 else STONE,
                         *[[(p,h,z+d) for p,h in section] for d in (-w,w)])
         for j in range(7):
-            rod(f'fence{i}.{j}',IRON,(a+.43+.393*j,.63,z-DEPTH),(0,1.28,0),.047,n=5)
+            rod(f'fence{i}.{j}',IRON,(a+.43+.393*j,PLATFORM,z-DEPTH),(0,1.28,0),.047,n=5)
         box('rail'+str(i),GILT,(c,1.91,z-DEPTH),(BAY,.104,.113))
         if i in (1,3,4):
             for j,d in enumerate((-.83,.83)):
@@ -84,15 +127,15 @@ def gallery(model):
         box('rafter'+str(j),WOOD,(a,6.13,z-DEPTH/2),(.122,.194,DEPTH+1.79))
     for side in (1,-1):
         def roof(t):
-            return 7.9-1.65*t,z-DEPTH/2+side*(DEPTH/2+.86)*t
+            return RIDGE-PITCH*t,z-DEPTH/2+side*(DEPTH/2+OVERHANG)*t
         for j in range(10):
             edge = [roof(j/10),roof((j+1)/10)]
             section = edge+[(p-.116,d) for p,d in reversed(edge)]
             model.solid(f'slate{side}.{j}',TILES if j<9 else LEAD,
-                        *[[(a,p,d) for p,d in section] for a in (x-.82,x+length+.82)])
+                        *[[(a,p,d) for p,d in section] for a in (x-END,x+length+END)])
         for j in range(BAYS*2+1):
             a = x+BAY*j/2
-            rod(f'seam{side}.{j}',LEAD,(a,7.927,z-DEPTH/2),(0,-1.65,side*(DEPTH/2+.86)),.052,n=5)
+            rod(f'seam{side}.{j}',LEAD,(a,RIDGE+.027,z-DEPTH/2),(0,-PITCH,side*(DEPTH/2+OVERHANG)),.052,n=5)
     rod('ridge',GILT,(x-1.,7.94,z-DEPTH/2),(length+2.,0,0),.104,n=8)
 
 
@@ -132,12 +175,10 @@ def lamp(model,tag,position):
     return np.array([x,2.83,z])
 
 
-def court(west):
+def court(west, east):
     model = Model()
     gallery(model)
-    wall(model,'parapet',(69,279),(150,279),5)
-    wall(model,'east',(590,294),(662,294),5)
-    wall(model,'front',(51,370),(186,437.5),8)
-    wall(model,'return',(542,440),(670,376),8)
-    lamps = [lamp(model,tag,pos) for tag,pos in [('west',west),('fixed',EAST)]]
+    for args in WALLS:
+        wall(model,*args)
+    lamps = [lamp(model,tag,pos) for tag,pos in [('west',west),('fixed',east)]]
     return model,lamps

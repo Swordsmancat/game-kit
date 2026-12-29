@@ -22,6 +22,8 @@
       </div>
       <div class="row" data-for="environment" id="envTransport" hidden>
         <select id="environmentScene" aria-label="选择动态场景"></select>
+        <button id="envReload" title="从原位置重新加载最新导出，保留当前时刻">重载</button>
+        <button id="envRecover" title="与上次成功加载的版本互换，不写入磁盘" disabled>恢复上版</button>
         <button id="envPlay" aria-pressed="false" title="播放或暂停（空格）">播放</button>
         <button id="envRestart" title="回到第 0 秒">归零</button>
         <button id="envStep" title="前进 1/30 秒（左右方向键可逐帧退进）">下一帧</button>
@@ -99,6 +101,15 @@
         </details>
       </div>
       <div data-for="environment" id="envSettings" hidden>
+        <section id="envSource" hidden>
+          <div class="row"><h3>场景来源</h3><output id="envRevision"></output><button id="envDiff" aria-pressed="false" hidden>看差异</button></div>
+          <p id="envChanges" hidden></p>
+          <div class="row"><select id="envObject" aria-label="源稿物件"></select><button id="envProtect" aria-pressed="false">保护</button></div>
+          <p id="envDetails" aria-live="polite"></p>
+          <p id="envProtected" hidden></p>
+          <textarea id="envRequest" aria-label="场景改稿要求" placeholder="例如，把选中的灯向右移 8 格，保留对岸灯的位置。" rows="2"></textarea>
+          <button id="envCopyBrief">复制改稿单给 AI</button>
+        </section>
         <section>
           <div class="row"><h3>天气与灯光</h3><button data-env-toggle="rain">雨效</button></div>
           <div class="pair" role="group" aria-label="天气">

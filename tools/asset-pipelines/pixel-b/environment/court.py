@@ -7,13 +7,72 @@ import raster
 from render import load_inputs
 from selection_query import require
 from . import terrace, vegetation
-from .export import SKIES, save
-from .orchard import CREAM, RED, Orchard
+from .export import DEFAULT_LOOK, SKIES, save
+from .orchard import CREAM, IVY, LILIES, RED, Orchard
 from .painting import WATER, Court, Hall
 from .water import export_pool
 
 PPM = 24
 TOP = 400
+
+
+def template(lamp):
+    # The pool, boundary walls, park and hanging wisteria belong to the fixed
+    # terrain. The two architectural landmarks have their own selectable pixels.
+    assets = dict(hall=dict(kind='building', model='hall.glb', recipe='hall.json'),
+                  gallery=dict(kind='roof', size=[terrace.LENGTH+2*terrace.END,
+                              terrace.DEPTH+2*terrace.OVERHANG, terrace.RIDGE]),
+                  lantern=dict(kind='lamp'), ivy=dict(kind='plant', builtin='ivy'),
+                  lily=dict(kind='pad', builtin='lily'))
+    west = terrace.RECESS if lamp == 'hidden' else terrace.EDGE
+    x,_,z = terrace.point(*terrace.GALLERY)
+    center = terrace.screen((x+terrace.LENGTH/2,0,z-terrace.DEPTH/2),16)
+    objects = [dict(id='west', label='西庭灯', asset='lantern', at=list(west)),
+               dict(id='east', label='东庭灯', asset='lantern', at=list(terrace.EAST)),
+               dict(id='hall', label='礼堂', asset='hall', at=(terrace.ROOT*16).tolist(), locked=True),
+               dict(id='gallery', label='长廊', asset='gallery', at=center.tolist(), locked=True)]
+    for asset, label, plants in [('ivy','常春藤',IVY), ('lily','睡莲',LILIES)]:
+        for i,(u,v,_) in enumerate(plants, 1):
+            objects.append(dict(id=f'{asset}-{i}', label=f'{label} {i}', asset=asset, at=[u,v]))
+    return dict(kind='pixel-b/environment-source-v1', id='court', title='镜水庭院',
+                width=terrace.WIDTH*PPM, height=terrace.HEIGHT*PPM, ppm=PPM, level=terrace.LEVEL,
+                camera='ortho', terrain=dict(kind='court'), assets=assets, objects=objects,
+                look=DEFAULT_LOOK.copy())
+
+
+def validate(source):
+    expected = template('edge')
+    for key in ('width','height','ppm','camera','level','terrain'):
+        require(source[key] == expected[key], key, f'fixed court {expected[key]}')
+    assets = source['assets']
+    require(assets.keys() == expected['assets'].keys(), 'assets', 'court assets')
+    for key, item in expected['assets'].items():
+        if key == 'hall':
+            hall = assets[key]
+            require(type(hall) is dict and hall.keys() == item.keys() and hall['kind'] == 'building',
+                    key, 'hall model and recipe')
+        else:
+            require(assets[key] == item, key, f'court asset {item}')
+    objects = {o['id']:o for o in source['objects']}
+    require(len(objects) == len(expected['objects']), 'objects', 'one instance of each court object')
+    for item in expected['objects']:
+        key = item['id']
+        require(key in objects and objects[key]['asset'] == item['asset'], key, item['asset'])
+        obj = objects[key]
+        if item.get('locked'):
+            require(obj.get('locked') and obj['at'] == item['at'], key, 'fixed court landmark')
+            continue
+        u,v = obj['at']
+        shore, near = terrace.pool(u)
+        if item['asset'] == 'lantern':
+            point = terrace.point(u,v)
+            require(not (shore <= v < near or terrace.under_roof(point[0],point[2]) or terrace.on_wall(point)),
+                    key, 'an open position on the paving')
+        elif item['asset'] == 'lily':
+            require(shore+terrace.LEVEL*raster.VIEW[1,1]*16 <= v < near, key, 'a position on water')
+        else:
+            require(min(v-shore, near-v) <= 16, key, 'ivy on the bank or rim')
+    require(objects['west']['at'] != objects['east']['at'], 'lamps', 'distinct positions')
 
 
 def surface(court, pads):
@@ -36,9 +95,12 @@ def surface(court, pads):
     detail = np.zeros(court.shape, 'u1')
     court.hall.stamp(detail, court.hall.door)
     detail[pads] = 2
-    detail[court.obstacle & (x > 690) & (y < 141+(x-737)*.5)] = 3
+    start, lip, slope, landing = terrace.gallery_eave(court.ppm)
+    edge = lip+slope*(x-start)
+    detail[(court.garden.canopy != 255) & (y < edge+court.ppm)] = 3
     detail[court.emitters] = 4
-    detail[(x >= 710) & (y >= .5*x-233) & (y <= .5*x-109)] = 255
+    floor = slope*x+landing+terrace.PLATFORM*raster.VIEW[1,1]*court.ppm
+    detail[(x >= start) & (y >= edge) & (y <= floor)] = 255
     return np.dstack((rise.clip(0, 255).astype('u1'), kind, detail))
 
 
@@ -80,35 +142,87 @@ def pool(out, court, pads):
                        [430, 270, 32], top=TOP, inlay=court.inlay)
 
 
-def produce(out: Path, model: Path | None, lamp: str) -> dict:
-    require(model is not None, '--model', 'the Vesper Hall GLB for the water court')
-    recipe = raster.HOME / 'hall.json'
-    hall = Hall(PPM, load_inputs(model, recipe, None))
-    require(hall.door.sum() > 900, '--model', 'Vesper Hall with its East Portal')
-    hidden = lamp == 'hidden'
-    west = terrace.RECESS if hidden else terrace.EDGE
-    court = Court(PPM, hall, raster.read_scene(model)[0], west)
-    height, width = court.shape
-    original = Orchard(PPM, (width, height))
-    court.plant(original)
-    pads = original.floating & court.basin
-    plates(out, court, pads)
-    water = pool(out, court, pads)
+def reflections(court):
+    # Choose a surviving ray near each feature's centre. A hidden lamp has no
+    # seed, and a foreground lily or stone never receives a water impact.
+    targets = []
+    def target(y, x):
+        if x.size:
+            i = np.argmin((x-x.mean())**2 + (y-y.mean())**2)
+            targets.append([int(x[i]), int(y[i])])
+    seeds = court.seeds
+    for key in ('fixed','west'):
+        target(*np.nonzero(seeds[key]))
+    target(*np.nonzero((seeds['blue']>0) | (seeds['ruby']>0)))
+    y,x = np.nonzero(seeds['lancets'])
+    for center,_,_,_ in court.hall.eaves:
+        bay = abs(x-center) < court.ppm
+        target(y[bay],x[bay])
+    return targets
 
-    court.plant(vegetation.OrchardLayers(PPM, (width, height)))
+
+def aprons(court):
+    # Find an exposed strip of wet paving near the foot of each lamp. The
+    # low wall can leave only a narrow ledge, or hide the apron altogether.
+    result = []
+    for light in court.lights:
+        x,_,z = light
+        u,v = np.rint(terrace.screen((x,0,z),court.ppm)).astype(int)
+        radius = court.ppm
+        left,top = max(0,u-radius),max(0,v-radius)
+        patch = court.wet[top:v+radius,left:u+radius]
+        y,x = np.nonzero(patch)
+        if x.size:
+            i = np.argmin((x+left-u)**2 + (y+top-v-radius*.43)**2)
+            row = patch[y[i]]
+            a,b = x[i],x[i]+1
+            while a and row[a-1]:
+                a -= 1
+            while b < len(row) and row[b]:
+                b += 1
+            result.append([int(left+(a+b)//2),int(top+y[i]),int(min(b-a,32))])
+    return result
+
+
+def _render(out, source, model, recipe):
+    inputs = load_inputs(model, recipe, None)
+    require(inputs[2].openings is not None and 'Foundation_base0' in inputs[0].bounds,
+            'hall', 'Vesper Hall foundation and aperture markers')
+    positions = {o['id']:o['at'] for o in source['objects']}
+    indices = {name:i for i,name in enumerate(positions, 1)}
+    lo,hi = inputs[0].bounds['Foundation_base0']
+    for key in ('west','east'):
+        x,_,z = terrace.point(*positions[key])
+        require(not (lo[0] <= x <= hi[0] and lo[2] <= z <= hi[2]), key, 'paving outside the hall')
+    hall = Hall(PPM, inputs)
+    del inputs
+    require(hall.door.sum() > 900, '--model', 'Vesper Hall with its East Portal')
+    court = Court(PPM, hall, raster.read_scene(model)[0], positions['west'], positions['east'], indices)
+    size = court.shape[::-1]
+    original = Orchard(PPM, size, positions, court.basin, indices)
+    court.plant(original)
+    owners = court.owners
+    np.copyto(owners, original.owners, where=court.obstacle)
+    visible = np.bincount(owners.ravel(), minlength=len(indices)+1)
+    for name,index in indices.items():
+        require(visible[index], name, 'visible in the court')
+    pads = original.floating
+    plates(out, court, pads)
+    targets = reflections(court)
+    apron = aprons(court)
+    water = pool(out, court, pads)
+    court.plant(vegetation.OrchardLayers(PPM, size, positions, court.basin))
     court.illuminate(0, reflections=False)
     plants = vegetation.export(out, court, original)
-    # Prioritize rain impacts on exposed highlights. The western light still
-    # glows behind the parapet, but there is no longer a reflected target.
-    targets = [[809, 520]]
-    if not hidden:
-        targets.append([245, 490])
-    targets.extend([[605, 607], [372, 522], [435, 560], [501, 588]])
-    return dict(id='court', title='镜水庭院', width=width, height=height, ppm=PPM,
-                level=court.level, pool=water, plants=plants,
-                lamps=[[165, 323] if hidden else [252, 350], [822, 381]],
-                aprons=[[185, 370, 12] if hidden else [254, 420, 18], [810, 449, 32]],
-                reflections=targets, flag=[343, 23, 356, 35, 345],
-                petals=[[741, 153, 12, 4], [126, 177, 94, 3]],
-                eaves=[[709, 123, .5, -87], [370, 242, .5, 211],
-                       [431, 272, .5, 211], [502, 307, .5, 211]])
+    scene = dict(id=source['id'], title=source['title'], width=size[0], height=size[1], ppm=PPM,
+                 level=court.level, pool=water, plants=plants,
+                 lamps=np.rint(terrace.screen(court.lights,PPM)).astype(int).tolist(),
+                 aprons=apron, reflections=targets, flag=[343, 23, 356, 35, 345],
+                 petals=[[741, 153, 12, 4], [126, 177, 94, 3]],
+                 eaves=[terrace.gallery_eave(PPM), *hall.eaves])
+    return scene, owners
+
+
+def build(out: Path, source: dict, root: Path) -> tuple[dict, np.ndarray]:
+    asset = source['assets']['hall']
+    return _render(out, source, root/asset['model'], root/asset['recipe'])

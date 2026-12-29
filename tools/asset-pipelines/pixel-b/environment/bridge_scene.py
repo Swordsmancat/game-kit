@@ -1,17 +1,16 @@
 """Canal, bookshop and tide-clock bridge at a fixed orthographic camera."""
-from pathlib import Path
-
 import numpy as np
 from scipy.ndimage import binary_dilation, gaussian_filter
 
 import raster
 from clock_street import avenue
 from paint import pattern
+from selection_query import require
 from . import bridge as b
 from .export import SKIES, save
-from .garden import Garden
+from .layout import Layout, banks
 from .mirror import Mirror
-from .reflections import Building, Echo, fragments, mix, samples
+from .reflections import Echo, fragments, mix, samples
 from .water import Paving, export_pool, flood, waves
 
 
@@ -23,23 +22,25 @@ WATER = {
 }
 
 HUES = ['rock','rock','sand','iron','road','copper','iron','cedar','red','pine','sand']
-PPM = 24
+DAYLIGHT = {'sun':1,'night':0,'rain':.605,'after':.83}
 
 
 class Canal:
-    def __init__(self, ppm, west):
-        self.ppm = ppm
-        self.shape = b.HEIGHT*ppm, b.WIDTH*ppm
-        self.shops = [Building(kind,ppm) for kind in ('shop','clock')]
+    def __init__(self, layout):
+        self.layout = layout
+        self.ppm = ppm = layout.ppm
+        self.shape = layout.shape
+        self.shops = layout.shops
+        self.keys = ('west','fixed')[:len(layout.lamps)]
+        self.owners = np.zeros(self.shape,'u1')
         v,u = np.indices(self.shape,'f')
         u,v = (u+.5)*16/ppm,(v+.5)*16/ppm
         self.u,self.v = u,v
-        self.shore = b.shoreline(u)
-        self.landing = b.landing(u)
-        self.waterline = self.shore+b.WATER*16*raster.VIEW[1,1]
-        self.garden = Garden(ppm)
+        self.shore,self.landing = banks(layout.terrain,u)
+        self.waterline = self.shore+layout.level*16*raster.VIEW[1,1]
+        self.garden = layout.garden
         self.base = (v<self.shore)|(v>=self.landing)
-        self.wall = (v>=self.shore)&(v<self.waterline)
+        self.wall = (v>=self.shore)&(v<self.waterline)&(v<self.landing)
         du,dv = u/16-b.ROOT[0], v/16-b.ROOT[1]
         self.x,self.z = (du+2*dv)/np.sqrt(2),(2*dv-du)/np.sqrt(2)
         self.shop = np.zeros(self.shape,bool)
@@ -47,29 +48,46 @@ class Canal:
         panes,lamps,step = (self.shop.copy() for _ in range(3))
         self.rise = np.zeros(self.shape,'f')
         paint = np.zeros((*self.shape,3),'u1')
+        model,self.posts = layout.geometry()
+        depth,node,self.mat,self.normal,part,self.mirrored,tri,names = b.project(model,ppm,b.ROOT,self.shape[::-1],underside_level=layout.level)
+        # Compare all buildings and procedural solids in the same camera depth buffer.
         for shop in self.shops:
+            z = shop.depth[shop.crop] + shop.pos @ raster.VIEW[2]
+            closer = shop.visible[shop.crop] & (z > depth[shop.area])
+            self.owners[shop.area][closer] = shop.idx
+            depth[shop.area][closer] = z[closer]
+        for shop in self.shops:
+            shop.mask = self.owners[shop.area] == shop.idx
             for plate,mask in [(self.shop,shop.visible),(self.shelter,shop.cover),(panes,shop.pane),
                                (lamps,shop.lamp),(step,shop.floor),(self.rise,shop.rise),(paint,shop.plates['night'])]:
                 shop.stamp(plate,mask)
-        model,self.posts = b.bridge(west)
-        depth,node,self.mat,self.normal,part,self.mirrored,tri,names = b.project(model,ppm,b.ROOT,self.shape[::-1],underside_level=b.WATER)
-        self.structure = node>0
-        self.deck = part('deck','cornice') & (self.normal[:,:,1]>.66)
+        self.structure = (node>0) & ~self.shop
+        self.mat[self.shop] = 0
+        for i,(idx,_) in enumerate(layout.lamps):
+            self.owners[part(f'quay{i}_') & self.structure] = idx
+        for idx,*_ in layout.solids:
+            self.owners[part(f'item{idx}_') & self.structure] = idx
+        self.deck = part('deck','cornice') & self.structure & (self.normal[:,:,1]>.66)
         self.arch = part('voussoir','lip','dial')
         self.world = np.dstack([du,dv,depth]) @ raster.VIEW
         self.deck_pos = self.world[self.structure]
-        self.bank = (self.garden.rear==255) & self.base & ~self.shop
+        self.bank = (self.garden.rear==255) & self.base & ~self.shop & ~self.structure
         self.obstacle = self.garden.front!=255
         self.water = ~self.base & ~self.wall & ~self.shop & ~self.structure & ~self.obstacle
+        require(self.water.any(), 'terrain', 'visible water inside the frame')
         self.pads = self.water & (self.garden.pads!=255)
-        self.shelter &= ~self.obstacle & ~self.structure
-        self.wet = (((self.bank|step) & ~self.structure)|self.deck) & ~self.obstacle & ~self.shelter
-        self.pier = part('pier') & ~self.obstacle
+        self.owners[self.obstacle] = self.garden.foreground_ids[self.obstacle]
+        self.owners[self.pads] = self.garden.pad_ids[self.pads]
+        layout.coverage(self,step)
+        self.wet = (self.bank|step|self.deck) & ~self.obstacle & ~self.shelter
+        self.pier = part('pier') & self.structure & ~self.obstacle
         visible = ~self.obstacle & ~self.structure
         self.panes,self.lamps = panes & visible,lamps & visible
         glass = (self.mat==b.GLASS) & ~self.obstacle
-        self.switches = (glass & part('quay0_'),glass & part('quay1_'))
-        self.steady = glass & ~self.switches[0] & ~self.switches[1]
+        self.switches = [glass & part(f'quay{i}_') for i in range(len(self.keys))]
+        self.steady = glass & ~part('quay')
+        for i,mask in enumerate(self.switches):
+            require(mask.any(), self.keys[i], 'a visible lamp core inside the frame','EMPTY')
         self.echo = Echo(ppm,u,v)
         self.shadows(tri,names)
         self.waves()
@@ -81,12 +99,12 @@ class Canal:
         # Re-project all the solids against the Pixel B key on the street plane.
         ground = [tri]
         for shop in self.shops:
-            ground.append(raster.read_scene(shop.model)[0]+shop.pos)
+            ground.append(shop.mesh+shop.pos)
         mesh = np.concatenate(ground)
         a,p,q = mesh.transpose(1,0,2)
         piers = np.zeros(len(mesh),bool)
         piers[:len(tri)] = np.char.startswith(names,'pier')
-        self.mirror = Mirror(self,mesh,np.cross(p-a,q-a),root=b.ROOT,level=b.WATER,
+        self.mirror = Mirror(self,mesh,np.cross(p-a,q-a),root=b.ROOT,level=self.layout.level,
                              obstacle=self.structure|self.obstacle,reflected=self.mirrored,
                              blockers={'behindReflectedPier':piers},foreground=self.pier)
         light = raster.SUN[2]
@@ -122,7 +140,7 @@ class Canal:
         pos = np.stack([x,np.zeros(len(x)),z],axis=1)
         self.spill = sum(shop.light(pos)*.105 for shop in self.shops)
         self.bounces = []
-        for posts in (self.posts[2:],self.posts[:1],self.posts[1:2]):
+        for posts in [self.posts[len(self.keys):], *[self.posts[i:i+1] for i in range(len(self.keys))]]:
             deck = np.zeros_like(tone)
             bank = np.zeros(len(x),'f')
             for pos in posts:
@@ -135,12 +153,8 @@ class Canal:
     def waves(self):
         e = self.echo
         u,v = self.u,self.v
-        # Intersect the camera ray with the water plane. Rain is blocked by
-        # the overhead deck footprint, regardless of the reflected silhouette.
-        shift = -b.WATER*raster.VIEW[1,1]*np.sqrt(2)
-        beam,span = self.x+shift,self.z+shift
-        self.covered = self.water & (abs(beam)<=b.CORNICE+b.CORNICE_WIDTH/2) & (span>=0) & (span<=b.SPAN)
-        shade = np.clip(1.3-abs(beam)/5.45,0,1)*1.25
+        beam = self.x-self.layout.level*raster.VIEW[1,1]*np.sqrt(2)
+        shade = np.clip(1.3-abs(beam)/5.45,0,1)*1.25 if self.layout.furnished else self.covered*.7
         self.shade = shade[self.water]
         self.water_tone,self.foam = waves(u,v,e,self.waterline,self.landing,shade)
         i = np.rint((u+e.ripple)*self.ppm/16-.5).astype('i').clip(0,self.shape[1]-1)
@@ -182,7 +196,7 @@ class Canal:
         self.seeds = {}
         self.wet_lights = []
         for key,mask in [('windows',self.panes),('shop',self.lamps),('posts',self.steady),
-                         ('west',self.switches[0]),('fixed',self.switches[1])]:
+                         *zip(self.keys,self.switches)]:
             points = samples(paint,mask,self.rise)
             self.seeds[key] = self.mirror.project(points,key)
             if key not in ('windows','shop'):
@@ -205,7 +219,7 @@ class Canal:
         self.post_light,self.bank_light = deck.copy(),bank.copy()
         self.amber = self.static.copy()
         self.stone_light = self.static_wet.copy()
-        for i,key in enumerate(('west','fixed')):
+        for i,key in enumerate(self.keys):
             if off & (1<<i):
                 continue
             self.glass |= self.switches[i]
@@ -235,7 +249,7 @@ class Canal:
     def render(self,mode,*,reflections=True,stone=True,power=True):
         power &= mode!='sun'
         night = mode=='night'
-        pal = mix(self.noct,self.sun,{'sun':1,'night':0,'rain':.605,'after':.83}[mode])
+        pal = mix(self.noct,self.sun,DAYLIGHT[mode])
         def ramp(label):
             return pal[list(avenue.COLORS).index(label)]
         image = ramp('rock')[self.road_tone]
@@ -291,11 +305,10 @@ class Canal:
 
     def emit(self,out):
         self.switch(0)
-        save(out,'surface',self.surface())
+        surface = self.surface()
         master = {sky:self.render(sky) for sky in SKIES}
-        for sky,image in master.items():
-            save(out,sky,image)
-        for off in (1,2,3):
+        deltas = np.zeros(self.shape,bool) if self.layout.sprites else None
+        for off in range(1,1 << len(self.keys)):
             self.switch(off)
             for sky in SKIES[1:]:
                 image = self.render(sky)
@@ -304,25 +317,42 @@ class Canal:
                 delta[changed,:3] = image[changed]
                 delta[changed,3] = 255
                 save(out,f'{sky}-{off}',delta)
+                if deltas is not None:
+                    deltas |= changed
+        palettes = {sky:mix(self.noct,self.sun,DAYLIGHT[sky]).reshape(-1,3) for sky in SKIES}
+        plants = self.layout.vegetation(out,self.owners,surface,master,deltas,palettes)
+        save(out,'surface',surface)
+        for sky,image in master.items():
+            save(out,sky,image)
+        return plants
 
 
-def produce(out: Path, model: Path | None, lamp: str) -> dict:
-    west = b.WEST[lamp]
-    canal = Canal(PPM,west)
-    canal.emit(out)
-    lights = (canal.seeds['west'],canal.seeds['fixed'])
+def build(out, data, root, models):
+    layout = Layout(data, root, models)
+    canal = Canal(layout)
+    plants = canal.emit(out)
+    lights = [canal.seeds[key] for key in canal.keys]
+    height, width = canal.shape
+    top = int(canal.water.any(axis=1).argmax())
     pool = export_pool(out,canal,WATER,canal.pads,canal.garden.flowers,(canal.static,),lights,
-                       [445,259,32],shade=canal.shade)
-    lamps = np.rint((b.ROOT + canal.posts[:2] @ raster.VIEW[:2].T)*PPM).astype('i').tolist()
-    aprons = [[round(u*PPM/16)-12,round(v*PPM/16)+5,12] for u,v in (west,b.EAST)]
-    # Fix the impact schedule to permanent landmarks. Moving the western
-    # fixture must not re-seed the rainfall across the rest of the canal.
+                       [top,height-top,min(32,(width-1)//2)],top=top,shade=canal.shade)
+    lamps = np.rint((b.ROOT + canal.posts[:len(lights)] @ raster.VIEW[:2].T)*layout.ppm).astype('i').tolist()
+    aprons = []
+    for _,at in layout.lamps:
+        x,y = np.asarray(at)*layout.ppm/16
+        # Project the ground spill onto visible wet paving, not the full lamp bounding box.
+        v,u = np.nonzero(canal.wet & (abs(canal.u-at[0])<21) & (abs(canal.v-at[1])<12))
+        if len(u):
+            i = np.argmin((u-x)**2 + (v-y-layout.ppm*.25)**2)
+            aprons.append([int(u[i]),int(v[i]),round(layout.ppm*.5)])
     reflections = []
-    for seed in (lights[1],canal.seeds['posts'],canal.seeds['windows']):
+    for seed in (*reversed(lights),canal.seeds['posts'],canal.seeds['windows']):
         y,x = np.nonzero((seed>0) & ~canal.covered & ~canal.pads)
         if len(x):
             i = np.argmin((x-x.mean())**2 + (y-y.mean())**2)
             reflections.append([int(x[i]),int(y[i])])
-    return dict(id='bridge',title='雨后桥头',width=canal.shape[1],height=canal.shape[0],ppm=PPM,
-                level=b.WATER,pool=pool,lamps=lamps,aprons=aprons,reflections=reflections,
-                eaves=[[132,252,.5,277],[258,310,.5,278],[608,214,.5,7],[734,277,.5,7]],petals=[])
+    scene = dict(width=width,height=height,ppm=layout.ppm,level=layout.level,pool=pool,
+                 lamps=lamps,aprons=aprons,reflections=reflections,eaves=layout.eaves,petals=[])
+    if plants:
+        scene['plants'] = plants
+    return scene, canal.owners

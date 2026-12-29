@@ -28,7 +28,38 @@ npm run pixel:b -- --environment .local/bridge/scene.json --look pixel-environme
 npm run pixel:studio -- --environment .local/bridge-v2/scene.json
 ```
 
-重打包已有分层时保持图层像素和锚点，重新生成周期波纹图。改地形、水位、遮挡或灯位时要从模型和标注重新绘制。源文件可从 [bridge_scene.py](pixel-b/environment/bridge_scene.py) 和 [court.py](pixel-b/environment/court.py) 学习固定方向、水平水面的镜像投影和灯组重绘。浏览器只读取明确列出的同目录 PNG，更新磁盘文件后重启调色台。渲染假设已上色的底板，避免再对整景叠一次光照。
+重打包已有分层时保持图层像素和锚点，重新生成周期波纹图。仅调风或水时，直接导入和保存 `look.json` 即可。旧 `scene.json` 可继续播放，缺少项目源时不能恢复物件的被遮面。不要对已上色的底板再做整景光照。
+
+#### 从项目源搭景和返修
+
+```sh
+npm run pixel:b -- --environment bridge --init art/canal
+npm run --silent pixel:b -- --environment art/canal/source.json --inspect
+npm run pixel:b -- --environment art/canal/source.json --out .local/canal
+npm run pixel:studio -- --environment .local/canal/scene.json
+```
+
+`--init` 把 `source.json` 与所用模型、材质复制到新目录。镜水庭院用 `--environment court --model <礼堂.glb> --init art/court`。目录可整体移动，外部项目沿用 `gk:pixel-b`。模型、配方与 PNG 使用项目内相对路径和正斜杠。按素材许可保管源件。游戏只带 `scene.json`、`files` 列出的 PNG 及需要的 `look.json`，不发布 `project/`、改稿单和选区。
+
+- `pixel-b/environment-source-v1` 用正交机位 `ortho`，画幅 `width`、`height` 为原生像素，密度 `ppm` 为 16 或 24，`level` 是相对路面的水平水面高度，单位米。`objects` 依次给出唯一 `id`、显示名 `label`、共享 `asset` 和 `at`。`at` 始终用每米 16 格的投影平面坐标，向右、向下为正。换密度无需换算锚点。`locked:true` 禁止改稿移动。
+- 桥头的 `terrain:{"kind":"canal","bridge":true}` 保留石桥和原岸线。另起布局时可改成 `{"kind":"canal","shore":[[0,245],[704,306]],"landing":[[0,390],[704,480]]}`，两条折线按横坐标递增，分别定义远岸和近岸，移除原桥及沿岸固定布景。按新岸线摆放物件。庭院保持原画幅、密度、水池、礼堂和长廊，西灯、东灯、常春藤与睡莲可移。
+- 运河 `assets` 可复用 `building` 的 `model` 和 `recipe`。支持有配套 Pixel B 材质的 Sculta 米制建筑。`lamp` 按实例顺序占用至多两路开关，位置在岸上。`roof` 和 `post` 的 `size` 按宽、深、高填写米数，`at` 为底面中心。灯心、镜面遮挡、湿石落光、遮雨和檐滴随几何重算。固定柱遮住水面，浮叶会保留下方的干净水层。
+- `plant` 与 `pad` 可复用源中 `ivy`、`lily` 和半径，或指定 `image` 和原生像素支点 `anchor`。索引 PNG 的 255 为空，0–83 按 [街景色阶](pixel-b/clock_street/avenue.py) 每组七色。自带图片的 `plant` 另填 `motion` 为 `grass` 或 `vine`，放在水面和开关灯差分之外的固定背景上。`pad` 在可见水面内浮动。
+- 顶层可选 `patches` 逐层合入二值透明 RGBA PNG。`{"image":"crest.png","on":"shop","at":[-4,-30]}` 相对物件落点，只覆盖物件可见像素。省略 `on` 时 `at` 固定在场景平面，可用 `sky` 限定单一天气。手修用于最终静态表面，不重算发光与反射，不覆盖动态水面和花木。
+
+调色台点物件查看来源和范围，先点「保护」再选要移动的物件。复制改稿单给 AI，用 `--inspect` 的 `revision` 校对 `base`，只修改 `changes` 中的目标坐标。下面示例把西岸灯移至岸墙后，保留东灯。将 `base` 替换为所用版本，存为 `art/move.json`。
+
+```json
+{"kind":"pixel-b/environment-edits-v1","base":"填写 revision","changes":[{"id":"west","at":[77,225]}],"protect":["east"]}
+```
+
+```sh
+npm run pixel:b -- --environment art/canal/source.json --select art/move.json --out .local/review
+npm run pixel:studio -- --environment .local/review/original/scene.json --environment .local/review/scene.json
+npm run pixel:b -- --environment art/canal/source.json --edits .local/review/selection.json --out .local/approved
+```
+
+`--select` 同时保留原稿和候选。黄色差异是四天气和开关灯组合的底板差异合集，保护检查还包括物件覆盖与受光表面标记。动态波纹随时间产生的差异不在图中。切换场景或重载同一路径的新导出时保留时刻和预览模式，灯组数量相同时沿用当前调节。恢复可返回上一份成功载入的导出。选区和差异不会写进 PNG。`--edits` 校验源文件、改稿单和预览文件后复用候选图层。遇到 `STALE` 从当前源重新预览，遇到 `PROTECTED` 改位置或处理遮挡，保留保护项。后续改稿使用选定版本的 `project/source.json`，所有输出写入新目录。
 
 **自己的分层**　从导出的 `scene.json` 和相邻 PNG 开始。保留 `pixel-b/environment-v1` 的原生画幅、像素密度 `ppm`、水位 `level`、四份天气底板和 `surface`。`files` 用图层名指向同名 PNG，坐标以左上角为原点，向右、向下为正。无水场景可省略 `pool` 及其贴图，无植被可省略 `plants` 及其贴图。无灯组时 `lamps`、`aprons` 填空数组并省略断电差分。完整字段见[场景类型](../../packages/plugin-pixel-stage/src/environment/model.ts)。
 

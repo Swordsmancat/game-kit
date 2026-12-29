@@ -30,42 +30,78 @@ const signature = Buffer.from('89504e470d0a1a0a', 'hex');
 // Only the environment-v1 layers are eligible, even if an invalid manifest lists other files.
 const layer = /^(?:surface|sun|(?:rain|after|night)(?:-[1-3])?|pool-(?:sun|rain|after|night|bed|lamps|glass|waves)|vegetation(?:-bare|-shade)?)$/;
 
-// Snapshot the manifest and only its adjacent PNGs. No request path reaches the filesystem.
+// Only the command line registers readers. Publish a complete directory atomically, with a
+// versioned URL so concurrent reloads can never mix images from two exports.
+const readers = new Map();
+const snapshots = new Map();
 function registerScene(path, index) {
   const prefix = `/environment/${index}/`;
-  const json = readFileSync(path);
+  const previous = snapshots.get(index);
+  const next = new Map();
+  const hash = createHash('sha256');
+  function read(name, optional = false) {
+    const file = name === 'scene.json' ? path : join(dirname(path), name);
+    const stat = lstatSync(file, { throwIfNoEntry:false });
+    if (!stat && optional) return;
+    if (!stat?.isFile()) throw new Error(`Expected a regular file: ${file}`);
+    const png = name.endsWith('.png');
+    const bytes = readFileSync(file);
+    if (png && !bytes.subarray(0, signature.length).equals(signature)) throw new Error(`Expected a PNG: ${file}`);
+    const old = previous?.files.get(name);
+    const asset = old?.[1].equals(bytes) ? old : [png ? 'image/png' : 'application/json', bytes];
+    next.set(name, asset);
+    hash.update(`${name}:${bytes.length}:`).update(bytes);
+    return bytes;
+  }
+  const json = read('scene.json');
   const { kind, title, files } = JSON.parse(json);
   if (kind !== 'pixel-b/environment-v1' || typeof title !== 'string' || !files || typeof files !== 'object' || Array.isArray(files)) {
     throw new Error(`Expected a Pixel B environment scene: ${path}`);
   }
-  const images = new Map();
   for (const [stem, name] of Object.entries(files)) {
     if (!layer.test(stem) || name !== `${stem}.png`) throw new Error(`Invalid image name in ${path}`);
-    const file = join(dirname(path), name);
-    if (!lstatSync(file).isFile()) throw new Error(`Expected a regular file: ${file}`);
-    const bytes = readFileSync(file);
-    if (!bytes.subarray(0, signature.length).equals(signature)) throw new Error(`Expected a PNG: ${file}`);
-    images.set(prefix + name, ['image/png', bytes]);
+    read(name);
   }
-  const url = prefix + 'scene.json';
-  assets.set(url, ['application/json', json]);
-  for (const [url, image] of images) assets.set(url, image);
+  const editor = read('editor.json', true);
+  if (editor) {
+    const metadata = JSON.parse(editor);
+    if (metadata?.kind !== 'pixel-b/environment-editor-v1') throw new Error(`Invalid environment editor for ${path}`);
+    read('owners.png');
+    if (metadata.difference) read('changes.png');
+  }
+  const version = prefix + hash.digest('hex') + '/';
+  if (previous?.version === version) return previous.entry;
   const key = createHash('sha256').update(resolve(path)).update(json).digest('hex').slice(0, 16);
-  return { url, title, key };
+  const entry = { url:version + 'scene.json', title, key:values.environment ? key : 'bridge', editor:!!editor };
+  if (previous) for (const name of previous.files.keys()) {
+    assets.delete(previous.version + name);
+    assets.delete(prefix + name);
+  }
+  for (const [name, asset] of next) {
+    assets.set(prefix + name, asset);
+    assets.set(version + name, asset);
+  }
+  snapshots.set(index, { version, files:next, entry });
+  return entry;
 }
 
-const scenes = values.environment?.map(registerScene) ?? [{ url:'/environment/0/scene.json', title:'桥头示例', key:'bridge' }];
+const scenes = values.environment?.map((path, index) => {
+  const load = () => registerScene(path, index);
+  readers.set(`/environment/${index}/latest`, load);
+  return load();
+}) ?? [{ title:'桥头示例' }];
 let sample;
 async function generateSample() {
   const temp = await mkdtemp(join(tmpdir(), 'pixel-studio-'));
   try {
     const out = join(temp, 'bridge');
     await promisify(execFile)(python, ['-B', join(source, 'render.py'), '--environment', 'bridge', '--out', out], { windowsHide:true });
-    registerScene(join(out, 'scene.json'), 0);
+    return registerScene(join(out, 'scene.json'), 0);
   } finally {
     await rm(temp, { recursive:true, force:true });
   }
 }
+if (!values.environment) readers.set('/environment/0/latest', () => sample ??= generateSample());
 const bundle = await build({
   entryPoints: [join(dir, 'studio.js')], write: false, bundle: true, format: 'esm', target: 'es2022',
   alias: discoverWorkspaceAliases(resolve(dir, '../../..')),
@@ -106,9 +142,12 @@ const server = createServer(async (request, response) => {
       if ((site && !['same-origin','none'].includes(site)) || (request.headers.origin && request.headers.origin !== origin)) {
         return response.writeHead(403).end();
       }
-      if (!values.environment && request.url === scenes[0].url) {
-        try { await (sample ??= generateSample()); }
-        catch (error) {
+      const load = readers.get(request.url);
+      if (load || (!values.environment && request.url === '/environment/0/scene.json')) {
+        try {
+          const entry = await (load ?? readers.get('/environment/0/latest'))();
+          if (load) return response.writeHead(200, { 'Content-Type':'application/json; charset=utf-8' }).end(JSON.stringify(entry));
+        } catch (error) {
           sample = undefined;
           console.error(error);
           return response.writeHead(500).end();

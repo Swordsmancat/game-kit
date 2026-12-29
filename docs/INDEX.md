@@ -13,6 +13,8 @@
 
 ## 相关入口
 
+- [第五批固定机位场景制作与局部返修](plans/retro-diffusion-workflow-integration.md#第五批从新场景起稿到局部返修)已接入。桥头移灯、保护、同刻重载和恢复通过。下一幅实际场景可从[项目源与改稿用法](../tools/asset-pipelines/README.md#从项目源搭景和返修)开始，游戏侧沿用原有运行时分层。
+
 - [第四批固定机位动态像素场景](plans/retro-diffusion-workflow-integration.md#固定机位动态场景接入判断)已接入。[Pixel B 分层导出、调色台和 Pixel Stage 用法](../tools/asset-pipelines/README.md#固定机位动态场景) · [庭院与桥头验收](../test-results/pixel-environment/paired/verification.json) · [仓外候选包复验](../test-results/pixel-environment/isolated/verification.json)。旧画法保持默认。具体游戏在目标设备复测，SDK 发布与自由转镜另行决定。
 
 - [框架自我蒸馏 P0–P4](plans/framework-distillation.md#本轮执行记录)已完成。[兼容建项](plans/external-game-consumption.md#日常多项目协同命令速查) · [逐对象与抽查](AI_GAME_TOOLS.md#哪个对象确实验过) · [返工反证](../.agents/skills/game-design/references/evidence-anchors.md#返工时先找能让自己改判的证据)。独立试包和改稿回退已验证，正式发版与商业游戏采用分别决定。

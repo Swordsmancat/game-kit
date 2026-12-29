@@ -41,6 +41,11 @@ class Hall:
         rules = bind_selections(markers['variants'][0]['selections'])
         night,_ = Pixels(g,f'hall-{ppm}',parts.openings).render(rules,'night',LIGHT)
         self.visible = night!=255
+        self.depth = g.depth
+        # Align roof runoff with the actual south window bays. The drops land
+        # on the raised paving at the foot of the facade.
+        self.eaves = sorted(t.eave(bay.center, finish.roof.height, finish.roof.run,
+                                   parts.openings.bottom, ppm) for bay in parts.openings.bays)
         solid = self.visible & ~g.edge[1]
         self.floor = solid & g.role('Foundation_','East_Portal_step','East_Portal_edge') & (g.normal[:,:,1]>.65)
         self.rose = solid & g.role('East_Rose_') & ~g.role('_moulding')
@@ -64,18 +69,27 @@ class Hall:
             plate[luminous] = self.plates['night'][luminous]
             self.plates[state] = plate
 
-    def stamp(self,dest,layer):
+    def crop(self, plate):
         x,y = self.offset
         h,w = self.visible.shape
-        mask = self.visible[max(-y,0):]
-        dest[max(0,y):y+h,x:x+w][mask] = layer[max(-y,0):][mask]
+        return plate[max(0,y):y+h,x:x+w]
+
+    def occlude(self, fixtures, depth):
+        # A movable post in front of the hall must also hide its window light.
+        start = max(-self.offset[1],0)
+        self.visible[start:] &= ~(self.crop(fixtures) & (self.crop(depth)>self.depth[start:]))
+
+    def stamp(self,dest,layer):
+        start = max(-self.offset[1],0)
+        mask = self.visible[start:]
+        self.crop(dest)[mask] = layer[start:][mask]
 
 
 class Court:
-    def __init__(self,ppm,hall,building,west=t.EDGE,level=t.LEVEL):
+    def __init__(self,ppm,hall,building,west,east,indices):
         self.ppm,self.hall = ppm,hall
         self.shape = t.HEIGHT*ppm,t.WIDTH*ppm
-        self.level = level
+        self.level = level = t.LEVEL
         v,u = np.indices(self.shape,'f')
         self.u,self.v = u,v = (u+.5)*16/ppm,(v+.5)*16/ppm
         self.shore,self.landing = t.pool(u)
@@ -84,23 +98,29 @@ class Court:
         self.tone,self.foam = waves(u,v,self.echo,self.waterline,self.landing)
         du,dv = u/16-t.ROOT[0],v/16-t.ROOT[1]
         self.x,self.z = (du+2*dv)/np.sqrt(2),(2*dv-du)/np.sqrt(2)
-        model,self.lights = t.court(west)
+        model,self.lights = t.court(west,east)
         depth,node,mat,norm,part,_,tri,names = project(model,ppm,t.ROOT,self.shape[::-1])
         # Keep geometry behind the moving foliage. The reflected camera and
         # the shadow map need just one projection for every exposure and sky.
+        left, right = part('west'), part('fixed')
+        hall.occlude(left|right, depth)
         self.facade = np.zeros(self.shape, bool)
         hall.stamp(self.facade, hall.visible)
         self.geometry = solid = (node>0) & ~self.facade
+        self.owners = np.zeros(self.shape, 'u1')
+        self.owners[solid & ~part(*(wall[0] for wall in t.WALLS))] = indices['gallery']
+        self.owners[left] = indices['west']
+        self.owners[right] = indices['east']
+        self.owners[self.facade] = indices['hall']
         self.wall = (v>=self.shore) & (v<self.waterline) & (v<self.landing)
         self.basin = (v>=self.waterline) & (v<self.landing) & ~solid & ~self.facade
         glass = solid & (mat==t.GLASS)
-        self.fixtures = (glass & part('west'), glass & part('fixed'))
+        self.fixtures = (glass & left, glass & right)
         # Receiver samples on the actual raised platform; the roof's vertical
         # footprint is wider than the colonnade. The two outside ledges get wet.
         world = np.dstack([du,dv,depth]) @ raster.VIEW
         steps = solid & part('step') & (norm[:,:,1]>.66)
-        x,_,z = t.point(*t.GALLERY)
-        self.cover = steps & (world[:,:,0]>=x-.82)&(world[:,:,0]<=x+t.BAY*t.BAYS+.82) & (abs(world[:,:,2]-z+t.DEPTH/2)<=t.DEPTH/2+.86)
+        self.cover = steps & t.under_roof(world[:,:,0],world[:,:,2])
         self.stone = Paving(np.where(steps,world[:,:,0],self.x),np.where(steps,world[:,:,2],self.z),self.echo)
         self.terrace = steps
         hall.stamp(self.terrace,hall.floor)
@@ -166,7 +186,7 @@ class Court:
         gallery = (x>=xx-.94)&(x<=xx+t.BAYS*t.BAY+1)&(z>=zz-t.DEPTH-1)&(z<=zz+1)
         self.facet -= 1.42*(gallery & (z<zz-.43) & (y<5.86))
         roof = gallery & (y>6.18) & (mat==t.TILES)
-        slates = (7.91-y)/.165
+        slates = (t.RIDGE+.01-y)/(t.PITCH/10)
         tile = (x-xx)/.37 + .5*np.floor(slates)
         texture = pattern(np.floor(tile),np.floor(slates))
         self.facet[roof] = (3.35-1.12*(tile%1<.165)-1.34*(slates%1>.66)+.72*(texture>.73)-.46*(texture<.26))[roof]

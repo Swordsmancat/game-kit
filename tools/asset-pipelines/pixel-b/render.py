@@ -116,13 +116,14 @@ if __name__ == '__main__':
     parser.add_argument('--look', type=Path, help='Base look, e.g. a previously selected look.json.')
     parser.add_argument('--out', type=Path, help='Output directory, defaults to .local/pixel-b for ordinary renders.')
     parser.add_argument('--lamp', choices=('edge', 'hidden'), help='Source lighting position for a sample environment.')
+    parser.add_argument('--environment', metavar='SCENE', help='Bridge, court (with --model), a project source.json or a layered scene.json.')
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--environment', metavar='SCENE', help='Export bridge, court (with --model), or a layered scene JSON to a fresh --out. Optional --look.')
+    mode.add_argument('--init', type=Path, help='Copy the environment source and its assets to a new project directory.')
     mode.add_argument('--street', action='store_true',
                       help='Also export the street at day, dusk and night. Use --clock and a new --out; --look allowed.')
-    mode.add_argument('--inspect', action='store_true', help='Print visible parts, lighting, colors and edit format as JSON.')
-    mode.add_argument('--select', metavar='FILE', help='Preview a pixel-b/edits-v2 recipe and save selection.json in a new --out directory.')
-    mode.add_argument('--edits', metavar='FILE', help='Apply selection.json or legacy variants (or - for stdin); use a fresh --out directory.')
+    mode.add_argument('--inspect', action='store_true', help='Print the building inventory or environment source anchors and revision as JSON.')
+    mode.add_argument('--select', metavar='FILE', help='Preview building or environment edits and save selection.json in a new --out directory.')
+    mode.add_argument('--edits', metavar='FILE', help='Apply selection.json or legacy building variants to a fresh --out directory.')
     args = parser.parse_args()
     machine = args.inspect or args.select or args.edits
     if machine:
@@ -130,9 +131,10 @@ if __name__ == '__main__':
         sys.stdin.reconfigure(encoding='utf-8-sig')
     try:
         if args.environment is not None:
-            from environment.export import export_environment
-            export_environment(args.environment, args.out, args.model, args.recipe, args.lamp, args.look)
+            from environment.project import run_project
+            run_project(args)
         else:
+            require(args.init is None, '--init', '--environment bridge or court')
             require(args.lamp is None, '--lamp', '--environment bridge or court')
             if args.model is None:
                 args.model = Path(__file__).with_name('shop.glb')

@@ -1,19 +1,40 @@
 import { loadPixelEnvironment, validatePixelEnvironmentLook } from '@game-kit/plugin-pixel-stage';
 import { $, editor, pressed, slider } from './controls.js';
+import { loadSource } from './source.js';
 
 // Keep the inspection point when switching between exports of the same scene.
 let time = 0, mode = 'full', paused = false;
 
-export async function environment(refresh) {
-  const select = $('environmentScene');
-  const entry = STUDIO_MODEL.scenes[select.selectedIndex];
-  const player = await loadPixelEnvironment(entry.url);
+export async function environment(refresh, current, previous, signal) {
+  const index = $('environmentScene').selectedIndex;
+  const response = await fetch(`/environment/${index}/latest`, { signal });
+  if (!response.ok) throw new Error('读取导出失败，请检查场景文件与调色台终端。');
+  const entry = await response.json();
+  if (entry.url === current?.url) return current;
+  if (entry.url === previous?.url) return previous;
+  const player = await loadPixelEnvironment(entry.url, signal);
+  let source;
+  try {
+    if (entry.editor) source = await loadSource(entry, player, signal);
+    const { scene } = player;
+    const validate = look => validatePixelEnvironmentLook(look, scene.lamps.length);
+    const state = editor(scene.look, `${scene.look.kind}/${entry.key}`, validate, refresh);
+    await state.restore();
+    signal?.throwIfAborted();
+    // Exercise the first frame before detaching the last good player.
+    player.draw(time, state.value, mode);
+    return controls(state, player, source, index, entry.url);
+  } catch (error) {
+    source?.destroy();
+    player.destroy();
+    throw error;
+  }
+}
+
+function controls(state, player, source, index, url) {
   const { canvas, scene } = player;
-  const validate = look => validatePixelEnvironmentLook(look, scene.lamps.length);
-  const state = editor(scene.look, `${scene.look.kind}/${entry.key}`, validate, refresh);
-  await state.restore();
-  if (STUDIO_MODEL.sample) select.options[0].text = scene.title;
-  select.title = scene.title;
+  const select = $('environmentScene');
+  Object.assign(state, { scene, source, index, url });
   state.size = `${scene.width} × ${scene.height} · ${scene.ppm} px/m`;
   canvas.id = 'environmentCanvas';
   canvas.setAttribute('aria-label', `${scene.title} · 定镜预览`);
@@ -24,12 +45,7 @@ export async function environment(refresh) {
   const toggles = document.querySelectorAll('[data-env-toggle]');
   const direction = $('envDirection');
   const change = (key, value) => state.replace({ ...state.value, [key]:value });
-  for (const button of skies) button.onclick = () => change('sky', button.dataset.envSky);
-  for (const button of toggles) {
-    const key = button.dataset.envToggle;
-    button.onclick = () => change(key, !state.value[key]);
-  }
-  direction.onchange = () => change('direction', Number(direction.value));
+  const lampGroup = $('envLamps').cloneNode(false);
   const lamps = scene.lamps.map(([x, y], index) => {
     const button = document.createElement('button');
     button.dataset.envLamp = index;
@@ -37,7 +53,7 @@ export async function environment(refresh) {
     const name = scene.lamps.length === 2 ? (x < scene.lamps[1-index][0] ? '左灯' : '右灯') : `灯 ${index+1}`;
     const mask = 1 << index;
     button.onclick = () => change('off', state.value.off ^ mask);
-    $('envLamps').append(button);
+    lampGroup.append(button);
     return look => {
       button.disabled = look.sky === 'sun';
       const lit = !button.disabled && !(look.off & mask);
@@ -52,11 +68,9 @@ export async function environment(refresh) {
     $('envSunHint').hidden = !lamps.length || look.sky !== 'sun';
     direction.value = String(look.direction);
   });
-  slider(state, 'envWater', '波幅', 'wave', [0,2]);
-  slider(state, 'envWater', '波速', 'speed', [0,2]);
-  slider(state, 'envWater', '碎光', 'breakup', [0,2]);
-  slider(state, 'envWind', '风力', 'wind', [0,2]);
-  slider(state, 'envWind', '摆幅', 'sway', [0,2]);
+  const water = $('envWater').cloneNode(false);
+  const wind = $('envWind').cloneNode(false);
+  let initialized = false;
 
   let frame = 0, previous = 0;
   function draw() {
@@ -72,6 +86,11 @@ export async function environment(refresh) {
     previous = now;
     frame = requestAnimationFrame(animate);
   }
+  state.suspend = () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener('keydown', keydown);
+    previous = 0;
+  };
   function pause(value) {
     paused = value;
     cancelAnimationFrame(frame);
@@ -86,10 +105,6 @@ export async function environment(refresh) {
     time = Math.max(0, time + delta/30);
     draw();
   }
-  $('envPlay').onclick = () => pause(!paused);
-  $('envRestart').onclick = () => { previous = time = 0; draw(); };
-  $('envStep').onclick = () => step(1);
-  for (const button of modes) button.onclick = () => { mode = button.dataset.envMode; state.draw(); };
   function keydown(event) {
     if (host.hidden || event.altKey || event.ctrlKey || event.metaKey || event.target.matches('input,select,textarea')) return;
     if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
@@ -108,18 +123,55 @@ export async function environment(refresh) {
     draw();
   };
   state.capture = () => ({ canvas, name:`pixel-${scene.id}-${state.value.sky}-${mode}` });
-  state.activate = () => {
-    state.update();
+  state.activate = from => {
+    select.selectedIndex = index;
+    select.options[index].text = select.length === 1 ? scene.title : `${index+1} · ${scene.title}`;
+    select.title = scene.title;
+    $('envLamps').replaceWith(lampGroup);
+    $('envWater').replaceWith(water);
+    $('envWind').replaceWith(wind);
+    if (!initialized) {
+      slider(state, 'envWater', '波幅', 'wave', [0,2]);
+      slider(state, 'envWater', '波速', 'speed', [0,2]);
+      slider(state, 'envWater', '碎光', 'breakup', [0,2]);
+      slider(state, 'envWind', '风力', 'wind', [0,2]);
+      slider(state, 'envWind', '摆幅', 'sway', [0,2]);
+      initialized = true;
+    }
+    for (const button of skies) button.onclick = () => change('sky', button.dataset.envSky);
+    for (const button of toggles) {
+      const key = button.dataset.envToggle;
+      button.onclick = () => change(key, !state.value[key]);
+    }
+    direction.onchange = () => change('direction', Number(direction.value));
+    $('envPlay').onclick = () => pause(!paused);
+    $('envRestart').onclick = () => { previous = time = 0; draw(); };
+    $('envStep').onclick = () => step(1);
+    for (const button of modes) button.onclick = () => { mode = button.dataset.envMode; state.draw(); };
+    const related = from?.scene.id === scene.id;
     host.replaceChildren(canvas);
+    $('envSource').hidden = !source;
+    source?.mount(related ? from.source : undefined);
+    if (from && from.scene.lamps.length === scene.lamps.length) {
+      // Carry the viewing conditions across exports without overwriting another entry's draft.
+      state.replace(from.value, { persist:from.index === index && related });
+    } else state.update();
     window.addEventListener('keydown', keydown);
     pause(paused);
   };
   state.deactivate = () => pause(true);
+  state.detach = () => { state.suspend(); source?.unmount(); };
   state.dispose = () => {
-    cancelAnimationFrame(frame);
-    window.removeEventListener('keydown', keydown);
-    for (const id of ['envLamps','envWater','envWind','environment']) $(id).replaceChildren();
-    clock.textContent = '';
+    state.suspend();
+    if (canvas.isConnected) {
+      source?.unmount();
+      for (const button of [...skies, ...toggles, ...modes]) button.onclick = null;
+      direction.onchange = $('envPlay').onclick = $('envRestart').onclick = $('envStep').onclick = null;
+      host.replaceChildren();
+      for (const id of ['envLamps','envWater','envWind']) $(id).replaceChildren();
+      clock.textContent = '';
+    }
+    source?.destroy();
     player.destroy();
   };
   return state;

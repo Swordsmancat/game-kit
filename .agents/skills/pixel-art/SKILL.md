@@ -64,7 +64,9 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 
 需要交互查看时 `npm run pixel:studio -- --review <review.json>`（仓外 `gk:pixel-studio`）。两类配方不可混用，不能拿网页草稿当源文件。见 `tools/asset-pipelines/README.md` 的「方案 B 由 AI 改稿」和「局部夜灯」。
 
-**固定机位动态场景**。需要水面、灯影、花木或天气时，先看 `tools/asset-pipelines/README.md` 的「固定机位动态场景」。`npm run pixel:b -- --environment bridge --out <新目录>` 可从随附素材起稿，`npm run pixel:studio -- --environment <目录>/scene.json` 可同刻看原版、仅水面和完整环境。仓外用 `gk:pixel-b`、`gk:pixel-studio`。沿用 `pixel-b/environment-look-v1` 配方和对应分层，移灯或改水位需从有标注的源文件重出。用 `@game-kit/plugin-pixel-stage` 的 `loadPixelEnvironment`、`mountPixelEnvironment` 挂载，在游戏中复查原速运动、桥下遮雨、关灯和还原。单张成图不含被遮住的底图，不能直接恢复整套分层。
+**固定机位动态场景**。需要水面、灯影、花木或天气时，先看 `tools/asset-pipelines/README.md` 的「固定机位动态场景」。`npm run pixel:b -- --environment bridge --init <项目新目录>` 复制模型、材质和 `source.json`。用 `--environment <source.json> --out <导出新目录>` 绘制，`npm run pixel:studio -- --environment <导出目录>/scene.json` 同刻看原版、仅水面和完整环境。仓外用 `gk:pixel-b`、`gk:pixel-studio`。只调整风力、水波、天气或开关灯时沿用分层，保存 `pixel-b/environment-look-v1`。游戏使用 `@game-kit/plugin-pixel-stage` 的 `loadPixelEnvironment`、`mountPixelEnvironment`。原尺寸看原速运动与实际遮挡。单张成图不含被遮住的底图，不能直接恢复整套分层。
+
+**局部移动场景物件**。沿用所选版本的 `project/source.json` 或原项目源，用 `--environment <source.json> --inspect` 核对 `revision`。按调色台的 `pixel-b/environment-edits-v1` 改稿单保留 `base`、目标 `id` 和 `protect`，只改 `changes` 中的 `at`。投影坐标按每米 16 格，和原生像素分开。带同一场景源执行 `--select <改稿单> --out <预览新目录>`，调色台可将 `original/scene.json` 和 `scene.json` 同刻对照并查看差异。确认后以相同输入执行 `--edits <预览目录>/selection.json --out <交付新目录>`。`STALE` 重新预览，`PROTECTED` 排查遮挡和关联落光，不能删除保护项。复用已有交付图和差分，不重复重绘。
 
 **实时 W3 穿林日色**。`pixel:world` 的示例地址加 `?style=woodland`，调色台选「Pixel World → W3 穿林日色」。原版 `pixel-world/v1` 只用 `applyPixelWorldLook(world.lighting, look)`；`pixel-world/woodland-v1` 先 `validatePixelWoodlandLook(look)`，按 `packages/plugin-pixel-world/README.md` 启用 `woodland`，传入 `look.brassHighlight`，再应用 `look.lighting`。仅收铜环高光用 `world.woodland.setBrassHighlight` 调整 `woodlandTag.brassRing`，不换石拱、角色材质或降低全景亮度。改坡后重建地形并重种受影响的植被；同姿势与转镜分别检查，旧项目不要默认启用。
 

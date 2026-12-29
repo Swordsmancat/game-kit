@@ -52,6 +52,8 @@ def export_pool(out, scene, colors, pads, flowers, glass, lamps, drops, *, top=N
     for channel,seed in enumerate(glass):
         bed[:,:,channel] = light(seed)
     save(out,'pool-glass',bed)
+    # With fewer than two groups the unused channels must not retain window light.
+    bed.fill(0)
     for channel,seed in enumerate(lamps):
         bed[:,:,channel] = light(seed)
     bed[:,:,2] = groups[top:] + 128*(pads[top:] & flowers[top:])

@@ -39,10 +39,10 @@ def crown(s):
     return .045 + 3.36*sin(pi*s/SPAN)
 
 
-def bridge(west):
+def bridge(anchors, level, furnished):
     model = Model()
     rng = Random(753)
-    box, rod = model.box, model.lathe
+    rod = model.lathe
     lamps = []
 
     def band(name, mat, x, width, path):
@@ -62,6 +62,16 @@ def bridge(west):
             rod(name+'rib'+str(i), IRON, (x+.3*cos(a), y+2.51, z+.3*sin(a)),
                 (.122*cos(a), .72, .122*sin(a)), .032, n=6)
 
+    if furnished:
+        span(model, band, lantern, rng, level)
+    fixed = len(lamps)
+    for i,at in enumerate(anchors):
+        lantern(f'quay{i}_', *point(*at))
+    return model, np.asarray(lamps[fixed:] + lamps[:fixed]).reshape(-1,3)
+
+
+def span(model, band, lantern, rng, water):
+    box, rod = model.box, model.lathe
     # Open central vault and two small flood arches. Individually dressed, flared voussoirs.
     for j, (mid, r, rise, n, rim) in enumerate([(2, 1.09, 1.34, 7, .29), (12, 7.63, 3.42, 25, .68), (22, 1.09, 1.34, 7, .29)]):
         def curve(i, k=0):
@@ -80,8 +90,8 @@ def bridge(west):
     for i, (a, b) in enumerate([(0, .91), (3.09, 4.37), (19.63, 20.91), (23.09, 24)]):
         m = (a+b)/2
         h = crown(m)
-        band(f'pier{i}', MASONRY, 0, 4.26, [(a, WATER), (b, WATER), (b, crown(b)-.22), (a, crown(a)-.22)])
-        for j,(lo,hi,r,mat) in enumerate([(WATER,-1.02,1.19,DARK), (-1.02,-.75,1.29,BLOCK),
+        band(f'pier{i}', MASONRY, 0, 4.26, [(a, water), (b, water), (b, crown(b)-.22), (a, crown(a)-.22)])
+        for j,(lo,hi,r,mat) in enumerate([(water,-1.02,1.19,DARK), (-1.02,-.75,1.29,BLOCK),
                                           (-.75,h-.48,.98,MASONRY), (h-.48,h-.25,1.15,TRIM)]):
             box(f'pier{i}base{j}', mat, (0,(lo+hi)/2,m), (4.97*r,hi-lo,(b-a)*r))
         for side in (-1,1):
@@ -134,9 +144,7 @@ def bridge(west):
                     p,q = knot(k/5), knot((k+1)/5)
                     rod(tag+'line'+str(k),IRON,p,q-p,.037,n=5)
             x0,z0 = x,z
-    fixed = len(lamps)
-    for i,(u,v) in enumerate([west,EAST,(39,417)]):
-        lantern('quay'+str(i)+'_',*point(u,v))
+    lantern('near_', *point(39,417))
     # Chestnut tea crates with fitted hoops and a wax seal.
     for i,(u,v,size) in enumerate([(81,277,1.01),(97,276,.664),(662,255,1.08),(672,257,.71),(159,463,.83),(172,466,1.02)]):
         tag = f'crate{i}'
@@ -145,7 +153,6 @@ def bridge(west):
         for side in (-1,1):
             box(tag+str(side),BRASS,(x+side*.31*size,size*.424,z),(.074,.888*size,1.045*size))
         box(tag+'seal',RED,(x,size*.55,z+.502*size),(.224,.212,.033))
-    return model, np.asarray(lamps[fixed:fixed+2] + lamps[:fixed] + lamps[fixed+2:])
 
 
 def project(model, ppm, origin, size, *, underside_level=None):

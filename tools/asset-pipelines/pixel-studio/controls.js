@@ -25,23 +25,24 @@ export function editor(defaults, key, validate, refresh) {
       refresh();
     },
     edit(next) { value = next; state.update(); },
-    commit() {
+    commit({ persist = true } = {}) {
       const json = JSON.stringify(value);
       if (json === JSON.stringify(history[index])) return;
       history.splice(++index, Infinity, value);
       if (history.length > 65) { history.shift(); index--; }
-      state.persist(json);
+      if (persist) state.persist(json);
+      else refresh();
     },
     persist(json) {
       try { localStorage.setItem(key, json); }
       catch { notify('浏览器未保存草稿，请导出配方。'); }
       refresh();
     },
-    replace(next) {
+    replace(next, options) {
       validate(next);
       state.comparing = false;
       state.edit(next);
-      state.commit();
+      state.commit(options);
     },
     async restore(verify) {
       try {

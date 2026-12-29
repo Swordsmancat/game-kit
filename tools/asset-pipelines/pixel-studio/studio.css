@@ -48,9 +48,18 @@ main { display: grid; grid-template-columns:minmax(0,1fr) 352px; height: calc(10
 #passageSettings button,#cue { flex:1; }
 #scene { cursor:grab; touch-action:none; }
 #scene:active { cursor:grabbing; }
-#environmentCanvas { image-rendering:pixelated; max-width:100%; max-height:100%; object-fit:contain; }
-#envTransport { flex:1; min-width:0; flex-wrap:nowrap; }
-#environmentScene { flex:1; min-width:0; max-width:19em; text-overflow:ellipsis; }
+#environment { display:grid; place-items:center; grid-template:minmax(0,1fr) / minmax(0,1fr); }
+#environment canvas { grid-area:1 / 1; image-rendering:pixelated; max-width:100%; max-height:100%; object-fit:contain; }
+#environmentCanvas[data-revision] { cursor:crosshair; }
+#envOverlay { pointer-events:none; }
+#envTransport { flex:1 1 390px; min-width:0; }
+#environmentScene { flex:1 1 96px; min-width:0; max-width:19em; text-overflow:ellipsis; }
+#envSource p,#envRevision { overflow-wrap:anywhere; white-space:pre-line; }
+#envRevision { max-width:100%; }
+#envSource .row + p { margin-bottom:10px; }
+#envObject { flex:1; min-width:0; }
+#envRequest { margin-top:10px; }
+#envChanges,#envProtected { color:var(--gold); }
 #envPreview { gap:14px; flex-wrap:nowrap; }
 #envPreview button { padding:5px 10px; }
 #envTime { font:13px/1.4 ui-monospace,Consolas,monospace; white-space:nowrap; }
@@ -106,9 +115,9 @@ section p { margin-top:10px; }
 #ramps summary { font-size:13px; cursor:pointer; }
 #ramps details .row { margin:12px 0; }
 #ramps i { width:22px; height:22px; border:1px solid #ffffff30; border-radius:3px; }
-#request { display:block; width:100%; resize:vertical; background:var(--well); border:1px solid var(--line); border-radius:5px; padding:10px; font:inherit; line-height:1.6; color:var(--ink); }
-#request::placeholder { color:#929aaa; }
-#copyBrief { width:100%; color:var(--mint); margin-top:10px; border-color:#42736a; background:#223b39; }
+#request,#envRequest { display:block; width:100%; resize:vertical; background:var(--well); border:1px solid var(--line); border-radius:5px; padding:10px; font:inherit; line-height:1.6; color:var(--ink); }
+#request::placeholder,#envRequest::placeholder { color:#929aaa; }
+#copyBrief,#envCopyBrief { width:100%; color:var(--mint); margin-top:10px; border-color:#42736a; background:#223b39; }
 #variants { display:grid; gap:6px; margin-top:12px; }
 #variants button { text-align:left; white-space:normal; overflow-wrap:anywhere; }
 #variants small { display:block; margin:3px 0 0; font-size:12px; color:var(--dim); }
