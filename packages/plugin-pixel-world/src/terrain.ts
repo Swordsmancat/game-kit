@@ -10,6 +10,31 @@ export interface PixelTerrainGrid {
   readonly rampThreshold?: number;
 }
 
+export interface PixelShore {
+  /** Signed distance in metres, negative in the channel or basin. */
+  distance(x: number, z: number): number;
+  level: number;
+  /** Metres below the surface at the deepest point. */
+  depth: number;
+  /** Horizontal distance from the shore to the bed and to unmodified land. */
+  width: number;
+}
+
+/** Shape both banks of a stream or the rim of a lake without changing the distant hills. */
+export function createPixelShoreHeight(land: (x: number, z: number) => number, shore: PixelShore) {
+  const { distance, level, depth, width } = shore;
+  if (!Number.isFinite(level) || !Number.isFinite(depth) || depth <= 0 || !Number.isFinite(width) || width <= 0) {
+    throw new RangeError('Invalid shore level, depth or width');
+  }
+  return (x: number, z: number) => {
+    const d = distance(x, z);
+    if (d >= width) return land(x,z);
+    if (d <= -width) return level - depth;
+    const t = Math.abs(d) / width;
+    return level + (d < 0 ? -depth : land(x,z) - level) * (t * (2-t));
+  };
+}
+
 /** Optional hit on the non-indexed surface. The weights are (1-u-v, u, v). */
 export interface PixelTerrainHit {
   firstVertex: number;

@@ -1,5 +1,6 @@
-import { applyPixelWorldLook, emberLook, type PixelPondWeather, type PixelPond, type PixelLightFixture, type PixelWorld } from '@game-kit/plugin-pixel-world';
-import { pondWeather } from './hd/art';
+import {
+  applyPixelWeather, createPixelWeather, emberLook, type PixelPondWeather, type PixelPond, type PixelLightFixture, type PixelWorld,
+} from '@game-kit/plugin-pixel-world';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const active = (id: string) => el(id).ariaPressed==='true';
@@ -81,14 +82,15 @@ export function bindPondControls(world: PixelWorld, {pond,locals,fixtures}: Pond
     select(local.value);
   }
   function environment() {
-    const preset=pondWeather(sky,true);
-    const look=isEmber() ? {...emberLook,daylight:sky==='after' ? emberLook.daylight : preset.lighting.daylight,
-      rays:sky==='night' || sky==='rain' ? preset.lighting.rays : emberLook.rays} : preset.lighting;
-    const daylight=manualDay ?? look.daylight;
-    sun.value=String(Math.round(100*daylight));
-    applyPixelWorldLook(world.lighting,{...look,daylight,rays:active('rays') ? look.rays : 0});
-    world.lighting.wind=active('wind') ? preset.wind : 0;
-    pond.apply({...preset.pond,reflection:active('glints') ? preset.pond.reflection : 0});
+    const preset=createPixelWeather(sky);
+    if (isEmber()) preset.lighting={...emberLook,daylight:sky==='after' ? emberLook.daylight : preset.lighting.daylight,
+      rays:sky==='night' || sky==='rain' ? preset.lighting.rays : emberLook.rays};
+    if (manualDay!==undefined) preset.lighting.daylight=manualDay;
+    sun.value=String(Math.round(100*preset.lighting.daylight));
+    if (!active('rays')) preset.lighting.rays=0;
+    if (!active('wind')) preset.wind=0;
+    if (!active('glints')) preset.pond.reflection=0;
+    applyPixelWeather(world,preset,pond);
     for (const button of weather) button.ariaPressed=String(button.dataset.sky===sky);
   }
   function reset() {

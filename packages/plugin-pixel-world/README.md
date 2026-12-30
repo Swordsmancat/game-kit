@@ -1,6 +1,6 @@
 # 像素世界：选择与接入
 
-固定角度的书店、道具或预制日夜用 [B 离线出图](../../tools/asset-pipelines/README.md#三维模型的两条像素路线)。二维精灵与法线光用 `pixel-stage`。镜头绕行、场景物体互相投影、角色走上坡面等情况可选本插件。两条运行时路线独立，不用为同一场景同时创建 PixiJS 和 Three.js。
+**Pixel World** 是框架的三维像素游戏方案，适合镜头绕行、物体互相投影或角色走上真实坡面。若只需二维精灵、法线光和分层视差，选 **Pixel Stage**，可直接用手绘素材或搭配 [Pixel B 离线出图](../../tools/asset-pipelines/README.md#三维模型的两条像素路线)。两套方案各自独立，无需为同一场景同时创建 PixiJS 和 Three.js。
 
 ## 看实际效果
 
@@ -11,6 +11,36 @@
 加 `?style=passage` 或选「林下追光」，在更密的林地对照两项新画法。仅这个示例预先打开两项。初始停在 F46「穿枝」，单独切换「枝叶让路」；选 F143「回望」，单独切换「加宽副环」并拖动慢转。调日照可对照夜景。两个按钮都不切场景、不重置姿势。「从头播放」按 24 帧/秒走完 144 帧，在回望处停下。随时按 WASD、空格或点「自由行走」接手，绕开树干、石碑和拱柱；再次点「自由行走」回到接手前的路线帧。「回到原位」回 F46。
 
 `npm run verify:pixel-world` 使用系统 Edge 生成 `test-results/pixel-world/index.html`（可离线单独打开）、实机图和读回报告。浏览器需 WebGL 2。演示仅有场景内的简单行走限制，不提供通用碰撞规则、关卡或战斗判定。
+
+## 搭建新场景
+
+在 `npm run pixel:world` 的地址打开 `/mill/`，加 `?paused` 可停在第一帧。拖动转镜、滚轮缩放，点亮窗或灯芯开关单灯，点河面试涟漪。选雨夜后逐帧看水轮叶片触水。这个[水磨坊](example/mill/mill.ts)只从包根和 Three.js 导入，构图、房屋、河道与时钟都归项目。
+
+仓内用 `npm run pixel:landscape -- --init art/mill`。已装本版 `@game-kit/plugin-pixel-world`、`three` 和 `@types/three` 的仓外项目用 `npm run gk:pixel-landscape -- --init art/mill`。目标必须是新目录。启动 Vite 后打开 `/art/mill/`，单独构建可用 `npx vite build art/mill --base ./`。在框架执行 `npm run verify:pixel-landscape` 可复验临时仓外安装、类型、生产构建、浏览器操作和三档计时。报告在 `test-results/pixel-landscape/verification.json`。
+
+```ts
+import { createPixelLandscape, createPixelShoreHeight, createPixelWorld } from '@game-kit/plugin-pixel-world';
+
+const world = createPixelWorld({ host, woodland: {}, view: { pixelsPerMetre: 28 } });
+const heights = createPixelShoreHeight(() => .35, {
+  level: 0, depth: .8, width: 1.4,
+  distance: (x,z) => Math.abs(z - Math.sin(x*.7)) - 1.8,
+});
+const land = createPixelLandscape(world, {
+  terrain: { columns: 97, rows: 97, originX: -12, originZ: -12, cellSize: .25, heights, tint: {} },
+  vegetation: { seed: 21, density: 4, trees: [{ x: -3, z: -4, color: 0xd97532 }] },
+  water: { level: 0, ripples: true }, weather: 'after',
+});
+world.setDensity(2);
+land.render(0);
+```
+
+- 每个新 `woodland` 世界组合一次，宿主插件可直接用 `PIXEL_WORLD_SERVICE`。在自己的渲染循环内，先更新角色、灯位和 `land.cutout?.setFocus(...)`，再 `land.render(秒)`。触水事件调用 `land.pond?.contact({x,z,time,strength})`，回放跳转前 `clearContacts()`。独立创建的世界退出时 `world.dispose()`，宿主插件由宿主释放。
+- `terrain.heights` 支持原有顶点数组或世界坐标函数。`createPixelShoreHeight` 的负区挖低，零为岸，正区接回原有陆地。沿河用到中心线的距离减半宽，池塘用到中心的距离减半径。用足够密的网格和合适的 `rampThreshold` 避免将缓坡切成断崖。`tint: {}` 选用第八批草地、岩面过渡，也能传 `grass`、`rock` 和 `mask`。省略 `tint` 保持原色。草根和反弹光在上色后采样。
+- `vegetation` 继承 `createPixelGrove` 的固定种子、树位、草花密度和分布遮罩，过滤水面及以下的位置。可用 `crown` 替换树冠。`water` 可省略，旱地只应用天光和风。组合入口对一张静态地图使用同一水平面，露出的区域由实际地形决定。需要动态重种、多块独立接收面或自定义水网格时分别用地形、植被和 `createPixelPond` 接口。
+- 在 `build({terrain,masonry})` 中放置建筑与灯具。用 `createPixelMasonry()` 的 `block`、`flag`、`path` 制作缺角岩块、石阶与碎石路，最后 `world.scene.add(batch.mesh(masonry))`。路径以米为单位，`heightAt` 返回 `undefined` 可留出禁铺区域。急转角处石块可能相交，近景转弯可手排。反复使用的梁柱等用 `createPixelProps` 合批，每种形状使用独立几何体。灯芯单独建网格，返回 `{fixtures, blockers}`，最多 16 盏灯。`createPixelLamp(role,x,y,z)` 支持 `entry`、`entryWarm`、`path`、`pathWide`、`pathDim`、`beacon`、`hand`。动态灯持有同一对象，单灯开关与滤色用 `land.locals.apply`。
+- `land.setWeather('sun' | 'rain' | 'after' | 'night')` 使用第八批光色、风与水面参数。也可编辑 `createPixelWeather('night')` 返回的独立对象，再交给 `setWeather`。低层接入用 `applyPixelWeather(world, preset, pond)`，兼容原色用 `createPixelWeather('night','classic')`。第十二批笔触与归火材质不会随天气自动开启。
+- 磨坊可导入调色台的独立 `pixel-world/pond-v1`。`land.applyLook(input)` 先校验，再应用原配方的光色、天气、铜环高光和可选归火画法。`art` 只在原池塘表示示例布局与笔触。单灯文件含项目 ID，跨图先确定映射与保护要求，按[单灯调整](#可选单灯调整)另验。不要直接把旧 ID 套到新图。
 
 ## 高清池塘与逻辑分辨率
 

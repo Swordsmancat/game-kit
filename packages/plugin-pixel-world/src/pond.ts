@@ -8,6 +8,7 @@ import { validatePixelPondSettings, type PixelPondSettings } from './look';
 import { createPondMap } from './pondMap';
 import { pondShader, rainFragment, rainVertex } from './pondShader';
 import type { PixelTerrain } from './terrainMesh';
+import { pixelWeatherDaylight } from './weather';
 import type { PixelWorld } from './world';
 
 export const PIXEL_POND_CONTACT_LIMIT = 6;
@@ -55,10 +56,10 @@ export interface PixelPond {
 }
 
 const weather = {
-  sun:   {day:.97,water:0x137b93,edge:0x64d6ab,sky:0xfffabb,waves:new Vector3(1.09,.28,.95)},
-  rain:  {day:.36,water:0x1f5674,edge:0x3d918a,sky:0x9dd8dc,waves:new Vector3(1.8,.79,.25)},
-  after: {day:.73,water:0x15668b,edge:0x43c0a6,sky:0xffd381,waves:new Vector3(.91,.21,.74)},
-  night: {day:0,water:0x132454,edge:0x166781,sky:0x75c5d7,waves:new Vector3(1.46,.54,.17)},
+  sun:   {water:0x137b93,edge:0x64d6ab,sky:0xfffabb,waves:new Vector3(1.09,.28,.95)},
+  rain:  {water:0x1f5674,edge:0x3d918a,sky:0x9dd8dc,waves:new Vector3(1.8,.79,.25)},
+  after: {water:0x15668b,edge:0x43c0a6,sky:0xffd381,waves:new Vector3(.91,.21,.74)},
+  night: {water:0x132454,edge:0x166781,sky:0x75c5d7,waves:new Vector3(1.46,.54,.17)},
 };
 
 // A single instanced quad batch, with no per-drop matrices or CPU animation.
@@ -179,7 +180,7 @@ export function createPixelPond(world: Pick<PixelWorld,'paint'|'scene'|'lighting
     uniforms.pondReflection.value = enabled ? settings.reflection : 0;
     uniforms.pondWet.value = enabled && key!=='sun' ? settings.wetness : 0;
     uniforms.pondRain.value = enabled && (key==='rain' || key==='night') ? settings.rain : 0;
-    uniforms.pondDay.value = palette.day;
+    uniforms.pondDay.value = pixelWeatherDaylight[key];
     uniforms.deepWater.value.setHex(palette.water).convertLinearToSRGB();
     uniforms.shoals.value.setHex(palette.edge).convertLinearToSRGB();
     uniforms.pondSky.value.setHex(palette.sky).convertLinearToSRGB();

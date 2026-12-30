@@ -4,9 +4,10 @@
 
 ## 三维模型的两条像素路线
 
-- 固定机位用离线 **B**。在框架根目录运行 `npm run pixel:b`，新建的仓外 SDK 游戏运行 `npm run gk:pixel-b`。使用 Python、Pillow、NumPy、SciPy，无需运行三维编辑器。默认使用 [月叶书店](pixel-b/shop.glb) 与 [材质配方](pixel-b/shop.json)，在 `.local/pixel-b/` 生成 16、24 像素／米的日夜透明 PNG，锚点为 `(160,272)` 与 `(240,408)`。已有同名输出会被替换。
+- **二维 · Pixel Stage** 可直接使用手绘图集。从模型预制固定角度素材时，可搭配 **Pixel B** 离线出图。在框架根目录运行 `npm run pixel:b`，新建的仓外 SDK 游戏运行 `npm run gk:pixel-b`。使用 Python、Pillow、NumPy、SciPy，无需运行三维编辑器。默认使用 [月叶书店](pixel-b/shop.glb) 与 [材质配方](pixel-b/shop.json)，在 `.local/pixel-b/` 生成 16、24 像素／米的日夜透明 PNG，锚点为 `(160,272)` 与 `(240,408)`。已有同名输出会被替换。
 - `npm run pixel:b -- --model art/hall.glb --recipe art/hall.json --out .local/hall` 适用于兼容书店命名和缓冲布局的 Sculta 0.5.1 米制、Y 向上建筑。配方控制主坡、窗饰、灯位、门板和材质色阶。渲染保留原来的 45° 方位、30° 俯角及取景范围。未分区的普通 GLB 要先做适配，不能仅改名。日夜 PNG 已烘焙光照。
-- 需要实时镜头和跨物体投影时，在框架根目录 `npm run pixel:world`。见 [实时像素世界](../../packages/plugin-pixel-world/README.md)。此路线直接用三维几何，不依赖 B 的输出或 Python。
+- **三维 · [Pixel World](../../packages/plugin-pixel-world/README.md)** 适合绕行看背面或实时计算跨物体投影。在框架根目录运行 `npm run pixel:world`。此路线直接用三维几何，不依赖 Pixel B 的输出或 Python。
+- 制作新地形和水系时，在上述地址打开 `/mill/`。`npm run pixel:landscape -- --init art/mill` 复制可改的水磨坊，仓外用 `gk:pixel-landscape`。见[搭建新场景](../../packages/plugin-pixel-world/README.md#搭建新场景)和[选型与验收](../../.agents/skills/pixel-art/references/pixel-world.md)。
 - 两套选稿都需显式开启：固定角度选[局部夜灯](#局部夜灯)，实时镜头选 [W3 穿林日色](../../packages/plugin-pixel-world/README.md#可选画法穿林日色)。不改旧项目、不把已经烘焙的夜景再次当作未受光底色。
 
 ### 固定机位动态场景

@@ -116,6 +116,7 @@ function visualTools(root) {
     'gk:art': `python "${pipeline}/local_art.py"`,
     'gk:pixel-b': `${python} "${pipeline}/pixel-b/render.py"`,
     'gk:pixel-studio': `node "${pipeline}/pixel-studio/serve.mjs"`,
+    'gk:pixel-landscape': `node "${toPosix(root)}/scripts/pixel-landscape.mjs"`,
     'gk:prepare-sprite': `${python} "${pipeline}/unify_2d_assets.py"`,
     'gk:audit-visual': `${python} "${pipeline}/audit_visual_readability.py"`,
   };

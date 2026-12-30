@@ -37,6 +37,8 @@
     "verify:pixel-studio": "node scripts/verify-pixel-studio.mjs",
     "verify:pixel-environment": "node scripts/verify-pixel-environment.mjs",
     "pixel:world": "vite packages/plugin-pixel-world/example",
+    "pixel:landscape": "node scripts/pixel-landscape.mjs",
+    "verify:pixel-landscape": "node scripts/verify-pixel-landscape.mjs",
     "verify:pixel-world": "node scripts/verify-pixel-world.mjs",
     "verify:pixel-font": "node scripts/verify-pixel-font.mjs",
     "ui:audit": "node --experimental-strip-types scripts/audit-ui.mjs",

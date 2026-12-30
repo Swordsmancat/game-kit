@@ -340,7 +340,8 @@ try {
     export { createGroveWorld } from './packages/plugin-pixel-world/example/grove';
     export { createPassageWorld } from './packages/plugin-pixel-world/example/passage';
     export { createPondWorld } from './packages/plugin-pixel-world/example/pond';
-    export { brokenDial, weatherAt } from './packages/plugin-pixel-world/example/hd/art';
+    export { brokenDial } from './packages/plugin-pixel-world/example/hd/art';
+    export { createPixelWeather, applyPixelWeather } from '@game-kit/plugin-pixel-world';
     export { preparePond } from './packages/plugin-pixel-world/example/hd/prepare';
     export { BoxGeometry, Mesh, Vector3, Ray, GLSL3, OrthographicCamera, PlaneGeometry,
       ShaderMaterial, WebGLRenderTarget } from 'three';`},alias,bundle:true,write:false,format:'iife',globalName:'api'});
@@ -588,7 +589,7 @@ function verifyEmber() {
   host.style.cssText='width:480px;height:270px';
   const brush={value:511};
   const {world,grove}=api.createPondWorld(host,1,api.brokenDial,1,{style:'ember',ripples:true,brush});
-  api.weatherAt(world,grove.pond,'night',true);
+  api.applyPixelWeather(world,api.createPixelWeather('night'),grove.pond);
   api.preparePond({world,grove},brush);
   world.setDensity(3);
   const {view,canvas}=world, {pond,water,fixtures}=grove;

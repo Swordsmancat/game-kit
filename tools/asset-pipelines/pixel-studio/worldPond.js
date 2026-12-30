@@ -1,11 +1,11 @@
-import { pondWeather } from '../../../packages/plugin-pixel-world/example/hd/art';
+import { applyPixelWeather, createPixelWeather } from '@game-kit/plugin-pixel-world';
 import { $, pressed, slider } from './controls.js';
 import { baseLook, withBase } from './worldLights.js';
 
 export const pond = 'pixel-world/pond-v1';
 const names = { sun:'晴日', rain:'雨中', after:'雨后', night:'雨夜' };
 const skies = Object.fromEntries(Object.keys(names).map(key => [key, {
-  standard:pondWeather(key, false), hd:pondWeather(key, true),
+  standard:createPixelWeather(key, 'classic'), hd:createPixelWeather(key),
 }]));
 
 // Keep custom grades and lamp adjustments. Only follow the HD sky palette where it is still unedited.
@@ -96,9 +96,9 @@ export function pondControls(state, forestLook, replaceBase) {
   });
   return {
     remember, compare,
-    apply(world, grove, settings) {
-      world.lighting.wind = skies[settings.weather].standard.wind;
-      grove.pond.apply(settings);
+    apply(world, grove, { lighting, pond, art }) {
+      const { wind } = art ? skies[pond.weather].hd : skies[pond.weather].standard;
+      applyPixelWeather(world, { lighting, pond, wind }, grove.pond);
     },
     pose(frame, view) {
       const { weather } = base().pond;

@@ -11,6 +11,10 @@ export {
 export { woodlandTag } from './woodlandRamp';
 export type { PixelWoodland } from './woodland';
 export * from './terrainMesh';
+export * from './weather';
+export * from './masonry';
+export * from './landscape';
+export * from './props';
 export * from './vegetation';
 export { createPixelSecondaryRing } from './secondaryRing';
 export * from './bladeTrail';

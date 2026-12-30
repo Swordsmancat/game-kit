@@ -50,8 +50,7 @@ for (let i=0;i<29;i++) {
 
 export function createValley(world: PixelWorld, plant?: ValleyPlanting, fixtures?: PixelLightFixture[]) {
   const {scene, paint} = world;
-  const heights = Float32Array.from({length:n*n},(_,i) => hill((i%n)*cell-extent,Math.floor(i/n)*cell-extent));
-  const terrain = createPixelTerrain({columns:n,rows:n,heights,cellSize:cell,originX:-extent,originZ:-extent,rampThreshold:.36,topColor},paint);
+  const terrain = createPixelTerrain({columns:n,rows:n,heights:hill,cellSize:cell,originX:-extent,originZ:-extent,rampThreshold:.36,topColor},paint);
   scene.add(terrain.mesh);
   const water = new Mesh(new PlaneGeometry(14,11).rotateX(-Math.PI/2),paint({color:0x339798,water:true,ink:.35,
     surfaceTag:world.woodland ? woodlandTag.water : undefined}));
@@ -175,7 +174,10 @@ export function createValley(world: PixelWorld, plant?: ValleyPlanting, fixtures
   const edits = new Set<number>();
   function sculpt(x?:number,z?:number,delta=0) {
     if (x===undefined || z===undefined) {
-      for (const i of edits) terrain.setHeight(i%n,Math.floor(i/n),heights[i]!);
+      for (const index of edits) {
+        const col = index%n, row = Math.floor(index/n);
+        terrain.setHeight(col,row,hill(col*cell-extent,row*cell-extent));
+      }
       edits.clear();
     } else {
       const col=Math.round((x+extent)/cell), row=Math.round((z+extent)/cell);

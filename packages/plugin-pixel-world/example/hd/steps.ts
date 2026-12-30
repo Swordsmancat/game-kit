@@ -1,36 +1,25 @@
-import { woodlandTag, type PixelLightFixture, type PixelWorld } from '@game-kit/plugin-pixel-world';
+import {
+  createPixelMasonry, woodlandTag, type PixelLightFixture, type PixelMasonryPoint, type PixelMasonryRelief, type PixelWorld,
+} from '@game-kit/plugin-pixel-world';
 import type { ValleyShore } from '../valley';
-import { carving, type Point, type Relief } from './carving';
 
 const slate = [0x657689,0x4d596a,0x88808a,0x646675,0x536e76,0x7e8187];
 const verdigris = 0x43877b, bronze = 0xb55b2e, gold = 0xffbf57;
 const degree = Math.PI/180;
 
 // Offset from the standing mark: the flooded side lies beyond the stepped lip.
-function polar(r:number, degrees:number):Point {
+function polar(r:number, degrees:number):PixelMasonryPoint {
   const a=degrees*degree;
   return [4.14+r*Math.cos(a),-.46+r*Math.sin(a)];
 }
-function section(a:number,b:number,inside:number,outside:number):Point[] {
+function section(a:number,b:number,inside:number,outside:number):PixelMasonryPoint[] {
   return [polar(inside,a),polar(outside,a),polar(outside,b),polar(inside,b)];
 }
 
 export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore, fixtures:readonly PixelLightFixture[]) {
-  const {flag,face,plate,mesh}=carving();
+  const {block,flag,face,plate,mesh}=createPixelMasonry();
   const level=water.position.y;
-  // Cut off a different corner on each flag. The two sides of the path have
-  // independent joints, with darker blocks running through the centre.
-  function block(x:number,z:number,w:number,d:number,angle:number,y:number,i:number) {
-    const cos=Math.cos(angle),sin=Math.sin(angle);
-    const nick=.11+(i*7%5)*.061;
-    const rim:Point[]=[[-.455,-.5],[.5-nick,-.5],[.5,-.5+nick*.79],[.5,.36],[.38,.49],
-      [-.29,.5],[-.5,.5-nick],[-.5,-.34]];
-    for (const p of rim) {
-      const u=p[0]*w,v=p[1]*d;
-      p[0]=x+u*cos-v*sin; p[1]=z+u*sin+v*cos;
-    }
-    flag(rim,y,slate[i%slate.length]!,y-level+.17);
-  }
+  // The two sides have independent joints, with darker blocks running through the centre.
   const approach = [
     [-.62,1.96,.73,.56,-.5],[-.33,1.3,.67,.42,-.35],[.08,1.68,.71,.57,-.39],
     [.35,.98,.78,.52,-.52],[.86,1.32,.9,.53,-.56],[1.01,.53,.76,.53,-.71],
@@ -45,7 +34,10 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
     [.4,4.37,.79,.42,.17],[.23,4.82,.52,.36,-.06],[-.26,3.12,.39,.34,-.29],
     [1.49,2.31,.63,.4,-.21],[1.44,3.11,.51,.35,.26],[1.82,3.48,.76,.32,.13],
   ] as const;
-  approach.forEach(([x,z,w,d,a],i)=>block(x,z,w,d,a,i===20?-.21:i===19?-.086:.033+(i%4)*.009,i));
+  approach.forEach(([x,z,width,depth,angle],i)=>{
+    const y=i===20?-.21:i===19?-.086:.033+(i%4)*.009;
+    block({x,z,y,width,depth,angle,thickness:y-level+.17,variant:i,color:slate[i%slate.length]});
+  });
 
   // Fan-shaped paving on two courses. The broken front descends into the pond.
   for (let i=0;i<20;i++) {
@@ -75,8 +67,8 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
   }
   // One inlaid rail, fractured into sections. Each has a dark bed, patinated
   // shoulder and two fine turned rims. The outer ticks point at the same centre.
-  function rail(from:number,to:number,top:Relief) {
-    const ledge:Relief=(x,z)=>top(x,z)-.037;
+  function rail(from:number,to:number,top:PixelMasonryRelief) {
+    const ledge:PixelMasonryRelief=(x,z)=>top(x,z)-.037;
     const n=Math.ceil((to-from)/7.5);
     for (let i=0;i<n;i++) {
       const a=from+(to-from)*i/n,b=from+(to-from)*(i+1)/n;
@@ -107,10 +99,10 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
     for (let i=0;i<9;i++) {
       const a=dir+i*2.4, c=Math.cos(a),s=Math.sin(a),r=size*(1-i*.061);
       const u=x+r*c, v=z+r*s;
-      const base:Point=[x,z],tip:Point=[u,v];
-      const h:Relief=(px,pz)=>y+((px-x)*c+(pz-z)*s)*(.34+.24*(i%3));
-      const wing:Point=[x+r*(.39*c-.204*s),z+r*(.39*s+.204*c)];
-      const left:Point=[x+r*(.56*c+.165*s),z+r*(.56*s-.165*c)];
+      const base:PixelMasonryPoint=[x,z],tip:PixelMasonryPoint=[u,v];
+      const h:PixelMasonryRelief=(px,pz)=>y+((px-x)*c+(pz-z)*s)*(.34+.24*(i%3));
+      const wing:PixelMasonryPoint=[x+r*(.39*c-.204*s),z+r*(.39*s+.204*c)];
+      const left:PixelMasonryPoint=[x+r*(.56*c+.165*s),z+r*(.56*s-.165*c)];
       const tint=i%3===1?0x95bb65:i%2?0x46785d:0x395958;
       face([base,left,tip,wing],h,tint);
     }
@@ -132,7 +124,7 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
     if (id.startsWith('pond-')) {
       for (let j=0;j<8;j++) {
         const a=(j+.5)*Math.PI/4, c=Math.cos(a),s=Math.sin(a);
-        const cap:Relief=(u,v)=>y+.599-((u-x)*c+(v-z)*s)*.864;
+        const cap:PixelMasonryRelief=(u,v)=>y+.599-((u-x)*c+(v-z)*s)*.864;
         face([[x+.14*c,z+.14*s],[x+.37*c+.09*s,z+.37*s-.09*c],[x+.344*c,z+.344*s],
           [x+.37*c-.09*s,z+.37*s+.09*c]],cap,j%2?0x257174:0x427874);
       }
@@ -142,7 +134,11 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
       const u=x+r*Math.cos(a),v=z+r*Math.sin(a),h=terrain.heightAt(u,v)!;
       if (h<0) continue;
       if (j%3===1) tuft(u,v,h+.046,j===1 ? .29 : .20,a);
-      else block(u,v,.31+.07*(j%2),.21,a,h+.051+.018*(j%3),j+2);
+      else {
+        const y=h+.051+.018*(j%3), variant=j+2;
+        block({x:u,z:v,y,width:.31+.07*(j%2),depth:.21,angle:a,thickness:y-level+.17,
+          variant,color:slate[variant%slate.length]});
+      }
     }
   }
   // A few patches of flowering wood sorrel along the approach. The flowers

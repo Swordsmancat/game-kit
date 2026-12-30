@@ -310,8 +310,8 @@ export function realtime(refresh) {
       if (world.woodland?.style !== look.style) world.woodland.setStyle(look.style);
       if (dense) grove.setEffects(state.comparing && !comparingLights ? { crownCutout:false, wideRing:false } : look);
       if (world.woodland) world.woodland.setBrassHighlight(look.brassHighlight ?? 1);
-      applyPixelWorldLook(world.lighting, look.lighting ?? look);
-      if (atPond) water.apply(world, grove, look.pond);
+      if (atPond) water.apply(world, grove, look);
+      else applyPixelWorldLook(world.lighting, look.lighting ?? look);
       appliedBase = look;
     }
     const lights = displayed.lights ?? unchanged;

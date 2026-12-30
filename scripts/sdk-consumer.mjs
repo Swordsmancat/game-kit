@@ -202,21 +202,22 @@ export function checkStarterSdk(repoRoot, overrides, writeStarter) {
   });
 }
 
+/** Seed isolated installs with cached registry versions, never framework workspace links. */
+export function seedRegistryLock(repoRoot, dir, pkg) {
+  const lockPath = join(repoRoot, 'package-lock.json');
+  if (!existsSync(lockPath)) return;
+  const pins = { '': { dependencies: pkg.dependencies, devDependencies: pkg.devDependencies } };
+  for (const [path, entry] of Object.entries(readJson(lockPath).packages)) {
+    if (path.startsWith('node_modules/') && entry.integrity && entry.resolved?.startsWith('https:')) pins[path] = entry;
+  }
+  writeFileSync(join(dir, 'package-lock.json'), jsonText({ lockfileVersion: 3, packages: pins }));
+}
+
 export function consumeTarballs(repoRoot, output, packages) {
   return withConsumer(repoRoot, async dir => {
     const pkg = consumerPackage(repoRoot, output, packages);
     writeFileSync(join(dir, 'package.json'), jsonText(pkg));
-    // Cached registry metadata may offer newer transitive versions whose
-    // tarballs were never downloaded. Seed npm with the known registry pins
-    // only; do not supply workspace links, SDK versions or unrelated tools.
-    const lockPath = join(repoRoot, 'package-lock.json');
-    if (Object.keys(pkg.devDependencies).length && existsSync(lockPath)) {
-      const pins = { '': { dependencies: pkg.dependencies, devDependencies: pkg.devDependencies } };
-      for (const [path, entry] of Object.entries(readJson(lockPath).packages)) {
-        if (path.startsWith('node_modules/') && entry.integrity && entry.resolved?.startsWith('https:')) pins[path] = entry;
-      }
-      writeFileSync(join(dir, 'package-lock.json'), jsonText({ lockfileVersion: 3, packages: pins }));
-    }
+    if (Object.keys(pkg.devDependencies).length) seedRegistryLock(repoRoot, dir, pkg);
     await runNpm(dir, ['install', '--strict-peer-deps', '--legacy-peer-deps=false', '--no-fund', '--no-audit', '--package-lock=true',
       '--include=dev', '--omit=optional']);
     for (const forbidden of ['steamworks-ffi-node', 'koffi', ...(!pkg.devDependencies.three ? ['three'] : [])]) {

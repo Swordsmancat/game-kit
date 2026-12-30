@@ -1,6 +1,8 @@
 # game-kit
 
-game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏的设计、美术与实际制作**。当前提供 TypeScript 核心、Electron 桌面宿主、PixiJS 2D 舞台、按需插件和离线资产工具。像素是可选工艺。可交互的三维像素场景已有 [Pixel World](packages/plugin-pixel-world/README.md)，中体量 3D 生产和设备负载仍需目标项目验证。
+game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏的设计、美术与实际制作**。当前提供 TypeScript 核心、Electron 桌面宿主、PixiJS 2D 舞台、按需插件和离线资产工具。
+
+选择像素画风后，按[两套游戏方案](docs/FRAMEWORK.md#渲染与资产方向)选运行时。二维用 **Pixel Stage**，可直接用手绘素材，也可搭配 **Pixel B** 离线出图。三维用 [Pixel World](packages/plugin-pixel-world/README.md)。中体量 3D 生产和设备负载仍需目标项目验证。
 
 ## 先选当前任务
 

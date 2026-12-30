@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>溪谷水磨坊 · Pixel World</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--gk-ui-surface:#183537;--paper:#f5ebd1;--muted:#a8c3b8;--lit:#ffd48c;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100svh;background:#091a1d;color:var(--paper);font:14px/1.45 'Microsoft YaHei UI',sans-serif}
+main{width:min(100vw,1440px,max(760px,calc((100svh - 120px)*16/9)));min-width:0}header,footer,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+header,footer{width:fit-content;max-width:100%;margin:auto;padding:10px 14px;justify-content:center;gap:9px 20px}
+h1{font:600 21px Georgia,'SimSun',serif;margin:0;color:var(--lit);letter-spacing:2px}
+#river{width:100%;aspect-ratio:16/9;display:grid;place-items:center;touch-action:none;overflow:hidden;cursor:grab}
+canvas{display:block}#river:active{cursor:grabbing}button,select{font:inherit;white-space:nowrap;cursor:pointer;color:var(--paper);background:var(--gk-ui-surface);border:0;padding:7px 11px;border-radius:3px;min-height:36px}
+button:hover,select:hover{background:#305657}button[aria-pressed=true]{background:var(--lit);color:#15292d}
+:focus-visible{outline:2px solid var(--lit);outline-offset:2px}output{font-size:13px;color:var(--muted)}
+@media(max-width:720px){header,footer{padding:9px}button,select{padding:7px 9px}nav,.row{justify-content:center}output{text-align:center;overflow-wrap:anywhere}}
+</style>
+</head>
+<body><main>
+<header><h1>溪谷水磨坊</h1>
+<nav aria-label="天气"><button data-sky="sun">晴日</button><button data-sky="rain">雨中</button><button data-sky="after">雨后</button><button data-sky="night">雨夜</button></nav>
+<div class="row"><select id="density" aria-label="逻辑分辨率"><option value="1">480 × 270</option><option value="2">960 × 540</option><option value="3" selected>1440 × 810</option></select><button id="pause">暂停</button><button id="step">单帧</button><button id="home">回到原位</button></div></header>
+<div id="river"></div>
+<footer><div class="row"><select id="lamp" aria-label="灯具"><option value="wheel">水轮灯</option><option value="mill">磨坊窗</option><option value="loft">阁楼窗</option><option value="crossing">桥头灯</option><option value="bank">对岸灯</option></select><button id="switch">熄灯</button><button id="load">导入池塘配方</button><input hidden type="file" id="file" accept=".json,application/json"></div>
+<output id="status">拖动转镜，滚轮缩放。点灯芯开关，点水面起涟漪。</output></footer>
+</main><script type="module" src="./preview.ts"></script></body></html>

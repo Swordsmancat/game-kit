@@ -1,9 +1,8 @@
 import {
-  Box3, BoxGeometry, CatmullRomCurve3, Color, CylinderGeometry, DodecahedronGeometry, InstancedBufferAttribute,
-  InstancedMesh, Mesh, Object3D, TorusGeometry, Vector3, type BufferGeometry,
+  Box3, BoxGeometry, CatmullRomCurve3, CylinderGeometry, DodecahedronGeometry, Mesh, Object3D, TorusGeometry, Vector3,
 } from 'three';
 import {
-  createPixelCrownCutout, createPixelLocalLights, createPixelPond, createPixelWorld,
+  createPixelCrownCutout, createPixelLocalLights, createPixelPond, createPixelProps, createPixelWorld,
   type PixelCrownCutout, type PixelLightFixture, type PixelPlanting, type PixelTerrain, type PixelWorld, type PixelWorldOptions,
 } from '@game-kit/plugin-pixel-world';
 import { createGroveSet, groveWorldOptions } from './grove';
@@ -41,28 +40,7 @@ function shoreline(world: PixelWorld, valley: ValleyShore, fixtures: PixelLightF
 
   // Keep the walk on the valley's wet masonry shader. The reeds and lilies have finer grain.
   const pigment = world.paint({surfaceTag:'attribute',grain:.42,ink:.61});
-  const transform = new Object3D(), color = new Color();
-  const batches: (() => void)[] = [];
-  function shape(geometry: BufferGeometry, material = pigment) {
-    const matrices: number[] = [], rgb: number[] = [], tags: number[] = [];
-    batches.push(() => {
-      const mesh = new InstancedMesh(geometry,material,tags.length);
-      mesh.instanceMatrix.array.set(matrices);
-      mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(rgb),3);
-      geometry.setAttribute('surfaceTag',new InstancedBufferAttribute(new Uint8Array(tags),1));
-      world.scene.add(mesh);
-    });
-    return (tint:number,x:number,y:number,z:number,w:number,h:number,d:number,tag=0,yaw=0,pitch=0) => {
-      transform.position.set(x,y,z);
-      transform.scale.set(w,h,d);
-      transform.rotation.set(pitch,yaw,0,'YXZ');
-      transform.updateMatrix();
-      matrices.push(...transform.matrix.elements);
-      color.setHex(tint);
-      rgb.push(color.r,color.g,color.b);
-      tags.push(tag);
-    };
-  }
+  const { shape, appendTo } = createPixelProps(pigment);
   const box = shape(new BoxGeometry()), slab = shape(new BoxGeometry(),masonry);
   const drum = shape(new CylinderGeometry(.5,.5,1,8)), bell = shape(new CylinderGeometry(.17,.5,1,8));
   const pebble = shape(new DodecahedronGeometry(.5)), hoop = shape(new TorusGeometry(.45,.052,5,24));
@@ -141,7 +119,7 @@ function shoreline(world: PixelWorld, valley: ValleyShore, fixtures: PixelLightF
     }
     pebble(0x596973,x,-.57,z,.9,.92,.82,stone);
   }
-  for (const build of batches) build();
+  appendTo(world.scene);
   art?.pave(world,valley,fixtures);
   return blockers;
 }

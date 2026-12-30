@@ -23,7 +23,10 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 
 ## 按资产选制作工具
 
-**三维源先选运行时**。只需固定角度透明素材时，用 `npm run pixel:b`（仓外 `npm run gk:pixel-b`）离线导出匹配的 Sculta GLB 与材质配方，示例为月叶书店。若需要绕行看背面、跨物体投影或可编辑三维地形，选择 `@game-kit/plugin-pixel-world`（Three.js / WebGL 2）。在框架根目录运行 `npm run pixel:world` 看可操作样例，`npm run verify:pixel-world` 复核。接入见框架 `packages/plugin-pixel-world/README.md`。不要给固定二维舞台强加三维依赖，不能把 B 的成品再次当作未受光底色。
+**场景按镜头与交互选[两套像素游戏方案](./references/pixel-world.md)。** 已有游戏沿用原画法与密度。新项目先定地形、前后景和灯光焦点。
+
+- **二维 · Pixel Stage**。固定角度下的平移、缩放、视差和动态受光可用二维图层实现。手绘精灵和现有图集可直接使用。需要从模型预制建筑或环境分层时，再搭配 Pixel B 离线出图。用 `npm run pixel:b`（仓外 `npm run gk:pixel-b`）处理匹配的 Sculta GLB 与材质配方，示例为月叶书店。已烘焙的成品不能再当作未受光底色。
+- **三维 · Pixel World**。需要绕行看背面、跨物体投影或可编辑三维地形时，使用 `@game-kit/plugin-pixel-world`（Three.js / WebGL 2）。可从水磨坊起稿，按需选第八批预设。在框架根目录运行 `npm run pixel:world` 看可操作样例，`npm run verify:pixel-world` 复核。接入见框架 `packages/plugin-pixel-world/README.md`。
 
 **旧图统一画风，先比一件。** 在目标尺寸确认问题不在采样或遮挡。独立 PNG 可用 `gk:art plan` 查现有能力；已有改稿直接 `finish --candidates`，需要本机增强再走 [local-art](../local-art/SKILL.md) 的 `batch --pilot`。同一角色不要只看待机，把实际会接上的姿态和循环接缝交给 `continuity`。离线合成不称实机。已有成套母稿或动作图集沿用原管线，不要求另做一遍。
 

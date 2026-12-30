@@ -176,7 +176,9 @@ ffmpeg -y -framerate 30 -i test-results/ember-creek-v3/timing/%03d.png -vf forma
 
 ### 第八批的框架复用范围
 
-**结论。** 第八批适合作为新场景的制作参考。通用运行时已在 `@game-kit/plugin-pixel-world`，可在仓内游戏按需使用。暂定第八批的决定适用于森林池塘。保留其他游戏的现有画法和分辨率。
+**用户决定。** 已确认将第八批可复用能力纳入框架，包含能力盘点、通用化、AI 技能与工具、跨场景和仓外 SDK 验收。森林池塘暂用第八批。保留其他游戏的现有画法和分辨率，不发布 SDK。
+
+**游戏选型决定。** 用户确认按运行时划分[两套像素游戏方案](../FRAMEWORK.md#渲染与资产方向)。二维用 Pixel Stage，直接使用手绘图集或搭配 Pixel B 离线制作分层。三维用 Pixel World。将 Pixel B 单列成第三套会把素材生产和运行时选择混在一起。新项目先看是否需要实时三维几何，再选素材工具，已有项目沿用当前方案。
 
 | 范围 | 已有能力 | 游戏需要提供的内容 |
 | --- | --- | --- |
@@ -184,9 +186,19 @@ ffmpeg -y -framerate 30 -i test-results/ember-creek-v3/timing/%03d.png -vf forma
 | [池塘](../../packages/plugin-pixel-world/src/pond.ts)与[灯光](../../packages/plugin-pixel-world/src/localLights.ts) | 四天气、水面灯影、湿石、触水波纹、单灯开关和滤色 | 指定水面与岸线范围、石材标记、遮挡体和灯具，按游戏事件提交触水位置与时间 |
 | [调色台配方](../../tools/asset-pipelines/pixel-studio/worldPond.js) | 保存与校验第八批、第十二批和旧布局选择，保留天气及单灯调整 | 绑定项目里的表面和灯具。`art: 'eighth'` 记录示例画法选择，JSON 不含模型和布景 |
 
-**适合继续提取的部分。** 优先把[天气与光色](../../packages/plugin-pixel-world/example/hd/art.ts)中可独立应用的参数整理为可选预设，让另一张地图用自己的地形、灯位与角色复用。断环坐标、[石阶路径](../../packages/plugin-pixel-world/example/hd/steps.ts)、柳树造型、提灯动作和运镜留在示例。第十二批九项仍供对照，第十九至二十三批不进入默认渲染。
+**实现方案。** 沿用前三批的可选林地材质、局部高光与树冠遮挡，第四至七批的水岸、单灯、配方与定镜分层继续各自使用。在现有插件提取第八批天气、灯型、地表过渡和石材几何，用一个可选的场景入口组合地形、植被、水域与灯位。断环坐标、[石阶路径](../../packages/plugin-pixel-world/example/hd/steps.ts)、柳树造型、提灯动作和运镜留在示例。第九至十二批保留密度对照和可选九项画法。第十三至十八批沿用分开检查灯芯与落光、按投影尺寸取舍细节、真实缺口与遮挡、转镜回位和换件后重验的经验。第十九至二十三批成本与改善不匹配，不进入默认渲染。
 
-**验证边界。** [插件出口](../../packages/plugin-pixel-world/src/index.ts)和 [SDK 打包规则](../../scripts/pack-local-sdk.mjs)不提供 `example/hd` 作为包入口。现有同帧验证覆盖仓内示例。若进一步提取预设，建议用另一张地图从隔离安装的候选包公开入口接入，检查换天气、调灯、三档切换与 GPU 成本。未验证该候选包或手机性能，未发布 SDK。
+**已实现。** [天气与灯型](../../packages/plugin-pixel-world/src/weather.ts)供预览、调色台与新地图共用。第八批使用七档光照、白天减弱局部灯、夜间冷天光与较弱湿石高光。草地和岩面染色先于草根与反弹光取样。原池塘与新图共用[石材](../../packages/plugin-pixel-world/src/masonry.ts)和[布景合批](../../packages/plugin-pixel-world/src/props.ts)。[场景入口](../../packages/plugin-pixel-world/src/landscape.ts)按同一地形组合岸线、树冠、草花、灯位与水面，地形高度可用顶点表或函数。保留原低层入口与 `./pure` 边界。独立池塘配方可迁移光色、风、水面和材质风格。跨图单灯需要匹配 ID 与保护要求。
+
+**制作交接。** [溪谷水磨坊](../../packages/plugin-pixel-world/example/mill/mill.ts)只用包根和 Three.js。入水点、轮缘与窗灯构成观察重点。水轮叶片经过水位时触发一次波纹。桥和石路引向磨坊，前景树让出近岸灯，远景树冠围住屋脊。可从[搭建新场景](../../packages/plugin-pixel-world/README.md#搭建新场景)复制修改。[随 SDK 同步的技能](../../.agents/skills/pixel-art/references/pixel-world.md)涵盖两套方案的选型、分层构图、光色复用和实机检查。
+
+**隔离验收通过。** `npm run verify:pixel-landscape` 打包临时 `0.1.0-landscape` 候选，仓外新建项目、离线安装七个框架包并比对完整性，执行 `gk:pixel-landscape -- --init mill`，验证重复创建不会覆盖，使用已安装声明检查，再用项目 Vite 构建。Edge 运行生产包。[验收报告](../../test-results/pixel-landscape/verification.json) · [晴日](../../test-results/pixel-landscape/sun.png) · [雨中](../../test-results/pixel-landscape/rain.png) · [雨后](../../test-results/pixel-landscape/after.png) · [雨夜](../../test-results/pixel-landscape/night.png) · [窄屏](../../test-results/pixel-landscape/narrow.png)。临时项目随验收清理，未推进正式 SDK 版本。
+
+- 导入第八批雨夜配方、拒绝越界湿度、分别熄灭和恢复五盏灯、三档拾取和回放复位均恢复到对应原图。水面点击改变 208 个像素，岸上点击无变化。检查了单帧、连续播放和水轮入水。转镜回位有 3 个像素的蓝通道各差 1/255，同机位重绘也观察到两种读数。新场景只接受逐通道差值不超过 1 且差异面积小于 0.01% 的回位图，保留实测差异。原池塘验收口径不变。
+- Edge 159.0.4402.78，RTX 5060 Ti，ANGLE D3D11。雨夜固定机位，显示区 1440 × 810，每档预热五帧，`EXT_disjoint_timer_query_webgl2` 测 12 次单帧推进。480 × 270、960 × 540、1440 × 810 的 GPU 中位数分别为 0.385、0.475、0.739 ms。仅对应该场景绘制，未测移动端、完整游戏帧率或长期负载。
+- 40 个 TypeScript 项目、Pixel World 和 SDK 的 64 项相关测试、两种 starter 构建、3 项 E2E、调色台与 Pixel World 浏览器回归通过。原池塘全屏返回首次并行验收出现一次失配，单独复现时与原图一致，独立重跑原脚本通过。第八批和第十二批池塘雨夜同一 1440 × 810 区域均与改前留图逐像素一致。磨坊生产包[界面检查](../../test-results/pixel-landscape/ui/ui-audit-report.json)覆盖初始、雨夜和熄灯，零问题。
+
+**使用边界。** 组合入口适用于一个水平水位和一张静态地形。急转弯处可能需要手排石块。独立场景验证了技术复用，审美取舍仍由用户决定。下一款游戏按自己的路线、遮挡、设备与性能预算验证，无需继续整景算法实验。
 
 ### 画法与配方
 
