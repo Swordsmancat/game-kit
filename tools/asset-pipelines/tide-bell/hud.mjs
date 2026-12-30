@@ -57,8 +57,25 @@ function hint(s,auto,enemy){
   if(!exposed(s))return `等${enemy}收招`
   return s.armor?'按 J 重锤破甲':'按 J 快剑破心'
 }
-export function hud(p,s,mode,pressed){
+export function hud(p,s,mode,pressed,cache){
   const kiln=mode.scene==='kiln', enemy=kiln?'瓷蛛':'钟兽'
+  const compact=p.canvas.height>424
+  const note=mode.paused?`暂停  ${s.tick} 帧${mode.scene?'   N 下一次交手':''}` : mode.auto?'自动演示   按 R 挑战':kiln?'雪 窑 裂 瓷':'潮 钟 断 甲'
+  const message=compact&&mode.paused?note:hint(s,mode.auto,enemy)
+  const warning=s.boss==='windup', banner=s.tick-s.at>45?s.result:null
+  // Only the separate HUD texture can retain pixels. The original canvas repaints the world underneath.
+  if(cache){
+    let buttons=0
+    if(pressed.size)for(let i=0;i<controls.length;i++)if(pressed.has(controls[i][0]))buttons|=1<<i
+    if(cache.message===message&&cache.note===note&&cache.warning===warning&&cache.banner===banner&&
+      cache.weapon===s.weapon&&cache.hp===s.hp&&cache.armor===s.armor&&cache.heart===s.heart&&
+      cache.buttons===buttons&&cache.auto===mode.auto&&cache.fx===mode.fx&&cache.depth===mode.depth&&cache.light===mode.light)return false
+    cache.message=message;cache.note=note;cache.warning=warning;cache.banner=banner
+    cache.weapon=s.weapon;cache.hp=s.hp;cache.armor=s.armor;cache.heart=s.heart
+    cache.buttons=buttons;cache.auto=mode.auto;cache.fx=mode.fx;cache.depth=mode.depth;cache.light=mode.light
+    p.clearRect(0,0,640,p.canvas.height)
+    p.fillStyle='#17142bc9';p.fillRect(0,318,640,42)
+  }
   if(mode.scene){
     plate(p,248,9,144,28,plain)
     text(p,320,23,kiln?'雪窑   M 切至潮钟':'潮钟   M 切至雪窑',aqua)
@@ -69,14 +86,12 @@ export function hud(p,s,mode,pressed){
   plate(p,466,9,164,28,plain);text(p,475,23,`${kiln?'瓷蛛':'潮钟'} · ${s.armor?'前甲':'炉心'}`,s.armor?gold:aqua,1,'left')
   const n=s.armor?2:5
   for(let i=0;i<n;i++)gem(p,616-(n-1-i)*13,23,5,i<(s.armor||s.heart),s.armor?gold:aqua)
-  const compact=p.canvas.height>424
-  const note=mode.paused?`暂停  ${s.tick} 帧${mode.scene?'   N 下一次交手':''}` : mode.auto?'自动演示   按 R 挑战':kiln?'雪 窑 裂 瓷':'潮 钟 断 甲'
-  if(compact)text(p,320,339,mode.paused?note:hint(s,mode.auto,enemy),ivory,2)
+  if(compact)text(p,320,339,message,ivory,2)
   else {
-    text(p,320,328,hint(s,mode.auto,enemy),s.boss==='windup'?gold:ivory)
+    text(p,320,328,message,warning?gold:ivory)
     text(p,320,346,note,aqua)
   }
-  if(s.result && s.tick-s.at>45)text(p,320,85,s.result==='win'?(kiln?'窑 火 已 息':'钟 声 已 息'):(kiln?'埋 入 风 雪':'沉 入 潮 底'),ivory,2)
+  if(banner)text(p,320,85,banner==='win'?(kiln?'窑 火 已 息':'钟 声 已 息'):(kiln?'埋 入 风 雪':'沉 入 潮 底'),ivory,2)
   p.fillStyle='#15132a';p.fillRect(0,360,640,p.canvas.height-360)
   const active={Enter:mode.auto,Space:mode.paused,KeyF:mode.fx,KeyG:mode.depth,KeyH:mode.light}
   const columns=compact?3:6,w=624/columns,h=compact?76:32
@@ -87,4 +102,5 @@ export function hud(p,s,mode,pressed){
     const title=code==='Space'&&mode.paused?'空格  继续':code==='KeyJ'?(s.weapon==='hammer'?'J  锤击':'J  剑斩'):label
     text(p,x+w/2-2,y+h/2,title,flash?aqua:selected?gold:i<6?ivory:dim,compact?2:1)
   }
+  return true
 }

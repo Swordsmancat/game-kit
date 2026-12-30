@@ -13,7 +13,7 @@
 
 ## 相关入口
 
-- [二维像素美术三批升级](plans/agent-sprite-forge.md#框架升级)已完成本地 SDK 候选验收。[雪窑与潮钟](../test-results/pixel-combat/index.html) · [仓外使用与重建](../tools/asset-pipelines/README.md#双场景战斗与-sdk)。正式发行前在目标设备复测显示帧时间与长时切场。
+- [二维像素美术三批升级](plans/agent-sprite-forge.md#框架升级)已完成本地 SDK 候选验收。[双场景性能优化](plans/agent-sprite-forge.md#双场景显示性能)开局绘制从每帧 29 次降至 5 次，暂停归零，默认 Edge 仍约 32 次回调每秒。[雪窑与潮钟](../test-results/pixel-combat/index.html) · [仓外使用与重建](../tools/asset-pipelines/README.md#双场景战斗与-sdk)。正式发行前在直连显示器和目标手机复测呈现帧时间与长时切场。
 
 - [像素游戏选型](FRAMEWORK.md#渲染与资产方向)已按[确认的两套方案](plans/ember-creek.md#第八批的框架复用范围)统一。二维用 Pixel Stage，可搭配 Pixel B 离线出图。三维用 Pixel World。新项目按[镜头与交互](../.agents/skills/pixel-art/references/pixel-world.md)选择运行时。
 

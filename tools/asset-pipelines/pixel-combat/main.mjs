@@ -58,6 +58,11 @@ async function setup(ctx) {
     data.back=String(stage.getLayer('behind').children[0].children.length)
     dirty=false
   }
+  function invalidate(){
+    dirty=true
+    if(!stage.app.ticker.started)stage.app.start()
+  }
+  ctx.onDispose(stage.onResize(invalidate))
   // Register before the light pass so moving lamps use this tick's sockets.
   ctx.onDispose(stage.onTick(dt=>{
     if(!scene)return
@@ -66,6 +71,8 @@ async function setup(ctx) {
       while(pending>=1){pending--;advance()}
     }
     if(dirty)render()
+    // Pixi finishes this tick's light pass and presentation before going idle.
+    if(mode.paused)stage.app.stop()
   }))
   scene=await mountScene(service,mode.scene==='kiln')
   ctx.onDispose(scene.destroy)
@@ -89,14 +96,14 @@ async function setup(ctx) {
       if(mode.auto)reset(false)
       if(actions[code])command=actions[code]
     }
-    held.set(id,code);pressed.add(code);dirty=true
+    held.set(id,code);pressed.add(code);invalidate()
   }
   function release(id){
     const code=held.get(id)
     if(!code)return
     held.delete(id)
     if(![...held.values()].includes(code))pressed.delete(code)
-    dirty=true
+    invalidate()
   }
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey||!keys.has(e.code))return
@@ -106,8 +113,9 @@ async function setup(ctx) {
   window.addEventListener('blur',()=>{
     held.clear();pressed.clear();state.queued=command=undefined
     if(!mode.auto)mode.paused=true
-    dirty=true
+    invalidate()
   },options)
+  canvas.addEventListener('webglcontextrestored',invalidate,options)
   canvas.addEventListener('pointerdown',e=>{
     const rect=canvas.getBoundingClientRect(),frame=stage.getLayout()
     const x=(e.clientX-rect.left-frame.offsetX)/frame.scale,y=(e.clientY-rect.top-frame.offsetY)/frame.scale

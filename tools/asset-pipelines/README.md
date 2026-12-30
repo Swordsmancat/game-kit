@@ -823,6 +823,8 @@ npm run gk:art -- transitions work/pack --plan work/rules.json --out work/joins
 
 `npm run verify:pixel-combat` 创建独立 SDK 候选和临时仓外工程，离线安装后运行制作命令、构建和 Edge 回放。按上文准备 2026.11.10 的 Fusion Pixel 12px 字体与完整许可。结果在 `test-results/pixel-combat/`，`index.html` 可离线打开，`dist/` 为 Vite 产物。`verification.json` 保留候选路径、输入、接触、图层差异和帧间隔。候选不会修改正式版本指针。
 
+构建后用 `node scripts/profile-pixel-combat.mjs` 在 Edge 对比空白页、两场开局与暂停时各 24 帧，另验暂停缩放、单步和恢复。可传入另一份离线 `index.html` 路径作对照。输出中的 `intervalMs` 是浏览器动画回调间隔，`callbackMs` 是回调内同步耗时，包含探针开销。`draws` 统计 WebGL 绘制调用，`canvasPixels` 是作为纹理来源的画布像素总量。它们无法直接测量显卡耗时、总线流量或显示器实际刷新率。
+
 已有新版仓外工程需安装 `pixel-stage`、`pixelfx` 和 PixiJS。运行 `npm run gk:pixel-combat -- --init combat`，然后 `npm run dev -- combat`。也可从框架目录用 `npm run pixel:combat -- --init <游戏目录>/combat`，自备字体目录加 `--font-dir <目录>`。输出仅写入新目录，保留 `public/credits.txt`。独立构建用 `npm run build -- combat --base ./`。技能另用 `npm run gk:sync-skills` 同步，遇本地改稿先合并。
 
 两场共用战斗规则。按 M 或点顶部切换《雪窑裂瓷》和《潮钟断甲》。按住 Shift 再按 R 或回车可从暂停状态开始挑战或演示。暂停时可输入招式，句点走一步，Shift 加句点走十步，N 前进到下次交手或最多四秒。先看前甲裂开和反击距离，再在同一帧切 F、G、H，检查重砸尘土、空刺、被打断和接触瞬间。脚线、攻击时序和胜负由项目决定。

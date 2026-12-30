@@ -120,7 +120,6 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
     const container = new Container();
     container.label = spec.name;
     if (spec.sortable) container.sortableChildren = true;
-    container.mask = stageMask;
     layerMap.set(spec.name, { spec, container });
     app.stage.addChild(container);
   }
@@ -148,10 +147,13 @@ export async function createPixelStage<TLayer extends string = DefaultStageLayer
       app.renderer.resize(rw, rh);
     }
     layout = computeStageLayout(rw, rh, mode, viewport);
+    // The framebuffer already clips full-bleed stages. Only stencil the letterbox bars.
+    const clip = layout.displayWidth !== rw || layout.displayHeight !== rh;
     stageMask.clear();
-    stageMask.rect(layout.offsetX, layout.offsetY, layout.displayWidth, layout.displayHeight).fill(0xffffff);
+    if (clip) stageMask.rect(layout.offsetX, layout.offsetY, layout.displayWidth, layout.displayHeight).fill(0xffffff);
 
     for (const { spec, container } of layerMap.values()) {
+      container.mask = clip ? stageMask : null;
       container.scale.set(isPixelLayerSpec(spec) ? layout.scale : 1);
     }
     syncLayerPositions();

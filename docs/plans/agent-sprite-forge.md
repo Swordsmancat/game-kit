@@ -45,7 +45,7 @@
 
 **已有能力**　[SDK 脚本](../../scripts/game-kit-sdk.mjs)生成的 `gk:art` 指向框架目录里的 `local_art.py`，已指向本工作区的项目可直接调用新命令。复制到项目的技能通过 `gk:sync-skills` 单独更新。仅为这些工具无需升级 npm 包。样片重建仍需按[制作说明](../../tools/asset-pipelines/README.md#换武器和重甲交手)备齐字库与许可。
 
-**交付**　[双场景离线版](../../test-results/pixel-combat/index.html) · [离线包与审片材料](../../test-results/pixel-combat/pixel-combat.zip) · [复验说明](../../tools/asset-pipelines/README.md#双场景战斗与-sdk) · [SDK 及实机报告](../../test-results/pixel-combat/verification.json) · [原速记录](../../test-results/pixel-combat/realtime.json)。
+**交付**　[双场景离线版](../../test-results/pixel-combat/index.html) · [离线包与审片材料](../../test-results/pixel-combat/pixel-combat.zip) · [复验说明](../../tools/asset-pipelines/README.md#双场景战斗与-sdk) · [SDK 及实机报告](../../test-results/pixel-combat/verification.json) · [升级时的原速记录](../../test-results/pixel-combat/realtime-before.json)。
 
 1. **制作与技能**　`game-design`、`local-art`、`pixel-art`、`pixelfx` 共享三张选稿与操作复验步骤。仓外安装同步的技能和三张图摘要一致。实际运行 `direction`、`master`、`idle`、`backdrop`、`dailies`、`transitions`。8 帧待机保留 321 个锁定像素。83 组切换中，218 个握点距离样本最大偏差 0.657 格，134 个脚跟样本零漂移。[反例](../../test-results/pixel-combat/art/negative/report.json)仅标出第 21 帧的离体握点与 3 格脚滑。[审片页](../../test-results/pixel-combat/art/joins/index.html)。
 2. **运行时**　Pixel Stage 的纯入口提供关键姿态、错相循环、两段关节、旋转附着点与脱落轨迹。PixelFX 增加手动时钟，按规则步推进，支持在工厂实例中定义背层。重用光源数量相同时的精灵。原版样片保留 Canvas 对照，已改用公开模块。新版两场都用公开插件和舞台图层合成，游戏定义规则、造型与灯位。无需另建渲染器。
@@ -54,6 +54,29 @@
 **回归依据**　`npm run check` 通过 40 个项目与 52 个边界入口。原版 Edge 回放、双场景 `verify:pixel-combat`、两种 Starter 构建通过。并行运行首次 `npm test` 通过 1177/1185，8 项超时。保持超时与断言不变，单独以 `--maxWorkers=2` 重跑涉及的 8 个文件，42/42 通过。首次 Electron 重启超时，单独 `npm run test:e2e` 3/3 通过。
 
 **发版判断**　可在本地候选工程使用。Edge 159 在 1280×848 单独原速回放到胜利，雪窑 352 次显示帧间隔的中位数及 P95 为 31.3 / 31.9 ms，潮钟 354 次为 31.2 / 32.0 ms。测量的是浏览器动画帧间隔，包含调度影响，不能单独归因于 GPU。60 Hz 指规则时钟。尚无手机真机、跨项目长时资源或 60 fps 显示证据。建议正式发行前在目标设备复测交手峰值与长时切场，未改发布指针。
+
+## 双场景显示性能
+
+**目标与基线**　用户要求先提交三批升级，再优化性能。基线 `e91040ae9b`。保留 60 Hz 规则、原画尺寸、交互和全部特效，在 1280×848 下把浏览器回调节奏与游戏每帧工作分开测量。默认 Edge 的有窗口与无窗口空白页中位间隔分别为 31.4 和 31.3 ms，暂停与运行均约 31 ms。本机会话有远程显示适配器，尚不能确定浏览器节奏的具体成因。
+
+**首轮定位**　两场各取 24 次动画回调，运行和暂停都提交了 696 次 WebGL 绘制。运行时每帧还上传两张 640×360 和一张 640×424 的画布。先消除满屏时重复的视口遮罩、静止控件与空白区域上传、暂停空转，保留带黑边的裁剪。用默认浏览器复测实际回放，与旧包同帧比图。禁用限帧只用于诊断，不改变交付运行条件。
+
+**实施与取舍**　Pixel Stage 在画面填满视口时交给帧缓冲边界裁剪，出现黑边时恢复原遮罩。双场景只在控件内容改变时重绘 HUD，复用静止姿态和接触阴影。暂停停止 Pixi 时钟，按键、触摸、缩放或上下文恢复时唤醒。整数倍只上传雪景的 274 行或海面的 42 行。首轮裁剪在 1.5 倍下改变了少数雪点及两行海面的最近邻采样，因此非整数倍保留原始 360 行纹理。
+
+**同机结果**　Edge 159，1280×848，依次对[旧包](../../test-results/pixel-combat/baseline.json)和[优化包](../../test-results/pixel-combat/optimized.json)执行 `node scripts/profile-pixel-combat.mjs [离线入口]`。每组开局及暂停各 24 次动画回调。同步耗时含探针，未测 GPU 耗时，像素量按传给 WebGL 的画布尺寸统计。
+
+| 开局指标 | 雪窑优化前 → 后 | 潮钟优化前 → 后 |
+| --- | --- | --- |
+| 每帧 WebGL 绘制次数 | 29 → 5 | 29 → 5 |
+| 暂停后每帧绘制次数 | 29 → 0 | 29 → 0 |
+| 每帧画布纹理上传次数 | 3 → 2 | 3 → 2 |
+| 每帧上传画布像素 | 732160 → 405760 | 732160 → 257280 |
+| 同步回调中位数 | 1.0 → 0.7 ms | 1.8 → 1.2 ms |
+| 同步回调 P95 | 1.5 → 0.9 ms | 2.5 → 1.7 ms |
+
+**画面与行为**　独立 SDK 重建及 Edge 验收通过。21 张新旧截图逐像素一致，两场输入序列、命中锚点与中断时刻一致。第 311 步暂停，从 1280×848 缩到 960×636 再恢复，两个版本对应画面一致。另验单步、恢复播放、7 次全屏与黑边布局切换（含 1 像素边缘）、原版潮钟回放。`npm run check` 通过 40 个项目和 52 个边界入口，`npm test -- --maxWorkers=2` 通过 159 个文件全部 1185 项，两种 Starter 构建和 3 项 E2E 通过。
+
+**显示上限**　默认 Edge 空白页中位间隔 31.2 ms。[原速回放](../../test-results/pixel-combat/realtime.json)两场均满血通关，中位间隔均为 31.3 ms，P95 分别为 32.0 和 31.9 ms，仍约 32 次回调每秒。Chrome 空白页亦为 31.3 ms。[关闭浏览器限帧的诊断](../../test-results/pixel-combat/diagnostic.json)中两场约一秒推进 60 步，回调数远超规则步数，不能换算为屏幕呈现帧数。交付入口使用默认设置。本轮确认减少渲染工作，未证明 60 fps 呈现。下一步在直连显示器和目标手机采集实际呈现间隔与交手峰值。
 
 ## 同一对原图的制作对照
 
