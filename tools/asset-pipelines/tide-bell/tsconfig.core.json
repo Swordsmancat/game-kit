@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "lib": ["ES2022"], "types": [],
+    "strict": true, "noEmit": true, "erasableSyntaxOnly": true
+  },
+  "include": ["src/core/**/*.ts"]
+}

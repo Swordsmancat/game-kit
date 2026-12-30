@@ -70,6 +70,12 @@ function select() {
     row.append(label,result); $('jumps').append(row);
   }
   $('info').textContent = [`第 ${pair.switchTick} 步切换`,...a.events.map(e => `${e.name} · ${e.firstTick==null ? '采样漏帧' : `${e.firstTick} 步${e.firstTick>=pair.switchTick ? '（已切出）' : ''}`}${e.deltaTicks==null ? '' : ` / 偏差 ${e.deltaTicks} 步`}`),...a.unmeasuredEvents.map(e => e+' · 未测')].join('\n');
+  for (const name of new Set([edge.before,edge.after])) {
+    for (const g of data.moves[name].geometry) {
+      const issues = [g.flagged.length && `偏差或离图 ${g.flagged.join('、')}`,g.missing.length && `未测 ${g.missing.join('、')}`].filter(Boolean);
+      $('info').textContent += `\n${name} · ${g.points.join(' → ')} · ${issues.join(' / ') || `${g.samples.length} 帧通过`}`;
+    }
+  }
   $('credit').textContent = [...new Set([a,b].flatMap(c=>Object.values(c.credit)))].join(' · ');
   play(true);
 }

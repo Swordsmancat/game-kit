@@ -24,7 +24,7 @@ def fixed_grid(size, pitch, phase=(0, 0)):
     return dict(x=x, y=y, offsets=[])
 
 
-def _axis(value):
+def _axis(value, *, inside_replica=False):
     """X edge coordinates are pixel *boundaries*, with the first possible change at 1."""
     d = np.abs(np.diff(value, axis=1)).max(axis=2)
     coords = np.flatnonzero(d.any(axis=0)) + 1
@@ -36,7 +36,13 @@ def _axis(value):
             return dict(fixed_axis(value.shape[1], step, int(coords[0] % step)),
                         confidence='exact', coherence=1.0), None
 
-    peaks = (d >= 24) & (d >= maximum_filter1d(d, 3, axis=1))
+    strong = d >= 24
+    # A clean pixel drawing can have a coarser rhythm too, with deliberate
+    # single-pixel accents. Only question exact replication when most changes
+    # on the smaller canvas are sub-threshold shading or noise on BOTH axes.
+    if inside_replica and 2 * np.count_nonzero(strong) >= np.count_nonzero(d):
+        return dict(confidence='low', reason='sharp native detail'), None
+    peaks = strong & (d >= maximum_filter1d(d, 3, axis=1))
     rows, cols = np.nonzero(peaks)
     cols += 1
     length = value.shape[1]
@@ -108,27 +114,50 @@ def detect(rgba):
     if 'low' in (ax['confidence'], ay['confidence']):
         return 'unresolved', grid
     if ex is None and ey is None:
-        return 'exact', grid
+        sx, sy = ax['pitch'], ay['pitch']
+        if ax['phase'] or ay['phase'] or value.shape[1] % sx or value.shape[0] % sy:
+            return 'exact', grid
+        # Fit once on the unreplicated pixels. Crops and one-axis evidence
+        # cannot supersede a complete exact grid.
+        reduced = value[::sy, ::sx]
+        ax, ex = _axis(reduced, inside_replica=True)
+        if ax['confidence'] != 'estimated':
+            return 'exact', grid
+        ay, ey = _axis(reduced.transpose(1, 0, 2), inside_replica=True)
+        if ay['confidence'] != 'estimated':
+            return 'exact', grid
+        grid = dict(x=ax, y=ay, offsets=[], replication=[sx, sy])
     x, y = np.asarray(ax['lines']), np.asarray(ay['lines'])
     dx = _shift(ex, x, y).ravel()
     dy = _shift(ey, y, x).T.ravel()
+    if 'replication' in grid:
+        # Persist all positions in source pixels, including when locked to
+        # a later frame with no useful edges of its own.
+        for axis, factor in zip((ax, ay), grid['replication']):
+            axis['pitch'] = round(axis['pitch'] * factor, 6)
+            axis['phase'] = round(axis['phase'] * factor, 6)
+            axis['lines'] = [p * factor for p in axis['lines']]
+        dx *= sx
+        dy *= sy
     changed = np.flatnonzero((dx != 0) | (dy != 0))
     # Sparse records hold the row-major 1x index and signed source-pixel shifts.
     grid['offsets'] = np.column_stack((changed, dx[changed], dy[changed])).tolist()
     return 'estimated', grid
 
 
-def _samples(lines, pitch, offsets):
+def _samples(lines, pitch, offsets, step):
     start = lines[:-1]
     end = lines[1:] - 1
     center = (start + end) // 2 + offsets
-    radius = min(2, int(pitch // 6))
-    return (center[..., None] + np.arange(-radius, radius + 1)).clip(start[..., None], end[..., None])
+    # Each distinct input pixel gets one vote, regardless of magnification.
+    radius = min(2, int(pitch // (6 * step)))
+    return (center[..., None] + np.arange(-radius, radius + 1) * step).clip(start[..., None], end[..., None])
 
 
 def sample(rgba, grid):
     x, y = (np.asarray(grid[key]['lines']) for key in 'xy')
     size = len(y) - 1, len(x) - 1
+    rx, ry = grid.get('replication', (1, 1))
     dx = dy = 0
     if grid['offsets']:
         records = np.asarray(grid['offsets'])
@@ -137,13 +166,15 @@ def sample(rgba, grid):
         ids, sx, sy = records.T
         if ids.min() < 0 or ids.max() >= np.prod(size) or np.any(np.diff(ids) <= 0):
             raise ValueError('Expected unique ordered offsets inside the master grid')
+        if (rx > 1 and (sx % rx).any()) or (ry > 1 and (sy % ry).any()):
+            raise ValueError('Sample shift does not align with the replication scale')
         for steps, shifts in ((np.diff(x)[ids % size[1]], sx), (np.diff(y)[ids // size[1]], sy)):
             if np.any((shifts < -(steps // 3)) | (shifts > steps // 3)):
                 raise ValueError('Sample shift exceeds a third of its cell')
         dx, dy = np.zeros((2, *size), np.int32)
         dx.flat[ids], dy.flat[ids] = sx, sy
-    xs = _samples(x, grid['x']['pitch'], dx)
-    ys = _samples(y[:, None], grid['y']['pitch'], dy)
+    xs = _samples(x, grid['x']['pitch'], dx, rx)
+    ys = _samples(y[:, None], grid['y']['pitch'], dy, ry)
     if xs.shape[-1] == ys.shape[-1] == 1:
         return rgba[ys[..., 0], xs[..., 0]]
     interior = rgba[ys[..., :, None], xs[..., None, :]]

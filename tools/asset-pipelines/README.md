@@ -2,6 +2,77 @@
 
 跨项目通用的离线资产构建、去缝合与质量审校工具。按所选路线安装依赖。
 
+## 横版同屏制作
+
+用同一套造型、色组、光向和站位制作横版背景、角色与物品。下面用 `npm run --silent gk:art --`，也可直接用 `python tools/asset-pipelines/local_art.py`。需要 Python、Pillow、NumPy 和 SciPy。命令只处理本地文件，输出目录必须为新目录。已有定稿可从相应步骤开始。
+
+```sh
+npm run --silent gk:art -- direction --look "Indigo harbor, teal shingles, brass fittings" --light "Warm forge on the right, blue ambient shadows" --hero "Rabbit smith with a bent ear, red scarf and a two-handed hammer with a cyan core" --scene "Tide forge on a pier, crescent vane over the chimney, distant ships" --icon "Brass key with a clear bow hole, emerald and two teeth" --action "Raise the hammer, strike the anvil and recover" --foot 100,280 --out work/brief
+```
+
+从 `work/brief` 选用 `hero-prompt.txt`、`scene-prompt.txt` 和 `icon-prompt.txt`，按原定媒介分别出一张图。保留实际使用的指令与原始文件。`action-prompt.txt` 要配选定的角色参考图使用。默认请求的场景画布是 1536×1024，居中裁到 640×360 时上、下各去掉 80 个源像素。`direction.json` 记录左、上、右、下边界。非默认构图调整 `--source-size`、`--size`、`--height`、`--foot`、`--facing`，按实际返回的图重新找脚线。键色与角色冲突时制图前换成 `--key green` 或 `blue`。收到透明原画则下一步用 `--key alpha`。
+
+```sh
+npm run --silent gk:art -- master hero-raw.png --key magenta --height 96 --colors 48 --out work/hero
+npm run --silent gk:art -- master icon-raw.png --key magenta --height 28 --colors 24 --canvas 32x32 --out work/item
+npm run --silent gk:art -- idle work/hero/sprite.png --frames 8 --out work/breath
+npm run --silent gk:art -- backdrop scene-raw.png --size 640x360 --colors 48 --actor work/hero/sprite.png --foot 100,280 --out work/bg
+npm run --silent gk:art -- dailies work/hero/sprite.png --idle work/breath --backdrop work/bg --icon work/item/sprite.png --direction work/brief/direction.json --out work/look1
+```
+
+**母稿**　先看 `sprite.png` 的脸、握把、镂空和小面积识别色。观察 `review.png`，必要时用 `--protect RRGGBB` 指定原画上的点色，可重复。项目锁定色板时沿用 `concept`，局部修正用 `retouch`。确定原稿后保留 `master.json` 与 `palette.json`。示例颜色数只用于起稿。
+
+**待机与出招**　基础呼吸后，在实际 `sprite.png` 原生坐标标注松件和重物。例如下面的围巾从颈部向左伸出，锤子跟随握点。将示例改成该角色的 `parts.json`，用 `idle ... --plan parts.json --out work/breath2` 复做。`lockY` 起及以下固定，`box` 为左、上、宽、高，根部和梢部都在可见部件内。`delay` 按帧计，`swing` 表示梢端的水平、垂直振幅。
+
+```json
+{
+  "fps": 8, "direction": "right", "lift": 2, "lockY": 83,
+  "parts": [
+    {"name":"scarf", "box":[0,33,28,20], "root":[26,40], "tip":[4,42], "swing":[0,2], "delay":1.5},
+    {"name":"hammer", "box":[52,49,20,25], "root":[55,60], "weight":0.65, "delay":0.75}
+  ]
+}
+```
+
+`idle.png` 是横条，`result.apng` 用于看原速，`atlas.json` 可直接进入动作管理。出招用 `pose --plan work/strike.json`，把计划中的 `reference` 设为 `hero/master.json`，`size` 与母稿画布相同。长武器要提前用 `master --canvas` 留空间。`points.grip`、`points.tip` 定握点和武器弧线。画好预备、接触与回收再按 `prompts.json` 回填，用 `cut` 定触敌时刻。`set work/actor.json --master work/hero/master.json --pick work/breath2 --out work/package` 建立选稿，出招图集另加 `--pick`。绑定母稿的动作会拒绝串稿，普通 PNG 参考仍可用作风格提示。用 `transitions` 观察起手与返回待机。
+
+**同屏与返修**　`--foot` 指可见包围盒水平中心与脚底下一行。`backdrop` 的 `--focus 0.5,0.5` 居中取景；`--keep X,Y,W,H` 保护源图地标，`--light X,Y,W,H` 保护目标画面灯区。先比较 `original-world.png` 和 `world.png`，地标被裁先移裁框，远处过碎或人物后反光抢眼再分别调 `--far`、`--stage`。不要在更换站位的同时断言收色改善。单图不提供地图通行或视差证据。
+
+`dailies` 使用 `backdrop` 与 `idle` 中同一母稿的文件摘要，拒绝混用旧稿。先看原大 `world.png` 与明暗两底的 `icon.png`，再看固定取景 `motion.apng` 和末、首、次帧的 `seam.png`。按 `dailies.json` 找到告警位置；脚底两行也可能含衣摆。换稿后重做受影响的输出，复审命令带 `--previous work/look1 --note "围巾遮住手指，减小摆幅" --out work/look2`。比较 `before-after.png`、`difference.png` 和两版动作。静态差分全黑时仍可能有动画或图标变化。只有实机入口可验证操作、遮挡与碰撞，选稿由人或获授权的制作者记录。
+
+### 动作细节与局部光
+
+**保留原画色块的背景**　`backdrop scene.png --sampling majority --size 640x360 --colors 48 --actor hero.png --foot 120,338 --out work/plate`。先在原始裁框上取色和索引，再按每个目标格内最多的颜色落笔，同票取较暗色。只清理缺少同色邻居的低反差孤点。`original.png` 是清理前的投票结果，`scene.png` 是清理与可选 `--patch` 后的背景。原图不能小于输出。保留 `--focus`、`--keep` 与站位预览。这个模式不做自动调光或二次收色，不搭配 `--stage`、`--far`、`--detail`、`--lights`、`--light`、`--glow`、`--relief`、`--protect` 或 `--palette-fit`。单像素细线可能在投票时丢失，先看实图再考虑补画。未指定采样方式时仍使用 Lanczos。
+
+多数采样改编自 [Agent Sprite Forge 1.2.1 的 forge_hibit.py](https://github.com/0x0funky/agent-sprite-forge/blob/b04eff2879d7197150dc0cc62ced638d3f0ddeb8/shared/forge_hibit.py)，上游 MIT 声明保留在 `art_backdrop_majority.py`。
+
+原画已有清晰的像素边时，用 `backdrop --sampling nearest` 与默认的 `--sampling lanczos` 做同裁框对照。先在 `original.png` 看细杆、招牌笔画和暗处色带，再看 `scene.png` 是否因收色或局部明暗调整发生变化。最近邻只改变裁切缩放，非整数缩小可能让斜线断开。暗景出现横贯洞壁的亮带时，先试 `--stage 0` 保留原画暗部，再按实际光源补光。两版都用同一张角色和同一段待机比同屏。
+
+已给一张透明角色原稿和一张背景原稿时，跳过生图。`master --key alpha --height 96 --canvas 128x112` 留出动作空间。先按实际母稿填矩形与支点，`idle` 计划可以让耳尖短促地弹一下，尾巴晚些才跟上。下例中松件的 `curve` 每帧一个 -1 到 1 的振幅，循环插值。`phase` 让整件推迟若干帧，`delay` 让波从根部传到末端。省略 `curve` 时用正弦。`weight` 用于重物，1 使其固定，勿把想动的部件包进固定矩形。
+
+```json
+{
+  "fps": 8, "lockY": 94, "lift": 1, "direction": "right",
+  "parts": [
+    {"name":"ear", "box":[48,7,13,21], "root":[55,25], "tip":[57,9], "swing":[2,0], "phase":1, "delay":0.5, "curve":[0,0,-0.25,1,0.4,0,0,0]},
+    {"name":"tail", "box":[24,64,25,29], "root":[46,68], "tip":[28,87], "swing":[1,2], "phase":2, "delay":1.5}
+  ],
+  "accents": [{"box":[84,23,4,3], "frames":[2,3], "from":"cc8833", "to":"ffe394"}]
+}
+```
+
+需要提灯摆动但保持灯格、铃口宽度时，把外壳放进 `weight` 框，给连接处留出几行像素。可加 `"travel":[[0,0],[-1,0],[-2,-1],[-2,0],[-1,0],[0,0],[1,0],[1,0]]`，每帧一对相对母稿的整数偏移，向右、向下为正。它叠加在负重呼吸上，`delay` 只影响呼吸，`weight: 1` 时完全按手写轨迹走。框外连接处会过渡，太近的手臂、衣摆可能被带动。用逐帧图检查抓握和留白。重叠的硬件框必须使用相同参数。
+
+`accents` 按原画布 `[x,y,w,h]` 中的精确颜色选像素，先换色再随部件移动。帧号从 0 开始，换入色也须取自可见母稿。颜色和坐标必须按实图替换。不要在锁脚行换色。逐帧看发亮的区域有无被手或武器盖住。动作审查报大面积闪色时先缩小身体起伏，再给局部不同节拍，不能删掉关键动作来消除告警。
+
+`backdrop --relief 0.65 --glow 170,210,54,42,ff993d,0.32` 会先保留连贯的材质边，再在目标画面坐标 `(170,210)` 加半径 54×42 的琥珀色受光，最后统一收色。`--glow X,Y,RX,RY,RRGGBB,POWER` 可重复，强度和 `--relief` 都在 0 到 1 之间。中心对准实图光源，对照不加光时的同屏，避免灯罩过曝及人物背后的亮斑。两项默认关闭，已烘焙图不要再重复受光。
+
+落日和天光的颜色相近时，即使用 `--light` 保住亮区，收色也可能把它们合成一块。从 `original.png` 分别取太阳和周围天光的代表色，用 `backdrop --protect fffbe8 --protect ffedc9` 在色板内预留两色。预留色也计入 `--colors`。它只固定候选颜色，实际像素仍选近色，不强行在画面上加色。回看 `scene.png`，确认光源边界可读。
+
+大面积天空或相邻暗岩被合并时，试 `backdrop --palette-fit area --stage 0 --far 0`。`area` 细分相近的暗色，按原有面积分配色阶，亮区在拟合色板时不额外加权。小灯芯、眼睛大小的标志色可能丢失，可配合 `--protect`。`--light` 仍保护指定区域不被压平。默认 `balanced` 继续照顾小面积材质和亮部。先用相同的角色、动作、取景和采样对照两版，不同时改构图或补画。
+
+收色后需要补水面倒影、招牌笔画、石台反光等手绘细节时，另存同尺寸的二值透明 PNG。透明处沿用 `scene.png`，不透明处是最终颜色。用原参数重跑 `backdrop`，加 `--patch paint.png` 并换新输出目录。合并后仍受 `--colors` 限制。先看无人景，再把新目录给 `dailies --backdrop`，用 `--previous` 与手修前对照。底稿、光源或取景变化后，先确认补画位置与色板仍然匹配。
+
 ## 三维模型的两条像素路线
 
 - **二维 · Pixel Stage** 可直接使用手绘图集。从模型预制固定角度素材时，可搭配 **Pixel B** 离线出图。在框架根目录运行 `npm run pixel:b`，新建的仓外 SDK 游戏运行 `npm run gk:pixel-b`。使用 Python、Pillow、NumPy、SciPy，无需运行三维编辑器。默认使用 [月叶书店](pixel-b/shop.glb) 与 [材质配方](pixel-b/shop.json)，在 `.local/pixel-b/` 生成 16、24 像素／米的日夜透明 PNG，锚点为 `(160,272)` 与 `(240,408)`。已有同名输出会被替换。
@@ -665,6 +736,8 @@ npm run gk:art -- aseprite work/fixed --out work/fixed.aseprite
 
 `pose` 的手部和武器局部返稿也保留第一版还原颜色后的原层。多次局部改稿沿用该层，整帧重绘从新图开始。`--key-point X Y` 可在 `grid --key` 时重复指定封闭背景的取样起点，先核对局部再用，白色高光可能与底色相同。
 
+`grid --key FF00FF` 在图边有不透明纯品红时也清理封闭的品红底。主体有同色装饰就加 `--keep-enclosed`，用 `--key-point X Y` 指定要清的孔。最近邻整倍放大的带噪原稿若满足双轴拟合条件，`grid.replication` 记录复制倍数，格线和局部偏移仍按输入坐标保存。`estimated` 需看原图叠格，已知格距时用 `--pitch`。
+
 #### 局部颜色稳定
 
 ```bash
@@ -739,6 +812,12 @@ npm run gk:art -- transitions work/pack --plan work/rules.json --out work/joins
 - `exits` 是最后看见的播放位置，`"*"` 枚举全部能看见的位置；或用 `windowTicks:[首步,结束步)` 指定可切换的步号。第 t 步切换，旧动作只放到 t−1。相同帧对保留窗口内最晚一次。`entries` 从指定姿态帧首开始，默认 `[0]`。受击打断填真实受击动作和允许窗口，不要把受击一律当取消。
 - 同画布默认共用左上角。不同时为两者指定 `pivot:[x,y]` 对齐。`offset:[dx,dy]` 为这条边带来的新动作位移，单位为原图像素。默认查脚底、脚跟、脚尖、握点和端点，可在方案顶层写 `"points":["heel","grip","tip"]`。读每帧 `points`，或在动作项中按位置补标 `"points":{"0":{"grip":[42,29]}}`。缺点位标为未测，不从包围框猜。每条边按最大已测点位移选代表，无标注时用预乘色与透明度的缩图差；各点分别最差的帧对见 `worst`。跳变可能是刻意的。
 - 打开 `index.html` 切路径与帧对、原速看前后片段，按「到切换点」再退一步检查，叠图只用来诊断。每条边另有代表帧对的 PNG 和 APNG。输出的 `plan.json` 锁定选稿修订；换稿后核对点位和窗口再换修订。具体游戏仍需按实际移动、重定时和事件实机复验。
+
+#### 换武器和重甲交手
+
+在 `transitions` 方案的单个动作中加入 `"geometry":[{"points":["grip","tip"],"lengthPx":46,"tolerancePx":1.5},{"points":["heel"],"at":[114,151],"slots":[0,1,2]}]`。两点查刚性长度，单点查固定位置，原点是未裁切的单帧左上角。分开标不同武器的有效帧和预期长度，明确哪些脚正在承重。省略 `slots` 才查全动作。锚点落在透明处、超差或未标注的帧在审片页列出。`report.json` 的 `geometry` 保存逐帧实测。手部握住了哪个部件、武器透视缩短是否合理仍需看图。
+
+仓库内按上文「在 Edge 核对法线光照和中文字形」备齐 Fusion Pixel 12px 与许可证。运行 `node tools/asset-pipelines/tide-bell/build.mjs`，打开 `test-results/sprite-forge/tide-bell/index.html`，可离线演示和亲自挑战。A / D 移动，J 攻击，K 后撤，L 换武器，R 重战，回车回演示。空格暂停，句点单步，F 切特效，G 切远景视差、水面和前景，H 切局部光和特效发光。按画面下方对应按键也可操作。
 
 #### 通行与编辑后果
 

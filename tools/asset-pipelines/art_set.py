@@ -13,7 +13,7 @@ FORMAT = 'game-kit/art-set/1'
 def register(commands):
     p = commands.add_parser('set', help='track candidates and export a revision of one character')
     p.add_argument('catalog', type=Path, help='local character catalog .json, created on first use')
-    p.add_argument('--master', type=Path, help='grid.json or original PNG. Changing it clears current picks')
+    p.add_argument('--master', type=Path, help='master.json, grid.json or original PNG. Changing it clears current picks')
     p.add_argument('--add', type=Path, action='append', default=[], help='register an alternate atlas or directory')
     p.add_argument('--pick', type=Path, action='append', default=[], help='select this atlas by action and direction')
     p.add_argument('--out', type=Path, help='export selected sheets, timeline and interactive viewer to a new directory')
@@ -39,8 +39,12 @@ def _master(path):
     info = {'path': str(path), 'sha256': _digest(path)}
     if path.suffix.lower() == '.json':
         grid = json.loads(path.read_text(encoding='utf8'))
+        if grid.get('format') == 'game-kit/art-master/1':
+            from art_master import read_master
+            _, master = read_master(path)
+            return dict(info, size=master['canvas'], masterSha256=master['spriteSha256'], palette=master['colors'])
         if grid.get('format') != 'art-grid/v1' or not grid.get('master'):
-            raise ValueError('A resolved grid.json or original PNG is required')
+            raise ValueError('A verified master.json, resolved grid.json or original PNG is required')
         image = _input(path.parent, grid['master'])
         if _digest(image) != grid['masterSha256']:
             raise ValueError('Stale grid master. Rebuild the grid before selecting it.')
@@ -148,6 +152,9 @@ def _run(args):
             data['candidates'][entry['sha256']] = entry
             inspected.add(entry['sha256'])
             if selected:
+                ref = entry['source'].get('reference')
+                if isinstance(ref, dict) and ref.get('master') and ref['sha256'] != data['master']['masterSha256']:
+                    raise ValueError(f'Action belongs to a different master: {atlas}')
                 data['picks'][key] = entry['sha256']
     revision = _revision(data)
     if args.revision and revision != args.revision:

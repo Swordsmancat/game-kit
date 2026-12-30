@@ -64,6 +64,82 @@ class TestGrid(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.recover(pixels, '--grid-from', lock, name='corrupt')
 
+    def test_replicated_noisy_grid_preserves_drift_medians_and_lock(self):
+        pixels = self.native.repeat(8, axis=0).repeat(7, axis=1)
+        pixels[56:96] = np.roll(pixels[56:96], 2, axis=1)
+        noise = np.random.default_rng(5).integers(-3, 4, pixels.shape[:2])
+        pixels[..., 0] = (pixels[..., 0] + noise).clip(0, 255)
+        original = self.recover(pixels, name='original')
+        self.assertEqual(original['status'], 'estimated')
+        with Image.open(self.root / 'original/master.png') as master:
+            expected = np.array(master)
+        for rx, ry in ((2, 2), (3, 2)):
+            enlarged = pixels.repeat(ry, axis=0).repeat(rx, axis=1)
+            result = self.recover(enlarged, name=f'copy{rx}')
+            self.assertEqual(result['status'], 'estimated')
+            self.assertEqual(result['grid']['replication'], [rx, ry])
+            for k, step in zip('xy', (rx, ry)):
+                self.assertEqual(result['grid'][k]['lines'], [p * step for p in original['grid'][k]['lines']])
+            self.assertEqual(result['grid']['offsets'], [[i, dx * rx, dy * ry]
+                              for i, dx, dy in original['grid']['offsets']])
+            with Image.open(self.root / f'copy{rx}/master.png') as master:
+                np.testing.assert_array_equal(np.asarray(master), expected)
+            lock = self.root / f'copy{rx}/grid.json'
+            recolored = enlarged[..., [2, 1, 0, 3]]
+            self.recover(recolored, '--grid-from', str(lock), name=f'locked{rx}')
+            with Image.open(self.root / f'locked{rx}/master.png') as master:
+                np.testing.assert_array_equal(np.asarray(master), expected[..., [2, 1, 0, 3]])
+            self.recover(enlarged, '--pitch', str(rx), str(ry), name=f'manual{rx}')
+            with Image.open(self.root / f'manual{rx}/master.png') as master:
+                np.testing.assert_array_equal(np.asarray(master), pixels)
+            result['grid']['replication'][0] = 0
+            lock.write_text(json.dumps(result), encoding='utf-8')
+            with self.assertRaises(ValueError):
+                self.recover(enlarged, '--grid-from', str(lock), name=f'corrupt{rx}')
+
+    def test_true_double_size_keeps_single_pixel_accents_over_regular_pattern(self):
+        native = self.native.repeat(6, axis=0).repeat(7, axis=1)
+        native[31, 18] = 255
+        native[42, 50] = 255
+        result = self.recover(native.repeat(2, axis=0).repeat(2, axis=1))
+        self.assertEqual(result['status'], 'exact')
+        with Image.open(self.root / 'output/master.png') as master:
+            np.testing.assert_array_equal(np.asarray(master), native)
+
+    def test_magenta_plate_reserves_only_opaque_key_and_honors_manual_seeds(self):
+        plate = np.full((12, 13, 4), [255, 0, 255, 255], np.uint8)
+        plate[1:-1, 1:-1, :3] = 20
+        plate[3:5, 3:5] = plate[8, 7] = plate[0, 0]
+        plate[3, 5] = [254, 0, 254, 255]
+        plate[7, 4] = [255, 0, 255, 127]
+        plate[6, 5] = [241, 11, 238, 255]
+        plate[8, 2] = 255
+        expected = plate.copy()
+        expected[[0, -1], :, 3] = expected[:, [0, -1], 3] = 0
+        expected[3:5, 3:5, 3] = expected[8, 7, 3] = 0
+        self.recover(plate, '--pitch', '1', '1', '--key', '#ff00ff')
+        with Image.open(self.root / 'output/master.png') as master:
+            np.testing.assert_array_equal(np.asarray(master), expected)
+        self.recover(plate, '--pitch', '1', '1', '--key', 'FF00FF', '--keep-enclosed',
+                     '--key-point', '7', '8', name='manual')
+        expected[3:5, 3:5, 3] = 255
+        with Image.open(self.root / 'manual/master.png') as master:
+            np.testing.assert_array_equal(np.asarray(master), expected)
+        plate[[0, -1], :, 3] = plate[:, [0, -1], 3] = 0
+        self.recover(plate, '--pitch', '1', '1', '--key', 'FF00FF', name='transparent')
+        with Image.open(self.root / 'transparent/master.png') as master:
+            np.testing.assert_array_equal(np.asarray(master), plate)
+
+    def test_noisy_key_pocket_preserves_unconnected_tinted_details(self):
+        plate = np.full((14, 14, 4), [255, 0, 255, 255], np.uint8)
+        plate[1:-1, 1:-1, :3] = 18
+        plate[5:8, 5:8] = plate[0, 3] = plate[4, 10] = [253, 4, 250, 255]
+        plate[6, 6] = plate[0, 0]
+        self.recover(plate, '--key', 'FF00FF', '--pitch', '1', '1')
+        with Image.open(self.root / 'output/master.png') as master:
+            self.assertIsNone(master.crop((5, 5, 8, 8)).getbbox())
+            self.assertEqual(master.getpixel((10, 4)), (253, 4, 250, 255))
+
     def test_native_smooth_and_single_axis_inputs_are_safe(self):
         gradient = np.add.outer(np.arange(128), np.arange(128)).astype(np.uint8)
         for i, pixels in enumerate((self.native, gradient, self.native.repeat(5, axis=1))):

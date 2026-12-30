@@ -2,6 +2,7 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
+| 框架像素美术 | [潮钟断甲](plans/agent-sprite-forge.md#潮钟断甲) · [可玩版](../test-results/sprite-forge/tide-bell/index.html) | 四项已交付，用户认可样片整体观感，保留作视觉参考 | 后续复用时检查不同体型和场景下的破甲与反击辨识度。 |
 | 框架批量制作 | [AI 批量制作的五层建议复核](plans/framework-distillation.md#ai-批量制作的五层建议复核) | 静态评估完成，未决定实施。优先验证第二批玩法差异与事前改动要求 | 用河图旧解选关、隔离商店错价与漏改对照，先复用已有判卷。 |
 | 商业独游框架 | [第四批验收](plans/commercial-slice.md#第四批框架验收) · [使用与交接](PLAY_EVIDENCE.md#给下一位制作者的诊断交接) · [游戏侧交接](plans/commercial-slice.md#给神骸军团游戏侧-ai-的交接) | **四批框架验收完成**。呈现条件、投入收益、诊断交接和投影采样已落地；第一、三批曾在深谷回用 | 游戏接入和复测归游戏侧 AI；分段资源待独立需求，成品随实际发行另验。 |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
@@ -75,7 +76,7 @@
 - [`codixel`、`claude-pxl` 与 `pixelcore` 蒸馏能力集成方案](plans/pixel-art-pipeline-codixel-pxl.md)已全量落地验收（`pxl` DSL + `codixel` 核心 + `pixel:audit` 精灵/场景/去重门禁 + `@game-kit/plugin-pixel-stage` Oklab LUT 色板吸附/有序切光/2D 法线受光滤镜 + `.agents/skills/pixel-art/`）。
 - [`patch-gg/pixelfx` 像素特效资产库与创作技能](plans/pixelfx-asset-library.md)已落地 M1+M2 并全量验收通过（MIT 净版 244 特效库 + 双通道导出 CLI + `@game-kit/plugin-pixelfx` + `.agents/skills/pixelfx/`）。
 - [《INARI》气质 HD-Pixel 五组实验复核](plans/inari-hd-pixel-visual-spike.md#83-复核结论)：已结案清理。原型未达角色目标，首版忙场门禁未过；未证明代码上限或外部精模必需。若重启，先固定镜头审同一角色的关键姿态和原速动作。
-- 角色动画与地图[前五批](plans/agent-sprite-forge.md#五批交付结果)及[第六至九批八项](plans/agent-sprite-forge.md#第六至九批交付结果)已完成离线验收。[制作入口](../tools/asset-pipelines/README.md#离线角色与地图)沿用 `gk:art`。具体游戏按实际切换窗口、镜头与通行规则另验。
+- [像素美术工作流改进与复测](plans/agent-sprite-forge.md#整套像素美术工作流改进)已完成。五个制作命令、同图复核和 Grok 4.7 high 两道新题已交付。[匿名看图](../test-results/sprite-forge/grok-47-production/index.html) · [制作说明](../tools/asset-pipelines/README.md#横版同屏制作) · [上一轮](plans/agent-sprite-forge.md#grok-47-high-仓库工作流对照) · [代码绘制](plans/agent-sprite-forge.md#grok-47-high-同题对照) · [前五批](plans/agent-sprite-forge.md#五批交付结果) · [第六至九批](plans/agent-sprite-forge.md#第六至九批交付结果)。正式采用前仍需审稿、处理轮廓告警与实机复核。
 - [六款游戏的对照结果](plans/game-design-judgment.md#六款游戏的正式结果)已揭盲结案。两版评价逐款相同，五款都不选、一款并列。本批不再征集试玩。
 
 - [开放选题研究与三案短片段盲测结论](plans/game-concept-selection.md#三案短片段盲测结论)已结案。原型遗漏关键选择，本次比较无效，不再征集答卷。

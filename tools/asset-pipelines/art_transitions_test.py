@@ -82,6 +82,23 @@ class TransitionTest(unittest.TestCase):
         self.assertEqual(colors[-2:], [(0, 128, 0, 255), (128, 64, 32, 255)])
         self.assertNotIn((0, 0, 255, 255), colors)
 
+    def test_rigid_length_checks_ink_missing_and_planted_slots(self):
+        spec = self.plan['moves']['slash']
+        spec['geometry'] = [dict(points=['grip','tip'], lengthPx=1),
+                            dict(points=['grip'], at=[0,4], slots=[0,2])]
+        spec['points'] = {'1': {'tip': None}, '2': {'tip': [4,4]}}
+        with Image.open(self.root/'sheet.png') as file:
+            painted = file.copy()
+        painted.putpixel((1,4), (255,0,0,255))
+        painted.putpixel((20,4), (0,255,0,255))
+        painted.save(self.root/'sheet.png')
+        span, foot = self.run_plan()['moves']['slash']['geometry']
+        self.assertEqual(span['missing'], [1])
+        self.assertEqual(span['flagged'], [2,3])
+        self.assertEqual(span['samples'][2]['errorPx'], 1)
+        self.assertEqual(span['samples'][3]['offInk'], ['tip'])
+        self.assertEqual(foot['flagged'], [2])
+
     def test_reject_stale_or_impossible_plan_without_partial_output(self):
         self.plan['revision'] = 'other'
         with self.assertRaisesRegex(ValueError, 'Stale'):

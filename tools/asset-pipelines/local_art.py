@@ -8,13 +8,18 @@ from pathlib import Path
 import subprocess
 import sys
 
+import art_backdrop
 import art_chroma
 import art_concept
 import art_continuity
 import art_cut
 import art_damage
+import art_dailies
+import art_direction
 import art_finish
 import art_grid
+import art_idle
+import art_master
 import art_matte
 import art_plan
 import art_pose
@@ -37,6 +42,11 @@ def arguments():
     parser = argparse.ArgumentParser(prog='gk:art', description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     art_plan.register(commands)
+    art_direction.register(commands)
+    art_master.register(commands)
+    art_idle.register(commands)
+    art_backdrop.register(commands)
+    art_dailies.register(commands)
     art_concept.register(commands)
     art_retouch.register(commands)
     art_sprite_review.register(commands)

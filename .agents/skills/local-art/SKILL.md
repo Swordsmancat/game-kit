@@ -12,6 +12,36 @@ description: 在 game-kit 或外部项目用本地 ComfyUI 离线生图、以图
 - `ready` 只表示找到了配方所需的本机文件。缺失时列出具体文件和已有候选。不要静默改用云端、下载大权重或改变画风。若用户只问流程，读现有记录即可。
 - 改项目美术时，从正常入口看真实游戏。用同机位常态和繁忙时的一帧定位最值得改的素材。先排除采样、遮挡与光照问题。取独立原图做参考，避免把界面、字和效果烘进场景。原尺寸太小可提供放大稿，保持画面比例和透明边界。首次只试一个重点对象，比较时固定背景、视角和显示大小。
 
+## 从母稿到同屏返修
+
+横版新作或成套试制，优先从这里开始。下列命令前加 `npm run --silent gk:art --`，或在框架根用 `python tools/asset-pipelines/local_art.py`。每次输出到新目录。离线处理无需权重；生成原画按用户指定的媒介和宿主授权进行。
+
+1. `direction --look "色组与母题" --light "主光方向与暗部色" --hero "剪影、握法与识别色" --scene "地标、地面与远景" --icon "镂空与点色" --foot 110,280 --out work/brief`。换成具体设计，可只给一种资产。默认 640×360、角色高 96、图标 32、朝右。朝左用 `--facing left`。键色与主体冲突改 `--key green` 或 `blue`。`--source-size` 用预期场景生图尺寸。先读输出的 `*-prompt.txt`，把设计冲突改掉再送图像工具，保留实际指令、原图和回执。相机、明暗组、背光方向在同一套里保持一致。`--action` 给单次动作写参考图指令，指定预备、接触、回收，附上选定母稿。
+2. `master hero-raw.png --height 96 --colors 48 --key magenta --out work/hero`。图标用 `--height 28 --canvas 32x32 --colors 24`。透明稿用 `--key alpha`。看 `review.png` 与原大 `sprite.png`，失去关键颜色时用原稿取样 `--protect RRGGBB`，可重复。锁定脸、握点和镂空；局部错形用 `retouch`。已有合格原生稿直接沿用，项目色板约束走下节 `concept`。
+3. `idle work/hero/sprite.png --frames 8 --plan parts.json --out work/breath`。按实际像素定位可动部位，计划示例见 `tools/asset-pipelines/README.md`「横版同屏制作」。不带计划可先出基础呼吸；题目要求耳、围巾、重物要分别标，检查连接处，切勿用整图起伏替代。出招另走 `pose`，支点、握点、惯性、触敌帧要明确。用 `set` 绑定同一母稿和动作图集，`transitions` 看切换。
+4. `backdrop scene-raw.png --size 640x360 --colors 48 --actor work/hero/sprite.png --foot 110,280 --out work/bg`。先看原图尺寸和实际脚线。`--keep X,Y,W,H` 在原图保护地标，`--light X,Y,W,H` 在目标图保光。检查 `scene.png` 和 `world.png`。人物后亮线抢眼时调 `--stage`，远港太碎调 `--far`，禁用全图抹黑。移动镜头另走 `stage`。
+5. `dailies work/hero/sprite.png --idle work/breath --backdrop work/bg --icon work/item/sprite.png --direction work/brief/direction.json --out work/look1`。先看 `world.png`，再看 `motion.apng`、`seam.png`、`icon.png` 和告警帧。脚滑或重物同步上浮改 `lockY` 和部件权重；轮廓与地标相切改站位或画面；局部偏色改母稿。换母稿后重出待机与同屏。复看加 `--previous work/look1 --note "具体问题和修法" --out work/look2`，用前后图、差分和原速动作判断是否有效。无告警仍需看图。离线观感、用户认可、游戏实机证据分开。
+
+### 已给角色与背景两张原画
+
+保留原画色块和清晰边界时优先试 `backdrop --sampling majority --colors 48`。只加所需的 `--size`、`--focus`、`--keep`、`--actor`、`--foot` 和 `--out`。先在原尺寸裁框收色，再按每格的多数色缩小。不要叠加下文的压暗、提亮、细节、保色或调色参数。`original.png` 为清理前的多数色图。用同一动作放回背景，确认招牌、灯芯、地面细边及暗处主体；必要时用 `--patch`。原画小于目标尺寸时另选采样方式。
+
+直接使用 `master --key alpha --height 96 --canvas 128x112 --colors 48`、`idle --plan` 和 `backdrop`。按题目换尺寸。先读框架 `tools/asset-pipelines/README.md` 的「动作细节与局部光」。不再生成图片。核对实际 `sprite.png`，在原生坐标里找脚、手、装备、松件和小光源。调整 `--focus` 或取原画的精确裁框，脚底和实际道路对齐。候选先看原速、再慢放，动得太齐或细节看不到要回看局部连续帧。
+
+- 区分短促的耳尖反应、飘带传递、重尾缓动、握持部位滞后。给松件加 `phase` 和 `curve`，给有重量的部分留停顿；`delay` 在根和梢之间逐步推迟。别把全身套同一条波。打亮金属边、灯芯或眨眼用 `accents` 在跟随动作的局部换母稿里的颜色。用真实像素取色。包含发光物时只动火芯和边缘反光，避免整个灯罩跳色。盯住变化很小的部位，核查 `motion.json` 端点和实际像素是否真的在动。
+- 悬挂的硬物把外壳与连接处分开处理。给 `weight` 框写 `travel`，按每帧相对母稿的 `[dx,dy]` 整数位移安排滞后与回摆。若靠近另一只手、胸甲或杖杆，要检查它们有没有被带走。用 `accents` 让局部高光跟随外壳。
+- 背景保留原画最有意思的局部。用 `--relief` 留住墙体、招牌、骨架的明暗转折。按实际灯或逆光开口用 `--glow` 在收色前给环境加局部受光，暗场有冷暖之分，明场保住落日与草地的距离。不让小灯吞掉轮廓。相同取景对照 `original-world.png` 与 `world.png`，最后 `dailies` 用同一母稿看循环。
+
+小面积标志和亮芯可能在收色后与周围同色。把 `original.png` 与 `scene.png` 对照。两层合并时，从原图分别取代表色给 `backdrop --protect RRGGBB`，并用 `--light` 保护小区域。实看光源形状和远景层次是否都保住。
+
+原画已经有明确像素边时，用相同裁框试 `backdrop --sampling nearest`，对照默认 `lanczos` 的细线、台阶和轮廓。非整数缩小要检查斜线断笔。暗景出现横带先看 `--stage 0`。有用户选稿时，固定选中的角色与动作逐帧只换背景，再看各自完整版本。背景、动作和整体分开记，允许两版都不选。
+
+暗部几层岩壁被合并或天空色阶不足时，保持采样和裁框不变，试 `--palette-fit area`。按像素面积收色可能丢掉很小的亮点，必要时从原画用 `--protect` 单独留色。已有背景偏好时，先按原构图做对照，保留胜出的旧背景与新动作组合。构图补画与收色分开选，不能用填满留白来代替改善背景。
+
+人物和环境放在一起后再处理最显眼的一处问题。若持灯角色脚边没有受光、渡口读不出水面或招牌字形断裂，按场景材质和光源画少量成组细节。用 `backdrop --patch paint.png` 合入同尺寸二值透明层，保留修前、修后和绘制层，用修后的场景重出 `dailies`。不要直接覆盖审查目录里的图。
+
+交付前把道具局部和整身一起看。对着底色能否辨出手指包住杆、提梁穿过手、前臂进袖口？先合并胸口和袖口的零碎色块，靠接触边分开前后，再点一个材质高光。动作有疑似分离时，先按帧找小块的实际坐标，检查脚踝和膝盖，脚底没动也可能断腿。先保留一套尺寸和配准都正确的文件，再另存局部返修。
+
 ## 批量重绘前，先比一件
 
 - 明确像素画风的独立 PNG：`npm run gk:art -- plan public/sprites` 只读，不推理。限本批目录，按实际情况加 `--bible art/visual-bible.json`、`--pilot wolf/idle.png`。默认优先提示浅色易损件；实际主角、常见和难处理的不一致时，指定最能改变决定的一件。已有脚本能处理就不要重写。
@@ -31,6 +61,7 @@ description: 在 game-kit 或外部项目用本地 ComfyUI 离线生图、以图
 直接用项目 `gk:art` 或上面的 Python 路径，命令带 `--help` 查参数。当前 Python 需 Pillow、NumPy、SciPy，地图还用框架 Node 依赖。无需先检查权重。完整示例见框架 `tools/asset-pipelines/README.md` 的「离线角色与地图」。每次输出到新目录。
 
 - `grid hero.png --out master` 查叠格、1× 轮廓和同框标尺。已知原生画稿指定 `--pitch 1 1`。拟合不稳保留原图。整段同画布用 `--grid-from master/grid.json`，可用 `--palette` 指定视觉母版或母稿。
+  原图经最近邻复制时留意 `grid.replication`。`estimated` 仍要检查眼睛、握柄和封闭空隙。`--key FF00FF` 在边界有纯品红时可清理封闭品红底，人物也有纯品红时加 `--keep-enclosed` 并用 `--key-point X Y` 指定要清的孔。
 - `sheet strike.png --cols 4 --rows 3 --key FFFFFF --out slices` 检查原表跨格、触边、空帧和碎片。透明稿省略 `--key`。先看 `overlay.png`，归属含糊时填写 `assignments.json`，用 `--fix` 在新目录重出。`--timing` 保留时长，`--align` 只复用历史整帧平移，结果可交 `cut`。
 - `matte hero.png --out keys` 按透明母稿排除冲突底色。彩底给 `--key magenta|green|blue`，白底务必 `--key white --mask 既有透明版`。先看 `checks/` 深浅底，核对后用 `--protect 帧 X Y W H` 保护发丝和高光、`--hole 帧 X Y` 清封闭白底。已有透明帧用 `--key alpha`；`--stabilize` 仅供对照。
 - `chroma run --parts parts.json --out colors` 先查指定遮罩或取样框的 OKLab 偏色。`frames` 逐帧改选区，`exclude` 排除受击闪白、换装等有意变化。只在确认后加 `--apply` 另出候选，严格像素稿带 `--palette`，回看变色位置、越板和明度变化。
@@ -39,6 +70,7 @@ description: 在 game-kit 或外部项目用本地 ComfyUI 离线生图、以图
 - `pose --example knight` 给出可改的 `plan.json`。先关键姿态再按 `between` 补画，`--plan` 生成相邻参考、临时色和握点指引，`--returns` 收回独立 PNG。外部生成需遵守用户的工具与授权选择。`turn --example guard` 或 `cart` 看八向人物、推车和拆件，改 `model.json` 后可用 `--model` 重出。`street` 生成可行走的小街区，`--before`、`--plan`、`--after` 检查选择器地图的改动。以上命令加 `--out <新目录>`。
 - `set actor.json --master master/grid.json --add run --pick fixed --out pack` 关联候选和选稿。只导出显式选择，开 `pack/index.html` 看原速和目标尺寸。切换候选、时序或修补后检查 `currentPackage`。仅凭已有授权和实际证据记录用户选择或实机结论，不把机器检查、代理偏好和人审混在一起。
 - `transitions pack --plan rules.json --out joins` 只查游戏允许的切换。方案写 `tickHz`、`moves` 和 `edges`。例如 `{"from":"run","to":"attack","exits":[0,9],"entries":[0]}` 选最后可见的跑步帧，也可用 `windowTicks:[首步,结束步)` 指定可取消窗口。用 `index.html` 切路径、到切换点、倒退一步看原速和叠图。点位缺失不推断，不为对齐动作改游戏命中规则。
+  换武器可在各动作里声明 `geometry`，如 `[{"points":["grip","tip"],"lengthPx":46,"tolerancePx":1.5,"slots":[0,1]},{"points":["heel"],"at":[114,158]}]`。按实际长度和支撑期填值。检查离开实色、超差和未测帧，分别看动作内和切换处。透视缩短或已经离手的帧不套持械长度。
 - `damage --example cart --out damage` 生成破灯、裂篷、断轮的组合。用 `--plan` 换成同画布的完好稿和逐件损坏稿。检查正反序、冲突区、透明断口和暴露的内层；重叠冲突给优先级或联合稿。单方向对照不代表全部方向。
 - `rooms --example ferry --out rooms` 从双地图开始，改 `plan.json` 后用 `--plan` 检查世界坐标、门宽、材质和出口。看 `rooms.png`，区分拓扑相连和按真实足底扫掠能通过。
 - `tiles --example --out river` 生成共享角点的不透明地块。按 `plan.json` 改材质、变体和角点。`--plan river/plan.json --atlas edited.png` 复查手绘地块，先看 `scene.png`，再看 `review.png` 和 `report.json`。

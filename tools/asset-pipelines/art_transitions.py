@@ -30,6 +30,48 @@ def _slots(values, count, label):
     return list(dict.fromkeys(values))
 
 
+def _geometry(move, specs):
+    """Only declared rigid spans or planted points. A missing landmark is not a pass."""
+    if not isinstance(specs, list):
+        raise ValueError('geometry must be an array')
+    result = []
+    for spec in specs:
+        if not isinstance(spec, dict):
+            raise ValueError('Expected a geometry check')
+        keys = spec.get('points')
+        if (not isinstance(keys, list) or len(keys) not in (1, 2) or
+                not all(isinstance(key, str) and key for key in keys) or len(set(keys)) != len(keys)):
+            raise ValueError('Specify one planted point or two different rigid endpoints')
+        tolerance = spec.get('tolerancePx', 0)
+        planted = len(keys) == 1
+        expected = 0 if planted else spec.get('lengthPx')
+        if (any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in (expected, tolerance))
+                or (not planted and not expected)):
+            raise ValueError('Expected positive lengthPx and nonnegative tolerancePx')
+        origin = _xy(spec.get('at'), 'at') if planted else None
+        slots = _slots(spec['slots'], len(move.frames), 'slots') if 'slots' in spec else range(len(move.frames))
+        checks = []
+        for i in slots:
+            points = move.points[i]
+            missing = [k for k in keys if k not in points]
+            if missing:
+                checks.append(dict(slot=i, missing=missing))
+                continue
+            x, y, right, bottom = move.rects[i]
+            off_ink = []
+            for key in keys:
+                u, v = points[key]
+                if not (0 <= u < right-x and 0 <= v < bottom-y and move.sheet.getpixel((x+u, y+v))[3]):
+                    off_ink.append(key)
+            distance = math.dist(points[keys[0]], origin if planted else points[keys[1]])
+            error = abs(distance - expected)
+            checks.append(dict(slot=i, distancePx=round(distance, 3), errorPx=round(error, 3),
+                               offInk=off_ink, outsideTolerance=error > tolerance))
+        result.append(dict(points=keys, samples=checks, missing=[r['slot'] for r in checks if 'missing' in r],
+                           flagged=[r['slot'] for r in checks if r.get('offInk') or r.get('outsideTolerance')]))
+    return result
+
+
 class _Move:
     def __init__(self, root, pack, name, spec, hz):
         from PIL import Image
@@ -104,6 +146,7 @@ class _Move:
                                     lateMs=round(tick*1000/hz-self.starts[i], 3) if visible else None,
                                     ruleTick=target, deltaTicks=tick-target if visible and target is not None else None))
         self.missing = sorted(expected.keys() - {e['name'] for e in self.events})
+        self.geometry = _geometry(self, spec.get('geometry', []))
 
     def sample(self, time):
         # In units of 1/hz milliseconds: no accumulation or rounded frame-rate drift.
@@ -123,7 +166,7 @@ class _Move:
         return [slot for t in times if (slot := self.sample(t)) is not None]
 
     def summary(self):
-        return dict(events=self.events, unmeasuredEvents=self.missing, skipped=self.skipped,
+        return dict(events=self.events, unmeasuredEvents=self.missing, skipped=self.skipped, geometry=self.geometry,
                     pivot=self.pivot if self.has_pivot else None, durationMs=self.duration, ticks=self.ticks[-1])
 
 

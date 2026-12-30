@@ -203,6 +203,8 @@ def _atlas(out, plan, frames, images, time_ms, events):
                 result='result.apng', sheet='sheet.png', atlas='atlas.json', columns=cols, rows=rows,
                 cell_width=w, cell_height=h, sheet_width=sheet.width, sheet_height=sheet.height,
                 durationMs=time_ms, events=events)
+    if plan.get('masterSha256'):
+        meta['reference'] = dict(name=plan['reference'], master=True, sha256=plan['masterSha256'])
     _write(out / 'atlas.json', dict(meta=meta, frames=frames))
 
 
@@ -221,8 +223,24 @@ def collect(args, plan, rows, signals, hands, out):
     if plan.get('weaponWidth'):
         (out / 'weapon').mkdir()
     if plan.get('reference'):
-        _read(_input(root, plan['reference']), size).save(out / 'reference.png')
+        ref = _input(root, plan['reference'])
+        if ref.suffix.lower() == '.json':
+            from art_master import read_master
+            ref, master = read_master(ref)
+            if tuple(master['canvas']) != size:
+                raise ValueError('Match the pose cell to the master canvas. Use --canvas to reserve action space.')
+            plan['masterSha256'] = master['spriteSha256']
+        if plan.get('masterSha256'):
+            from shutil import copyfile
+            from art_grid import _sha
+            if _sha(ref) != plan['masterSha256']:
+                raise ValueError('Stale pose reference. Rebuild from master.json.')
+            copyfile(ref, out / 'reference.png')
+        else:
+            _read(ref, size).save(out / 'reference.png')
         plan['reference'] = 'reference.png'
+    elif plan.get('masterSha256'):
+        raise ValueError('Missing bound pose reference')
     elif args.example:
         plan['reference'] = 'frames/000.png'
     frames, images, guides, requests, events, missing, warnings = [], [], [], [], [], [], []

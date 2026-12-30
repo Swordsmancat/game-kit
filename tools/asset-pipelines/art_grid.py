@@ -17,7 +17,8 @@ def register(commands):
     p.add_argument('--phase', type=int, nargs=2, metavar=('X', 'Y'), help='first grid boundary with --pitch, default 0 0')
     p.add_argument('--stance', type=int, nargs=3, metavar=('TOP_Y', 'ORIGIN_X', 'GROUND_Y'),
                    help='1x head and foot boundaries and horizontal pivot, default estimated from alpha')
-    p.add_argument('--key', help='clear border-connected background near this RGB hex, e.g. FFFFFF')
+    p.add_argument('--key', help='clear border-connected background near RGB hex. FF00FF also keys enclosed magenta')
+    p.add_argument('--keep-enclosed', action='store_true', help='keep enclosed magenta except at explicit --key-point seeds')
     p.add_argument('--key-point', type=int, nargs=2, action='append', default=[], metavar=('X', 'Y'),
                    help='also clear this enclosed background region with --key, repeat in source pixels')
     p.add_argument('--palette', type=Path, help='snap colors to an actor visual bible JSON or a transparent master PNG')
@@ -37,18 +38,34 @@ def _load(path):
         return image.convert('RGBA')
 
 
-def _key(image, color, points):
+def _key(image, color, points, *, enclosed_magenta=False):
     import numpy as np
     from scipy.ndimage import binary_propagation
     from color_oklab import hex_to_rgb
 
-    near = np.max(np.abs(image[..., :3].astype(np.int16) - hex_to_rgb(color)), axis=2) <= 24
+    key = hex_to_rgb(color)
+    delta = np.subtract(image[..., :3], key, dtype=np.int16)
+    distance = np.abs(delta, out=delta).max(axis=2)
+    del delta
+    near = distance <= 24
     seeds = np.zeros_like(near)
     for x, y in points:
         if not 0 <= x < near.shape[1] or not 0 <= y < near.shape[0] or not near[y, x]:
             raise ValueError(f'--key-point {x} {y} must be on the keyed source color')
         seeds[y, x] = True
     exterior = binary_propagation(seeds, mask=near | (image[..., 3] == 0), border_value=1)
+    if enclosed_magenta and key == (255, 0, 255):
+        # Reserve only an explicit chroma key seen on the opaque plate edge.
+        # Do not seed pale highlights, tinted details or soft alpha.
+        opaque = image[..., 3] == 255
+        exact = opaque & (distance == 0)
+        if exact[0].any() or exact[-1].any() or exact[:, 0].any() or exact[:, -1].any():
+            exact &= ~exterior
+            # Extend through slight color noise only on a noisy plate. Flat
+            # backgrounds leave even adjacent non-key swatches untouched.
+            if exact.any() and (exterior & opaque & (distance > 0) & (distance <= 8)).any():
+                exact = binary_propagation(exact, mask=opaque & (distance <= 8))
+            exterior |= exact
     image[exterior, 3] = 0
 
 
@@ -132,12 +149,14 @@ def _locked(path, size):
         grid = data['grid']
         if not isinstance(grid['offsets'], list):
             raise ValueError('Invalid grid offsets')
-        for key, length, count in zip('xy', size, data['size'], strict=True):
+        replication = grid.get('replication', [1, 1])
+        for key, length, count, step in zip('xy', size, data['size'], replication, strict=True):
             axis = grid[key]
             lines = axis['lines']
-            if not (1 <= axis['pitch'] <= length and 0 <= axis['phase'] <= axis['pitch']
+            if not (type(step) is int and 1 <= step <= axis['pitch'] <= length and 0 <= axis['phase'] <= axis['pitch']
                     and len(lines) == count + 1 and lines[0] == 0 and lines[-1] == length
-                    and all(type(x) is int for x in lines) and all(a < b for a, b in zip(lines, lines[1:]))):
+                    and all(type(x) is int and x % step == 0 for x in lines)
+                    and all(a < b for a, b in zip(lines, lines[1:]))):
                 raise ValueError('Invalid grid boundaries')
         stance = data['stance']
         x, ground = stance['origin']
@@ -158,13 +177,15 @@ def _run(args: argparse.Namespace) -> dict:
         raise ValueError('--phase requires --pitch')
     if args.grid_from and args.stance:
         raise ValueError('--grid-from already locks the stance')
+    if args.keep_enclosed and not args.key:
+        raise ValueError('--keep-enclosed requires --key')
     out = args.out
     if out.exists():
         raise ValueError(f'Choose a new output directory: {out}')
     source = _load(args.source)
     rgba = np.array(source) if args.key else np.asarray(source)
     if args.key:
-        _key(rgba, args.key, args.key_point)
+        _key(rgba, args.key, args.key_point, enclosed_magenta=not args.keep_enclosed)
     elif args.key_point:
         raise ValueError('--key-point requires --key')
     landmarks = args.stance
@@ -182,6 +203,8 @@ def _run(args: argparse.Namespace) -> dict:
     result = None
     if args.key_point:
         report['keyPoints'] = args.key_point
+    if args.keep_enclosed:
+        report['keepEnclosed'] = True
     if status != 'unresolved':
         result = sample(rgba, grid)
         stance = _stance(result, landmarks, 'locked' if args.grid_from else 'manual' if landmarks else 'alpha')
