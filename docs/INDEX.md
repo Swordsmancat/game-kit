@@ -2,7 +2,6 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
-| 框架像素美术 | [潮钟断甲](plans/agent-sprite-forge.md#潮钟断甲) · [可玩版](../test-results/sprite-forge/tide-bell/index.html) | 四项已交付，用户认可样片整体观感，保留作视觉参考 | 后续复用时检查不同体型和场景下的破甲与反击辨识度。 |
 | 框架批量制作 | [AI 批量制作的五层建议复核](plans/framework-distillation.md#ai-批量制作的五层建议复核) | 静态评估完成，未决定实施。优先验证第二批玩法差异与事前改动要求 | 用河图旧解选关、隔离商店错价与漏改对照，先复用已有判卷。 |
 | 商业独游框架 | [第四批验收](plans/commercial-slice.md#第四批框架验收) · [使用与交接](PLAY_EVIDENCE.md#给下一位制作者的诊断交接) · [游戏侧交接](plans/commercial-slice.md#给神骸军团游戏侧-ai-的交接) | **四批框架验收完成**。呈现条件、投入收益、诊断交接和投影采样已落地；第一、三批曾在深谷回用 | 游戏接入和复测归游戏侧 AI；分段资源待独立需求，成品随实际发行另验。 |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
@@ -13,6 +12,8 @@
 | 框架评测与模拟试玩 | [《灵境饲兽》反馈复测](plans/persona-playtest-panel.md#从试玩反馈到改版与复测) · [分档实测](plans/persona-playtest-panel.md#分档与框架验收) · [使用说明](PLAY_EVIDENCE.md#选择日常复测或里程碑) | 九项框架优化已验收。低思考档未显示稳定加速；优先脚本和小范围复测 | 游戏改动待授权；分别验证空台入口、首购按钮及既有陪伴体验。 |
 
 ## 相关入口
+
+- [二维像素美术三批升级](plans/agent-sprite-forge.md#框架升级)已完成本地 SDK 候选验收。[雪窑与潮钟](../test-results/pixel-combat/index.html) · [仓外使用与重建](../tools/asset-pipelines/README.md#双场景战斗与-sdk)。正式发行前在目标设备复测显示帧时间与长时切场。
 
 - [像素游戏选型](FRAMEWORK.md#渲染与资产方向)已按[确认的两套方案](plans/ember-creek.md#第八批的框架复用范围)统一。二维用 Pixel Stage，可搭配 Pixel B 离线出图。三维用 Pixel World。新项目按[镜头与交互](../.agents/skills/pixel-art/references/pixel-world.md)选择运行时。
 

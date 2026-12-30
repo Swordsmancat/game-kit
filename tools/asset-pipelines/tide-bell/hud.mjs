@@ -44,7 +44,7 @@ export function button(x,y,compact){
   const index=Math.floor((y-360)/(compact?76:32))*columns+Math.floor((x-8)*columns/624)
   return controls[index]?.[0]
 }
-function hint(s,auto){
+function hint(s,auto,enemy){
   if(s.result)return auto?'按 R 亲自挑战':'按 R 再战   回车看演示'
   if(s.tick-s.at<25){
     const label={guard:s.armor?'剑锋被弹开，换锤破甲':'锤头太宽，换剑刺入',miss:'挥空，靠近并等它收招',break:'前甲崩裂，换剑刺入炉心',evade:s.armor?'闪过重砸':'闪过突刺',hurt:'被击退，等它收招',dent:'护甲开裂，准备后撤',cut:'炉心受创'}[s.signal]
@@ -53,25 +53,30 @@ function hint(s,auto){
   if(s.boss==='windup'||s.boss==='slam'&&s.phase<beastDuration(s)/2)return s.armor?'举拳重砸   红线快满时闪避':'突刺更远   红线快满时闪避'
   if(!s.armor && s.weapon==='hammer')return '按 L 换剑，趁收招刺入炉心'
   if(s.armor && s.weapon==='sword')return '按 L 换锤，击碎前甲'
-  if(s.x<266)return '按住 D 靠近钟兽'
-  if(!exposed(s))return '等钟兽收招'
+  if(s.x<266)return `按住 D 靠近${enemy}`
+  if(!exposed(s))return `等${enemy}收招`
   return s.armor?'按 J 重锤破甲':'按 J 快剑破心'
 }
 export function hud(p,s,mode,pressed){
+  const kiln=mode.scene==='kiln', enemy=kiln?'瓷蛛':'钟兽'
+  if(mode.scene){
+    plate(p,248,9,144,28,plain)
+    text(p,320,23,kiln?'雪窑   M 切至潮钟':'潮钟   M 切至雪窑',aqua)
+  }
   plate(p,10,9,108,28,plain); weapon(p,16,14,s.weapon==='hammer')
   text(p,48,23,s.weapon==='hammer'?'重锤':'快剑',gold)
   for(let i=0;i<3;i++)gem(p,73+i*16,23,5,i<s.hp,'#ff8871')
-  plate(p,466,9,164,28,plain);text(p,475,23,s.armor?'潮钟 · 前甲':'潮钟 · 炉心',s.armor?gold:aqua,1,'left')
+  plate(p,466,9,164,28,plain);text(p,475,23,`${kiln?'瓷蛛':'潮钟'} · ${s.armor?'前甲':'炉心'}`,s.armor?gold:aqua,1,'left')
   const n=s.armor?2:5
   for(let i=0;i<n;i++)gem(p,616-(n-1-i)*13,23,5,i<(s.armor||s.heart),s.armor?gold:aqua)
   const compact=p.canvas.height>424
-  const note=mode.paused?`暂停  ${s.tick} 帧` : mode.auto?'自动演示   按 R 挑战':'潮 钟 断 甲'
-  if(compact)text(p,320,339,mode.paused?note:hint(s,mode.auto),ivory,2)
+  const note=mode.paused?`暂停  ${s.tick} 帧${mode.scene?'   N 下一次交手':''}` : mode.auto?'自动演示   按 R 挑战':kiln?'雪 窑 裂 瓷':'潮 钟 断 甲'
+  if(compact)text(p,320,339,mode.paused?note:hint(s,mode.auto,enemy),ivory,2)
   else {
-    text(p,320,328,hint(s,mode.auto),s.boss==='windup'?gold:ivory)
+    text(p,320,328,hint(s,mode.auto,enemy),s.boss==='windup'?gold:ivory)
     text(p,320,346,note,aqua)
   }
-  if(s.result && s.tick-s.at>45)text(p,320,85,s.result==='win'?'钟 声 已 息':'沉 入 潮 底',ivory,2)
+  if(s.result && s.tick-s.at>45)text(p,320,85,s.result==='win'?(kiln?'窑 火 已 息':'钟 声 已 息'):(kiln?'埋 入 风 雪':'沉 入 潮 底'),ivory,2)
   p.fillStyle='#15132a';p.fillRect(0,360,640,p.canvas.height-360)
   const active={Enter:mode.auto,Space:mode.paused,KeyF:mode.fx,KeyG:mode.depth,KeyH:mode.light}
   const columns=compact?3:6,w=624/columns,h=compact?76:32

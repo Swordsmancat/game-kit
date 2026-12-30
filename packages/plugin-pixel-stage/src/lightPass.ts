@@ -135,7 +135,7 @@ export function createLightPass<TLayer extends string>(
   return {
     setLights(next) {
       lights = next;
-      rebuildSprites();
+      if (sprites.length !== lights.length) rebuildSprites();
     },
     setAmbient(nextAmbient) {
       ambient = nextAmbient;

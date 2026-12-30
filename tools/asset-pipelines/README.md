@@ -819,6 +819,16 @@ npm run gk:art -- transitions work/pack --plan work/rules.json --out work/joins
 
 仓库内按上文「在 Edge 核对法线光照和中文字形」备齐 Fusion Pixel 12px 与许可证。运行 `node tools/asset-pipelines/tide-bell/build.mjs`，打开 `test-results/sprite-forge/tide-bell/index.html`，可离线演示和亲自挑战。A / D 移动，J 攻击，K 后撤，L 换武器，R 重战，回车回演示。空格暂停，句点单步，F 切特效，G 切远景视差、水面和前景，H 切局部光和特效发光。按画面下方对应按键也可操作。
 
+#### 双场景战斗与 SDK
+
+`npm run verify:pixel-combat` 创建独立 SDK 候选和临时仓外工程，离线安装后运行制作命令、构建和 Edge 回放。按上文准备 2026.11.10 的 Fusion Pixel 12px 字体与完整许可。结果在 `test-results/pixel-combat/`，`index.html` 可离线打开，`dist/` 为 Vite 产物。`verification.json` 保留候选路径、输入、接触、图层差异和帧间隔。候选不会修改正式版本指针。
+
+已有新版仓外工程需安装 `pixel-stage`、`pixelfx` 和 PixiJS。运行 `npm run gk:pixel-combat -- --init combat`，然后 `npm run dev -- combat`。也可从框架目录用 `npm run pixel:combat -- --init <游戏目录>/combat`，自备字体目录加 `--font-dir <目录>`。输出仅写入新目录，保留 `public/credits.txt`。独立构建用 `npm run build -- combat --base ./`。技能另用 `npm run gk:sync-skills` 同步，遇本地改稿先合并。
+
+两场共用战斗规则。按 M 或点顶部切换《雪窑裂瓷》和《潮钟断甲》。按住 Shift 再按 R 或回车可从暂停状态开始挑战或演示。暂停时可输入招式，句点走一步，Shift 加句点走十步，N 前进到下次交手或最多四秒。先看前甲裂开和反击距离，再在同一帧切 F、G、H，检查重砸尘土、空刺、被打断和接触瞬间。脚线、攻击时序和胜负由项目决定。
+
+分件使用 `@game-kit/plugin-pixel-stage/pure`。`samplePixelPose` 接收按时间升序的 `[进度,...通道值]`，从 0 到 1，延后通道时保留两端。`cyclePixelPose` 分别指定幅度和相位。`pixelJoint` 解两段肢体，`pixelAnchor` 从关节旋转得到装备端点。`pixelDebris` 按脱落瞬间的位置、归一化进度、横移、向上初速度、终点落差和总旋转弧度求碎片位置。保持画面坐标向右和向下为正。`pixelfx` 默认随舞台更新，固定步可选 `clock: 'manual'`，按实际前进的规则秒数调用 `service.host.advance(dt)`，再从本步接触姿态播放新效果。暂停和顿帧不推进。切场释放宿主，局部重开清空效果。
+
 #### 通行与编辑后果
 
 ```bash

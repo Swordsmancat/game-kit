@@ -29,6 +29,20 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 - 先在小图读角色、可走边、目标，再看局部材质。用远处最少的明暗组承托人物。限制强调色的面积与重复位置，控制人物身后的高光。保留一个能说出用途与来历的场景特征。避免角落装饰、反复轮廓光和平均铺满的纹理。
 - 第一稿留全，不把自动输出直接当终稿。按「哪一帧哪一处看不清 → 哪层造成 → 最少动哪几笔 → 同站位再看」返修。动了装备或剪影重出受影响的姿态。审稿和实机验收分开记录。
 
+### 三套同屏参考与实机复验
+
+以下是框架试制中获认可的同屏稿，供观察构图和动作关系。前两张来自各自选定的角色与多数色采样背景，第三张截自原版战斗破甲帧。新作遵循自己的美术规范，不从参考图推断项目素材授权。
+
+| 参考 | 先看原尺寸 | 动起来再查 |
+| --- | --- | --- |
+| [风谷](references/mill-reference.png) | 亮天空与草地之间，邮差耳尖、围巾和杖底是否分开 | 杖底固定，耳尖和围巾错相，地标不与头部相切 |
+| [萤岩](references/cave-reference.png) | 暗部轮廓、提梁与掌心、暖灯与冷光 | 灯笼惯性、握点和局部反光，灯芯变化不带动灯罩闪色 |
+| [潮钟断甲](references/tide-reference.png) | 锤头、破甲位置、脚线与负重 | 甲片离体、支撑转换、空刺与重砸，用[事件时钟](../pixelfx/SKILL.md#固定步与暂停)复看 |
+
+1. 用 [local-art](../local-art/SKILL.md#从母稿到同屏返修) 固定母稿、裁剪原点和支撑期，出同屏稿与切换报告。技术检查不能判断手指是否包住握柄。
+2. 分件动作可用 `@game-kit/plugin-pixel-stage/pure` 的 `cyclePixelPose`、`samplePixelPose`、`pixelJoint`、`pixelAnchor`。按帧共用握点和刀尖，脱落部件用释放瞬间的支点和 `pixelDebris`。镜像和缩放只做一次。按规则确认接触后才交给 [pixelfx](../pixelfx/SKILL.md#固定步与暂停)。
+3. 使用含 `pixel-stage,pixelfx` 的新版仓外 SDK 时，`npm run gk:pixel-combat -- --init combat` 将双场景源码复制至新目录，`npm run dev -- combat` 运行。框架端按制作说明备好 Fusion Pixel 字库和许可。按 M 切场，空格暂停、句点单步、F/G/H 分别对照特效、分层、光照。看破甲前后、挥空和打断。交回 [game-design](../game-design/SKILL.md) 时注明哪些只在离线稿见过，哪些在正式入口复现过。
+
 ## 按资产选制作工具
 
 **场景按镜头与交互选[两套像素游戏方案](./references/pixel-world.md)。** 已有游戏沿用原画法与密度。新项目先定地形、前后景和灯光焦点。

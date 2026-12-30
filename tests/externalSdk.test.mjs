@@ -16,7 +16,7 @@ import {
 import { discoverExternalAdapterManifest } from '../scripts/workspaceAdapters.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const artCommand = `python "${repoRoot.replaceAll('\\', '/')}/tools/asset-pipelines/local_art.py"`;
+const artCommand = `${process.platform === 'win32' ? 'python' : 'python3'} "${repoRoot.replaceAll('\\', '/')}/tools/asset-pipelines/local_art.py"`;
 const skills = ['game-design', 'pixel-art', 'pixelfx', 'local-art'];
 
 it.runIf(process.platform === 'win32' || process.env.E2E_CHANNEL)(

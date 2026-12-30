@@ -1,7 +1,5 @@
-import { createFrame, createFx, clearFrame } from '../../../packages/plugin-pixelfx/vendor/src/core/fx.js'
-import * as spark from '../../../packages/plugin-pixelfx/vendor/src/fx/impacts/hit-spark.js'
-import * as critical from '../../../packages/plugin-pixelfx/vendor/src/fx/impacts/crit-hit.js'
-import * as landing from '../../../packages/plugin-pixelfx/vendor/src/fx/impacts/heavy-landing.js'
+import { createFrame, createFx, clearFrame } from '@game-kit/plugin-pixelfx/pure'
+import { hitSpark as spark, critHit as critical, heavyLanding as landing } from '@game-kit/plugin-pixelfx/fx/impacts'
 import { layer } from './quay.mjs'
 import { ground, bossX } from './src/core/battle.ts'
 

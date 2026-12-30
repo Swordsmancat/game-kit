@@ -25,6 +25,8 @@ import type {
 } from './pure';
 
 export interface PixelfxStageHostOptions<TLayer extends string = string> {
+  /** Manual mode advances only when the owning fixed-step clock calls host.advance(). */
+  readonly clock?: 'stage' | 'manual';
   /** Layer for front/primary color pixels (default: `'fx'`). */
   readonly colorLayer?: TLayer;
   /** Optional layer for behind-character color pixels when an effect defines `drawBack` (default: `'units'`). */
@@ -79,6 +81,8 @@ export interface LivePixelfxHandle {
 }
 
 export interface PixelfxStageHost {
+  /** Advance manual effects by elapsed simulation seconds. Skip paused and frozen steps. */
+  advance(dtSec: number): void;
   readonly activeCount: number;
   play(mod: PixelfxModule, options: SpawnPixelfxOptions): LivePixelfxHandle;
   /** Plays any effect (including `meta.loop: true` modules) as a self-terminating one-shot with automatic `stop()` fade-out. */
@@ -285,8 +289,8 @@ export function createPixelfxStageHost<TLayer extends string = string>(
     }
   };
 
-  const unsubTick = stage.onTick((dtSec) => {
-    if (disposed || active.size === 0) return;
+  const update = (dtSec: number): void => {
+    if (disposed || active.size === 0 || dtSec === 0) return;
     const finished: ActiveLiveEffect[] = [];
 
     for (const entry of active.values()) {
@@ -317,7 +321,8 @@ export function createPixelfxStageHost<TLayer extends string = string>(
     for (const entry of finished) {
       destroyEntry(entry, true);
     }
-  });
+  };
+  const unsubTick = options.clock === 'manual' ? null : stage.onTick(update);
 
   const applyTransform = (entry: ActiveLiveEffect, zIndex?: number, backZIndex?: number): void => {
     const sx = entry.scale;
@@ -341,6 +346,11 @@ export function createPixelfxStageHost<TLayer extends string = string>(
   };
 
   return {
+    advance(dtSec) {
+      if (unsubTick) throw new Error('Manual advancement requires clock: manual');
+      if (!Number.isFinite(dtSec) || dtSec < 0) throw new RangeError('Expected non-negative finite seconds');
+      update(dtSec);
+    },
     get activeCount() {
       return active.size;
     },
@@ -396,8 +406,17 @@ export function createPixelfxStageHost<TLayer extends string = string>(
         ramp ?? defaultRamp,
       );
 
-      const instance = createFx(mod, resolvedPlayOpts);
-      const hasBack = typeof mod.drawBack === 'function';
+      // Stateful effects (including heavy-landing) declare drawBack on the factory result.
+      // Observe that single instance, without constructing a second seeded simulation.
+      let hasBack = typeof mod.drawBack === 'function';
+      const instance = createFx(mod.create ? {
+        ...mod,
+        create(opts: PixelfxPlayOptions) {
+          const impl = mod.create!(opts);
+          hasBack = typeof impl.drawBack === 'function';
+          return impl;
+        },
+      } : mod, resolvedPlayOpts);
       const frame = createFrame(w, h);
       const backFrame = hasBack ? createFrame(w, h) : null;
 
@@ -501,7 +520,7 @@ export function createPixelfxStageHost<TLayer extends string = string>(
     destroy() {
       if (disposed) return;
       disposed = true;
-      unsubTick();
+      unsubTick?.();
       unsubResize();
       for (const entry of Array.from(active.values())) {
         destroyEntry(entry, false);

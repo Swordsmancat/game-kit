@@ -90,6 +90,7 @@ try {
   for(let i=0;i<14;i++)await tick(100)
   await frame('defeat')
   await page.setViewportSize({width:375,height:680})
+  await page.locator('canvas[height="664"]').waitFor({state:'attached'})
   await tick()
   const r=await canvas.boundingBox();assert.ok(r.width===375 && r.height>=389)
   await page.mouse.click(r.x+r.width*530/640,r.y+r.height*474/664)
@@ -99,7 +100,9 @@ try {
   assert.match(await key('Enter'),/演示/)
   await page.screenshot({path:`${out}/narrow.png`})
   // Replay through keyboard events as a player. No page state injection or alternate clock in the game.
-  await page.setViewportSize({width:1280,height:848});await tick()
+  await page.setViewportSize({width:1280,height:848})
+  await page.locator('canvas[height="424"]').waitFor({state:'attached'})
+  await tick()
   await page.keyboard.press('r')
   let moving=false, result
   for(let frame=0;frame<=win.events.at(-1).frame;frame++){

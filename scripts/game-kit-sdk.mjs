@@ -113,7 +113,8 @@ function visualTools(root) {
   const pipeline = `${toPosix(root)}/tools/asset-pipelines`;
   const python = process.platform === 'win32' ? 'python' : 'python3';
   return {
-    'gk:art': `python "${pipeline}/local_art.py"`,
+    'gk:art': `${python} "${pipeline}/local_art.py"`,
+    'gk:pixel-combat': `node "${toPosix(root)}/scripts/pixel-combat.mjs"`,
     'gk:pixel-b': `${python} "${pipeline}/pixel-b/render.py"`,
     'gk:pixel-studio': `node "${pipeline}/pixel-studio/serve.mjs"`,
     'gk:pixel-landscape': `node "${toPosix(root)}/scripts/pixel-landscape.mjs"`,

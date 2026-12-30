@@ -1,4 +1,5 @@
-import { anchor, balance, cyclePose, joint, samplePose, stamp } from './titan-rig.mjs'
+import { pixelAnchor as anchor, cyclePixelPose as cyclePose, pixelJoint as joint, samplePixelPose as samplePose, pixelDebris } from '@game-kit/plugin-pixel-stage/pure'
+import { balance, stamp } from './titan-rig.mjs'
 import { makePlates } from './titan-plates.mjs'
 
 let kit
@@ -89,11 +90,11 @@ function fallingPlates(ctx, at, t) {
   if (size < .25) return
   for (let i = 0; i < spread.length; i++) {
     const [dx,dy,rotation] = spread[i]
-    const y = at[1] + Math.round(dy*t*(1-t) + 44*t*t)
+    const piece = pixelDebris(at,t,dx,-dy,44,rotation)
     ctx.save()
-    ctx.translate(at[0]+Math.round(dx*t),y)
+    ctx.translate(piece.x,piece.y)
     ctx.scale(size,size)
-    stamp(ctx,kit.shards[i],[0,0],t*rotation)
+    stamp(ctx,kit.shards[i],[0,0],piece.angle)
     ctx.restore()
   }
 }

@@ -39,6 +39,22 @@
 
 **对照依据**　ASF 的 [PixelFX 适配](https://github.com/0x0funky/agent-sprite-forge/blob/b04eff2879d7197150dc0cc62ced638d3f0ddeb8/skills/generate2dsprite/scripts/fx_pixelfx.py) 也用 patch-gg/pixelfx。[代码特效](https://github.com/0x0funky/agent-sprite-forge/blob/b04eff2879d7197150dc0cc62ced638d3f0ddeb8/skills/codeart2d/references/fx-language.md)让弧线在接触帧抵达，离线与实时共用锚点。[场景布光](https://github.com/0x0funky/agent-sprite-forge/blob/b04eff2879d7197150dc0cc62ced638d3f0ddeb8/skills/generate2dmap/references/hd2d-presentation.md)保留清楚的背景，按区域限制水面运动，接触阴影、人物受光、前景和光晕分别绘制。本次以同一战斗帧开关这些层，观察挥空时有无误报命中、光是否盖住动作以及脚线能否读清。
 
+## 框架升级
+
+**决定**　用户已确认三批全部实施。以 `2ad59dd854` 的《潮钟断甲》为对照，新增雪夜瓷窑、赤狐与瓷蛛。两场沿用同一战斗规则，检验形体、装备和光照改变后的表现。仅制作本地 SDK 候选，不发布、不改既有游戏。
+
+**已有能力**　[SDK 脚本](../../scripts/game-kit-sdk.mjs)生成的 `gk:art` 指向框架目录里的 `local_art.py`，已指向本工作区的项目可直接调用新命令。复制到项目的技能通过 `gk:sync-skills` 单独更新。仅为这些工具无需升级 npm 包。样片重建仍需按[制作说明](../../tools/asset-pipelines/README.md#换武器和重甲交手)备齐字库与许可。
+
+**交付**　[双场景离线版](../../test-results/pixel-combat/index.html) · [离线包与审片材料](../../test-results/pixel-combat/pixel-combat.zip) · [复验说明](../../tools/asset-pipelines/README.md#双场景战斗与-sdk) · [SDK 及实机报告](../../test-results/pixel-combat/verification.json) · [原速记录](../../test-results/pixel-combat/realtime.json)。
+
+1. **制作与技能**　`game-design`、`local-art`、`pixel-art`、`pixelfx` 共享三张选稿与操作复验步骤。仓外安装同步的技能和三张图摘要一致。实际运行 `direction`、`master`、`idle`、`backdrop`、`dailies`、`transitions`。8 帧待机保留 321 个锁定像素。83 组切换中，218 个握点距离样本最大偏差 0.657 格，134 个脚跟样本零漂移。[反例](../../test-results/pixel-combat/art/negative/report.json)仅标出第 21 帧的离体握点与 3 格脚滑。[审片页](../../test-results/pixel-combat/art/joins/index.html)。
+2. **运行时**　Pixel Stage 的纯入口提供关键姿态、错相循环、两段关节、旋转附着点与脱落轨迹。PixelFX 增加手动时钟，按规则步推进，支持在工厂实例中定义背层。重用光源数量相同时的精灵。原版样片保留 Canvas 对照，已改用公开模块。新版两场都用公开插件和舞台图层合成，游戏定义规则、造型与灯位。无需另建渲染器。
+3. **独立安装与回归**　候选 `0.1.0-pixel-combat` 的 8 个包在仓外离线安装，核对锁文件、实际依赖位置、重复初始化保护、纯规则类型及生产构建。Edge 两场第 311 步破甲，第 414 步闪过空刺，第 646 步满血通关。关闭三项表现后同输入同结果，分别关闭的游戏区域都出现差异，恢复后超过 2 色阶的差异像素为零。另验挥空、中断、失败、重进、375×680 点按、旧画布移除、角色纹理销毁及活动特效清零。新场景未做真人评审。
+
+**回归依据**　`npm run check` 通过 40 个项目与 52 个边界入口。原版 Edge 回放、双场景 `verify:pixel-combat`、两种 Starter 构建通过。并行运行首次 `npm test` 通过 1177/1185，8 项超时。保持超时与断言不变，单独以 `--maxWorkers=2` 重跑涉及的 8 个文件，42/42 通过。首次 Electron 重启超时，单独 `npm run test:e2e` 3/3 通过。
+
+**发版判断**　可在本地候选工程使用。Edge 159 在 1280×848 单独原速回放到胜利，雪窑 352 次显示帧间隔的中位数及 P95 为 31.3 / 31.9 ms，潮钟 354 次为 31.2 / 32.0 ms。测量的是浏览器动画帧间隔，包含调度影响，不能单独归因于 GPU。60 Hz 指规则时钟。尚无手机真机、跨项目长时资源或 60 fps 显示证据。建议正式发行前在目标设备复测交手峰值与长时切场，未改发布指针。
+
 ## 同一对原图的制作对照
 
 **用户判断与要求**　上轮风谷更喜欢 ASF 的背景、game-kit 的角色，认为角色动画细节 ASF 更好。萤岩两版都一般。目标是整体超过 ASF，本轮要求两边用同样两张原图实做。上轮我的偏好不作为选稿依据。

@@ -31,6 +31,8 @@
     "build:starter": "npm --workspace @game-kit/starter-game run build && npm --workspace @game-kit/starter-game run desktop:build",
     "build:starter:standalone": "npm --workspace @game-kit/starter-game run build && npm --workspace @game-kit/starter-game run desktop:build:standalone",
     "verify:p3": "node scripts/verify-p3-channels.mjs",
+    "pixel:combat": "node scripts/pixel-combat.mjs",
+    "verify:pixel-combat": "node scripts/verify-pixel-combat.mjs",
     "verify:pixel-light": "node scripts/verify-pixel-light.mjs",
     "pixel:b": "python tools/asset-pipelines/pixel-b/render.py",
     "pixel:studio": "node tools/asset-pipelines/pixel-studio/serve.mjs",

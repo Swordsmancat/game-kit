@@ -22,6 +22,8 @@ description: 在 game-kit 或外部项目用本地 ComfyUI 离线生图、以图
 4. `backdrop scene-raw.png --size 640x360 --colors 48 --actor work/hero/sprite.png --foot 110,280 --out work/bg`。先看原图尺寸和实际脚线。`--keep X,Y,W,H` 在原图保护地标，`--light X,Y,W,H` 在目标图保光。检查 `scene.png` 和 `world.png`。人物后亮线抢眼时调 `--stage`，远港太碎调 `--far`，禁用全图抹黑。移动镜头另走 `stage`。
 5. `dailies work/hero/sprite.png --idle work/breath --backdrop work/bg --icon work/item/sprite.png --direction work/brief/direction.json --out work/look1`。先看 `world.png`，再看 `motion.apng`、`seam.png`、`icon.png` 和告警帧。脚滑或重物同步上浮改 `lockY` 和部件权重；轮廓与地标相切改站位或画面；局部偏色改母稿。换母稿后重出待机与同屏。复看加 `--previous work/look1 --note "具体问题和修法" --out work/look2`，用前后图、差分和原速动作判断是否有效。无告警仍需看图。离线观感、用户认可、游戏实机证据分开。
 
+**动作交接**　用 `transitions` 报告保留出招与收势的帧号、规则步长、脚底、握点和武器端点。把 `geometry` 超差、离开实色和缺标分开处理。改握柄后回到母稿重出相关姿态。用[三套同屏参考与实机复验](../pixel-art/SKILL.md#三套同屏参考与实机复验)对照实际画面，再把规则确认的接触点交给 [pixelfx](../pixelfx/SKILL.md#固定步与暂停)。离线缩图和动作用本地文件即可，无需启动模型。
+
 ### 已给角色与背景两张原画
 
 保留原画色块和清晰边界时优先试 `backdrop --sampling majority --colors 48`。只加所需的 `--size`、`--focus`、`--keep`、`--actor`、`--foot` 和 `--out`。先在原尺寸裁框收色，再按每格的多数色缩小。不要叠加下文的压暗、提亮、细节、保色或调色参数。`original.png` 为清理前的多数色图。用同一动作放回背景，确认招牌、灯芯、地面细边及暗处主体；必要时用 `--patch`。原画小于目标尺寸时另选采样方式。

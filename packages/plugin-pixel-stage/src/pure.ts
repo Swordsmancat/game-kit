@@ -27,6 +27,8 @@ export type {
 } from './environment/model';
 export { validatePixelEnvironmentLook, validatePixelEnvironmentScene } from './environment/validate';
 
+export { cyclePixelPose, samplePixelPose, pixelAnchor, pixelJoint, pixelDebris, type PixelPoint } from './pose';
+
 export { FloatingTextLayout, type FloatingTextLayoutOptions } from './layout/floatingTextLayout';
 
 export {

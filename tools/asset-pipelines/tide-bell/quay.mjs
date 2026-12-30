@@ -79,9 +79,13 @@ function chains(p) {
     p.restore()
   }
 }
-export async function quay() {
+export async function harborLayers() {
   const bg=new Image(); bg.src=plate; await bg.decode()
   const dock=layer(),near=layer(); masonry(dock); chains(near)
+  return {sky:bg,floor:dock.canvas,front:near.canvas}
+}
+export async function quay() {
+  const {sky:bg,floor,front}=await harborLayers()
   return {
     draw(p,s,depth,lit,time) {
       const offset=depth?round((s.x-162)/22):0
@@ -92,7 +96,7 @@ export async function quay() {
         const dx=round((1+(y-230)/20)*Math.sin(y*1.7+time*2.1))
         p.drawImage(bg,12+offset+dx,y,616,2,12,y,616,2)
       }
-      p.drawImage(dock.canvas,0,0)
+      p.drawImage(floor,0,0)
       if(lit) {
         glow(p,244-offset,134,111,100,'#ff9854',.19)
         for(const x of [21,619]) {
@@ -112,7 +116,7 @@ export async function quay() {
         for(let x=a;x<383;x+=12) for(let j=0;j<5;j++) rect(p,x+5-j,286+j,3,1,'#ffad56')
       }
     },
-    front(p,s,depth) { if(depth)p.drawImage(near.canvas,round((162-s.x)/12),0) }
+    front(p,s,depth) { if(depth)p.drawImage(front,round((162-s.x)/12),0) }
   }
 }
 
