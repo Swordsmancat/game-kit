@@ -1,12 +1,14 @@
 import {
   AdditiveBlending, DepthTexture, InstancedMesh, Matrix4, Mesh, NearestFilter,
-  OrthographicCamera, PlaneGeometry, RedFormat, Scene, SkinnedMesh, Vector2, Vector3,
+  OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, Scene, SkinnedMesh, Vector2, Vector3,
   WebGLRenderer, WebGLRenderTarget, type BufferGeometry, type Ray, type ShaderMaterial,
 } from 'three';
+import { createCoverage } from './brush/coverage';
 import { snapPixelView, type PixelView } from './camera';
+import { createDetail } from './detail';
 import { createLighting, pixelOutput, type PixelAtmosphere, type PixelLighting } from './lighting';
 import { pixelPainter, type PixelPaint } from './material';
-import { validateBrassHighlight } from './look';
+import { applyPixelWorldLook, emberLook, validateBrassHighlight, validateWoodlandStyle } from './look';
 import { createWoodland, type PixelWoodland } from './woodland';
 import { woodlandRamp } from './woodlandRamp';
 
@@ -19,20 +21,35 @@ export interface PixelWorldOptions {
   view?: Partial<PixelView>;
   lighting?: Partial<PixelLighting>;
   /** Opt into the woodland ramp and atmosphere instead of custom GLSL. */
-  woodland?: { brassHighlight?: number };
+  woodland?: { brassHighlight?: number; style?: 'ember' };
+  /** Live 9-bit mask shared with brush materials. Their RGBA tags encode category, role, piece and fixture. */
+  brush?: {value: number};
   /** Custom deferred GLSL for tagged surfaces. Enables an R8 attachment. */
   surfaceRamp?: string;
   /** Optional world-space sun transmission, indirect light and depth falloff. */
   atmosphere?: PixelAtmosphere;
+  /** Optional rigid detail layer. Both scenes use tags 0–127. The high bit
+   * identifies resolved samples in the shared lighting pass. */
+  detail?: {
+    /** GLSL float priority(int tag), relative to an empty sample of weight 1. */
+    priority: string;
+    /** GLSL vec3 detailFinish(int tag, vec3 lit, vec3 base, vec3 point, vec3 normal,
+     * float direct, float edge, float occlusion, float emission), before halo and haze. */
+    finish: string;
+  };
 }
 
 export interface PixelWorld {
   readonly scene: Scene;
+  /** Optional non-emitting scenery sampled at 3×3 within its projected bounds. */
+  readonly detail?: Scene;
   readonly view: PixelView;
   readonly lighting: PixelLighting;
   readonly canvas: HTMLCanvasElement;
   readonly paint: PixelPaint;
   readonly woodland?: PixelWoodland;
+  /** Scale the logical buffer and sampling grid on the next render. View units and framing stay at 1×. */
+  setDensity(density: 1 | 2 | 3): void;
   /** Explicit animation clock in seconds. No implicit simulation or requestAnimationFrame. */
   render(time: number): void;
   /** Map a CSS client position to a ray through the displayed texel, including guard bands. */
@@ -64,23 +81,30 @@ const layers = 24;
 
 /** Only meshes painted by this world's paint() write the required two surface attachments. */
 export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
-  const { host, width = 480, height = 270, shadowSize = 1024 } = options;
+  const { host, width = 480, height = 270, shadowSize = 1024, brush } = options;
+  if (brush !== undefined && (!Number.isInteger(brush?.value) || brush.value < 0 || brush.value > 511)) {
+    throw new RangeError('Expected a 9-bit brush mask');
+  }
   if (![width,height,shadowSize].every(v => Number.isInteger(v) && v > 0)) throw new RangeError('Invalid pixel buffer dimensions');
   const view: PixelView = {x: 0, y: 1, z: 0, yaw: Math.PI/4, elevation: Math.PI/6, pixelsPerMetre: 20, ...options.view};
   const lighting: PixelLighting = {
     sun: new Vector3(-.86,1,-.23), daylight: 1, rays: .26, mistFloor: 0, mistCeiling: 6,
-    bands: 5, ink: .87, wind: 1, lights: [], ...options.lighting,
+    bands: 5, ink: .87, wind: 1, lights: [],
   };
   const style = options.woodland;
   if (style !== undefined) {
-    if (!style || typeof style !== 'object' || Array.isArray(style) || Object.keys(style).some(key => key !== 'brassHighlight')) {
-      throw new TypeError('Expected woodland options with an optional brassHighlight');
+    if (!style || typeof style !== 'object' || Array.isArray(style) || Object.keys(style).some(key => key !== 'brassHighlight' && key !== 'style')) {
+      throw new TypeError('Expected woodland options with optional brassHighlight and style');
     }
+    validateWoodlandStyle(style.style);
     if (options.surfaceRamp !== undefined || options.atmosphere !== undefined) {
       throw new TypeError('Woodland cannot be combined with a custom surfaceRamp or atmosphere');
     }
     if (style.brassHighlight !== undefined) validateBrassHighlight(style.brassHighlight);
   }
+  let ember = style?.style === 'ember';
+  if (ember) applyPixelWorldLook(lighting, emberLook);
+  Object.assign(lighting, options.lighting);
   const snapped = snapPixelView(view);
   const renderer = new WebGLRenderer({ antialias: false, alpha: false });
   const canvas = renderer.domElement;
@@ -91,19 +115,28 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
   const phase = {value: 0}, wind = {value: 1}, solarPass = {value: false};
   const materials = new Set<ShaderMaterial>();
   const ramp = style ? woodlandRamp : options.surfaceRamp;
-  const tagged = !!ramp;
+  const tagged = !!ramp || !!options.detail || !!brush;
   const pickPass = {value:false};
   const paint = pixelPainter(phase, wind, solarPass, materials, tagged, pickPass);
-  const woodland = style && createWoodland(paint, style.brassHighlight ?? 1);
+  const woodland = style && createWoodland(paint, style.brassHighlight ?? 1, style.style);
   const shift = new Vector2();
   const g = target(width+2, height+2, tagged ? 3 : 2, true);
   if (tagged) g.textures[2]!.format = RedFormat;
+  if (brush) g.textures[2]!.format = RGBAFormat;
+  const coverage = brush && createCoverage(g,target,brush);
+  let detail: ReturnType<typeof createDetail> | undefined;
+  if (options.detail) {
+    const samples = target(1,1,3,true);
+    samples.textures[2]!.format = RedFormat;
+    detail = createDetail(samples,g,options.detail.priority);
+  }
   const shadow = target(shadowSize, shadowSize, 1, true);
   const lit = target(g.width, g.height, 1, false);
-  const {light, sheets, uniforms, update} = createLighting(g,shadow,phase,ramp,woodland?.atmosphere ?? options.atmosphere);
+  const {light, sheets, uniforms, update, setEmber} = createLighting(g,shadow,phase,ramp,woodland?.atmosphere ?? options.atmosphere,options.detail?.finish,ember,brush);
   const screen = new Mesh(new PlaneGeometry(2,2), light);
   screen.frustumCulled = false;
-  const present = pixelOutput(lit, shift);
+  const present = pixelOutput(lit, shift, ember);
+  // Pre-Ember gallery build hook: const present = pixelOutput(lit, shift);
   const sunbeams = new InstancedMesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2),sheets,layers);
   sunbeams.frustumCulled = false;
   sheets.blending = AdditiveBlending;
@@ -111,6 +144,13 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
   for (let i=0; i<layers; i++) sunbeams.setMatrixAt(i,layer.makeTranslation(0,(i+.5)/layers,0));
   renderer.autoClear = false;
   let disposed = false;
+  let density: 1 | 2 | 3 = 1;
+  function setDensity(value: 1 | 2 | 3) {
+    if (disposed) throw new Error('Pixel world has been disposed');
+    if (value !== 1 && value !== 2 && value !== 3) throw new RangeError('Pixel density must be 1, 2 or 3');
+    // Keep the last rendered camera, buffers and picks coherent until the next draw.
+    density = value;
+  }
   function resize() {
     const ratio = Math.min(host.clientWidth / width, host.clientHeight / height);
     if (ratio <= 0) return;
@@ -124,17 +164,47 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
   observer.observe(host);
   resize();
 
+  function drawSurfaces(time: number) {
+    phase.value = time;
+    wind.value = lighting.wind;
+    solarPass.value = true;
+    renderer.setRenderTarget(shadow);
+    renderer.clear();
+    renderer.render(scene,solar);
+    if (detail) renderer.render(detail.scene,solar);
+    solarPass.value = false;
+    if (coverage?.draw(renderer,scene,camera,screen)) {
+      detail?.draw(renderer,camera);
+      return;
+    }
+    renderer.setRenderTarget(g);
+    renderer.clear();
+    renderer.render(scene,camera);
+    detail?.draw(renderer,camera);
+  }
+
   function render(time: number) {
     if (disposed) throw new Error('Pixel world has been disposed');
     update(lighting);
     woodland?.update();
-    phase.value = time;
-    wind.value = lighting.wind;
-    const ppm = view.pixelsPerMetre;
+    const useEmber = woodland?.controller.style === 'ember';
+    if (useEmber !== ember) {
+      setEmber(useEmber,present);
+      ember = useEmber;
+    }
+    const ppm = view.pixelsPerMetre * density;
+    snapPixelView(view, snapped, ppm);
+    if (g.width !== width*density+2) {
+      g.setSize(width*density+2,height*density+2);
+      lit.setSize(g.width,g.height);
+      coverage?.resize();
+      uniforms.texel.value.set(1/g.width,1/g.height);
+      sheets.uniforms.resolution!.value.set(g.width,g.height);
+      present.uniforms.size!.value.set(g.width,g.height);
+    }
     const w = g.width / ppm, h = g.height / ppm;
     const span = Math.max(w,h/Math.max(.12, Math.sin(view.elevation)));
     const radius = Math.max(32, span*1.7);
-    snapPixelView(view, snapped);
     shift.set(snapped.offsetX, snapped.offsetY);
     focus.set(snapped.x, snapped.y, snapped.z);
     camera.rotation.set(-view.elevation, view.yaw, 0, 'YXZ');
@@ -155,21 +225,16 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
     frame(solar,size,size,radius);
     uniforms.solarMatrix.value.multiplyMatrices(solar.projectionMatrix,solar.matrixWorldInverse);
     uniforms.bias.value = pitch*.86;
-    solarPass.value = true;
-    renderer.setRenderTarget(shadow);
-    renderer.clear();
-    renderer.render(scene,solar);
-    solarPass.value = false;
-    renderer.setRenderTarget(g);
-    renderer.clear();
-    renderer.render(scene,camera);
+    drawSurfaces(time);
     renderer.setRenderTarget(lit);
     screen.material = light;
     renderer.render(screen,camera);
     if (lighting.rays>0 && lighting.mistCeiling>lighting.mistFloor) {
       sunbeams.position.set(focus.x,lighting.mistFloor,focus.z);
       sunbeams.scale.set(size,lighting.mistCeiling-lighting.mistFloor,size);
-      sheets.uniforms.gain!.value = lighting.rays / layers * (.18+.82*lighting.daylight) * (1-.45*Math.abs(sun.dot(uniforms.toCamera.value)));
+      const cosine = sun.dot(uniforms.toCamera.value);
+      const scatter = ember ? .58 + 2.4 * Math.max(0, -cosine) ** 3 : 1 - .45 * Math.abs(cosine);
+      sheets.uniforms.gain!.value = lighting.rays / layers * (.18+.82*lighting.daylight) * scatter;
       renderer.render(sunbeams,camera);
     }
     renderer.setRenderTarget(null);
@@ -179,25 +244,30 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
     renderer.render(screen,camera);
   }
 
-  function ray(clientX: number, clientY: number, out: Ray) {
+  // Follow the actual presentation pixel centre through pixelOutput, including its guard band.
+  const cell = new Vector2();
+  function displayedCell(clientX: number, clientY: number) {
     const box = canvas.getBoundingClientRect();
-    const u = (clientX-box.left)/box.width, v = (box.bottom-clientY)/box.height;
-    out.origin.set(2*(Math.floor(u*width+shift.x)+1.5)/g.width-1,
-      2*(Math.floor(v*height+shift.y)+1.5)/g.height-1,-1).unproject(camera);
+    const u = (clientX-box.left)/box.width, v = (clientY-box.top)/box.height;
+    cell.x = Math.floor((Math.floor(u*canvas.width)+.5)*(g.width-2)/canvas.width + shift.x) + 1;
+    cell.y = Math.floor((canvas.height-Math.floor(v*canvas.height)-.5)*(g.height-2)/canvas.height + shift.y) + 1;
+    return u >= 0 && u < 1 && v >= 0 && v < 1;
+  }
+
+  function ray(clientX: number, clientY: number, out: Ray) {
+    displayedCell(clientX,clientY);
+    out.origin.set(2*(cell.x+.5)/g.width-1,2*(cell.y+.5)/g.height-1,-1).unproject(camera);
     camera.getWorldDirection(out.direction);
   }
 
   function pickLight(clientX: number, clientY: number) {
     const emitters = lighting.localLights?.emitters;
-    if (disposed || !emitters?.size) return;
-    const box = canvas.getBoundingClientRect();
-    const u = (clientX-box.left)/box.width, v = (clientY-box.top)/box.height;
-    if (!(u >= 0 && u < 1 && v >= 0 && v < 1)) return;
-    // Follow the actual presentation pixel centre through pixelOutput, including its guard band.
-    const x = Math.floor((Math.floor(u*canvas.width)+.5)*width/canvas.width + shift.x) + 1;
-    const y = Math.floor((canvas.height-Math.floor(v*canvas.height)-.5)*height/canvas.height + shift.y) + 1;
+    if (disposed || !emitters?.size || !displayedCell(clientX,clientY)) return;
+    const {x,y} = cell;
     const ids = Array.from(new Set(emitters.values()));
     if (ids.length > 254) throw new RangeError('At most 254 pickable fixtures per world');
+    // A brush may have selected a different piece from the central ray.
+    if (coverage && emitters.keys().next().value?.uniforms.fixtureNumber) return ids[coverage.pick(renderer,x,y)-1];
     // Borrow base alpha for one scissored texel. The normal paint pass keeps skinning, cutouts,
     // wind, depth and instancing intact. No persistent attachment or extra per-frame pass.
     const saved = Array.from(materials, material => material.uniforms.ink!);
@@ -214,6 +284,7 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
       renderer.setRenderTarget(g);
       renderer.clear();
       renderer.render(scene,camera);
+      detail?.composite(renderer,camera,true);
       renderer.readRenderTargetPixels(g,x,y,1,1,pixel);
       return ids[pixel[3]!-1];
     } finally {
@@ -231,12 +302,16 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
     observer.disconnect();
     canvas.remove();
     const geometries = new Set<BufferGeometry>();
-    scene.traverse(object => {
-      if (object instanceof InstancedMesh) object.dispose();
-      if (object instanceof Mesh) geometries.add(object.geometry);
-      if (object instanceof SkinnedMesh) object.skeleton.dispose();
-    });
-    scene.clear();
+    for (const layer of detail ? [scene,detail.scene] : [scene]) {
+      layer.traverse(object => {
+        if (object instanceof InstancedMesh) object.dispose();
+        if (object instanceof Mesh) geometries.add(object.geometry);
+        if (object instanceof SkinnedMesh) object.skeleton.dispose();
+      });
+      layer.clear();
+    }
+    coverage?.dispose();
+    detail?.dispose();
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
     woodland?.dispose();
@@ -244,5 +319,5 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
     renderer.dispose();
     renderer.forceContextLoss();
   }
-  return {scene, view, lighting, canvas, paint, render, ray, pickLight, dispose, woodland: woodland?.controller};
+  return {scene, detail:detail?.scene, view, lighting, canvas, paint, setDensity, render, ray, pickLight, dispose, woodland: woodland?.controller};
 }

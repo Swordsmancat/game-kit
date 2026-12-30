@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>树冠换件 · 同帧审片</title><link rel="icon" href="data:,">
+<script>
+if(location.pathname.endsWith('/experiments/moon-sun/eighteenth/compare.html')){
+ const root=document.createElement('base');root.href='../../../test-results/pixel-environment/eighteenth/';document.head.append(root);
+}
+</script>
+<style>
+:root{color-scheme:dark;--gk-ui-surface:#09141f;--jade:#89dfcf;--gold:#ffd090;color:#e8ece5;background:var(--gk-ui-surface);font:14px/1.6 'Microsoft YaHei',sans-serif}
+*{box-sizing:border-box}body{max-width:1560px;margin:auto;padding:clamp(10px,2vw,32px)}header,nav,footer,.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:space-between}h1{font:700 24px SimSun,serif;margin:0}a{color:var(--jade);text-underline-offset:4px}button{font:inherit;color:#bcd2d7;border:1px solid #355463;background:transparent;padding:6px 13px;cursor:pointer}button[aria-pressed=true]{background:var(--gold);color:#17232d;border-color:var(--gold)}button:hover{border-color:var(--jade)}button:focus-visible,a:focus-visible{outline:2px solid var(--jade)}nav{justify-content:flex-start;padding-block:16px}#images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}figure{margin:0}img{width:100%;display:block;image-rendering:pixelated}figcaption{display:flex;align-items:center;justify-content:space-between;padding-block:8px}strong{font-size:16px}#info{color:#b1c6c7;margin:8px 0 16px}footer{border-top:1px solid #355463;padding:14px 0;color:#aac2c5}#slider{accent-color:var(--jade);width:165px}#tools{justify-content:flex-start}#tools button[aria-pressed=true]{background:var(--jade);border-color:var(--jade)}[hidden]{display:none!important}
+nav{width:fit-content}button{white-space:nowrap}
+@media(max-width:850px){#images{grid-template-columns:1fr}nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;padding-block:10px}button{font-size:13px;padding:6px 3px}#tools>button{flex:1}h1{font-size:19px}#slider{width:100%}}
+@media(max-width:560px){#zoom{flex-basis:100%;justify-content:center}#zoom button{flex:1}.cropped .scene{aspect-ratio:1}}
+.scene{position:relative;display:block;border:0;padding:0;width:100%;aspect-ratio:16/9;overflow:hidden;cursor:zoom-in}.scene img{position:absolute;inset:0;max-width:none;pointer-events:none;transform-origin:top left}.scene:focus-visible{outline-offset:2px}#zoom{margin-left:auto;display:flex;gap:4px}#zoom button{min-width:50px}.guide{font-size:13px;color:#9cb7bc;display:block}
+.crop{position:absolute;inset:0;overflow:clip;pointer-events:none}
+</style></head><body>
+<header><h1>树冠换件　·　同帧审片</h1><a id="live" href="./index.html">返回实景</a></header>
+<nav aria-label="对比对象"></nav><div id="tools" class="row"><button id="sun">晴日</button><button id="matte">树冠剪影</button><button id="night">夜景</button><button id="motion">微转</button><input type="range" min="0" max="8" value="0" id="slider" aria-label="微转步数" hidden></div>
+<div id="images"><figure><figcaption><strong></strong><a>原尺寸</a></figcaption><button class="scene" id="left"><span class="crop"><img draggable="false"></span></button></figure><figure><figcaption><strong></strong><a>原尺寸</a></figcaption><button class="scene" id="right"><span class="crop"><img draggable="false"></span></button></figure></div>
+<p id="info"></p><footer><span>同一套树冠笔触　·　1440 × 810　·　F72</span><a href="https://kenney.nl/assets/nature-kit" target="_blank" rel="noopener">外来树模型　Kenney · CC0</a></footer>
+<script>
+const examples=[
+ ['home','原柳对照','reference','第十七批 C','第十八批','对照叶团的层次和伸到水面上的两束细叶。'],
+ ['move','西岸移植','home','原树位','西岸','同一份模型只做平移，树根跟随地形。'],
+ ['pair','两棵同屏','home','单株','两株','西岸副本缩小并转向，共用同一份局部形状。'],
+ ['autumn','单换秋色','home','绿叶','秋叶','切到树冠剪影，检查换色是否改变占位。'],
+ ['five','南岸树型','five-base','原网格','重画树冠','将南岸的五组分枝树放在九组分枝树的原位置。'],
+ ['import','外来树','import-base','原网格','重画树冠','自动识别叶片材质，并在取形时封合与树皮共用的接口。可在实景中切换到直接导入。'],
+ ['ridge','风车山道','ridge-base','原网格','重画树冠','外来树移至风车山道，保留原始材料分区和尺寸。'],
+ ['control','同色路牌','import','外来树','加入路牌','路牌漆面与树叶使用相同底色。检查剪影里是否出现箭头。'],
+ ['order','顶点反序','import','原文件','反序重导','树冠的颜色与剪影一致。看树干上的斜线，旧材质按三角面提交顺序分配颜色编号。'],
+ ['holdout','复测 · 池塘','holdout-base','原网格','重画树冠','第二次冻结后加入的 tree_default。关闭接缝处理时，开口的树冠会被误判成一条垂枝。'],
+ ['holdout-ridge','复测 · 山道','holdout-ridge-base','原网格','重画树冠','将第二棵外来树放到同一座风车前，保持尺寸与机位。']];
+const $=id=>document.getElementById(id),figures=[...document.querySelectorAll('figure')];
+let current=examples[0],layer='sun';
+const buttons=examples.map(e=>{const b=document.createElement('button');b.id=e[0];b.textContent=e[1];b.onclick=()=>{current=e;layer='sun';show();if(['move','pair','control'].includes(e[0]))frame(0);else focusTree()};document.querySelector('nav').append(b);return b});
+const layers=[...document.querySelectorAll('#tools button')];
+$('tools').insertAdjacentHTML('beforeend','<div id="zoom" role="group" aria-label="像素倍率"><button id="fit">整图</button><button id="native">1:1</button><button id="double">2×</button></div>');
+$('info').insertAdjacentHTML('afterend','<p class="guide">点任一画面同步放大，方向键平移，Esc 看整图。1:1 时每个原像素占一个 CSS 像素。</p>');
+const zooms=[...document.querySelectorAll('#zoom button')];
+let zoom=0,x=720,y=405;
+function frame(level=zoom,cx=x,cy=y){
+ zoom=level;
+ $('images').classList.toggle('cropped',zoom>0);
+ const w=$('left').clientWidth,h=$('left').clientHeight;
+ const scale=zoom||w/1440;
+ x=Math.max(w/scale/2,Math.min(1440-w/scale/2,cx));
+ y=Math.max(h/scale/2,Math.min(810-h/scale/2,cy));
+ const dx=zoom?Math.round(w/2-scale*x):0,dy=zoom?Math.round(h/2-scale*y):0;
+ for(const f of figures){
+   const img=f.querySelector('img');img.style.width=zoom?1440*zoom+'px':'100%';
+   img.style.transform=`translate(${dx}px,${dy}px)`;
+ }
+ zooms.forEach((b,i)=>b.ariaPressed=String(i===zoom));
+}
+function focusTree(level=1){
+ const name=current[0];
+ if(name.includes('ridge'))return frame(level,315,370);
+ if(name==='five')return frame(level,1250,550);
+ if(name==='control')return frame(level,330,700);
+ if(name==='move'||name==='pair')return frame(level,330,550);
+ if(name==='home'||name==='autumn')return frame(level,1160,405);
+ frame(level,1240,440);
+}
+zooms.forEach((b,i)=>b.onclick=()=>i&&!zoom?focusTree(i):frame(i));
+for(const scene of document.querySelectorAll('.scene')){
+ scene.onclick=e=>{
+   const box=scene.getBoundingClientRect(),scale=zoom||box.width/1440;
+   frame(Math.min(2,zoom+1),x+(e.detail?e.clientX-box.left-box.width/2:0)/scale,y+(e.detail?e.clientY-box.top-box.height/2:0)/scale);
+ };
+ scene.onkeydown=e=>{
+   const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft'),dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
+   if(!zoom||(!dx&&!dy))return;
+   e.preventDefault();frame(zoom,x+dx*64/zoom,y+dy*64/zoom);
+ };
+}
+window.addEventListener('resize',()=>zoom===1?focusTree():frame());
+document.addEventListener('keydown',e=>{if(e.key==='Escape')frame(0)});
+for(const b of layers)b.onclick=()=>{layer=b.id;show()};
+$('slider').oninput=show;
+function show(){
+ const [name,,before,a,b,note]=current;
+ buttons.forEach((button,i)=>button.ariaPressed=String(examples[i]===current));
+ layers.forEach(btn=>btn.ariaPressed=String(btn.id===layer));
+ $('motion').hidden=name!=='home'&&name!=='import';$('slider').hidden=layer!=='motion';
+ const route={order:'import&order=reverse',holdout:'import&model=default','holdout-ridge':'ridge&model=default'};
+ $('live').href='./index.html?case='+(route[name]??name);
+ const step=Number($('slider').value);
+ $('info').textContent=layer==='motion'?`左图固定，右图从原角度旋转 ${step} 步，每步 0.007 弧度。`:note;
+ figures.forEach((f,i)=>{
+   const key=layer==='motion'?name+(i&&step?'-turn-'+step:''):(i?name:before)+(layer==='matte'?'-mask':layer==='night'?'-night':'');
+   const label=layer==='motion'?(i?'微转 '+step:'起点'):(i?b:a);
+   const img=f.querySelector('img');img.alt=label;img.src=key+'.png';f.querySelector('strong').textContent=label;f.querySelector('a').href=img.src;
+ });
+}
+show();focusTree();
+</script></body></html>

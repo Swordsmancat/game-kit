@@ -4,7 +4,7 @@ import {
 } from 'three';
 import {
   createPixelCrownCutout, createPixelLocalLights, createPixelPond, createPixelWorld,
-  type PixelCrownCutout, type PixelLightFixture, type PixelPlanting, type PixelTerrain, type PixelWorld,
+  type PixelCrownCutout, type PixelLightFixture, type PixelPlanting, type PixelTerrain, type PixelWorld, type PixelWorldOptions,
 } from '@game-kit/plugin-pixel-world';
 import { createGroveSet, groveWorldOptions } from './grove';
 import { valleyTag, type ValleyShore } from './valley';
@@ -24,6 +24,7 @@ const path = new CatmullRomCurve3([
 
 // An art study can redress the set without forking the route, cutouts or light rig.
 export interface PondArt {
+  detail?: PixelWorldOptions['detail'];
   plant(terrain: PixelTerrain, planting: PixelPlanting): PixelPlanting;
   pave(world: PixelWorld, valley: ValleyShore, fixtures: readonly PixelLightFixture[]): void;
 }
@@ -145,7 +146,16 @@ function shoreline(world: PixelWorld, valley: ValleyShore, fixtures: PixelLightF
   return blockers;
 }
 
-function createPondScene(world: PixelWorld, art?: PondArt) {
+/** Paint and geometry needed to prepare the pond before its first draw. */
+export interface PondSurfaceScene {
+  world: PixelWorld;
+  grove: Pick<ValleyShore, 'terrain' | 'water'> & {
+    plainWater: ValleyShore['water']['material'];
+    ranger: {root: Object3D};
+  };
+}
+
+function createPondScene(world: PixelWorld, art?: PondArt, ripples = false) {
   let sight!: PixelCrownCutout;
   const fixtures: PixelLightFixture[] = [];
   const { valley, ranger } = createGroveSet(world, terrain => {
@@ -159,9 +169,11 @@ function createPondScene(world: PixelWorld, art?: PondArt) {
   const blockers = shoreline(world,valley,fixtures,art);
   const locals = createPixelLocalLights(world,fixtures);
   const lights = [...lamps,ranger.lantern];
+  // The editor can switch back to the original paint after preparing the pond shader.
+  const plainWater = water.material;
   const pond = createPixelPond(world,{
     surface:water, stone:masonry, stoneTag:valleyTag.stone, terrain, crown,
-    bounds:new Box3(new Vector3(-4,water.position.y,-10),new Vector3(20,9,14)), blockers, lights,
+    bounds:new Box3(new Vector3(-4,water.position.y,-10),new Vector3(20,9,14)), blockers, lights, ripples,
   });
   const { view } = world, foot = ranger.root.position, tangent = new Vector3(), bladeTip = new Vector3();
   const focus = [{foot,bladeTip}];
@@ -193,13 +205,17 @@ function createPondScene(world: PixelWorld, art?: PondArt) {
     pond.update();
     world.render(time);
   }
-  return { pond, locals, fixtures, terrain, trees:valley.trees, ranger, stage, draw };
+  return { pond, locals, fixtures, terrain, water, plainWater, trees:valley.trees, ranger, stage, draw };
 }
 
-export function createPondWorld(host: HTMLElement, brassHighlight = 1, art?: PondArt) {
-  const world = createPixelWorld(groveWorldOptions(host,'woodland',brassHighlight));
+export function createPondWorld(host: HTMLElement, brassHighlight = 1, art?: PondArt, density: 1 | 2 | 3 = 1,
+  options: {style?: 'ember', ripples?: boolean, brush?: PixelWorldOptions['brush']} = {}) {
+  const world = createPixelWorld({
+    ...groveWorldOptions(host,'woodland',brassHighlight,options.style), detail:art?.detail,
+    width:480*density, height:270*density, brush:options.brush,
+  });
   try {
-    return { world, grove:createPondScene(world,art) };
+    return { world, grove:createPondScene(world,art,options.ripples) };
   } catch (error) {
     world.dispose();
     throw error;

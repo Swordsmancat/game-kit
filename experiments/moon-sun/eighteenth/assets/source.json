@@ -1,0 +1,25 @@
+{
+  "models": ["tree_thin", "tree_default"],
+  "author": "Kenney",
+  "pack": "Nature Kit",
+  "version": "2.1",
+  "url": "https://kenney.nl/assets/nature-kit",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "format": "Wavefront OBJ",
+  "sourceDirectory": "Models/OBJ format/",
+  "conversion": null,
+  "groups": ["tree_thin", "tree_default"],
+  "materials": {
+    "leaves": "leafsGreen",
+    "bark": "woodBark"
+  },
+  "archiveSha256": "fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d",
+  "sha256": {
+    "tree_thin.obj": "acc30d58f5a259fd0103c50f8302cdba0cfc312027ca08a6577632d7716132ac",
+    "tree_thin.mtl": "0d90ca9c9ac521fcc0a0889ac1aca36f6e4b4ab6cd6975c337ecaf764f08e2e7",
+    "tree_default.obj": "91930782c592eb66031cca39704370f833e08f4c062b2a50a901e06ad9498e9a",
+    "tree_default.mtl": "2f754b719f8d7902d7940fe5f5216fe24cfaf0f021ce3533cace85cee7d0ce44",
+    "License.txt": "cb96b75e3560ac78d7a53ce6f083f4cdb5c53faea6141b62d63458dcfe1e4b9d"
+  }
+}

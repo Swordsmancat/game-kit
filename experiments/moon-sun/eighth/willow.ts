@@ -24,10 +24,18 @@ const fringeTips = [[margin[0], 1], [margin[6], .43], [margin[16], .71]] as cons
 const pine = [0x183548, 0x245453, 0x387a68, 0x66a57d, 0xa1ce92].map(hex => new Color(hex));
 const russet = [0x322439, 0x583544, 0x824843, 0xab6246, 0xcf8955].map(hex => new Color(hex));
 
-export function willowCrown(original: NonNullable<PixelPlanting['crown']>): NonNullable<PixelPlanting['crown']> {
+// Earlier galleries chose the model at planting time. An asset catalogue can
+// instead request either mesh in local space, independently of its placement.
+type Crown=NonNullable<PixelPlanting['crown']>;
+type Model='waterside'|'bank';
+function originalSite(site:Parameters<Crown>[2]) {
+  if (site.x < 5 || site.x > 11 || site.z < 4 || site.z > 11.2) return;
+  return site.z < 6 ? 'waterside' : 'bank';
+}
+export function willowCrown(original:Crown, select:(site:Parameters<Crown>[2])=>Model|undefined=originalSite): Crown {
   return (batch, rng, site, palette, forkX, forkY, forkZ) => {
-    // The flooded tree and the small stand behind it on the south bank.
-    if (site.x < 5 || site.x > 11 || site.z < 4 || site.z > 11.2) {
+    const model=select(site);
+    if (!model) {
       return original(batch, rng, site, palette, forkX, forkY, forkZ);
     }
     const amber = site.color !== undefined;
@@ -105,7 +113,7 @@ export function willowCrown(original: NonNullable<PixelPlanting['crown']>): NonN
       }
     }
 
-    if (site.z < 6) {
+    if (model==='waterside') {
       // The existing trunk runs up to 2.86. Split below it, leaving the inside
       // of the long, crooked water-side elbow open down to the waterline.
       batch.limb(forkX, forkY, forkZ, .13, -.38, 2.04, -.03, .097);

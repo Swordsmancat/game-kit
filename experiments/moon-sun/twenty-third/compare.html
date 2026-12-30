@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>第二十三批 · 轮廓追踪与明暗形状</title>
+<script>
+// 在源码目录打开时也指向导出页旁的原图和实时场景。
+if (location.pathname.endsWith('/experiments/moon-sun/twenty-third/compare.html')) {
+  const base = document.createElement('base');
+  base.href = '../../../test-results/pixel-environment/twenty-third/';
+  document.head.append(base);
+}
+</script>
+<style>
+:root{color-scheme:dark;--gk-ui-surface:#09141f;--line:#375464;--mute:#acc3cd;--jade:#91e1cf;--gold:#ffd090;background:var(--gk-ui-surface);color:#f5f1e6;font:14px/1.55 'Microsoft YaHei','PingFang SC',sans-serif}
+*{box-sizing:border-box}body,h1,p,figure{margin:0}[hidden]{display:none!important}
+main{max-width:clamp(780px,calc((100svh - 212px)*16/9 + 32px),1472px);margin:auto;padding:12px 16px 24px}
+header,nav,.group,.channel,#tools,#turns,figcaption,#pairs{display:flex;align-items:center;gap:5px}
+header,#tools,figcaption{justify-content:space-between;gap:10px}header,nav,#tools,#pairs{flex-wrap:wrap}header{margin-bottom:10px}nav{gap:15px}
+h1{font:700 22px/1.4 SimSun,'Songti SC',serif;letter-spacing:.05em}h1 small{font:600 14px/1.4 'Microsoft YaHei',sans-serif;color:var(--gold);margin-right:10px}
+a{color:var(--jade);text-underline-offset:4px;white-space:nowrap}button,select{font:inherit;color:#d1dfe2;border:1px solid var(--line);background:transparent;cursor:pointer;border-radius:0;min-height:36px;padding:5px 12px;white-space:nowrap}
+select{width:136px;padding:4px 6px;background:var(--gk-ui-surface)}
+button:hover:not(:disabled),select:hover:enabled{border-color:var(--jade)}button:disabled{cursor:default;opacity:.5}
+button[aria-pressed=true]{background:var(--jade);border-color:var(--jade);color:#0c252a;font-weight:700}
+#sky button[aria-pressed=true],#showA[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#channels{gap:12px}.channel{gap:0}.channel button{font:bold 16px/1.3 Georgia,serif;width:38px;padding-inline:0}.channel button:not([aria-pressed=true]){color:var(--ink)}
+.sideA{--ink:var(--gold)}.sideB{--ink:var(--jade)}#zoom button{min-width:52px}#flip{min-width:94px}
+#turns{gap:10px;padding-top:8px}#play{min-width:6em}#slider{flex:1;min-width:0;accent-color:var(--jade);cursor:pointer;height:30px}#step{font-variant-numeric:tabular-nums;color:var(--gold)}
+figure{margin-top:10px}#images{position:relative;overflow:hidden;background:#050e16;outline:1px solid var(--line);aspect-ratio:16/9;--split:50%}
+#scene,.crop,#images img{display:block;position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;min-height:0;user-select:none}
+#scene{cursor:zoom-in;touch-action:manipulation}#scene:focus-visible{outline-offset:-3px}.crop{pointer-events:none;overflow:clip}
+#images[data-zoom="1"] #scene,#images[data-zoom="2"] #scene{touch-action:none;cursor:grab}
+#images #scene:active{cursor:grabbing}#images:not([data-zoom="0"]) img{image-rendering:pixelated;width:var(--width);height:var(--height)}
+#images[data-view="a"] #paneB,#images[data-view="b"] #paneA,#images:not([data-state="ready"]) .crop{visibility:hidden}
+#images[data-view="split"] #paneA{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{position:absolute;inset:0 auto 0 var(--split);transform:translateX(-50%);width:44px;display:grid;place-items:center;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent 20px,#07121999 20px 21px,#fff7e2 21px 23px,#07121999 23px 24px,transparent 24px)}
+#divider svg{background:#09141f;border:1px solid #fff7e2;border-radius:50%}#divider:focus-visible{outline:0}#divider:focus-visible svg{outline:3px solid var(--gold)}
+#load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;overflow-wrap:anywhere;color:var(--gold);pointer-events:none}
+figcaption{margin:8px 0;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}#now{font-size:15px;color:var(--jade)}#images[data-view="a"]+figcaption #now{color:var(--gold)}#images[data-view="split"]+figcaption #now{color:inherit}
+figcaption{flex-wrap:wrap}figcaption span{white-space:nowrap}
+#pairs{gap:6px;margin:12px 0}#pairs button{font-size:13px}#pairs span{margin-right:6px;color:var(--mute)}
+#inspect{display:grid;grid-template-columns:160px 1fr;gap:4px 16px;align-items:center}
+#locator{grid-row:1/4;position:relative;width:100%;aspect-ratio:16/9;padding:0;border:none;outline:1px solid var(--line);cursor:crosshair;touch-action:manipulation;overflow:hidden}
+#locator:focus-visible,#locator:enabled:hover{outline:2px solid var(--gold)}
+#locator canvas{position:absolute;inset:0;width:100%;height:100%}#locator:disabled>*{visibility:hidden}
+#bounds{position:absolute;pointer-events:none;border:2px solid #fff7e2;box-shadow:0 0 0 1px #09141f,0 0 0 200px #050e1677}
+#locateHint{font-size:13px;color:var(--mute)}#source{color:var(--ink);font-weight:700}
+.detail{display:flex;align-items:baseline;gap:12px;color:#d1dfe2}.detail a{color:var(--ink);font-weight:600}
+footer{margin-top:12px;padding-top:9px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}footer p+p{margin-top:4px}
+@media(max-width:950px){main{padding:10px 12px 20px}h1{font-size:19px}button{padding-inline:8px}select{width:118px}#channels{gap:6px}nav{gap:8px}#zoom button{min-width:46px}}
+@media(max-width:760px){header{display:grid;grid-template-columns:1fr auto}nav{grid-area:2/1/3/3;justify-content:space-between}#channels{width:100%}.channel{flex:1;min-width:0}.channel select{width:0;flex:1;min-width:0}#tools{gap:7px}#pairs span{display:none}#turns{gap:5px}#step{font-size:13px}}
+@media(max-width:560px){main{padding-inline:10px;font-size:13px}button,select{min-height:38px;padding-inline:6px}h1{font-size:17px;letter-spacing:0}h1 small{font-size:12px;margin-right:6px}nav{gap:5px}nav .group{flex:1}nav button{flex:1}#channels{gap:4px}.channel button{width:34px}select{padding-inline:3px}#flip{min-width:80px}#zoom button{min-width:43px}#view,#zoom{gap:3px}#images:not([data-zoom="0"]){aspect-ratio:1}#turns{flex-wrap:wrap}#step{flex-basis:100%;text-align:center}figcaption{font-size:12px;gap:4px}#now{font-size:13px}#pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#pairs button{padding-inline:3px}.detail{gap:8px}footer{font-size:12px}}
+@media(max-width:560px){#inspect{grid-template-columns:128px 1fr;gap:8px 12px}#locator{grid-row:1}.detail{grid-column:1/-1}#locateHint{font-size:12px}}
+@media(max-width:360px){header{gap:6px}h1{font-size:15px}#tools{column-gap:4px}#flip{min-width:74px}#zoom button{min-width:41px}#pairs{gap:5px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><small>第二十三批</small>轮廓追踪与明暗形状</h1>
+    <nav aria-label="拍摄条件">
+      <div class="group" id="places" role="group" aria-label="场景">
+        <button id="pond">森林池塘</button><button id="mill">风车山道</button>
+      </div>
+      <div class="group" id="sky" role="group" aria-label="光照与镜头">
+        <button id="sun">晴日</button><button id="night">雨夜</button><button id="motion">微转</button>
+      </div>
+    </nav>
+    <a id="live" href="./index.html">返回实景</a>
+  </header>
+  <div id="tools">
+    <div class="group" id="channels">
+      <div class="channel sideA"><button id="showA" aria-label="单看 A" aria-keyshortcuts="A">A</button><select id="modeA" aria-label="A 图画法"></select></div>
+      <div class="channel sideB"><button id="showB" aria-label="单看 B" aria-keyshortcuts="B">B</button><select id="modeB" aria-label="B 图画法"></select></div>
+    </div>
+    <div class="group" id="view" role="group" aria-label="对照方式">
+      <button id="flip" aria-keyshortcuts="F">切换 A/B</button><button id="split" aria-keyshortcuts="S">分屏</button>
+    </div>
+    <div class="group" id="zoom" role="group" aria-label="像素倍率">
+      <button id="fit">全图</button><button id="native">1:1</button><button id="double">2×</button>
+    </div>
+  </div>
+  <div id="turns" hidden>
+    <button id="play" data-state="paused" aria-pressed="false" aria-keyshortcuts="P">循环播放</button>
+    <button id="prev">上一步</button><input id="slider" aria-label="晴日微转步数" type="range" min="0" max="8" step="1" value="0"><button id="next">下一步</button>
+    <output id="step" for="slider" aria-live="off"></output>
+  </div>
+  <figure>
+    <div id="images" data-view="b" data-zoom="0" data-state="loading">
+      <button id="scene" aria-label="点选画面放大，放大后可拖动" aria-describedby="hint">
+        <span class="crop" id="paneB"><img id="imgB" draggable="false" alt=""></span>
+        <span class="crop" id="paneA"><img id="imgA" draggable="false" alt=""></span>
+      </button>
+      <div id="divider" hidden tabindex="0" role="slider" aria-label="左侧 A 图比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><path d="M12 11l-5 5 5 5M20 11l5 5-5 5" fill="none" stroke="#fff7e2" stroke-width="2"/></svg>
+      </div>
+      <span id="load" role="status">正在读取原图</span>
+    </div>
+    <figcaption><strong id="now" aria-live="polite"></strong><span>F72 · 1440 × 810</span></figcaption>
+  </figure>
+  <div id="pairs" role="group" aria-label="常用对照">
+    <span>快选</span>
+    <button id="baseline" data-a="stock" data-b="final">原版与本批</button>
+    <button id="outline" data-a="previous" data-b="stroke">上批与轮廓重建</button>
+    <button id="lighting" data-a="previous" data-b="shape">上批与明暗简化</button>
+    <button id="combined" data-a="previous" data-b="final">上批与本批</button>
+    <button id="diagnosis" data-a="chains" data-b="ink">轮廓长度与描边</button>
+    <button id="temporal" data-a="untracked" data-b="final">轮廓历史关/开</button>
+    <button id="tracking" data-a="history" data-b="final">追踪图与本批</button>
+    <button id="reference" data-a="ref" data-b="final">参照与本批</button>
+  </div>
+  <div id="inspect">
+    <button id="locator" disabled aria-label="在全图上选点并放大到两倍" aria-describedby="locateHint">
+      <canvas width="320" height="180" aria-hidden="true"></canvas><span id="bounds" hidden></span>
+    </button>
+    <p id="locateHint"><span id="source"></span> · 点小图跳到 2× 细节，白框标出主图范围。方向键微调，Esc 回全图。</p>
+    <p class="detail sideA"><a id="openA" target="_blank" rel="noopener">A 原图</a><span id="noteA"></span></p>
+    <p class="detail sideB"><a id="openB" target="_blank" rel="noopener">B 原图</a><span id="noteB"></span></p>
+  </div>
+  <footer>
+    <p id="guide"></p>
+    <p id="hint">A、B 单看，F 切换，S 分屏。拖动分界线或聚焦后按左右键。点主图逐级放大，拖动或按方向键同步平移，Shift 加方向键移动一个原图像素。1:1 时一个原图像素占一个 CSS 像素。</p>
+  </footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const images = $('images'), scene = $('scene'), divider = $('divider');
+const slider = $('slider'), play = $('play'), lastStep = Number(slider.max);
+const locator = $('locator'), bounds = $('bounds');
+const overview = locator.querySelector('canvas').getContext('2d');
+const modes = {
+  stock:    ['整景输出', '框架原版', 'Pixel World 框架原始画面。'],
+  previous: ['整景输出', '上批综合', '第二十二批综合画面，作为本批各项改动的基准。'],
+  stroke:   ['整景输出', '轮廓重建', '只重建轮廓，微转时追踪前帧轮廓。明暗形状沿用上批。'],
+  shape:    ['整景输出', '明暗简化', '只简化明暗形状，轮廓沿用上批。'],
+  final:    ['整景输出', '本批综合', '重建轮廓并简化明暗形状，微转时启用轮廓追踪。'],
+  untracked:['微转对照', '关闭历史', '本批综合只关闭轮廓历史。第 0 步没有前帧，与开启时共用原图。'],
+  history:  ['微转诊断', '轮廓追踪', '灰色表示静止、无历史，青色连续匹配，金色初次匹配，紫色未匹配。匹配状态不能说明画面是否闪烁。'],
+  ref:      ['美术参照', '十二批高清', '第十二批高清池塘独立截图，仅供比较整体画风，不作逐像素对照。'],
+  links:    ['原始数据', '相邻关系', '红通道看右邻，绿通道看下邻。0 同一连续面，42 同实例近折面，84 同实例深度跳变，126 不同实例近接，168 不同实例深度跳变，210 任一侧为背景。蓝通道 255 表示发光值大于 0.6。'],
+  chains:   ['静帧诊断', '轮廓长度', '青色标出长边，金色标出短边，紫色标出细线和受保护的边。'],
+  shadows:  ['静帧诊断', '明暗调整', '金色表示转亮，紫色表示转暗。'],
+  ink:      ['静帧诊断', '描边调整', '青色表示减弱描边，金色表示增强描边。'],
+};
+const sides = ['A','B'];
+const stillPair = ['previous','final'], turnPair = ['previous','final'];
+const turnModes = ['previous','stroke','shape','final','untracked','history'];
+const presets = $('pairs').querySelectorAll('button');
+let place = new URLSearchParams(location.search).get('scene') === 'mill' ? 'mill' : 'pond';
+let sky = 'sun';
+let solo = 'b', split = false;
+const pressed = (id, on) => $(id).setAttribute('aria-pressed', String(on));
+const selected = () => sky === 'motion' ? turnPair : stillPair;
+
+for (const [index, side] of sides.entries()) {
+  const menu = $('mode' + side);
+  menu.onchange = () => {
+    const pair = selected();
+    if (menu.value === pair[1-index]) pair[1-index] = pair[index];
+    pair[index] = menu.value;
+    solo = side.toLowerCase();
+    refresh();
+  };
+  $('show' + side).onclick = () => show(side.toLowerCase());
+}
+
+// 两张图常驻同一取景框，切换时只改变可见性。
+function show(view) {
+  split = view === 'split';
+  if (!split) solo = view;
+  images.dataset.view = view;
+  divider.hidden = !split;
+  pressed('showA', view === 'a');
+  pressed('showB', view === 'b');
+  pressed('split', split);
+  const [a,b] = selected().map(mode => modes[mode][1]);
+  $('now').textContent = split ? `左 ${a} · 右 ${b}` : solo === 'a' ? `A · ${a}` : `B · ${b}`;
+  const side = view === 'a' ? 'A' : 'B';
+  $('source').className = 'side' + side;
+  $('source').textContent = side + ' 全图';
+  if (images.dataset.state === 'ready') drawOverview();
+}
+function drawOverview() {
+  const img = $(images.dataset.view === 'a' ? 'imgA' : 'imgB');
+  overview.drawImage(img, 0, 0, overview.canvas.width, overview.canvas.height);
+}
+$('flip').onclick = () => show(solo === 'a' ? 'b' : 'a');
+$('split').onclick = () => show(split ? solo : 'split');
+
+// 仅缓存当前取景和图层组合。每一步的两张图解码完成后才一起换入。
+const frames = new Map();
+let revision = 0, timer;
+async function readImage(key, step) {
+  const weather = sky === 'motion' ? 'sun' : sky;
+  const source = key === 'untracked' && step === 0 ? 'final' : key;
+  const file = `${place}-${weather}-${source}${step ? '-turn-' + step : ''}.png`;
+  const img = new Image();
+  img.draggable = false;
+  img.alt = `${$(place).textContent}，${$(weather).textContent}，${modes[key][1]}${sky === 'motion' ? '，微转第 ' + step + ' 步' : ''}`;
+  img.src = file;
+  try {
+    await img.decode();
+  } catch {
+    throw new Error(`无法读取 ${file}`);
+  }
+  if (img.naturalWidth !== 1440 || img.naturalHeight !== 810) throw new Error(`原图尺寸不符 ${file}`);
+  return img;
+}
+function pairAt(step) {
+  if (!frames.has(step)) frames.set(step, Promise.all(selected().map(key => readImage(key, step))));
+  return frames.get(step);
+}
+function setStep(step) {
+  slider.valueAsNumber = step;
+  $('step').value = `晴日 · 第 ${step} / ${lastStep} 步 · +${(step * .007).toFixed(3)} 弧度`;
+  $('prev').disabled = step === 0;
+  $('next').disabled = step === lastStep;
+}
+function present(pair, step) {
+  for (const [i, side] of sides.entries()) {
+    const img = pair[i];
+    img.id = 'img' + side;
+    img.style.transform = `translate(${left}px,${topOffset}px)`;
+    $('pane' + side).replaceChildren(img);
+    $('open' + side).href = img.getAttribute('src');
+  }
+  images.dataset.step = step;
+  images.dataset.state = 'ready';
+  drawOverview();
+  locator.disabled = false;
+  $('load').hidden = true;
+  play.disabled = false;
+}
+function playback(state) {
+  play.dataset.state = state;
+  pressed('play', state !== 'paused');
+  play.textContent = state === 'paused' ? '循环播放' : state === 'loading' ? '取消预载' : '暂停';
+}
+function pause() {
+  if (play.dataset.state === 'paused') return;
+  ++revision;
+  clearInterval(timer);
+  playback('paused');
+}
+function fail(error) {
+  pause();
+  frames.clear();
+  images.dataset.state = 'error';
+  locator.disabled = true;
+  for (const side of sides) $('open' + side).removeAttribute('href');
+  $('load').textContent = error.message;
+  $('load').hidden = false;
+}
+async function seek() {
+  pause();
+  const current = ++revision;
+  const step = sky === 'motion' ? slider.valueAsNumber : 0;
+  if (sky === 'motion') setStep(step);
+  images.dataset.state = 'loading';
+  locator.disabled = true;
+  play.disabled = true;
+  $('load').hidden = false;
+  $('load').textContent = '正在读取原图';
+  for (const side of sides) $('open' + side).removeAttribute('href');
+  try {
+    const pair = await pairAt(step);
+    if (revision === current) present(pair, step);
+  } catch (error) {
+    if (revision === current) fail(error);
+  }
+}
+play.onclick = async () => {
+  if (play.dataset.state !== 'paused') return pause();
+  const current = ++revision;
+  playback('loading');
+  try {
+    const reel = await Promise.all(Array.from({length:lastStep + 1}, (_, step) => pairAt(step)));
+    if (current !== revision) return;
+    playback('playing');
+    timer = setInterval(() => {
+      const step = (slider.valueAsNumber + 1) % reel.length;
+      setStep(step);
+      present(reel[step], step);
+    }, 200);
+  } catch (error) {
+    if (revision === current) fail(error);
+  }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+window.addEventListener('pagehide', pause);
+
+// 只在切换场景或拍摄条件时更新菜单。静帧和微转各自保留选图。
+function configure() {
+  const moving = sky === 'motion';
+  const available = key => moving ? turnModes.includes(key)
+    : key !== 'history' && key !== 'untracked' && (key !== 'ref' || place === 'pond');
+  const ref = stillPair.indexOf('ref');
+  if (place === 'mill' && ref !== -1) stillPair[ref] = stillPair.includes('previous') ? 'final' : 'previous';
+  const options = document.createDocumentFragment();
+  let group;
+  for (const [key, [category, name]] of Object.entries(modes)) {
+    if (!available(key)) continue;
+    if (group?.label !== category) {
+      group = document.createElement('optgroup');
+      group.label = category;
+      options.append(group);
+    }
+    group.append(new Option(name, key));
+  }
+  $('modeA').replaceChildren(options.cloneNode(true));
+  $('modeB').replaceChildren(options);
+  for (const button of presets) {
+    button.hidden = !available(button.dataset.a) || !available(button.dataset.b);
+  }
+  $('live').href = place === 'mill' ? './index.html?scene=mill' : './index.html';
+  $('night').textContent = place === 'pond' ? '雨夜' : '入夜';
+  for (const id of ['pond','mill','sun','night','motion']) pressed(id, id === place || id === sky);
+  $('turns').hidden = !moving;
+  $('guide').textContent = moving
+    ? '晴日每步微转 +0.007 弧度。第 0 步无历史，从第 1 步起可快选「轮廓历史关/开」查看同一步的差异。按 [ 和 ] 逐步查看，P 循环或暂停。第 8 步后跳回起点。'
+    : '在 A、B 菜单中选诊断图，看轮廓长度、描边和明暗调整的位置。诊断色只标出处理方式。切到晴日微转，可逐步对照轮廓历史开关。';
+  refresh();
+}
+function refresh() {
+  frames.clear();
+  const active = selected();
+  for (const button of presets) {
+    pressed(button.id, button.dataset.a === active[0] && button.dataset.b === active[1]);
+  }
+  for (const [i, side] of sides.entries()) {
+    const key = active[i];
+    $('mode' + side).value = key;
+    $('note' + side).textContent = `${modes[key][0]} · ${modes[key][2]}`;
+  }
+  seek();
+  show(split ? 'split' : solo);
+}
+for (const id of ['pond','mill']) $(id).onclick = () => { place = id; configure(); };
+for (const id of ['sun','night','motion']) $(id).onclick = () => { sky = id; configure(); };
+for (const button of presets) button.onclick = () => {
+  const pair = selected();
+  pair[0] = button.dataset.a;
+  pair[1] = button.dataset.b;
+  refresh();
+};
+slider.onpointerdown = pause;
+slider.oninput = seek;
+$('prev').onclick = () => { slider.stepDown(); seek(); };
+$('next').onclick = () => { slider.stepUp(); seek(); };
+
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+function setSplit(percent) {
+  const value = clamp(Math.round(percent), 0, 100);
+  images.style.setProperty('--split', value + '%');
+  divider.setAttribute('aria-valuenow', value);
+  divider.setAttribute('aria-valuetext', `A ${value}%，B ${100-value}%`);
+}
+divider.onpointerdown = e => {
+  if (e.isPrimary && e.button === 0) divider.setPointerCapture(e.pointerId);
+};
+divider.onpointermove = e => {
+  if (!divider.hasPointerCapture(e.pointerId)) return;
+  const rect = images.getBoundingClientRect();
+  setSplit((e.clientX - rect.left) / rect.width * 100);
+};
+divider.onkeydown = e => {
+  const value = Number(divider.getAttribute('aria-valuenow'));
+  const delta = e.shiftKey ? 10 : 1;
+  const next = {ArrowLeft:value-delta,ArrowRight:value+delta,ArrowDown:value-delta,ArrowUp:value+delta,Home:0,End:100}[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  setSplit(next);
+};
+
+// 两层共用原图坐标。整数倍率时将图片原点对齐到整像素。
+let zoom = 0, left = 0, topOffset = 0;
+function frame(level, x, y) {
+  zoom = level;
+  images.dataset.zoom = level;
+  ['fit','native','double'].forEach((id,i) => pressed(id, level === i));
+  const width = scene.clientWidth, height = scene.clientHeight;
+  left = level ? clamp(Math.round(width/2 - x*level), width-1440*level, 0) : 0;
+  topOffset = level ? clamp(Math.round(height/2 - y*level), height-810*level, 0) : 0;
+  images.style.setProperty('--width', 1440*level + 'px');
+  images.style.setProperty('--height', 810*level + 'px');
+  bounds.hidden = !level;
+  if (level) {
+    bounds.style.left = -left / (1440*level) * 100 + '%';
+    bounds.style.top = -topOffset / (810*level) * 100 + '%';
+    bounds.style.width = width / (1440*level) * 100 + '%';
+    bounds.style.height = height / (810*level) * 100 + '%';
+  }
+  for (const side of sides) $('img' + side).style.transform = `translate(${left}px,${topOffset}px)`;
+}
+function center(level, dx = 0, dy = 0) {
+  const x = zoom ? (scene.clientWidth/2 - left + dx) / zoom : 720;
+  const y = zoom ? (scene.clientHeight/2 - topOffset + dy) / zoom : 405;
+  frame(level, x, y);
+}
+['fit','native','double'].forEach((id,i) => $(id).onclick = () => center(i));
+window.addEventListener('resize', () => center(zoom));
+locator.onclick = e => {
+  if (e.detail) {
+    const rect = locator.getBoundingClientRect();
+    frame(2, (e.clientX - rect.left) / rect.width * 1440, (e.clientY - rect.top) / rect.height * 810);
+  } else {
+    center(2);
+  }
+  scene.focus({preventScroll:true});
+  images.scrollIntoView({block:'nearest'});
+};
+let drag;
+scene.onpointerdown = e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  drag = null;
+  if (!zoom) return;
+  scene.setPointerCapture(e.pointerId);
+  drag = {x:e.clientX,y:e.clientY,left,topOffset,moved:false};
+};
+scene.onpointermove = e => {
+  if (!drag || !zoom || !scene.hasPointerCapture(e.pointerId)) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+  drag.moved = true;
+  frame(zoom, (scene.clientWidth/2 - drag.left - dx)/zoom, (scene.clientHeight/2 - drag.topOffset - dy)/zoom);
+};
+scene.onclick = e => {
+  if (!e.detail) return center(zoom === 2 ? 0 : zoom + 1);
+  if (drag?.moved) return;
+  const box = scene.getBoundingClientRect();
+  const x = (e.clientX - box.left - left) / (zoom || box.width/1440);
+  const y = (e.clientY - box.top - topOffset) / (zoom || box.height/810);
+  frame(Math.min(zoom + 1, 2), x, y);
+};
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+  const key = e.key.toLowerCase();
+  if (key === 'escape') return center(0);
+  if (key === 'a' || key === 'b') return show(key);
+  if (key === 'f' || key === 's' || (key === ' ' && (e.target === scene || e.target === document.body))) {
+    e.preventDefault();
+    if (!e.repeat) $(key === 's' ? 'split' : 'flip').click();
+    return;
+  }
+  if (sky === 'motion' && key === 'p') {
+    if (!e.repeat) play.click();
+    return;
+  }
+  if (sky === 'motion' && (key === '[' || key === ']')) return $(key === '[' ? 'prev' : 'next').click();
+  if (!zoom || e.target.matches('select,input')) return;
+  const dx = Number(key === 'arrowright') - Number(key === 'arrowleft');
+  const dy = Number(key === 'arrowdown') - Number(key === 'arrowup');
+  if (!dx && !dy) return;
+  e.preventDefault();
+  const distance = e.shiftKey ? zoom : 48;
+  center(zoom, dx*distance, dy*distance);
+});
+configure();
+center(0);
+</script>
+</body>
+</html>

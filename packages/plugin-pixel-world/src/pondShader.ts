@@ -79,8 +79,32 @@ vec3 glints(vec3 p,vec2 axis,float slope,float crest,float bend,float impact) {
   return light;
 }`;
 
-const water = /* glsl */ `
-#ifdef WATER
+// Pull the glint sideways across a narrow trough, then catch some sky on the
+// lip. Disturbance is confined to the two expanding fronts, even without rain.
+export const contactWaves = /* glsl */ `
+  for(int i=0;i<pondContactCount;i++) {
+    vec4 eventData=pondContacts[i];
+    float age=phase-eventData.z;
+    if(age<0. || age>=1.25) continue;
+    vec2 d=pos-eventData.xy;
+    float r=length(d), front=r-(.09+age*(2.06-.55*age));
+    if(front>.09 || front<-.36) continue;
+    float power=eventData.w*(1.-smoothstep(.09,1.25,age));
+    float lip1=1.-smoothstep(.016,.062,abs(front));
+    float lip2=1.-smoothstep(.009,.044,abs(front+.26));
+    float trough=1.-smoothstep(.039,.145,abs(front+.09));
+    float foam=(lip1+.46*lip2)*power;
+    float cut=trough*power;
+    bend+=(foam-2.3*cut)*(dot(d,vec2(axis.y,-axis.x))/max(.06,r)+.59*curl);
+    hit=max(hit,max(foam,cut));
+    c*=1.-.37*cut;
+    c+=vec3(.44,.73,.77)*foam*(.49+.35*step(.39,crest));
+  }`;
+
+const water = (contacts: number) => /* glsl */ `
+#ifdef WATER${contacts ? `
+uniform int pondContactCount;
+uniform vec4 pondContacts[${contacts}];` : ''}
 float rings(vec2 p,float strength) {
   // Each expanding ring stays within its world tile until the last crest.
   vec2 tile=floor(p*.74);
@@ -131,7 +155,7 @@ vec3 pondWater(vec3 p,vec2 axis,float slope) {
   c+=vec3(.42,.76,.69)*.54*lip*(.28+.72*step(.35,crest));
   float hit=0.;
   if(pondRain>0.) hit=rings(pos,pondRain);
-  if(pondRain>1.) hit=max(hit,rings(pos+vec2(7.34,-3.82),pondRain-1.));
+  if(pondRain>1.) hit=max(hit,rings(pos+vec2(7.34,-3.82),pondRain-1.));${contacts ? contactWaves : ''}
   if(pondReflection>0.) c+=glints(p,axis,slope,crest,bend,hit)*pondReflection;
   return c+vec3(.38,.63,.74)*hit*(.32+.68*min(1.,pondRain));
 }
@@ -139,7 +163,7 @@ vec3 pondWater(vec3 p,vec2 axis,float slope) {
 
 // Keep paint's alpha, category, cutouts, skinning and solar pass intact. Alpha
 // doubles as the emitter ID during picking, including on non-emitting surfaces.
-export function pondShader(paint: string, lights: number, boxes: number) {
+export function pondShader(paint: string, lights: number, boxes: number, contacts = 0) {
   return /* glsl */ `
 #define main paintBase
 ${paint}
@@ -148,7 +172,7 @@ ${paint}
 #define POND_BOXES ${boxes}
 ${bank}
 ${reflections}
-${water}
+${water(contacts)}
 void main(){
   paintBase();
   if(!pondEnabled || solarPass || pickPass) return;

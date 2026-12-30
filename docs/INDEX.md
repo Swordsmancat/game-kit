@@ -2,7 +2,7 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
-| 框架像素出图管线 | [第八批森林池塘精修](plans/retro-diffusion-workflow-integration.md#第八批森林池塘精修) | 一份候选已完成实机对照，未替换原画法 | [同帧切换](http://127.0.0.1:5301/)看提灯、断环与树冠，待用户选稿。 |
+| 框架批量制作 | [AI 批量制作的五层建议复核](plans/framework-distillation.md#ai-批量制作的五层建议复核) | 静态评估完成，未决定实施。优先验证第二批玩法差异与事前改动要求 | 用河图旧解选关、隔离商店错价与漏改对照，先复用已有判卷。 |
 | 商业独游框架 | [第四批验收](plans/commercial-slice.md#第四批框架验收) · [使用与交接](PLAY_EVIDENCE.md#给下一位制作者的诊断交接) · [游戏侧交接](plans/commercial-slice.md#给神骸军团游戏侧-ai-的交接) | **四批框架验收完成**。呈现条件、投入收益、诊断交接和投影采样已落地；第一、三批曾在深谷回用 | 游戏接入和复测归游戏侧 AI；分段资源待独立需求，成品随实际发行另验。 |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
 | 框架技能分工与像素验收 | [像素美术验收与 `game-design` 分工复核](plans/skill-architecture-and-pixel-art-review.md) | **框架修复已验证，HUD 建议已复核**。独立字体样张与实际控件接入分开验收 | 共享控件验收完成后，仍需项目从正常入口单独接入字库与主题。 |
@@ -12,6 +12,11 @@
 | 框架评测与模拟试玩 | [《灵境饲兽》反馈复测](plans/persona-playtest-panel.md#从试玩反馈到改版与复测) · [分档实测](plans/persona-playtest-panel.md#分档与框架验收) · [使用说明](PLAY_EVIDENCE.md#选择日常复测或里程碑) | 九项框架优化已验收。低思考档未显示稳定加速；优先脚本和小范围复测 | 游戏改动待授权；分别验证空台入口、首购按钮及既有陪伴体验。 |
 
 ## 相关入口
+
+- [Pixel World 整景渲染实验](plans/retro-diffusion-workflow-integration.md#第二十三批跨帧轮廓与明暗形状)止于第二十三批。用户对比后认为画面改善有限，性能成本过高。保留框架原画法和实验对照。森林池塘「原版」采用第八批高清布景。[第八批和第十二批高清性能对比](plans/retro-diffusion-workflow-integration.md#第八批和第十二批高清性能对比)已补测。
+
+- [林间归火与高清池塘](plans/ember-creek.md#高清场景与分辨率)的森林池塘预览和调色台新建高清池塘暂用第八批，保留第十二批和已有配方。见[三档操作与复用](../packages/plugin-pixel-world/README.md#高清池塘与逻辑分辨率)。
+- [林间归火 · 独立试作](plans/ember-creek.md#v3--林间归火)与[原片分析](plans/retro-diffusion-workflow-integration.md#林地与营火的像素光影参考)保留原始实机证据。框架选用方式见 [Pixel World 使用说明](../packages/plugin-pixel-world/README.md#林间归火)。
 
 - [第七批临水提灯和选窗提示](plans/retro-diffusion-workflow-integration.md#第七批让灯影跟着提灯走)已接入并集中验收。[森林池塘](../packages/plugin-pixel-world/README.md#森林池塘与湿石) · [定镜受光提示](../tools/asset-pipelines/README.md#在整景里改一扇窗)。下次制作可直接按单灯或接收面选稿，具体设备预算留给采用该画法的项目。
 

@@ -1,5 +1,5 @@
 /** Flat R8 categories. Zero and unknown tags retain the standard material response. */
-export const woodlandTag = { stone: 1, brass: 2, leaf: 3, tip: 4, meadow: 5, brassRing: 6 } as const;
+export const woodlandTag = { stone: 1, brass: 2, leaf: 3, tip: 4, meadow: 5, brassRing: 6, actor: 7, water: 8 } as const;
 
 export const woodlandAir = /* glsl */ `
 uniform sampler2D meadow;

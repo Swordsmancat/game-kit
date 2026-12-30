@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>第十六批 · 森林池塘 F72 同帧对照</title>
+<script>
+// 源码页和随实机导出的副本共用同一组截图。
+if (location.pathname.endsWith('/experiments/moon-sun/sixteenth/compare.html')) {
+  const base = document.createElement('base');
+  base.href = '../../../test-results/pixel-environment/sixteenth/';
+  document.head.append(base);
+}
+</script>
+<style>
+:root{color-scheme:dark;--gk-ui-surface:#0b1824;--line:#355161;--mute:#b0c5cf;--jade:#93e4d3;--gold:#ffd090;background:var(--gk-ui-surface);color:#f7f1e4;font:14px/1.5 'Microsoft YaHei','PingFang SC',sans-serif}
+*{box-sizing:border-box}body,h1,p,figure{margin:0}main{margin:auto;padding:12px 16px;max-width:clamp(960px,calc((100svh - 148px) * 16 / 9 + 44px),1484px)}
+header,nav,.choices,figcaption,footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between}
+header{margin-bottom:10px}h1{font:700 22px/1.4 SimSun,serif;letter-spacing:.06em}h1 small{font:600 14px/1.5 'Microsoft YaHei',sans-serif;color:var(--gold)}
+nav{gap:18px}.choices{gap:4px;color:var(--mute)}.choices span{margin-right:4px}
+a{color:var(--jade);text-underline-offset:4px;white-space:nowrap}button{background:none;color:inherit;font:inherit;cursor:pointer;border:0;padding:0}
+.choices button{border:1px solid var(--line);padding:6px 12px;white-space:nowrap}.choices button:hover{border-color:var(--jade)}
+.choices button[aria-pressed=true]{background:var(--jade);color:#102831;border-color:var(--jade)}#sky button[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}figcaption{font-size:13px;color:var(--mute);gap:4px 10px;padding-bottom:5px}
+strong{color:#f7f1e4;font-size:15px}figure:nth-child(even) strong{color:var(--jade)}figcaption span{margin-right:auto}
+.scene{position:relative;display:block;overflow:hidden;width:100%;aspect-ratio:16/9;outline:1px solid var(--line);cursor:zoom-in;background:#07121c}
+.scene:hover,.scene:focus-visible{outline-color:var(--gold)}.scene:focus-visible{outline-width:2px}
+.scene .crop{position:absolute;inset:0;overflow:clip;pointer-events:none}
+.scene img{position:absolute;display:block;width:100%;height:auto;user-select:none;pointer-events:none}
+#panels[data-zoom]:not([data-zoom="1"]) .scene{cursor:crosshair}
+#panels[data-zoom]:not([data-zoom="1"]) img{image-rendering:pixelated}
+.scene[disabled]{cursor:default;color:var(--mute)}.scene[disabled] img{display:none}
+footer{font-size:13px;margin-top:10px;color:var(--mute)}#size{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:960px){main{padding:10px 12px}h1{font-size:19px}nav{gap:8px}.choices button{padding:6px 8px}header,nav{justify-content:center}header{gap:6px 18px}figcaption{font-size:12px;gap:4px 6px}strong{font-size:14px}}
+@media(max-width:760px){main{max-width:600px}header{display:grid;grid-template-columns:1fr auto;justify-items:start}nav{grid-row:2;grid-column:1/-1;justify-content:space-between;width:100%}#panels{grid-template-columns:1fr;gap:14px}.choices{font-size:13px}.choices button{min-height:36px}footer{font-size:12px}}
+@media(max-width:510px){#magnification{width:100%}#magnification button{flex:1}.choices span{display:none}figcaption span{order:3;flex-basis:100%}h1{font-size:17px}header>a{font-size:13px}.choices button{padding-inline:7px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>森林池塘 · 同帧对照 <small>F72</small></h1>
+    <nav aria-label="审片设置">
+      <div class="choices" role="group" id="sky" aria-label="天气">
+        <button id="sun">晴天</button><button id="night">雨夜</button>
+      </div>
+      <div class="choices" role="group" id="variant" aria-label="对照画法">
+        <span>对照</span><button id="group">仅成组明暗</button><button id="full">十六批全开</button>
+      </div>
+      <div class="choices" role="group" id="magnification" aria-label="相对全图的倍率">
+        <button id="fit" data-scale="1">全图</button><button id="zoom" data-scale="2">2×</button><button id="detail" data-scale="4">4×</button>
+      </div>
+    </nav>
+    <a id="live" href="./index.html">返回实时对照</a>
+  </header>
+  <div id="panels"></div>
+  <footer>
+    <p id="hint">点图同步放大。放大后点选位置或按方向键，同机位两图一起移动。按 Esc 恢复全图。</p>
+    <span id="size" aria-live="polite"></span>
+  </footer>
+</main>
+<script>
+const panels = document.getElementById('panels');
+const sky = document.getElementById('sky');
+const variant = document.getElementById('variant');
+const magnification = document.getElementById('magnification');
+let weather = 'sun', mode = 'group', scale = 1;
+const cameras = [
+  { label: '原机位 · 临水', reference: 'a', group: 'b', full: 'full' },
+  { label: 'Pixel B · 方位 45° / 仰角 30°', reference: 'c', group: 'd', full: 'iso' },
+];
+
+function select(group, id) {
+  for (const button of group.querySelectorAll('button')) button.setAttribute('aria-pressed', button.id === id);
+}
+
+function updateImages() {
+  select(sky, weather);
+  select(variant, mode);
+  for (const camera of cameras) {
+    for (const item of camera.items) {
+      const key = item.reference ? 'reference' : mode;
+      const path = `${weather}-${camera[key]}.png`;
+      if (item.image.getAttribute('src') === path) continue;
+      const label = item.reference ? '第十五批 · 参照' : mode === 'group' ? '仅成组明暗' : '第十六批 · 全开';
+      const name = `${weather === 'sun' ? '晴天' : '雨夜'}，${camera.label}，${label}`;
+      item.title.textContent = label;
+      item.link.href = path;
+      item.link.setAttribute('aria-label', `查看原图，${name}`);
+      item.scene.disabled = false;
+      item.error.textContent = '';
+      item.image.alt = name;
+      item.image.src = path;
+    }
+  }
+}
+
+// 每个机位独立选点，同机位两幅图始终取完全相同的画幅。
+function center(camera, x, y) {
+  const edge = 0.5 / scale;
+  camera.x = Math.max(edge, Math.min(1 - edge, x));
+  camera.y = Math.max(edge, Math.min(1 - edge, y));
+  for (const { image } of camera.items) {
+    image.style.width = `${100 * scale}%`;
+    image.style.left = `${(0.5 - camera.x * scale) * 100}%`;
+    image.style.top = `${(0.5 - camera.y * scale) * 100}%`;
+  }
+}
+
+function zoomTo(next, x, y) {
+  scale = next;
+  panels.dataset.zoom = scale;
+  select(magnification, magnification.querySelector(`[data-scale="${scale}"]`).id);
+  for (const camera of cameras) center(camera, x ?? camera.x, y ?? camera.y);
+  document.getElementById('size').textContent = `${scale === 1 ? '原图' : '取景范围'} ${1440 / scale} × ${810 / scale} 像素`;
+}
+
+function makePanel(camera, reference) {
+  const figure = document.createElement('figure');
+  figure.innerHTML = '<figcaption><strong></strong><span></span><a target="_blank" rel="noopener">查看原图</a></figcaption>' +
+    '<button class="scene" aria-describedby="hint"><span class="crop"><img draggable="false"></span><span class="error"></span></button>';
+  const scene = figure.querySelector('button');
+  const image = scene.querySelector('img');
+  const error = scene.querySelector('.error');
+  figure.querySelector('figcaption span').textContent = camera.label;
+  image.onerror = () => {
+    scene.disabled = true;
+    error.textContent = `无法加载 ${image.getAttribute('src')}`;
+  };
+  scene.onclick = event => {
+    if (event.detail === 0) return zoomTo(scale === 4 ? 1 : scale * 2);
+    const rect = scene.getBoundingClientRect();
+    const x = camera.x + ((event.clientX - rect.left) / rect.width - 0.5) / scale;
+    const y = camera.y + ((event.clientY - rect.top) / rect.height - 0.5) / scale;
+    if (scale === 1) zoomTo(2, x, y);
+    else center(camera, x, y);
+  };
+  scene.onkeydown = event => {
+    if (scale === 1) return;
+    const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
+    const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
+    if (!dx && !dy) return;
+    event.preventDefault();
+    center(camera, camera.x + dx / (8 * scale), camera.y + dy / (8 * scale));
+  };
+  panels.append(figure);
+  return { reference, scene, image, error, title: figure.querySelector('strong'), link: figure.querySelector('a') };
+}
+
+for (const camera of cameras) camera.items = [makePanel(camera, true), makePanel(camera, false)];
+for (const button of document.querySelectorAll('nav button')) {
+  button.onclick = () => {
+    if (button.dataset.scale) return zoomTo(Number(button.dataset.scale));
+    if (button.parentElement === sky) weather = button.id;
+    else mode = button.id;
+    updateImages();
+  };
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') zoomTo(1);
+});
+updateImages();
+zoomTo(1, 0.5, 0.5);
+</script>
+</body>
+</html>

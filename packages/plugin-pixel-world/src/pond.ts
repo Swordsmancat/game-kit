@@ -1,7 +1,7 @@
 import { Rng } from '@game-kit/core';
 import {
-  Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector2, Vector3,
-  type Box3, type BufferGeometry, type ShaderMaterial,
+  Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Raycaster, Vector2, Vector3,
+  type Box3, type BufferGeometry, type Intersection, type ShaderMaterial,
 } from 'three';
 import { PIXEL_LIGHT_LIMIT, pixelLightColor, type PixelLight } from './lighting';
 import { validatePixelPondSettings, type PixelPondSettings } from './look';
@@ -9,6 +9,18 @@ import { createPondMap } from './pondMap';
 import { pondShader, rainFragment, rainVertex } from './pondShader';
 import type { PixelTerrain } from './terrainMesh';
 import type { PixelWorld } from './world';
+
+export const PIXEL_POND_CONTACT_LIMIT = 6;
+
+export interface PixelPondContact {
+  /** World-space point on the water plane, in metres. */
+  readonly x: number;
+  readonly z: number;
+  /** Seconds on the same clock as world.render(). */
+  readonly time: number;
+  /** Normalized impulse, 0–1. */
+  readonly strength: number;
+}
 
 export interface PixelPondOptions {
   /** Horizontal plane in the scene, painted with water:true. */
@@ -25,10 +37,16 @@ export interface PixelPondOptions {
   blockers: readonly Box3[];
   /** Reflect only these fixtures while they are present in lighting.lights. */
   lights: readonly PixelLight[];
+  /** Enable local wavefronts on the water only. No extra render pass. */
+  ripples?: boolean;
 }
 
 export interface PixelPond {
   apply(settings: PixelPondSettings): void;
+  /** Submit each landing once, in order. Returns true for an accepted water hit. */
+  contact(hit: PixelPondContact): boolean;
+  /** Clear old wavefronts before replaying or rewinding the presentation clock. */
+  clearContacts(): void;
   /** After posing the lights and assigning lighting.lights, before world.render(). */
   update(): void;
   /** After moving the plane or editing terrain, crowns or blocker geometry. */
@@ -63,6 +81,7 @@ export function createPixelPond(world: Pick<PixelWorld,'paint'|'scene'|'lighting
   }
   if (stone.uniforms.pondEnabled || original.uniforms.pondEnabled) throw new Error('Pond already bound');
   if (!Number.isInteger(stoneTag) || stoneTag<0 || stoneTag>255) throw new RangeError('Invalid pond stone tag');
+  if (options.ripples !== undefined && typeof options.ripples !== 'boolean') throw new TypeError('Invalid pond ripples');
   const span = bounds.getSize(new Vector3());
   if (!(span.x>0 && span.y>0 && span.z>0 && Number.isFinite(span.lengthSq()))) throw new RangeError('Invalid pond bounds');
   const lights = Array.from(new Set(options.lights));
@@ -80,6 +99,31 @@ export function createPixelPond(world: Pick<PixelWorld,'paint'|'scene'|'lighting
     sourceRGB:{value:Array.from({length:slots},()=>new Color())},
     boxMin:{value:blockers.map(box=>box.min)}, boxMax:{value:blockers.map(box=>box.max)},
   };
+  const ripples = options.ripples && {
+    ray: new Raycaster(new Vector3(),new Vector3(0,-1,0)), intersections: [] as Intersection[],
+    pondContactCount:{value:0}, pondContacts:{value:new Float32Array(PIXEL_POND_CONTACT_LIMIT*4)}, next:0,
+  };
+  function clearContacts() {
+    if (ripples) ripples.next = ripples.pondContactCount.value = 0;
+  }
+  function contact({x,z,time,strength}: PixelPondContact) {
+    if (!ripples || disposed || !uniforms.pondEnabled.value) return false;
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(time) || !Number.isFinite(Math.fround(time))
+      || !Number.isFinite(strength) || strength<0 || strength>1) throw new RangeError('Invalid pond contact');
+    const level = region.pondLevel.value;
+    if (!strength || (terrain.heightAt(x,z) ?? Infinity)>=level) return false;
+    // Terrain can extend beyond, or underneath holes in, this particular water mesh.
+    const {ray,intersections,pondContactCount,pondContacts,next} = ripples;
+    ray.ray.origin.set(x,level+1,z);
+    surface.raycast(ray,intersections);
+    if (!intersections.length) return false;
+    intersections.length = 0;
+    const data = pondContacts.value, i = next*4;
+    data[i] = x; data[i+1] = z; data[i+2] = time; data[i+3] = strength;
+    ripples.next = (next+1)%PIXEL_POND_CONTACT_LIMIT;
+    if (pondContactCount.value<PIXEL_POND_CONTACT_LIMIT) pondContactCount.value++;
+    return true;
+  }
   const rainRange = {value:new Vector2()};
   function rebuild() {
     surface.updateWorldMatrix(true,false);
@@ -93,6 +137,7 @@ export function createPixelPond(world: Pick<PixelWorld,'paint'|'scene'|'lighting
     region.pondLevel.value = level;
     rainRange.value.set(Math.max(bounds.min.y,level),bounds.max.y);
     map.rebuild(level);
+    clearContacts();
   }
   rebuild();
 
@@ -102,8 +147,12 @@ export function createPixelPond(world: Pick<PixelWorld,'paint'|'scene'|'lighting
   water.side = original.side;
   water.defines = original.defines;
   water.vertexShader = original.vertexShader;
-  water.fragmentShader = pondShader(original.fragmentShader,slots,blockers.length);
+  water.fragmentShader = pondShader(original.fragmentShader,slots,blockers.length,ripples ? PIXEL_POND_CONTACT_LIMIT : 0);
   water.uniforms = {...original.uniforms,...uniforms};
+  if (ripples) {
+    water.uniforms.pondContactCount = ripples.pondContactCount;
+    water.uniforms.pondContacts = ripples.pondContacts;
+  }
   const stoneShader = stone.fragmentShader, stoneUniforms = stone.uniforms;
   stone.fragmentShader = pondShader(stoneShader,slots,blockers.length);
   stone.uniforms = {...stoneUniforms,...uniforms};
@@ -126,6 +175,7 @@ export function createPixelPond(world: Pick<PixelWorld,'paint'|'scene'|'lighting
     const {enabled,weather:key} = settings, palette = weather[key];
     surface.material = enabled ? water : original;
     uniforms.pondEnabled.value = enabled;
+    if (!enabled) clearContacts();
     uniforms.pondReflection.value = enabled ? settings.reflection : 0;
     uniforms.pondWet.value = enabled && key!=='sun' ? settings.wetness : 0;
     uniforms.pondRain.value = enabled && (key==='rain' || key==='night') ? settings.rain : 0;
@@ -171,5 +221,5 @@ export function createPixelPond(world: Pick<PixelWorld,'paint'|'scene'|'lighting
   }
   original.addEventListener('dispose',dispose);
   stone.addEventListener('dispose',dispose);
-  return {apply,update,rebuild,dispose};
+  return {apply,contact,clearContacts,update,rebuild,dispose};
 }

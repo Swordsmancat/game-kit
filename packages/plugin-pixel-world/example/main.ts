@@ -3,55 +3,55 @@ import { createPixelWorldPlugin, PIXEL_WORLD_SERVICE } from '@game-kit/plugin-pi
 import { Raycaster } from 'three';
 import { createGrove, groveView, groveWorldOptions } from './grove';
 import { createPassage, passageCues, passageFps, passageFrames } from './passage';
+import { ember, previewScene, updateDaylight } from './previewLook';
 import { SWING_SECONDS } from './ranger';
+import { bindResolution } from './resolution';
 
 const host = createGameHost({ appId: 'sundial-grove' });
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const scene = element('scene');
 const url = new URL(location.href);
-const selected = url.searchParams.get('style');
-const style = selected === 'woodland' || selected === 'passage' ? selected : 'classic';
-host.use(createPixelWorldPlugin(groveWorldOptions(scene, style === 'passage' ? 'woodland' : style)));
+host.use(createPixelWorldPlugin(groveWorldOptions(scene, previewScene === 'classic' ? 'classic' : 'woodland', 1, ember ? 'ember' : undefined)));
 host.use({
   id: 'sundial-grove', requires: [PIXEL_WORLD_SERVICE],
   setup(ctx) {
     const world = ctx.require(PIXEL_WORLD_SERVICE);
     const {view, lighting, canvas} = world;
-    const passage = style === 'passage' ? createPassage(world) : undefined;
+    const passage = previewScene === 'passage' ? createPassage(world) : undefined;
     const grove = passage ?? createGrove(world);
     const {terrain, ranger, sculpt} = grove;
     const raycaster = new Raycaster();
     const keys = new Set<string>();
     const controller = new AbortController(), signal = controller.signal;
     const brush = element<HTMLSelectElement>('brush'), sun = element<HTMLInputElement>('sun');
+    if (ember) sun.value = String(100 * lighting.daylight);
     let time=0, attack=-1, paused=false, frame=0, previous=0, steps=0;
-    let drag: {x:number,y:number,yaw:number,elevation:number} | undefined;
+    const density = bindResolution(world, signal, () => { previous=0; update(0); });
+    let drag: {x:number,y:number} | undefined;
     const cue = element<HTMLSelectElement>('cue');
     let staged = false, routeClock = 0, routeFrame = 46, moving = false, age = -1;
-    let shotYaw=0, shotPitch=0, shotPpm=0;
+    const enabled = (id:string) => element(id).getAttribute('aria-pressed')==='true';
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    function releaseCamera() {
+      if (staged && enabled('directed')) passage!.camera.release();
+    }
     function seek(f:number, reset=false) {
-      // Preserve a manual turn, tilt or zoom during playback, but reset on a cue jump.
-      const turn=reset ? 0 : view.yaw-shotYaw;
-      const tilt=reset ? 0 : view.elevation-shotPitch;
-      const zoom=reset ? 0 : view.pixelsPerMetre-shotPpm;
-      const pose=passage!.stage(f);
-      shotYaw=view.yaw; shotPitch=view.elevation; shotPpm=view.pixelsPerMetre;
-      view.yaw+=turn;
-      view.elevation=Math.max(.39,Math.min(1.15,shotPitch+tilt));
-      view.pixelsPerMetre=Math.max(16,Math.min(38,shotPpm+zoom));
+      const pose=passage!.stage(f,enabled('directed'),reset);
       routeFrame=f;
       time=pose.time; age=pose.attack; moving=pose.moving;
       cue.value=passageCues.some(c=>c.frame===f) ? String(f) : '';
     }
     function jump(f:number, play=false) {
-      keys.clear();
+      keys.clear(); drag=undefined; steps=0;
       staged=true; routeClock=f;
       seek(f,true);
+      if (world.woodland?.style==='ember' && reduced.matches && !enabled('directed')) passage!.camera.release();
       element('free').setAttribute('aria-pressed','false');
       pause(!play);
     }
     function takeOver() {
       if (!staged) return;
+      releaseCamera();
       staged=false;
       attack=age>=0 && age<SWING_SECONDS ? time-age : -1;
       element('free').setAttribute('aria-pressed','true');
@@ -63,7 +63,6 @@ host.use({
       attack=-1;
       keys.clear();
     }
-    const enabled = (id:string) => element(id).getAttribute('aria-pressed')==='true';
     const axis = (positive:string,negative:string) => Number(keys.has(positive))-Number(keys.has(negative));
     function update(dt:number) {
       const p=ranger.root.position;
@@ -93,22 +92,24 @@ host.use({
           ranger.root.rotation.y=heading;
         }
         p.y=terrain.heightAt(p.x,p.z)!;
-        const ease=1-Math.exp(-7*dt);
-        view.x+=(p.x-(passage ? 0 : .42)-view.x)*ease;
-        view.z+=(p.z-(passage ? .56 : 2.15)-view.z)*ease;
-        view.y+=(groveView.y+p.y-view.y)*ease;
+        if (passage?.camera.manual) passage.camera.follow();
+        else {
+          const ease=1-Math.exp(-7*dt);
+          view.x+=(p.x-(passage ? 0 : .42)-view.x)*ease;
+          view.z+=(p.z-(passage ? .56 : 2.15)-view.z)*ease;
+          view.y+=(groveView.y+p.y-view.y)*ease;
+        }
       }
       ranger.update(time,moving,age>=SWING_SECONDS ? null : age);
       const level=Number(sun.value)/100;
-      lighting.daylight=level;
-      lighting.sun.set(-.89, .37+level*.8, .53-level*.98);
-      lighting.rays=enabled('rays')?.30:0;
+      updateDaylight(world,level,enabled('rays'));
       lighting.wind=enabled('wind')?1:0;
       grove.draw(time, enabled('lights'));
-      element('status').textContent=`${staged ? `F${routeFrame}  ·  ` : ''}${Math.round(view.pixelsPerMetre)} px/m  ·  ${Math.round(level*100)}%${paused ? `  ·  ${time.toFixed(2)} s` : ''}`;
+      element('status').textContent=`${staged ? `F${routeFrame}  ·  ` : ''}${Math.round(view.pixelsPerMetre*density())} px/m  ·  ${Math.round(level*100)}%${paused ? `  ·  ${time.toFixed(2)} s` : ''}`;
     }
     function pause(state:boolean) {
       paused=state; previous=0;
+      if (!paused) steps=0;
       element('pause').textContent=paused?'继续':'暂停';
     }
     function slash() { takeOver(); attack=time; }
@@ -116,22 +117,29 @@ host.use({
     click('home',home);
     click('swing',slash);
     click('pause',()=>{
-      if (staged && paused && routeFrame===passageFrames-1) jump(0,true);
-      else pause(!paused);
+      if (staged && paused && routeFrame===passageFrames-1) {
+        if (passage!.camera.manual) takeOver();
+        else jump(0,true);
+      } else pause(!paused);
     });
     click('step',()=>{pause(true);steps++;});
     click('undo',()=>sculpt());
     for (const id of ['rays','wind','lights']) click(id,()=>element(id).setAttribute('aria-pressed',String(!enabled(id))));
     sun.addEventListener('input',()=>{if(paused) update(0);},{signal});
-    const selector = element<HTMLSelectElement>('style');
-    selector.value = style;
-    selector.addEventListener('change', () => {
-      if (selector.value !== 'classic') url.searchParams.set('style',selector.value);
-      else url.searchParams.delete('style');
-      location.assign(url.href);
-    }, {signal});
     if (passage) {
       element('passage').hidden=false;
+      const shot=url.searchParams.get('shot');
+      const directed=shot==='directed' || (shot!=='original' && ember && !reduced.matches);
+      element('directed').setAttribute('aria-pressed',String(directed));
+      reduced.addEventListener('change',event=>{
+        if (!event.matches) return;
+        if (staged && (world.woodland?.style==='ember' || enabled('directed'))) passage.camera.release();
+        element('directed').setAttribute('aria-pressed','false');
+      },{signal});
+      click('directed',()=>{
+        element('directed').setAttribute('aria-pressed',String(!enabled('directed')));
+        if (staged) seek(routeFrame,true);
+      });
       const label=new Option('定帧镜头','');
       label.disabled=true;
       cue.add(label);
@@ -150,6 +158,11 @@ host.use({
     }
     const { woodland } = world;
     if (woodland) {
+      click('ember',()=>{
+        const next=!enabled('ember');
+        woodland.setStyle(next ? 'ember' : undefined);
+        element('ember').ariaPressed=String(next);
+      });
       element('reflection').hidden = false;
       const slider = element<HTMLInputElement>('brass');
       slider.value = String(100 * woodland.brassHighlight);
@@ -172,17 +185,23 @@ host.use({
         return;
       }
       canvas.setPointerCapture(e.pointerId);
-      drag={x:e.clientX,y:e.clientY,yaw:view.yaw,elevation:view.elevation};
+      drag={x:e.clientX,y:e.clientY};
     },{signal});
     canvas.addEventListener('pointermove',e=>{
-      if (!drag) return;
-      view.yaw=drag.yaw-(e.clientX-drag.x)*.007;
-      view.elevation=Math.min(1.15,Math.max(.39,drag.elevation+(e.clientY-drag.y)*.004));
+      if (!drag || (drag.x===e.clientX && drag.y===e.clientY)) return;
+      // Apply deltas to the displayed frame even if playback advanced after pointerdown.
+      releaseCamera();
+      view.yaw-=(e.clientX-drag.x)*.007;
+      view.elevation=Math.min(1.15,Math.max(.39,view.elevation+(e.clientY-drag.y)*.004));
+      drag.x=e.clientX; drag.y=e.clientY;
       if(paused)update(0);
     },{signal});
     canvas.addEventListener('lostpointercapture',()=>{drag=undefined;},{signal});
     canvas.addEventListener('wheel',e=>{
-      e.preventDefault(); view.pixelsPerMetre=Math.max(16,Math.min(38,view.pixelsPerMetre-2*Math.sign(e.deltaY)));
+      e.preventDefault();
+      if (!e.deltaY) return;
+      releaseCamera();
+      view.pixelsPerMetre=Math.max(16,Math.min(38,view.pixelsPerMetre-2*Math.sign(e.deltaY)));
       if(paused)update(0);
     },{passive:false, signal});
     window.addEventListener('keydown',e=>{
@@ -192,6 +211,13 @@ host.use({
       } else {
         if (staged && /^Key[WASD]$/.test(e.code)) takeOver();
         keys.add(e.code);
+        if (e.code==='KeyQ' || e.code==='KeyE') {
+          releaseCamera();
+          if (paused && passage?.camera.manual) {
+            view.yaw+=axis('KeyE','KeyQ')*1.25/passageFps;
+            update(0);
+          }
+        }
       }
     },{signal});
     window.addEventListener('keyup',e=>keys.delete(e.code),{signal});
@@ -204,7 +230,7 @@ host.use({
     observer.observe(scene);
     function tick(now:number) {
       if(!paused) update(previous ? Math.min(.065,(now-previous)/1000) : 0);
-      else if (steps>0) {update(1/24);steps--;}
+      else if (steps>0) {update(1/passageFps);steps--;}
       previous=now;
       frame=requestAnimationFrame(tick);
     }

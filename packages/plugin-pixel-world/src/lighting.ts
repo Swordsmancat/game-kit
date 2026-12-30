@@ -1,5 +1,7 @@
 import { Color, Matrix4, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform, type WebGLRenderTarget } from 'three';
 import type { PixelGrade } from './look';
+import { emberFinish, emberGrade, emberSurface } from './ember';
+import { brushLighting } from './brush/lighting';
 
 export const PIXEL_LIGHT_LIMIT = 16;
 
@@ -66,7 +68,7 @@ float visibleSun(vec3 p) {
 ${air ? `uniform float phase;\n${air.glsl}` : ''}`;
 
 // Orthographic depth is linear. Resolve once per logical texel, before upscaling.
-const shade = (ramp = '', air?: PixelAtmosphere) => /* glsl */ `
+const shade = (ramp = '', air?: PixelAtmosphere, finish = '', ember = false, brush = false) => /* glsl */ `
 ${sunCode(air)}
 varying vec2 at;
 uniform sampler2D surfaces, normals;
@@ -78,8 +80,10 @@ uniform vec3 toCamera, skyTint;
 uniform vec4 bulbs[MAX_BULBS], tints[MAX_BULBS];
 uniform int count;
 float cut(float v){ return floor(v*bands+.5)/bands; }
-${ramp && 'uniform sampler2D surfaceTags;'}
-${ramp}
+${ramp || finish || brush ? 'uniform sampler2D surfaceTags;' : ''}
+${ember ? emberSurface : ramp}
+${finish}
+${brush ? brushLighting : ''}
 void main() {
   float z = texture2D(depths,at).r;
   vec3 haze = mix(vec3(.10,.16,.28),vec3(.73,.85,.81),daylight)*skyTint;
@@ -87,6 +91,10 @@ void main() {
   vec4 base = texture2D(surfaces,at);
   vec4 norm = texture2D(normals,at);
   vec3 n = normalize(norm.xyz*2.-1.);
+  ${brush ? `int kind=kindAt(at);
+  float support=0.;
+  if((brushMask & 1)!=0 && (kind==1 || kind==3 || kind==5) && norm.a<.32)
+    base.rgb=clusterAt(base.rgb,n,z,kind,support);` : ''}
   vec3 p = (toWorld * vec4(vec3(at,z)*2.-1.,1.)).xyz;
   float ndl = max(dot(n,sun),0.);
   float lit = visibleSun(p + bias*(n + .4*sun))${air ? ' * transmission(p)' : ''};
@@ -109,11 +117,13 @@ void main() {
     if(abs(gap)<2.85) crease = max(crease,step(.29,curvature)*step(.035,dot(sun,n-other)));
     if(gap < -1.8 && dz > -1.2) occlusion = max(occlusion,.17);
   }
-  ${ramp && `int tag = int(texture2D(surfaceTags,at).r*255.+.5);
-  if (tag != 0) rgb = surfaceRamp(tag,rgb,base.rgb,n,direct,sky,crease);`}
-  ${air ? 'rgb += base.rgb * bounce(p,n);' : ''}
+  ${brush ? 'int tag = kind;' : (ramp || finish) && 'int tag = int(texture2D(surfaceTags,at).r*255.+.5);'}
+  ${ember ? `rgb = emberMaterial(tag,base.rgb,p,n,direct,sky,crease) + .32*base.rgb*bounce(p,n);` : `
+  ${ramp && `if (tag != 0${finish && ' && tag < 128'}) rgb = surfaceRamp(tag,rgb,base.rgb,n,direct,sky,crease);`}
+  ${air ? 'rgb += base.rgb * bounce(p,n);' : ''}`}
   rgb *= 1.-occlusion*base.a;
   rgb += ink*base.a*crease*direct*vec3(.17,.14,.085)*sunTint;
+  ${brush ? 'vec3 beforeLamps=rgb;' : ''}
   vec3 halo = vec3(0.);
   for(int j=0;j<MAX_BULBS;++j){
     if(j>=count) break;
@@ -121,19 +131,36 @@ void main() {
     float d2 = dot(d,d);
     float falloff = max(0.,1.-d2/(bulbs[j].w*bulbs[j].w));
     float facing = max(0.,dot(n,d)*inversesqrt(max(d2,.0001)));
-    float amount = cut(falloff*falloff*(.18+.82*facing));
-    rgb += tints[j].rgb * amount * (base.rgb*.86+.16);
+    float amount = ${ember ? 'falloff*falloff*(.26+.74*facing)' : 'cut(falloff*falloff*(.18+.82*facing))'};
+    rgb += tints[j].rgb * amount * (base.rgb*.86+.16)${ember ? ' / (.94+.42*d2)' : ''};
     float along = dot(d,toCamera);
     if(tints[j].a>0. && along>-.04){
       float dPlane = max(0.,d2-along*along);
       float f = max(0.,1.-sqrt(dPlane)/tints[j].a);
-      halo += tints[j].rgb * cut(f*f)*.44;
+      halo += tints[j].rgb * ${ember ? 'f*f*.57' : 'cut(f*f)*.44'};
     }
   }
   vec3 rim = mix(vec3(.044,.07,.15)*skyTint,rgb*vec3(.85,.66,.53)+vec3(.19,.16,.085)*sunTint,direct);
-  rgb = mix(rgb,rim,clamp(edge*base.a*ink,0.,1.));
-  rgb = mix(rgb,base.rgb,norm.a) + halo;
-  ${air ? 'rgb = aerial(rgb,(z-.5)*depthSpan);' : ''}
+  ${brush ? `vec3 lampLight=rgb-beforeLamps;
+  bool selectedEdge=(brushMask & 16)!=0 && (kind==7 || kind==1 || kind==2 || kind==3 || kind==6);
+  if(!selectedEdge)` : ''} rgb = mix(rgb,rim,clamp(edge*base.a*ink,0.,1.));
+  rgb = mix(rgb,base.rgb,norm.a);
+  ${finish && 'if (tag >= 128) rgb = detailFinish(tag-128,rgb,base.rgb,p,n,direct,edge,occlusion,norm.a);'}
+  ${brush ? `if(support>0. && (brushMask & 4)==0) {
+    float value=max(.035,valueOf(rgb));
+    float stepSize=.061+.044*daylight;
+    float band=stepSize*(floor(value/stepSize)+.5);
+    rgb*=mix(1.,band/value,.88*support*(1.-smoothstep(.52,.8,value)));
+  }
+  if((brushMask & 4)!=0 && kind>=1 && kind<=6 && norm.a<.72) rgb=painted(kind,rgb,lampLight);
+  if(selectedEdge && norm.a<.68) rgb=contour(rgb,kind,z,n);
+  if((brushMask & (64|128))!=0) {
+    ivec2 piece=paperAt(at);
+    if((brushMask & 64)!=0) rgb=panelColor(rgb,base.rgb,lampLight,piece,n);
+    if((brushMask & 128)!=0) rgb=ruledEdge(rgb,piece,z,n);
+  }` : ''}
+  rgb += halo;
+  ${ember ? emberFinish : air ? 'rgb = aerial(rgb,(z-.5)*depthSpan);' : ''}
   gl_FragColor = vec4(rgb,1.);
 }`;
 
@@ -161,7 +188,7 @@ export function pixelLightColor(settings: PixelLighting, light: PixelLight, out:
 }
 
 export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTarget, phase: IUniform<number>,
-  ramp?: string, air?: PixelAtmosphere) {
+  ramp?: string, air?: PixelAtmosphere, finish?: string, ember = false, brush?: IUniform<number>) {
   const {width, height} = buffer;
   const common = {
     ...air?.uniforms, ...(air && {phase}),
@@ -171,7 +198,8 @@ export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTar
   };
   const uniforms = {
     ...common, surfaces: {value: buffer.textures[0]!}, normals: {value: buffer.textures[1]!},
-    ...(ramp && {surfaceTags: {value: buffer.textures[2]!}}),
+    ...((ramp || finish || brush) && {surfaceTags: {value: buffer.textures[2]!}}),
+    ...(brush && {brushMask: brush}),
     toWorld: {value: new Matrix4()}, toCamera: {value: new Vector3()},
     skyTint: {value: new Color()},
     texel: {value: new Vector2(1/width,1/height)}, ppm: {value: 1}, ink: {value: 1},
@@ -179,7 +207,7 @@ export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTar
     bulbs: {value: Array.from({length: PIXEL_LIGHT_LIMIT}, () => new Vector4())},
     tints: {value: Array.from({length: PIXEL_LIGHT_LIMIT}, () => new Vector4())},
   };
-  const light = new ShaderMaterial({ vertexShader: quad, fragmentShader: shade(ramp,air), uniforms,
+  const light = new ShaderMaterial({ vertexShader: quad, fragmentShader: shade(ramp,air,finish,ember,!!brush), uniforms,
     defines: { MAX_BULBS: PIXEL_LIGHT_LIMIT }, depthWrite:false, depthTest:false });
   const sheets = new ShaderMaterial({
     uniforms: { ...common, gain: {value: 0}, resolution: {value: new Vector2(width,height)} },
@@ -213,23 +241,31 @@ export function createLighting(buffer: WebGLRenderTarget, shadow: WebGLRenderTar
       uniforms.tints.value[i]!.set(color.r,color.g,color.b, (color.r || color.g || color.b) ? b.halo ?? 0 : 0);
     }
   }
-  return { light, sheets, uniforms, update };
+  function setEmber(useEmber: boolean, present: ShaderMaterial) {
+    light.fragmentShader = shade(ramp,air,finish,useEmber,!!brush);
+    present.fragmentShader = outputShader(useEmber);
+    light.needsUpdate = present.needsUpdate = true;
+  }
+  return { light, sheets, uniforms, update, setEmber };
 }
 
-export function pixelOutput(buffer: WebGLRenderTarget, offset: Vector2) {
+const outputShader = (ember: boolean) => /* glsl */ `
+  uniform sampler2D frame;
+  uniform vec2 offset, size;
+  uniform float exposure, saturation;
+  varying vec2 at;
+  void main(){
+    vec3 rgb = texture2D(frame,(at*(size-2.)+1.+offset)/size).rgb;
+    ${ember ? emberGrade : ''}
+    float luma = dot(rgb,vec3(.2126,.7152,.0722));
+    gl_FragColor = vec4(mix(vec3(luma),rgb,saturation)*exposure,1.);
+  }`;
+
+export function pixelOutput(buffer: WebGLRenderTarget, offset: Vector2, ember = false) {
   return new ShaderMaterial({
     vertexShader: quad, depthTest:false, depthWrite:false,
     uniforms: { frame: {value:buffer.texture}, offset: {value:offset}, size: {value:new Vector2(buffer.width,buffer.height)},
       exposure: {value:1}, saturation: {value:1} },
-    fragmentShader: /* glsl */ `
-      uniform sampler2D frame;
-      uniform vec2 offset, size;
-      uniform float exposure, saturation;
-      varying vec2 at;
-      void main(){
-        vec3 rgb = texture2D(frame,(at*(size-2.)+1.+offset)/size).rgb;
-        float luma = dot(rgb,vec3(.2126,.7152,.0722));
-        gl_FragColor = vec4(mix(vec3(luma),rgb,saturation)*exposure,1.);
-      }`,
+    fragmentShader: outputShader(ember),
   });
 }

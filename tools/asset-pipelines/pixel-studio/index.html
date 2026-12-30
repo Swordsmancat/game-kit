@@ -28,7 +28,13 @@
         <button id="envRestart" title="回到第 0 秒">归零</button>
         <button id="envStep" title="前进 1/30 秒（左右方向键可逐帧退进）">下一帧</button>
       </div>
-      <div class="row" data-for="world" hidden><strong id="woodName">日晷林地</strong><button id="play" aria-pressed="false">播放</button><button id="home">复位镜头</button></div>
+      <div class="row" data-for="world" hidden>
+        <strong id="woodName">日晷林地</strong>
+        <select id="worldDensity" aria-label="逻辑分辨率" title="改变渲染分辨率，保留取景。此偏好独立保存，不写入配方。">
+          <option value="1">480 × 270</option><option value="2">960 × 540</option><option value="3">1440 × 810</option>
+        </select>
+        <button id="play" aria-pressed="false">播放</button><button id="home">复位镜头</button>
+      </div>
       <button id="compare" aria-pressed="false" title="在当前视角切换原效果和调整结果">对照原版</button>
     </div>
     <div class="stage">
@@ -137,7 +143,8 @@
       <div data-for="world" hidden>
         <section>
           <div class="row"><h3>林地画法</h3><div class="pair"><button id="classic">原版</button><button id="woodland">W3 穿林日色</button></div></div>
-          <div class="row" id="routes"><button id="passage">林下追光 · 密林路线</button><button id="pond">森林池塘 · 临水</button></div>
+          <div class="row" id="routes"><button id="passage" title="密林路线">林下追光</button><button id="pond" title="临水举灯，原版布景">森林池塘</button><button id="pondHD" title="第八批精修布景，可切换第十二批">高清池塘</button></div>
+          <div class="row"><button id="emberPreset">套用林间归火</button><button id="ember" aria-pressed="false" title="只切换材质和雾，保留光色和当前姿势">归火画法</button></div>
           <div id="passageSettings" hidden>
             <div class="row" id="passageEffects"><button id="crownCutout">枝叶让路</button><button id="wideRing">加宽副环</button></div>
             <div class="row"><label for="cue">查看姿势</label><select id="cue"></select></div>
@@ -149,6 +156,9 @@
         </section>
         <section id="pondSettings" hidden>
           <div class="row"><h3>池水与岸石</h3><button id="pondEnabled"></button></div>
+          <div class="pair" id="pondArt" role="group" aria-label="高清池塘画法" hidden>
+            <button id="pondEighth">第八批</button><button id="pondTwelfth" title="九项画法全开">第十二批</button>
+          </div>
           <div class="pair" role="group" aria-label="池塘天气">
             <button data-pond-sky="sun">晴日</button><button data-pond-sky="rain">雨中</button><button data-pond-sky="after">雨后</button><button data-pond-sky="night">雨夜</button>
           </div>

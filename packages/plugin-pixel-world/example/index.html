@@ -4,21 +4,61 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>日晷林地 · 实时像素世界</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#142523;color:#eae6cb;font:15px/1.5 system-ui,'Microsoft YaHei',sans-serif;min-height:100svh;display:grid;place-items:center}main{width:min(96vw,1440px,calc((100svh - 173px)*16/9));min-width:min(96vw,760px);margin:14px auto}header,nav,footer,.actions,label{display:flex;align-items:center;flex-wrap:wrap;gap:7px}header,footer{justify-content:space-between}header{padding:0 0 13px}h1{font:600 23px/1.3 Georgia,'SimSun',serif;letter-spacing:3px;margin:0;color:#ffdf91}small,footer{color:#b2c7b6;font-size:13px}small{letter-spacing:2px;font-family:Georgia,serif}button,select{font:inherit;color:inherit;background:#203832;border:1px solid #456156;border-radius:4px;cursor:pointer;padding:5px 11px}button:hover,select:hover{border-color:#d8bf84}button[aria-pressed=true],#swing{background:#e8c576;color:#142b27;border-color:transparent}button:focus-visible,select:focus-visible,#scene:focus-visible{outline:2px solid #ffdd8c;outline-offset:2px}#scene{width:100%;aspect-ratio:16/9;overflow:hidden;touch-action:none;display:flex;align-items:center;background:#243d38;cursor:grab}#scene.edit{cursor:crosshair}#scene:active{cursor:grabbing}nav{padding:13px 0;border-bottom:1px solid #385149;gap:10px 20px;justify-content:space-between}footer{padding:9px 0;gap:4px}label{color:#ccdbbf}input{accent-color:#f5ce79;width:120px;cursor:pointer}option{background:#203832}output{font-variant-numeric:tabular-nums;color:#ffde93}#error{color:#ffd98a}#error:empty{display:none}#pad{display:none}button{touch-action:manipulation}@media (pointer:coarse),(max-width:760px){#pad{display:flex;touch-action:none}#pad button{font-size:22px;padding:4px 14px;touch-action:none}small{display:none}button,select{font-size:14px;padding:6px 9px}main{width:96vw}h1{font-size:20px}header{gap:10px}nav{gap:9px}#keys{display:none}footer{font-size:12px}}
+:root{--gk-ui-surface:#172d31;--ink:#eaf0e6;--mute:#a2bbb7;--gold:#ffe09d;--jade:#96e1cf;--line:#355052;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0b191c;color:var(--ink);font:14px/1.45 'Microsoft YaHei UI',sans-serif;min-height:100svh;display:grid;place-items:center}
+body:has(#ember[aria-pressed=true]){--gk-ui-surface:#1a303b;--line:#394f59;background:#0c171f}
+main{width:min(calc(100vw - 32px),1440px,max(900px,calc((100svh - 220px)*16/9)));margin:12px auto;min-width:0}
+.pond main{width:min(calc(100vw - 32px),1440px,max(940px,calc((100svh - 248px)*16/9)))}
+[hidden]{display:none!important}
+header,.toolbar,.actions,label,footer,.brand,#pad{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+header,footer,.toolbar{justify-content:space-between;gap:9px 16px}
+header{margin-bottom:11px}.brand{gap:10px}.brand svg{width:46px}small{display:block;color:var(--mute);font:10px Georgia,serif;letter-spacing:2px}
+h1{font:600 21px/1.3 Georgia,'SimSun',serif;letter-spacing:3px;margin:0;color:var(--gold)}
+button,select,input{font:inherit;cursor:pointer;accent-color:var(--jade);margin:0}
+button,select{color:var(--ink);background:var(--gk-ui-surface);border:1px solid var(--line);border-radius:4px;padding:6px 10px;touch-action:manipulation;white-space:nowrap}
+button:hover,select:hover{border-color:var(--gold)}button:disabled,input:disabled{opacity:.54;cursor:default}
+button[aria-pressed=true],#swing{color:#112724;background:var(--gold);border-color:transparent}
+#ember[aria-pressed=true],#effects button[aria-pressed=true],#power[aria-pressed=true]{background:var(--jade)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#scene{width:100%;aspect-ratio:16/9;overflow:hidden;touch-action:none;display:flex;align-items:center;background:#15252c;cursor:grab}
+#scene:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;background:#060b10}#scene.edit{cursor:crosshair}#scene:active{cursor:grabbing}
+#resolution{gap:0}#resolution button{border-radius:0;font-variant-numeric:tabular-nums;padding-inline:9px}#resolution button:first-child{border-radius:4px 0 0 4px}#resolution button:last-child{border-radius:0 4px 4px 0}
+#full,#paintToggle{color:var(--jade);background:transparent;border-color:var(--line)}#paintToggle[aria-expanded=true]{border-color:var(--jade)}
+.toolbar{padding:9px 0;border-bottom:1px solid var(--line)}#passage{flex:1}#passage>.actions{flex:1}#time{min-width:90px;flex:1;width:120px}#effects{gap:5px}#effects button{font-size:13px;padding:5px 8px}
+label{color:var(--mute)}input[type=range]{width:94px}#tint{width:27px;height:31px;padding:0;background:none;border:0}#gain{width:78px}#amount{min-width:39px;color:var(--jade);font-variant-numeric:tabular-nums}#error{color:#ffd98a}#error:empty{display:none}
+#pad{display:none}footer{padding-top:8px;color:var(--mute);font-size:13px}output{font-variant-numeric:tabular-nums;color:var(--gold)}
+@media(min-width:1100px){.pond #sun{width:74px}.pond button,.pond select{padding-inline:8px}}
+@media(max-width:1080px){small,.brand svg,#keys{display:none}header,.toolbar{gap:7px}button,select{padding:6px 8px}#hint{font-size:12px}}
+@media(pointer:coarse),(max-width:760px){#pad{display:flex;touch-action:none}#pad button{padding:7px 13px;touch-action:none}}
+@media(max-width:760px){main,.pond main{width:calc(100vw - 18px);margin:9px auto}h1{font-size:18px;letter-spacing:1px}header{margin-bottom:8px}button,select{font-size:13px;padding:7px 8px}#resolution{flex:1}#resolution button{padding:7px 2px;flex:1;font-size:12px}.sizes,#passage,#pondRoute,#tools{width:100%}#passage{flex-basis:100%}#tools{gap:5px}#gain{min-width:48px;flex:1}#tools button,#local{font-size:12px;padding:7px 5px}footer{font-size:12px;gap:5px}input[type=range]{width:76px}.toolbar{padding:7px 0}#pad{gap:3px}.actions{gap:5px}#effects button{flex:auto}#lights{min-width:58px}}
 </style>
 </head><body><main>
-<header><div class="actions"><h1>日晷林地</h1><small>SUNDIAL GROVE</small></div>
-<div class="actions"><select id="style" aria-label="画法（切换后重新打开场景）"><option value="classic">原版</option><option value="woodland">穿林日色</option><option value="passage">林下追光</option></select><span id="reflection" hidden><label>铜环高光 <input type="range" id="brass" min="0" max="100" value="100"></label></span></div>
-<div class="actions"><button id="pause">暂停</button><button id="step">单帧</button><button id="swing">挥剑</button></div></header>
+<header>
+<div class="brand"><svg viewBox="0 0 56 48" aria-hidden="true" shape-rendering="crispEdges"><path fill="#b2754a" d="M7 30V17h3v-5h4V8h6V5h16v3h6v4h4v5h3v10h-4V17h-3v-4h-5v-3H19v3h-5v5h-3v12z"/><path fill="#ffda8d" d="M27 1h3v8h-3zM13 9h4v5h-4zm26 1h4v5h-4zM27 13h3v5h3v3h4v3h-4v3h-8v-3h-5v-3h5v-3h2z"/><path fill="#7accc4" d="M1 27h15v2H1zm12 4h22v2H13zm24-4h18v2H37zm5 7h9v2h-9zM5 37h13v2H5zm11 6h14v2H16z"/><path fill="#f3aa67" d="M20 29h12v2H20zm7 6h11v2H27z"/></svg><div><small>PIXEL WORLD</small><h1>日晷林地</h1></div></div>
+<div class="actions"><select id="style" aria-label="场景（切换后重新打开）"><option value="classic">原版</option><option value="woodland">穿林日色</option><option value="passage">林下追光</option><option value="pond">森林池塘</option></select>
+<button id="ember" aria-pressed="false" title="切换林间归火画风">林间归火</button><span id="paints" hidden><button id="paintToggle" aria-controls="effects" aria-expanded="false">第八批</button></span>
+<span id="reflection" hidden><label>铜环高光 <input type="range" id="brass" min="0" max="100" value="100"></label></span></div>
+<div class="actions sizes"><div class="actions" id="resolution" role="group" aria-label="逻辑分辨率，按 R 循环"><button id="low" value="1">480×270</button><button id="medium" value="2">960×540</button><button id="high" value="3">1440×810</button></div><button id="full" hidden>全屏</button></div>
+</header>
+<div class="toolbar" id="effects" hidden><div class="actions"><button id="original">第八批</button><button id="eleven">第十一批</button><button id="all">九项全开</button></div><div id="layers" class="actions" role="group" aria-label="逐项对照"></div></div>
 <div id="scene" tabindex="0" aria-label="林间遗迹，拖动旋转，滚轮缩放"></div><p id="error" role="alert"></p>
-<nav aria-label="画面控制">
+<div class="toolbar" aria-label="动作与镜头">
+<div class="actions"><button id="pause">暂停</button><button id="step">单帧</button><button id="swing">挥剑</button></div>
 <div id="passage" hidden><div class="actions">
+<div id="pondRoute" class="actions" hidden><select id="route" aria-label="动作路线"><option value="tour">临水举灯</option><option value="wade">涉水寻光</option></select><input type="range" id="time" min="0" max="143" step="1" aria-label="动作帧"></div>
 <select id="cue" aria-label="定帧镜头"></select><button id="replay">从头播放</button><button id="free" aria-pressed="false">自由行走</button>
 <button id="cutout" aria-pressed="true">枝叶让路</button><button id="wideRing" aria-pressed="true">加宽副环</button>
+<button id="directed" aria-pressed="false" hidden>稳镜回望</button>
+<button id="sound" aria-pressed="false" hidden>水声</button><button id="glints" aria-pressed="true" hidden>灯影</button>
 </div></div>
-<div class="actions"><label>日照 <input id="sun" type="range" min="0" max="100" value="83"></label><button id="rays" aria-pressed="true">光束</button><button id="wind" aria-pressed="true">风</button><button id="lights" aria-pressed="true">灯火</button></div>
 <div class="actions"><select aria-label="地形笔刷" id="brush"><option value="0">旋转镜头</option><option value="1">抬高地形</option><option value="-1">降低地形</option></select><button id="undo">还原地形</button><button id="home">回到原位</button></div>
-<div class="actions" id="pad"><button data-key="KeyA">←</button><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div>
-</nav>
+</div>
+<div class="toolbar" aria-label="光线与环境">
+<div class="actions" id="pondTools" hidden><div id="weather" class="actions" role="group" aria-label="天气"><button data-sky="sun">晴日</button><button data-sky="rain">雨中</button><button data-sky="after">雨后</button><button data-sky="night">雨夜</button></div></div>
+<div class="actions"><label>日照 <input id="sun" type="range" min="0" max="100" value="83"></label><button id="rays" aria-pressed="true">光束</button><button id="wind" aria-pressed="true">风</button><button id="lights" aria-pressed="true">灯火</button></div>
+<div id="tools" class="actions" hidden><select id="local" aria-label="选择灯具"><option value="ranger">游侠提灯</option><option value="pond-west">西岸灯</option><option value="pond-north">北岸灯</option><option value="pond-east">东岸灯</option><option value="arch-west">拱门西灯</option><option value="arch-east">拱门东灯</option><option value="dial">日晷</option></select><button id="power" aria-label="单灯通电">已通电</button><input id="tint" type="color" aria-label="单灯滤色"><input id="gain" type="range" min="0" max="200" aria-label="单灯强度"><span id="amount"></span><button id="reset">复位</button></div>
+<div class="actions" id="pad"><button data-key="KeyA">左</button><button data-key="KeyW">前</button><button data-key="KeyS">后</button><button data-key="KeyD">右</button></div>
+</div>
 <footer><span id="keys">WASD 移动　空格挥剑　Q / E 转向　拖动旋转　滚轮缩放</span><span id="hint">选择笔刷后点地面修改高差</span><output id="status"></output></footer>
-</main><script type="module" src="./main.ts"></script></body></html>
+</main><script type="module" src="./preview.ts"></script></body></html>

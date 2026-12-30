@@ -1,7 +1,7 @@
 import { InstancedMesh, Mesh, Vector3 } from 'three';
 import {
-  createPixelCrownCutout, createPixelGrove, createPixelWorld,
-  type PixelCrownCutout, type PixelGroveTree, type PixelWoodlandLookV2, type PixelWorld,
+  createPixelCrownCutout, createPixelGrove, createPixelWorld, createPoseTrack,
+  type PixelCrownCutout, type PixelGroveTree, type PixelView, type PixelWoodlandLookV2, type PixelWorld,
 } from '@game-kit/plugin-pixel-world';
 import { createGrove, groveWorldOptions } from './grove';
 import { waystones } from './waystones';
@@ -24,6 +24,73 @@ const youngWood: PixelGroveTree[] = [
 
 const ease = (t: number) => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
 
+// The ranger plants both feet at F91. Keep the whole swing (F92–107) in a
+// single composition before opening up to the dial. Offsets follow the slope.
+const shots = createPoseTrack([
+  {at:0, hold:10/passageFps, interpolation:'smooth',
+    pose:{height:1.48, lead:1.42, yaw:-.55, elevation:.88, pixelsPerMetre:22}},
+  {at:46/passageFps, interpolation:'smooth',
+    pose:{height:1.48, lead:1.08, yaw:-1.03, elevation:.56, pixelsPerMetre:27}},
+  {at:78/passageFps, interpolation:'smooth',
+    pose:{height:1.72, lead:.6, yaw:.26, elevation:.48, pixelsPerMetre:30}},
+  {at:91/passageFps, hold:20/passageFps, interpolation:'smooth',
+    pose:{height:1.33, lead:.28, yaw:.13, elevation:.44, pixelsPerMetre:36}},
+  {at:(passageFrames-1)/passageFps,
+    pose:{height:1.65, lead:1.25, yaw:.69, elevation:.63, pixelsPerMetre:18}},
+]);
+
+export function passageYaw(from: number, to: number, alpha: number) {
+  const delta = to - from;
+  return from + Math.atan2(Math.sin(delta), Math.cos(delta)) * alpha;
+}
+
+export function createPassageCamera(view: PixelView, foot: Vector3) {
+  const sample = shots.sample(0);
+  const offset = new Vector3();
+  let manual = false;
+  let shotYaw = 0, shotPitch = 0, shotPpm = 0;
+  function release() {
+    if (manual) return;
+    manual = true;
+    offset.set(view.x, view.y, view.z).sub(foot);
+  }
+  function follow() {
+    view.x = foot.x + offset.x;
+    view.y = foot.y + offset.y;
+    view.z = foot.z + offset.z;
+  }
+  function frame(f: number, directed: boolean, reset: boolean) {
+    if (reset) manual = false;
+    if (manual) return follow();
+    view.x = foot.x;
+    if (directed) {
+      const {from, to, alpha} = shots.sample(f / passageFps, sample);
+      view.y = foot.y + from.height + (to.height - from.height) * alpha;
+      view.z = foot.z - from.lead - (to.lead - from.lead) * alpha;
+      view.yaw = passageYaw(from.yaw, to.yaw, alpha);
+      view.elevation = from.elevation + (to.elevation - from.elevation) * alpha;
+      view.pixelsPerMetre = from.pixelsPerMetre + (to.pixelsPerMetre - from.pixelsPerMetre) * alpha;
+      return;
+    }
+    // The original route keeps applying its orbit underneath manual adjustments.
+    const turn = reset ? 0 : view.yaw - shotYaw;
+    const tilt = reset ? 0 : view.elevation - shotPitch;
+    const zoom = reset ? 0 : view.pixelsPerMetre - shotPpm;
+    const orbit = ease((f-10)/36);
+    const around = ease((f-47)/33);
+    const wide = ease((f-106)/37);
+    view.y = foot.y + (1.48 + .32*around - .15*wide);
+    view.z = foot.z - (1.42 - .34*orbit - .53*around + .7*wide);
+    shotYaw = -.55 - .48*orbit + 1.4*around - .24*ease((f-80)/14) + .56*wide;
+    shotPitch = .88 - .32*orbit - .12*around + .19*wide;
+    shotPpm = 22 + 5*orbit + 2*around - 11*wide;
+    view.yaw = shotYaw + turn;
+    view.elevation = Math.max(.39, Math.min(1.15, shotPitch + tilt));
+    view.pixelsPerMetre = Math.max(16, Math.min(38, shotPpm + zoom));
+  }
+  return { frame, release, follow, get manual() { return manual; } };
+}
+
 /** The same dense set, camera path and actor for live controls and the look editor. */
 export function createPassage(world: PixelWorld, editableLights = false) {
   let sight!: PixelCrownCutout;
@@ -32,7 +99,8 @@ export function createPassage(world: PixelWorld, editableLights = false) {
     return sight.planting;
   }, editableLights);
   const { terrain, ranger } = grove;
-  const actor = ranger.root, point = actor.position, view = world.view;
+  const actor = ranger.root, point = actor.position;
+  const camera = createPassageCamera(world.view, point);
   const focus = { foot: point, bladeTip: new Vector3() };
   const actors = [focus];
   let cutout = false;
@@ -83,13 +151,10 @@ export function createPassage(world: PixelWorld, editableLights = false) {
     }
     grove.draw(time,lit);
   }
-  // Absolute seek. Leave illumination, user turn/zoom offsets and drawing to the host.
-  function stage(f: number) {
+  // A bare stage(f) remains an absolute seek on the original studio route.
+  function stage(f: number, directed = false, reset = true) {
     const advance = Math.max(0,Math.min(1,(f-2)/68));
     const bend = ease((f-63)/27);
-    const orbit = ease((f-10)/36);
-    const around = ease((f-47)/33);
-    const wide = ease((f-106)/37);
     const z = 4.13-6.94*advance;
     point.z = z + 1.59*ease((f-69)/22);
     const sidestep = ease((f-17)/16) - ease((f-37)/21);
@@ -97,19 +162,14 @@ export function createPassage(world: PixelWorld, editableLights = false) {
     point.y = terrain.heightAt(point.x,point.z)!;
     const face = -Math.PI + Math.atan(.7215*Math.cos((z+2)*.39)) + .38*Math.sin(Math.PI*sidestep)*(f<37 ? 1 : -1);
     actor.rotation.y = face - 2.36*ease((f-61)/12) - 1.08*ease((f-73)/18);
-    view.x = point.x;
-    view.y = point.y + (1.48 + .32*around - .15*wide);
-    view.z = point.z - (1.42 - .34*orbit - .53*around + .7*wide);
-    view.yaw = -.55 - .48*orbit + 1.4*around - .24*ease((f-80)/14) + .56*wide;
-    view.elevation = .88 - .32*orbit - .12*around + .19*wide;
-    view.pixelsPerMetre = 22 + 5*orbit + 2*around - 11*wide;
+    camera.frame(f, directed, reset);
     return {time: f / passageFps, moving: f>2 && f<91, attack: (f-92)/passageFps};
   }
-  return { ...grove, stage, setEffects, walkable, draw, sculpt };
+  return { ...grove, stage, camera, setEffects, walkable, draw, sculpt };
 }
 
-export function createPassageWorld(host: HTMLElement, brassHighlight = 1, editableLights = false) {
-  const world = createPixelWorld(groveWorldOptions(host, 'woodland', brassHighlight));
+export function createPassageWorld(host: HTMLElement, brassHighlight = 1, editableLights = false, style?: 'ember') {
+  const world = createPixelWorld(groveWorldOptions(host, 'woodland', brassHighlight, style));
   try {
     return { world, grove: createPassage(world, editableLights) };
   } catch (error) {

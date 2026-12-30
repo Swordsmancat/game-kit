@@ -1,4 +1,56 @@
 # game-kit 框架蒸馏：外部机制与内部取舍
+ 
+## AI 批量制作的五层建议复核
+
+**本次为评估提案，未决定实施。** 目标是让同一套规则下的下一批内容更少漏验、少做重复工，同时保留有意义的玩法差异。前两轮交付及其授权范围见下文。此次静态核对论文、上游文档和工作区，未跑新实验。下文的耗时、成功率与真人意见均属原研究，不能推断商业收益。
+
+**建议先用第二批内容检验制作能力，同时补一处便宜的验收缺口。** 延续[已定方向](commercial-slice.md#首作优先级与专业制作)，近期以 2D／2.5D 为主，设计和美术一起验。批量改一款游戏的内容、持续做出多款有辨识度的游戏、交付能发售的版本，分别需要不同证据。附件主要支持第一件。技术上沿用纯 TS 规则、薄宿主、可选插件和项目自己的判据。
+
+### 五层建议分别取什么
+
+| 方向 | 原始资料能支持的结论 | 对 game-kit 的取舍 |
+| --- | --- | --- |
+| 编辑与内核 | [XEngine](https://github.com/FlameskyDexive/XEngine#readme) 同时采用 `GameObject + MonoBehaviour`、文本资产和有保护的工具写入。[Flecs](https://github.com/SanderMertens/flecs#readme) 的关系和单位、[llm-game-engine](https://github.com/tomicz/llm-game-engine#readme) 的共用操作处理和视口摘要可分别借鉴。一步撤销本身不保证中途失败全部回滚 | [选择器](../../packages/plugin-selector/README.md)、[罗盘单位与约束](../../games/p1-2d-outpost/src/dev/shopContent.ts#L77-L103)、[单文件提交与撤销](../../packages/game-cli/src/contentStore.ts#L50-L102) 已可分开使用。保留只读默认的 MCP、按需查来源和直接编辑，不换全局 ECS，不把单文件保护扩称为跨资产事务或任意请求幂等 |
+| 规则与生成 | [GAVEL](https://arxiv.org/html/2407.09388v1#S4) 是 Ludii 括号表达式局部变异与多样性搜索。[RLGDG](https://arxiv.org/html/2503.15783v1) 的 NCD 比较生成稿与目标游戏，越低越接近，无法计算的非功能游戏记 1。离目标远可能因为坏了。[ScriptDoctor](https://arxiv.org/html/2506.06524#S3) 用 Lark、编译反馈和有上限的 BFS，实验从人工作品库随机取例 | 让 AI 局部改动已验证的内容结构。可解性用正式规则和合法输入重放，搜索未完成保留未知。复用[规则变体与分叉](../PLAY_EVIDENCE.md#从正常开局接到合法分支)，不建跨品类玩法语言，不把距离高当新颖 |
+| 技能与协作 | [GDAS](https://github.com/thedivergentai/Game-Dev-Agentic-Skills#readme) 建议避免全量安装。[技能路由](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/blob/main/router/SKILL.md) 先看本地版本和任务。[校验脚本](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/blob/main/scripts/validate-skills.py) 的格式验证不能证明每条命令都能在本项目执行 | 已有[单入口按问题选读](../../.agents/skills/game-design/SKILL.md)、[工作流蒸馏](gamedev-workflow-distillation.md#保护已认可的改版基线)和[锁包与技能分开维护](external-game-consumption.md#日常多项目协同命令速查)。遇到错误路由再补一题，分别查 SDK、工作区脚本和项目能否运行。不照搬角色数、上下文额度和固定审批次数 |
+| 实机与恢复 | [GameCrafter 数据契约](https://github.com/YeyingLab/GameCrafter/blob/45da20af653f97517ff0d728f9c6bc16894e0eef/DATASET.md) 每条采集内五通道对齐，不同机位单独运行。60 Hz 指模拟步进，RGB 关闭 HUD，实时性能另测。[外部请求恢复](https://github.com/YeyingLab/GameCrafter/blob/45da20af653f97517ff0d728f9c6bc16894e0eef/docs/API.md#paid-request-recovery) 先查原任务。[测试分层](https://ai-game.dev/blog/automated-game-testing) 保留真人试玩 | 已有[任务回执与续跑](../../tools/asset-pipelines/README.md#本地模型)、[输入与投影](../PLAY_EVIDENCE.md#非-dom-画面的开发期观察)、[中断报告](../../tests/projectVerification.test.mjs#L146-L164)。先把同一次操作的对象、规则事件、实拍和后续结果对齐。缺强制证据不放行，仍要分清未验证与观测到错误。深度、骨架或进程重启只在相应风险出现时测 |
+| 设计与经济 | [MDA 原文](https://users.cs.northwestern.edu/~hunicke/MDA.pdf) 支持从体验反查机制。[Machinations](https://machinations.io/docs/framework-basics) 可表达存量、流量、条件和反馈。存在环不等于无限增殖，需看触发、容量、成本和可达性 | 沿用[用户已锁定的体验](../DESIGN_WORKFLOW.md#设计记忆的读写)、[适用目标](../AUDIT_PROFILES.md#如何读结果)、[数值表与真实流水](../AI_GAME_TOOLS.md#数值表与产线推演)。输入响应要明确从哪种输入到哪一帧反馈，在目标设备测。设计理论用来提问，避免用统一阈值裁定喜欢与否 |
+
+**两处会影响选型的事实。** [vibe-tiles 的 MCP 包](https://github.com/a7garden/vibe-tiles/blob/b48f1076f59218567ba8a70c4105357515640208/crates/vibe_tiles_mcp/src/lib.rs) 只有加法示例。[实际系统](https://github.com/a7garden/vibe-tiles/blob/b48f1076f59218567ba8a70c4105357515640208/crates/bevy_vibe_tiles/src/systems.rs#L330-L391) 有 Y 排序，碰撞和灯光分支只记日志。[校验入口](https://github.com/a7garden/vibe-tiles/blob/b48f1076f59218567ba8a70c4105357515640208/crates/vibe_tiles_core/src/validation.rs#L313-L318) 依赖反序列化与对象校验，不能由随附的 Schema 文件推断已完整按其执行。可读它如何拆图块定义与摆放。另一个项目 [PuzzleScriptAI](https://github.com/icelabMIT/PuzzleScriptAI#license) 提供 BFS、BestFS，但列出的 AI 扩展采用 CC BY-NC-SA 3.0，不能按底层 MIT 直接商用。借搜索原理，保留自己的实现。未逐库核验星数、版本、所有许可证或外部性能。
+
+### 制作优先，检验第二批是否值得做
+
+首批先从正常入口做出一段能看懂、能操作、后果会延续的体验。用同起点的另一种操作和未触发的对照，核实规则、画面和声音。开放式作品换成两种表达意图与收尾。首批仍需解释才懂时，先修那一段。保留项目已认可的手感、风格和明确否决项。
+
+| 试点 | 已有事实 | 下次值得看的结果 |
+| --- | --- | --- |
+| 离散关卡 | [河图练习](game-craft-distillation.md#第三批交付与验证边界) 入选 72 张，有 34 张涉及共用最短风路。47、48 同走「左上右」，到岸顺序相反 | 用已有解在新图重放，保留首个改变结果的步骤。分开标记旧解照用、同解异果、需要新做法、证据不足。旧解失败后继续查其他同成本旧解，未穷尽不得声称必须换招。教学和熟练段可有意重复 |
+| 战斗或经营 | [深谷](commercial-slice.md#第三批在神骸军团的实际验证) 曾同时出现局部换阵翻盘与四种固定共同解。余血不继承时不自动算长期收益 | 项目先说清可兑现目标和代价。用[固定打法、可见线索策略与全知上界](../PLAY_EVIDENCE.md#固定打法与看局面换手)加未参与调校的新开局。只有全知有利时，先查选择前能否看到差别。固定解同样好时，核实这段是否承诺战术变化 |
+| 批量美术 | [已有项目复核](session-0c92afcb-framework-audit.md#灵境饲兽第二次复核21f37f58) 有十件资源替换与构建记录，缺同版实机验收记录 | 接续[已确认的四项优化](session-0c92afcb-framework-audit.md#本轮框架优化从选工具到实际加载)。分清候选、实际加载、目标镜头可见、能否认出用途。用正常和遮挡场景复看，联查共用资产的另一处。选稿和真人辨识另记 |
+
+建议先用有合法解和反例的河图练习，复用现有报告做一次选关。让制作者能指出应保留哪关、为何、哪条旧解会推翻这个结论。再换未参与挑选的内容验证。只在重复整理确实耗时且现有交接说不清时才抽成跨关报告。暂无依据统一自动删关。若目标是多款独立游戏，再用独立题材和规则的作品比较关键操作、后续选择、视觉辨识与无提示试玩，单作内关卡结果不能外推。
+
+### 工程优先，先核对事先要求改成什么
+
+[已有对照](semantic-selectors.md#复杂改稿的三轮实操)中，已知目标的五题三轮，两组各 15/15 首交通过，直接编辑每对都更快。该实验未要求交浏览器结果和撤销收据。继续支持直接改加只读复验。需预览批准、冲突保护和撤销的任务走已有事务。
+
+[限定改动](../../packages/game-cli/src/contentDiff.ts#L18-L42)检查表、可选主键和实际变化字段并集。[哨站扣款检查](../../scripts/content-verification/outpost.mjs#L27-L40)验证按表里价格成交。假设要求[遗物罗盘](../../games/p1-2d-outpost/src/core/shop.json#L5-L15)从 15 改为 12，误写成 13，界面和扣款都遵照 13。仅凭这两类检查无法证明达成 12。批量时，若原本要求两件都改，完全没动的第二件还可能根本不在差异清单里。这是能力边界，未报告实际事故。
+
+1. 先在[现有配对题](../../scripts/authoring-bench/paired/README.md)用独立判卷复用事前任务。期望来自用户明确值、已批准改稿或独立设计表，不能从改后文件反推。开放调优按目标区间和约束比较，不替用户编造唯一价格。
+2. 有重复需求时，在现有 `content verify` 上试可选的只读核对，沿用原稿和稳定键，按表、带类型的主键、字段、原值和目标值与实际差异对齐。批量选择范围取改前版本。分别报漏改、多改、错值、原稿过期、原本已满足。后者不冒充新执行的实机检查。没有事前目标仍允许现有用法，结论限于范围和已测行为。不要强制作者再抄一遍任务。
+3. 用正确改到 12、误改到 13 且画面同步、漏掉第二件、把两件目标互换、改到同名不同键和旧局仍保留旧报价作对照。目标值正确仍要查独立的实机成交和存档行为。若现有判卷足够，停止在项目侧。
+
+### 条件性补强，核对每件内容经历了哪些步骤
+
+已有[逐对象检查和必验阶段](../AI_GAME_TOOLS.md#哪个对象确实验过)。[项目检查](../../scripts/content-verification/project-checks.mjs#L50-L70)在某个对象身份和值核对成功后把该对象标为通过。[阶段记录](../../scripts/content-verification/observations.mjs#L5-L41)按路线、阶段记一次，未带对象键。两种检查各有用途。
+
+**[INFERENCE]** 假设同一个检查处理船票和船舱，要求每件都验报价与扣款。只验船票报价和船舱扣款，两个对象都出现过，两个阶段也都出现过。现有两组状态不足以证明四项都完成。该例是从代码推演的组合风险，未在项目上复现。现有契约也没有承诺自动做这种组合。
+
+**先用已有解法。** [当前商店样本](../../tests/projectVerification.test.mjs#L19-L42) 已把报价和购买拆为两个 `target` 检查，并通过前置依赖串联。能这样表达就沿用。必须在一条连续操作内证明多件对象各自经历了哪些步骤时，才考虑在原 `checkpoints` 增加可选的目标约束。只列项目明确要求的组合，不自动把每个对象和所有路线配对。缺一项为 `unverified`，实测身份或金额错为 `failed`，抽查不能补齐缺项。保留完整通过、交叉遗漏、同价错物、重复上报和全局暂停只需一次的对照。
+
+### 投入与停止条件
+
+**下一步建议**是在隔离副本用现有判卷做错价和漏改对照，同期用河图做第二批选关，暂不改核心、发布 SDK 或改动在用游戏。分别看误放行、误拦、首交正确、作者和验收总用时、返工、维护独立期望的成本。对照旧流程时保持底稿、任务、验收和模型条件相同。能拦旧流程漏掉的错误且健康样本仍通过，或留出任务有净节省又不降低覆盖，才值得推广。若成本来自反复手填期望、没有新的判断，就停在既有方法。玩家能否发现和愿不愿意继续，要看获授权的正常试玩。正式包、设备表现和资产分发权另验。文中的新对照和可选扩展均未执行。
 
 ## 自我蒸馏与最优性复核
 

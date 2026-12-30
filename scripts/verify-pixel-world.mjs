@@ -12,9 +12,9 @@ const dir = join(root, 'packages/plugin-pixel-world/example');
 const out = join(root, 'test-results/pixel-world');
 mkdirSync(out, { recursive:true });
 const alias = discoverWorkspaceAliases(root);
-const js = await build({entryPoints:[join(dir,'main.ts')], bundle:true, alias, write:false, minify:true, format:'iife', target:'es2022'});
+const js = await build({entryPoints:[join(dir,'preview.ts')], bundle:true, alias, write:false, minify:true, format:'iife', target:'es2022'});
 const notice = readFileSync(join(root,'node_modules/three/LICENSE'),'utf8');
-const html = readFileSync(join(dir,'index.html'),'utf8').replace('<script type="module" src="./main.ts"></script>',
+const html = readFileSync(join(dir,'index.html'),'utf8').replace('<script type="module" src="./preview.ts"></script>',
   () => `<script>/*! ${notice} */\n${js.outputFiles[0].text.replaceAll('</script','<\\/script')}</script>`);
 const file = join(out,'index.html');
 writeFileSync(file,html);
@@ -154,6 +154,181 @@ try {
   await page.waitForURL(pathToFileURL(file).href);
   await page.waitForSelector('#scene canvas');
   assert(!await page.isVisible('#brass'));
+  await hit('ember');
+  await page.waitForSelector('#directed[aria-pressed=true]');
+  await page.selectOption('#cue','98');
+  const swing=await shot('ember-swing');
+  await hit('medium');
+  assert(!swing.equals(await canvas.screenshot()),'Density did not change the held pose');
+  await page.keyboard.press('r');
+  assert(swing.equals(await canvas.screenshot()),'Changing density moved the held pose');
+  await hit('ember');
+  assert(!swing.equals(await canvas.screenshot()),'Changing woodland style had no effect');
+  await hit('ember');
+  assert(swing.equals(await canvas.screenshot()),'Switching woodland style lost the shot');
+  await hit('directed');
+  assert(!swing.equals(await shot('ember-original-camera')), 'Switching the swing shot did not change framing');
+  await hit('directed');
+  assert(swing.equals(await canvas.screenshot()), 'Returning to directed view lost the swing pose');
+  await page.keyboard.press('KeyE');
+  assert(!swing.equals(await canvas.screenshot()), 'Turning during a hold had no effect');
+  await canvas.hover();
+  await page.mouse.wheel(0,120);
+  await page.waitForFunction(()=>document.querySelector('output').value.includes('102 px/m'));
+  await hit('pause');
+  await page.waitForFunction(()=>document.querySelector('output').value.startsWith('F143'));
+  assert.match(await page.locator('output').innerText(),/102 px\/m/,'Automatic shot took back zoom');
+  await page.selectOption('#cue','98');
+  assert(swing.equals(await canvas.screenshot()),'Seeking back did not restore contact');
+  await page.selectOption('#cue','143');
+  await shot('ember-reveal');
+  await page.selectOption('#style','pond');
+  await page.waitForSelector('#sound:visible');
+  await page.waitForFunction(()=>document.querySelector('output').value.includes('触水'));
+  await hit('home');
+  const shore=await shot('ember-bank');
+  await hit('replay');
+  await page.waitForFunction(()=>/2\.[2-9]\d s · 触水 1 次/.test(document.querySelector('output').value));
+  await hit('pause');
+  const ripple=await shot('ember-contact');
+  for (const size of ['low','medium','high']) {
+    await hit(size);
+    assert.equal(ripple.equals(await canvas.screenshot()),size==='high',`Changing to ${size} lost the water clock`);
+    assert.match(await page.innerText('output'),/触水 1 次/);
+  }
+  await hit('glints');
+  assert(!ripple.equals(await shot('ember-without-glints')),'Pond reflection did not respond');
+  await hit('glints');
+  assert(ripple.equals(await canvas.screenshot()),'Reflection switch disturbed a paused wave');
+  await hit('lights');
+  assert(!ripple.equals(await canvas.screenshot()),'Switching all lamps off had no effect');
+  await hit('lights');
+  assert(ripple.equals(await canvas.screenshot()),'Lighting switch disturbed a paused wave');
+  await hit('home');
+  assert(shore.equals(await canvas.screenshot()),'Replay retained the previous contact');
+  await hit('free');
+  await page.waitForFunction(()=>/自由行走.*[23]\.\d+ s/.test(document.querySelector('output').value));
+  assert.match(await page.locator('output').innerText(),/触水 0 次/,'Walking sequence ran after cancellation');
+  await hit('home');
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:join(out,'ember-narrow.png')});
+  assert(await page.evaluate(()=> document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1500,height:1120});
+  await page.goto(pathToFileURL(file).href+'?style=pond');
+  await page.waitForFunction(()=>document.querySelector('output').value.startsWith('F72') || document.querySelector('#error').textContent);
+  assert.equal(await page.innerText('#error'),'');
+  const pool=await canvas.boundingBox();
+  assert.deepEqual([pool.width,pool.height],[1440,810]);
+  const clip={x:Math.round(pool.x),y:Math.round(pool.y),width:1440,height:810};
+  const capture=name=>page.screenshot({clip,path:name && join(out,`pond-${name}.png`)});
+  const hd=await capture('1440');
+  await page.screenshot({path:join(out,'hd-controls.png')});
+  assert.match(await page.innerText('output'),/99 px\/m/);
+  const originalSurface=await canvas.elementHandle();
+  await hit('full');
+  await page.waitForFunction(()=>document.fullscreenElement===document.getElementById('scene'));
+  await page.keyboard.press('r');
+  assert.match(await page.innerText('output'),/F72 .* 33 px\/m/);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!document.fullscreenElement);
+  await hit('high');
+  assert(hd.equals(await capture()),'Leaving fullscreen changed the held view');
+  const editions=new Set();
+  for (const [id,size] of [['low',480],['medium',960],['high',1440]]) {
+    await hit(id);
+    const image=await capture(size===1440 ? undefined : size);
+    assert.equal(image.equals(hd),size===1440);
+    editions.add(image.toString('base64'));
+    assert.match(await page.innerText('output'),new RegExp(`F72 .* ${33*size/480} px/m`));
+    for (const [lamp,dx,dy] of [['pond-west',353,552],['pond-north',866,75],['pond-east',1112,174],['ranger',572,352]]) {
+      await page.mouse.click(clip.x+dx,clip.y+dy);
+      assert.equal(await page.inputValue('#local'),lamp,`${id} lamp ${lamp}`);
+    }
+  }
+  assert.equal(editions.size,3);
+  await hit('power');
+  assert(!hd.equals(await capture()),'Extinguishing the hand lamp did not change the image');
+  await hit('power');
+  assert(hd.equals(await capture()));
+  await hit('ember');
+  const variant=await capture('ember-1440');
+  assert(!hd.equals(variant));
+  await hit('ember');
+  assert(hd.equals(await capture()),'Restoring HD lost the original frame');
+  await page.keyboard.press('c');
+  assert(!hd.equals(await capture()),'Comparison did not change the pond');
+  await page.keyboard.press('c');
+  assert(hd.equals(await capture()),'Comparison lost the opening pose or brush selection');
+  await hit('paintToggle');
+  const base=await shot('pond-first');
+  await hit('eleven');
+  const interim=await shot('pond-eleven');
+  assert(!base.equals(interim));
+  await hit('all');
+  const painted=await shot('pond-twelfth');
+  assert(!painted.equals(interim));
+  assert(!painted.equals(base));
+  for (const id of ['clusters','water','palette','canopy','ink','priority','blocks','lines','materials']) {
+    await hit(id);
+    assert(!painted.equals(await canvas.screenshot()),`No change when disabling ${id}`);
+    await hit(id);
+  }
+  await hit('original');
+  assert(base.equals(await canvas.screenshot()),'Returning to the eighth preset changed the pond');
+  await hit('paintToggle');
+  assert(hd.equals(await capture()),'Brush restoration changed the original pose');
+  for (const sky of ['sun','rain','after','night']) {
+    await page.click(`[data-sky=${sky}]`);
+    assert.equal(hd.equals(await capture()),sky==='night',sky);
+  }
+  await page.locator('#tint').fill('#37afff');
+  await page.locator('#gain').press('End');
+  const tinted=await capture();
+  assert(!tinted.equals(hd));
+  await hit('lights');
+  assert(await page.isDisabled('#gain'));
+  await hit('medium');
+  await hit('high');
+  await hit('lights');
+  assert(tinted.equals(await capture()),'Light settings lost on density change');
+  await page.selectOption('#cue','98');
+  assert.match(await page.innerText('output'),/F98/);
+  await hit('reset');
+  assert(hd.equals(await capture()));
+  assert(await originalSurface.evaluate(c=>c.isConnected && document.querySelector('canvas')===c));
+  await page.mouse.move(clip.x+320,clip.y+270);
+  await page.mouse.down();
+  await page.mouse.move(clip.x+440,clip.y+290,{steps:4});
+  await page.mouse.up();
+  const turned=await capture();
+  assert(!hd.equals(turned),'Dragging the pond did not turn the camera');
+  await page.mouse.wheel(0,-100);
+  await page.waitForFunction(()=>document.querySelector('output').value.includes('105 px/m'));
+  const zoomed=await capture();
+  assert(!zoomed.equals(turned));
+  await hit('medium');
+  assert.match(await page.innerText('output'),/F72 .* 70 px\/m/);
+  await hit('high');
+  assert(zoomed.equals(await capture()),'Changing density lost manual framing');
+  await hit('home');
+  assert(hd.equals(await capture()),'Resetting the camera did not restore F72');
+  await page.selectOption('#route','wade');
+  await page.selectOption('#cue','54');
+  assert.match(await page.innerText('output'),/2.25 s · 触水 1 次/);
+  await hit('ember');
+  await hit('home');
+  await hit('free');
+  await page.keyboard.down('KeyD');
+  await page.waitForFunction(()=>document.querySelector('output').value.includes('自由行走') && parseFloat(document.querySelector('output').value.split(' · ')[1])>.3);
+  await page.keyboard.up('KeyD');
+  await hit('swing');
+  await hit('pause');
+  assert.match(await page.innerText('output'),/自由行走/);
+  await page.setViewportSize({width:320,height:790});
+  await hit('paintToggle');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  report.hdPond={frame:72,densities:editions.size,lightsPerDensity:4,weather:4,brushes:9};
+  await page.setViewportSize({width:1240,height:835});
   await page.goto('about:blank');
 
   // Isolate the camera and actual depth occlusion from the moving character and leaves.
@@ -164,6 +339,9 @@ try {
       createPixelCrownCutout, createPixelGrove, PIXEL_CROWN_FOCUS_LIMIT } from '@game-kit/plugin-pixel-world';
     export { createGroveWorld } from './packages/plugin-pixel-world/example/grove';
     export { createPassageWorld } from './packages/plugin-pixel-world/example/passage';
+    export { createPondWorld } from './packages/plugin-pixel-world/example/pond';
+    export { brokenDial, weatherAt } from './packages/plugin-pixel-world/example/hd/art';
+    export { preparePond } from './packages/plugin-pixel-world/example/hd/prepare';
     export { BoxGeometry, Mesh, Vector3, Ray, GLSL3, OrthographicCamera, PlaneGeometry,
       ShaderMaterial, WebGLRenderTarget } from 'three';`},alias,bundle:true,write:false,format:'iife',globalName:'api'});
   await page.setContent('<div style="width:320px;height:240px"></div>');
@@ -212,6 +390,7 @@ try {
   assert.equal(error,0);assert.equal(canvases,0);assert.deepEqual(errors,[]);
   report.woodland=await page.evaluate(verifyWoodland);
   report.passage=await page.evaluate(verifyPassage);
+  report.ember=await page.evaluate(verifyEmber);
   assert.deepEqual(errors,[]);
   console.log('Pixel world: camera, picking, shadows, lights, poses, terrain, woodland, passage, looks and disposal passed.', file);
 } finally {
@@ -244,6 +423,7 @@ function verifyWoodland() {
     rejects(()=>api.validatePixelWoodlandLook(bad));
   }
   rejects(()=>api.createPixelWorld({host,woodland:{brassHighlight:2}}));
+  rejects(()=>api.createPixelWorld({host,woodland:{style:'missing'}}));
   rejects(()=>api.createPixelWorld({host,woodland:{},atmosphere:{glsl:''}}));
   check(!host.childElementCount,'Invalid setup left a canvas behind');
 
@@ -399,6 +579,55 @@ function verifyWoodland() {
   custom.dispose();
   check(!host.childElementCount,'Leaked renderer');
   return {draws,roots:originalRoots.length,moved,bounce,bladeOnly};
+}
+
+// Compare four draws of the same clock and view to isolate how a passing wave
+// changes the reflected light, separately from its own visible foam.
+function verifyEmber() {
+  const host=document.querySelector('div');
+  host.style.cssText='width:480px;height:270px';
+  const brush={value:511};
+  const {world,grove}=api.createPondWorld(host,1,api.brokenDial,1,{style:'ember',ripples:true,brush});
+  api.weatherAt(world,grove.pond,'night',true);
+  api.preparePond({world,grove},brush);
+  world.setDensity(3);
+  const {view,canvas}=world, {pond,water,fixtures}=grove;
+  const gl=canvas.getContext('webgl2');
+  const lamp=fixtures.find(f=>f.id==='pond-north').light;
+  const level=water.position.y, yaw=-.57, elevation=.79;
+  const span=(lamp.y-level)/Math.tan(elevation);
+  const x=lamp.x+span*Math.sin(yaw), z=lamp.z+span*Math.cos(yaw);
+  Object.assign(view,{x,y:level,z,yaw,elevation,pixelsPerMetre:64});
+  const hit={x:x-.34,z,time:0,strength:1};
+  function capture(time,reflection,wave) {
+    pond.clearContacts();
+    pond.apply({enabled:true,weather:'night',reflection,wetness:0,rain:0});
+    if (wave && !pond.contact(hit)) throw new Error('Rejected a submerged contact');
+    grove.draw(time);
+    const data=new Uint8Array(canvas.width*canvas.height*4);
+    gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    if (gl.getError()) throw new Error('Ember readback failed');
+    return data;
+  }
+  function count(time) {
+    const dry=capture(time,0,false), lit=capture(time,1,false);
+    const foam=capture(time,0,true), both=capture(time,1,true);
+    let wave=0, disturbed=0;
+    for (let i=0;i<dry.length;i+=4) {
+      if (Math.abs(foam[i+1]-dry[i+1])>3) wave++;
+      if (Math.abs((lit[i]-dry[i])-(both[i]-foam[i]))>6) disturbed++;
+    }
+    return {wave,disturbed};
+  }
+  try {
+    const first=count(.18);
+    view.yaw+=.09;
+    const turned=count(.28), settled=count(1.26);
+    if (!first.wave || !first.disturbed || !turned.wave || !turned.disturbed || settled.wave || settled.disturbed) {
+      throw new Error(`Unexpected lamp ripple: ${JSON.stringify({first,turned,settled})}`);
+    }
+    return {first,turned,settled};
+  } finally { world.dispose(); }
 }
 
 function verifyPassage() {

@@ -12,6 +12,40 @@
 
 `npm run verify:pixel-world` 使用系统 Edge 生成 `test-results/pixel-world/index.html`（可离线单独打开）、实机图和读回报告。浏览器需 WebGL 2。演示仅有场景内的简单行走限制，不提供通用碰撞规则、关卡或战斗判定。
 
+## 高清池塘与逻辑分辨率
+
+运行 `npm run pixel:world` 选「森林池塘」，或打开 `?style=pond`，默认停在第八批高清、雨夜临水 F72。直接打开 `?style=pond&look=ember&route=tour` 用同一举灯路线看归火版，`?style=pond&look=ember` 则从岸边走入浅滩。两个归火入口保留九项全开。播放时也可以换画法，暂停后可以对照同一帧。
+
+- 点 480×270、960×540、1440×810 或按 `R` 循环。也可在地址加 `&density=1`、`2` 或 `3`。高清池塘和归火入口初始选第三档。所有场景都保留当前动作、构图和灯光，窗口显示大小不变。全屏后用 `Esc` 返回。小窗口显示会缩小，查看原大时请留足画幅。
+- 点击顶部的「第八批」展开画法面板。选「九项全开」查看第十二批，按 `0` 回到第八批。前五项控制像素簇、横向水纹、材质色阶、叶簇法线和选择性描边，后四项控制部件优先、物体色块、线条规整和材质笔触。`1`–`5` 单看前五项，`6`–`9` 在前五项上各加一项，`C` 对照第十一批与最近的自选组合。画法和归火光色可以独立切换。
+- 选择晴日、雨中、雨后或雨夜，点击灯芯选灯，也可以直接选灯名。通电、滤色、强度只改所选灯。「灯火」临时关闭全部灯，恢复时保留每盏灯的编辑。「回到原位」只重置路线与机位，「复位」一并恢复当前画风的天气和灯光。
+- 在「临水举灯」和「涉水寻光」间切换，拖进度条或选关键帧停住。拖镜、滚轮和 Q / E 可在原路线中调整机位，涉水时会接手。按 WASD 或点「自由行走」接手走位，点「挥剑」或在画面内按空格出剑。「返回路线」回到接管前的动作帧。静音、暂停和选帧不会重发水声。
+
+项目可在 `world.render(time)` 前调用 `world.setDensity(1 | 2 | 3)`，以创建时的 `width`、`height` 为一倍。相机的 `view.pixelsPerMetre` 保持一倍单位，避免重复乘倍率。第三档的逻辑像素量是一倍的九倍，部件优先还需额外采样，项目按设备预算选档。复用精修场景见 [正式入口](example/bank.ts)、[布景与天气](example/hd/art.ts)、[材质绑定](example/hd/prepare.ts)。布局、画法和密度分开选择。原项目没有开启 `brush` 时沿用原渲染流程。
+
+## 林间归火
+
+运行 `npm run pixel:world`，点「林间归火」。切换场景保留这套画法，选「原版」退出。也可以直接打开下列地址。
+
+- `?style=passage&look=ember` 在林下追光点「从头播放」。游侠站定后从 F91 到 F111 保持取景，等挥剑收势再退开。关掉「稳镜回望」可同帧看原镜头，或用 `&shot=original` 直接打开对照。稳镜播放时拖镜、滚轮或 Q / E 会交还镜头，角色继续走。WASD 接管走位。主动选帧或重播才重新取景。系统减少动态效果时默认跟随脚点，保留当前朝向。复用见 [镜头采样和交接](example/passage.ts)，动作时间独立于镜头。
+- `?style=pond&look=ember` 进入森林池塘的涉水路线。默认静音，打开「水声」再「从头播放」。在岸上接管、走下浅滩、停步或转镜，看水波留在落脚处。「灯影」和「灯火」可分别切换。空格暂停，单帧检查落脚和余波。「回到原位」清掉旧波，回到岸上暂停。调色台保留原临水举灯路线。
+
+调色台新建「高清池塘」采用第八批，在 `pixel-world/pond-v1` 保存 `art: 'eighth'`。可在「池水与岸石」切换到第十二批，继续用 `art: 'hd'` 表示九项全开。未指定 `art` 的池塘配方继续使用原布景。旧版调色台不识别 `eighth`。逻辑分辨率是查看偏好，不影响配方。单灯调整的场景选择保存在 `base.art`。
+
+在 `npm run pixel:studio` 的 Pixel World 页，「套用林间归火」同时选画法和初始光色。「归火画法」单独切换材质、大气和明暗处理，保留当前光色、铜环、单灯设置、天气、镜头与姿势。用撤销退回整份先前配方。`woodland-v1`、`woodland-v2`、`pond-v1` 可在 `lighting` 同级保存 `style: 'ember'`，省略时沿用原画法。原版 `pixel-world/v1` 只管光色。导入单灯配方时从 `base` 读取画法。旧版校验器会拒绝含新键的配方。
+
+```ts
+import { createPixelWorld, woodlandTag } from '@game-kit/plugin-pixel-world';
+
+const world = createPixelWorld({ host, woodland:{ style:'ember' } });
+const coat = world.paint({ color:0xa04232, surfaceTag:woodlandTag.actor });
+const water = world.paint({ water:true, color:0x339798, surfaceTag:woodlandTag.water });
+```
+
+`createPixelWorldPlugin` 接收相同选项。建世界时自动套用 `emberLook`，明确传入的 `lighting` 字段优先。重载配方时按对应版本校验，建世界时传 `woodland:{style:look.style, brassHighlight:look.brassHighlight}`，再 `applyPixelWorldLook(world.lighting, look.lighting)`。已建林地可用 `world.woodland.setStyle('ember')` 与 `world.woodland.setStyle(undefined)` 原位切换画法。该方法保留自定义光色，如需切换整套预设再应用相应灯光配方。切换不会替项目布灯或改动作。
+
+用林地种植生成叶尖、草地标记，石材和铜器沿用下文标记。`woodlandTag.actor` 在人物朝光源一侧留窄亮边，发光物分开绘制。`woodlandTag.water` 压低水底亮度，保留碎光。雾量按相对焦面深度和世界高度近似，低雾集中在世界 Y 约 0–2.6 米。林隙投影与光束共享太阳深度图，近处压暗，远处降低反差。沿用正交投影、原像素对齐与八位缓冲，保留原有拾取方式。独立样景的透视视差、全景镜像、景深和棚屋挡光未随画法启用。
+
 ## 复用调色台配方
 
 在框架根目录运行 `npm run pixel:studio`，打开 [Pixel World 调色页](http://127.0.0.1:5198/#world)。初始为日晷林地定帧。拖动旋转、滚轮变焦，可播放或暂停。点色块或输入 HEX，白色表示保留原有光色，强度按原亮度的百分比调整。日照控制昼夜基础光，方位偏转和太阳高度相对原来的日照轨迹调节。灯火影响场景已有局部灯的照明和光晕，不会替换发光模型材质。亮度与饱和度在光束合成后调节。对照原版会暂停动作，保持同一姿势和镜头。
@@ -101,6 +135,19 @@ function draw(time: number) {
 
 水位取自水平网格。岸线和可选树冠从地形与静态三角面采样。修改水位、地形或树冠几何后调用 `pond.rebuild()`，转镜和调灯无需重建。水面只近似反射选定光源和树冠。地形采样与显式遮挡盒负责灯到接收面的路径，镜头前的遮挡由场景深度处理。提前解绑用 `pond.dispose()`，否则随世界释放。
 
+### 让实际触水打散灯影
+
+给 `createPixelPond` 的选项加 `ripples:true`，先 `pond.apply` 启用水面。参考 [涉水路线](example/wade.ts) 和[水声](example/pondSound.ts)。在游戏确认脚掌落下或其他物体入水时提交一次，传世界米制坐标、与 `world.render` 同源的秒数和 0–1 力度。画面刷新、转镜和静止时不用重复提交。
+
+```ts
+function land(x: number, z: number, time: number, strength: number) {
+  const hit = { x, z, time, strength };
+  if (pond.contact(hit)) sound.play(hit);
+}
+```
+
+岸上、水面网格外、零力度、未启用时返回 `false`。保留最近六次触水，每道波在 1.25 秒内衰减，灯影只在波经过时局部破碎。静音、改光和转镜不清波。重播前 `pond.clearContacts()`，跨帧走过多个落点时按原时间顺序提交。禁用池塘或重建地形采样会清空旧波。示例音色由 Feel 和 Audio 生成，插件不要求音频依赖。
+
 ## 可选画法：穿林日色
 
 不传 `woodland` 时沿用原渲染路径；也可以继续传项目自己的 `surfaceRamp` 或 `atmosphere`。这两项不能和 `woodland` 同时使用。单独启用选稿用 `createPixelWorld({host, woodland: {}})`，通过宿主接入时给 `createPixelWorldPlugin` 传同样的选项。
@@ -114,7 +161,7 @@ import { Mesh, TorusGeometry } from 'three';
 
 function openWoods(host: HTMLElement, input: unknown) {
   validatePixelWoodlandLook(input);
-  const world = createPixelWorld({ host, woodland: { brassHighlight: input.brassHighlight } });
+  const world = createPixelWorld({ host, woodland: { style:input.style, brassHighlight:input.brassHighlight } });
   applyPixelWorldLook(world.lighting, input.lighting);
   const ground = createPixelTerrain({ columns: 3, rows: 3, originX: -8, originZ: -8,
     cellSize: 8, heights: [1,1,1, 0,.2,0, 0,0,0] }, world.paint);

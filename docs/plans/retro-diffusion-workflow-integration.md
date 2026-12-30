@@ -1745,7 +1745,7 @@ node experiments/moon-sun/stroll/review.mjs --motion
 
 ###### 第八批：森林池塘精修
 
-**用户已确认试作，候选已完成实机对照，待选稿。** 第七批已本地提交 `28e17fd911`。用户认为 Pixel World 整体观感仍逊于 Pixel B。第八批只做一份林地美术候选，保留 W3、森林池塘、四天气和移动提灯。原稿按第七批配方绘制，不变更正式默认值。
+**候选已完成实机对照并提交，视觉效果未获认可。** 第七批已本地提交 `28e17fd911`。用户认为 Pixel World 整体观感仍逊于 Pixel B。第八批只做一份林地美术候选，保留 W3、森林池塘、四天气和移动提灯。原稿按第七批配方绘制，不变更正式默认值。
 
 **对照依据**　沿用同版调色台的[临水 F72](../../test-results/pixel-environment/seventh/pond.png)与[雨后桥头](../../test-results/pixel-environment/seventh/bridge.png)。桥头中窗的青色是编辑选区。两景都在雨夜，但内容、机位和逻辑画幅不同，林地为 480 × 270，桥头为 1056 × 720。林地在相似的预览宽度下像素更粗。两张图能帮助挑选先改的位置，不能由此断言实时渲染的画质上限。动态观感需看原速转镜。
 
@@ -1766,7 +1766,849 @@ node experiments/moon-sun/stroll/review.mjs --motion
 - [全熄灯](../../test-results/pixel-environment/eighth/blackout.png)仍能看见石路、断环和岸线。[举灯挥剑](../../test-results/pixel-environment/eighth/raised.png)时剑光有一瞬遮住手灯，[转镜](../../test-results/pixel-environment/eighth/turn.png)可从侧面看清铜环与倾斜的断口。沿用旧动作。远侧部分崖面仍能看出平直切面。当前尺度可以读出主轮廓，尚未做更高分辨率对照，未验证低端设备性能。
 - Edge 实际入口跑过日晷到临水、F72 至 F143，覆盖播放中切稿、暂停切回、四天气、单灯调色和断电、转镜缩放、行走挥剑及复位。F72、F98、自由行走暂停态切回后截图一致。仓库 40 个项目类型检查、两种 starter 构建和 3 项 E2E 通过。调完试稿灯光和石面后，场景类型检查、6 个定向测试文件 27 项和 Edge 对照通过。调整窄屏灯名宽度后重新打包，Edge 在 320、390、992 像素宽度均能切稿，未见横向溢出，桌面画面与调整前逐像素一致。
 
-**复看与下一步**　`node experiments/moon-sun/eighth/build.mjs` 生成[离线单页](../../test-results/pixel-environment/eighth/index.html)，可直接打开。`node experiments/moon-sun/eighth/review.mjs` 重建单页并刷新对照截图。待用户判断手灯是否易找、关灯后能否辨路、柳树和铜环的造型是否值得保留。选稿前不更改调色台及其他场景的默认画法。
+**复看**　`node experiments/moon-sun/eighth/build.mjs` 生成[离线单页](../../test-results/pixel-environment/eighth/index.html)，可直接打开。`node experiments/moon-sun/eighth/review.mjs` 重建单页并刷新对照截图。
+
+###### 第八批反馈与画面诊断
+
+**用户反馈**　第八批已本地提交 `b7b59e96cb`。用户仍觉得画面「脏脏的」，距离 Pixel B 还有点远。保留第八批作对照，尚未决定将这套画法用于其他场景。
+
+**画面判断**　上次解决了左下岸灯照白路面的问题，却在主角周围增加了一圈密集的亮边。高亮面积只能说明有多少地方很亮，无法说明兜帽、靴子、手灯是否能从背景里分离。
+
+- [雨夜临水](../../test-results/pixel-environment/eighth/after.png)里，铜环在兜帽两侧露出，剑尖与芦苇重叠，灯芯、刻度和湿石互相挨着。右侧柳树暗面和池心有整块颜色，人物周围反而最碎。[全部断电](../../test-results/pixel-environment/eighth/blackout.png)后仍有亮弧和石缝，[雨后](../../test-results/pixel-environment/eighth/weather-after.png)没有雨丝时也能看到细碎的草尖和切面。两张图各自改变了部分条件，无法拆出每层的单独贡献。
+- [第八批石阶](../../experiments/moon-sun/eighth/steps.ts)的短湿边宽 0.034 米，铜边宽约 0.09 米。按 F72 每米 33 像素估算，投影缩短前分别只有约 1 和 3 个逻辑像素。刻度、叶尖、石块倒角在相近尺度上重复。[表面颗粒](../../packages/plugin-pixel-world/src/material.ts)、[轮廓与局部灯光](../../packages/plugin-pixel-world/src/lighting.ts)和[湿石反光](../../packages/plugin-pixel-world/src/pondShader.ts)再叠上去，冷灰、黄褐、青绿在很小的范围内反复交替，容易显花、显灰。颗粒固定在物体空间，现有静帧不能证明发生了动态闪烁。
+- [Pixel B 桥头](../../test-results/pixel-environment/seventh/bridge.png)也有密集细节。屋瓦顺坡成排，拱券顺着桥洞，铺石按行错缝，背景树林压成大块。其[桥面与墙体](../../tools/asset-pipelines/pixel-b/environment/bridge_scene.py)先按材质和砌块选色阶，再局部混入灯光。人眼能先看见屋顶、桥洞和道路，再读纹理。两图的内容、机位、逻辑画幅不同，无法凭此判定实时渲染上限或提升分辨率的独立收益。
+
+###### 第九批：森林池塘
+
+**已撤回第九批美术。** 用户认为上一次更好看，要求恢复第八批并保留提高分辨率的能力。以下是退稿时的历史证据，当前试验见[第八批分辨率对照](#第八批分辨率对照)。
+
+**试过的取舍**　环心和步道改用整块冷石，清理草丛和碎石，亮铜只留在入水断口。柳冠按枝簇分明暗，降低颗粒和描边，统一石材和树叶色阶。湿石减少反光，波纹沿同一方向展开。画面亮点减少的同时也损失了石阶、枝叶和湿光的细节。没有证据把用户偏好归因于其中某一项。
+
+**同帧判断**　[第八批](../../test-results/pixel-environment/ninth/before.png)与[第九批](../../test-results/pixel-environment/ninth/after.png)都在雨夜临水 F72，480 × 270，每米 33 像素。原稿与第八批留存图的 129,600 个逻辑像素逐一相同。新稿的剑尖落在整块石面上，靴子和手灯下方能看见连续的明暗分界，亮铜留在右侧断口。[全部熄灯](../../test-results/pixel-environment/ninth/blackout.png)后仍能沿左岸大石走到环心，断口有一条反射天空的亮边。[单关提灯](../../test-results/pixel-environment/ninth/hand-off.png)后，对应的两笔暖色水光消失。晴天的剑尖和受光石板明度较近，[雨后](../../test-results/pixel-environment/ninth/weather-after.png)仍能看出左侧草地的直边和远岸大切面。[挥剑](../../test-results/pixel-environment/ninth/raised.png)时原有剑光仍短暂盖过手灯。
+
+为检验细碎亮点是否减少，取 Edge 截图实际画布的 960 × 540 像素，去掉截图顶端的一行外框，每个 2 × 2 色块还原为一个逻辑像素。以左上角为原点，统计 `x∈[100,230), y∈[60,160)` 内的游侠、武器和石阶。亮度用显示 RGB 的 `0.2126R + 0.7152G + 0.0722B`。若中心比上下左右至少三个相邻像素各亮 24 或更多，计一个点。算入剑尖、灯芯、雨丝、叶尖等有意的亮笔。这是局部对比度抽样，无法单独衡量美术品质或玩家偏好。
+
+| F72 的同一区域 | 第八批 | 第九批 |
+| --- | ---: | ---: |
+| 雨夜 | 603 | 142 |
+| 雨夜全部熄灯 | 544 | 127 |
+| 雨后 | 782 | 173 |
+
+**历史对照**　[第八批 960 × 540](../../test-results/pixel-environment/ninth/dense-before.png)与[第九批 960 × 540](../../test-results/pixel-environment/ninth/dense.png)的画面内容不同，不能用这两张图单独判断分辨率的影响。保留[退稿离线页](../../test-results/pixel-environment/ninth/index.html)作为历史记录。
+
+###### 第八批分辨率对照
+
+**用户决定**　恢复第八批的美术，保留提高分辨率的能力，单独对照像素密度。已撤回第九批专属布景和着色，恢复 `b7b59e96cb` 的石阶、铜环、草叶、灯光、雨圈和倒影。原有[第七批与第八批对照](http://127.0.0.1:5301/)保持原画幅。
+
+**[打开三档实时预览](http://127.0.0.1:5302/)**　初始为第八批雨夜临水 F72，展示新增的 1440 × 810。点右上角或按 `1`、`2`、`3` 选档，`C` 循环。右下角可全屏。三档按相同比例增加逻辑画幅和每米像素数，保持取景、动作、灯位和显示尺寸。窄窗口会缩小显示，建议全屏观察。[三档局部对照](../../test-results/pixel-environment/density/detail.png)按下表顺序从左至右排列，取自每张 1440 × 810 实屏的相同区域 `x∈[334,658), y∈[181,475)`。
+
+| 按键与雨夜实屏 | 每米像素数 | 同帧观察 |
+| --- | ---: | --- |
+| `1` [480 × 270](../../test-results/pixel-environment/density/f72-480.png) | 33 | 兜帽和铜环的轮廓有明显阶梯，人物脸部和脚边刻度容易挤成一块。 |
+| `2` [960 × 540](../../test-results/pixel-environment/density/f72-960.png) | 66 | 眼睛、帽檐、刻度和湿石接缝分开，剑刃和雨丝仍有可辨认的像素台阶。 |
+| `3` [1440 × 810](../../test-results/pixel-environment/density/f72-1440.png) | 99 | 灯罩、剑缘和水纹更连贯，树冠和石板的三维切面也更容易辨认。 |
+
+**反馈修正**　前两档之间人物的五官和刻度更容易分开。用户认为第三档已经没有像素感，不再以继续加密作为主要优化方向。第三档仅作对照，框架默认值未改。最高档是原稿九倍的逻辑像素量，未测低端设备帧率，尚未选定常用档位。
+
+**复看与验证**　`node experiments/moon-sun/density/build.mjs` 生成[离线页](../../test-results/pixel-environment/density/index.html)，`node experiments/moon-sun/density/review.mjs` 重建并拍摄三档实屏。Edge 上低、中两档与第八批各自的留存画面完全一致。1440 × 810 全屏三档与各自同尺寸窗口截图逐像素相同。已验证四个可见灯芯点选和断电、[四天气中的雨后](../../test-results/pixel-environment/density/after.png)、其余三种天气、[举灯挥剑](../../test-results/pixel-environment/density/raised.png)、转镜缩放、播放中切换、自由行走及复位，覆盖 320 和 390 像素窄屏。原七八批入口九个视图与存档一致。场景与工作区 40 个项目类型检查、27 项 Pixel World 定向测试、两种 starter 构建和三项 E2E 通过。
+
+###### 高清画幅与像素感
+
+**诊断**　从上面的三档对照能判断临水镜头中哪些边缘变清楚了。之前据此推荐更高分辨率，混淆了细节辨识度与像素画风格。用户喜欢第八批的丰富度，认为 1440 × 810 已经失去像素感。保留第八批原画面和已有的三档切换。
+
+**画幅和物体所占的格数要分开看。** [Pixel B 桥头导出参数](../../test-results/pixel-environment/seventh/base/scene.json)是 1056 × 720、24 像素/米。[池塘镜头](../../packages/plugin-pixel-world/example/pond.ts)在 F72 为 33 像素/米，[预览](../../experiments/moon-sun/eighth/compare.ts)同时放大画幅与每米像素数。以相机横轴为准，桥头横跨 `1056 ÷ 24 = 44` 米，临水三档始终横跨 `480 ÷ 33 ≈ 14.55` 米。最高档每米占 99 格，为桥头的 4.125 倍。两边的资产比例和机位不同，这个比值描述投影尺度，不能推算偏好或直接把临水改成 24 像素/米。
+
+**像素如何留下来。**
+
+- [桥头夜景底图](../../test-results/pixel-environment/seventh/base/night.png)里，书店檐线、铺石和墙脚的斜边方向一致。[固定正交相机](../../tools/asset-pipelines/pixel-b/raster.py)使沿地面两条坐标轴的直线投影为横二竖一，转角和砖行容易沿网格重复。实时镜头可任意转动，斜率随视角改变。
+- [建筑绘制](../../tools/asset-pipelines/pixel-b/paint.py)以 96 像素/米的投影为输入。输出到 24 像素/米时，每格从 4 × 4 的候选中按覆盖和部件权重选可见面，钟针、窗棂优先，砖缝让位，光照只在同一部件相近深度内平均。屋瓦按行错缝，整片选色，亮边只出现在部分瓦唇。高采样精度在这里用于决定每一格的归属。
+- [桥体](../../tools/asset-pipelines/pixel-b/environment/bridge_scene.py)按材质和砌块在七档底色中选色，再混合局部灯光。全图仍有柔光和反射。[树丛](../../tools/asset-pipelines/pixel-b/environment/garden.py)直接在最终网格上画大片树冠、相互遮盖的叶团和上沿的短亮笔。细节服从物体的形状与方向。
+- [池塘 1440 实屏](../../test-results/pixel-environment/density/f72-1440.png)中，脸部、兜帽切面和剑缘更清晰，细密的反光与叶尖仍有重叠。Pixel World 已有最近邻显示、相机对齐和光照分档。[光照合成](../../packages/plugin-pixel-world/src/lighting.ts)仍会按每个采样点的深度和法线判断边缘，再叠加局部照明、反弹光和空气透视。画幅加密时模型和光影被描得更细，一格宽的边缘相对物体变薄。这个差异不能单靠关抗锯齿、全屏限色或再删一批细节解决。
+
+###### 第十批局部像素绘制
+
+**已确认试作**　以第八批雨夜临水 F72 为原稿。保留全部美术内容和实时交互，在人物脚下的铜环、湿石和周围植被试验像素取舍与材质画法。同帧固定逻辑画幅、显示尺寸、机位和灯光。铜边、主刻度和靴子轮廓优先，石缝在接触处收短，湿光沿石面分组。利用高精度采样选择代表面，比较静帧的轮廓、原速转镜的细线稳定性和断电后的材质辨识度。保留第八批分辨率对照，镜头远近另设对照，避免把构图变化当作画法收益。
+
+**实屏对照**　[实时页](http://127.0.0.1:5303/)与[离线页](../../test-results/pixel-environment/tenth/index.html)默认第十批。`C` 同帧切换，`1` 第八批，`2` 第十批。两稿固定 480 × 270。第八批[原稿](../../test-results/pixel-environment/tenth/night-original.png)与[原三档页低档](../../test-results/pixel-environment/density/f72-480.png)在 1440 × 810 显示下逐像素相同。[新稿](../../test-results/pixel-environment/tenth/night.png)改变 56,286 个显示像素，占 4.83%。[局部原寸对照](../../test-results/pixel-environment/tenth/detail.png)与[转镜动图](../../test-results/pixel-environment/tenth/turn.webp)均为左八右十。动图固定 F72，两稿同样拖动 48 次，每次横移 4 个显示像素，纵向累计 42 像素，取相同矩形裁切。49 对实屏按约 24 帧/秒编排，两端停留。逐帧解码与原始拼图的 RGB 一致，播放速度不代表设备帧率。
+
+**本批画法**　仅对[断环及旁边的地表](../../experiments/moon-sun/eighth/steps.ts)启用[局部采样](../../packages/plugin-pixel-world/src/detail.ts)。每格按 3 × 3 覆盖、中心位置和部件优先度选一个表面，保留该点的深度、颜色和法线。人物、剑、雨和水仍按原始深度遮挡。局部层限于非发光的固定景物，启用后材质标记的最高位用于区分两层，双方可用编号为 0 至 127。原有场景默认不开启。低分辨率的灯芯点选也使用同一遮挡结果。
+
+[材质画法](../../experiments/moon-sun/tenth/dial.ts)区分铜轨、凹槽、整点、短刻度、绿锈和嵌石，湿石保留原有反射和遮挡，在石面方向上间断取亮，叶根至叶尖分色。第一版湿石过蓝，断电时铜边偏亮，已降低蓝色偏移并按实际受光压暗铜色。对照[全部熄灯](../../test-results/pixel-environment/tenth/blackout.png)、[雨后](../../test-results/pixel-environment/tenth/after.png)和[全塘](../../test-results/pixel-environment/tenth/wide.png)，左侧短刻度更易分辨，手灯照到的右下缘仍接近白色。转镜时一格宽的短刻度和叶尖仍有跳格，主弧线在采样画面中保持可辨。本次未改树冠、水面、角色或镜头路线，未验证全场景套用的观感。
+
+**复现与代价**　`node experiments/moon-sun/tenth/review.mjs` 重建并检查离线页，追加实时页地址可检查本地服务。Edge 159 上 F72 同步绘制并读回一个显示像素，两边各 32 次，[原始计时](../../test-results/pixel-environment/tenth/timing.json)中位数分别为 0.90 和 1.45 毫秒，均值分别为 1.12 和 1.43 毫秒。批次间有波动，包含浏览器事件和读回等待。没有测低端设备或整场景加密，不能用这些数字预测游戏帧率。
+
+**已验证**　Edge 实时页验证了六个机位、四个可见灯芯点选与断电、四天气、全部熄灯、[举灯挥剑](../../test-results/pixel-environment/tenth/raised.png)、转镜缩放、播放中切换至路线终点、自由行走、复位、全屏及 320 和 390 宽度。禁网离线页与实时页同帧相同，滤色与亮度在切换和恢复通电后保持。第七八批页与三档分辨率页分别复测。画廊和工作区 40 个项目类型检查、27 项 Pixel World 定向测试、两种 starter 构建及 3 项 E2E 通过。
+
+**用户反馈**　第十批与原稿区别不明显。保留两版用于对照，暂不把局部画法扩至全景。
+
+###### 实时像素画算法调研
+
+**目标与诊断**　希望正常观看时保留 Pixel B 的清楚细节和像素感，同时保留实时转镜、举灯、天气和植被摆动。第十批刻度等小物的取舍只改变了雨夜 F72 的 4.83% 显示像素，无法检验占画面大块的水面和树冠能否改观。这个数字只描述变化范围。比较原稿与新稿后，优先调查单个物体内部哪些像素应该共享颜色、各类材料的边缘应该怎样画。用户本次要求联网调研，预览、代码和默认值保持不变。
+
+**取舍**　保留第八批的布景密度、暗部层次和冷暖关系。Pixel B 让窗棂、钟针比砖缝更容易留下来。池塘也可以给不同形状分优先级，先让倒影、树冠向光面和背光面形成相连的色块，再把细节留给断点、水波、叶缘和灯芯。[Pedro Medeiros 的像素簇示例](https://saint11.art/pixel_art_articles/article2/)说明了大形与单像素点缀如何共存。手绘经验只提供观察标准，三维运动时的效果仍需验证。第九批整体简化和提高到 1440 × 810 的方向都没有得到用户认可。第十批的局部采样可以保留给细刻度，暂不铺满全景。
+
+| 试验顺序 | 已核对的公开资料 | 针对池塘的提案与风险 |
+| --- | --- | --- |
+| 1 水面 | [David Holland 原文与动图](https://www.davidhol.land/articles/3d-pixel-art-rendering/#water)把反射和水纹分开。波纹中心固定在水面，短线在画面上保持横向。作者描述一次纹理采样。[liggiorgio 的独立复现](https://gamedev.stackexchange.com/questions/213251/recreating-a-3d-pixel-art-water-effect)对 Voronoi 单元内的方向做两次采样，沿相机在水面上的投影比较点积符号，用到中心的距离和分区相位控制线段伸缩。它只复现波纹。 | `pondShader.ts` 已有世界坐标、水波、雨圈和灯光反射。保留灯位、遮挡、亮度来源和雨圈，先把大片暗水与倒影分清。用原有波动控制倒影在哪几行断开，少量横纹在断口附近伸缩，避免单纯加白点。转镜时检查纹路会不会贴屏滑行，熄灯后对应暖纹必须消失。 |
+| 2 树冠 | [树木制作与四向对照](https://github.com/riverfjs/stylized-tree/blob/main/README.zh-CN.md)和[叶片着色器](https://github.com/riverfjs/stylized-tree/blob/main/godot/shaders/leaf_cards.gdshader)在叶片卡片中心求光影，叶形另行摆动。默认三档，阈值附近有窄过渡。[Dylearn 的草地示例](https://github.com/DylearnDev/Dylearn-3D-Pixel-Art-Grass-Demo)还给出风和角色扰动。 | `willow.ts` 和 `woodlandCrown.ts` 已有分簇和自定义法线。沿用枝叶数量和轮廓，试让同一小簇共享主光明暗，亮片集中在迎光边与缺口。细枝和柳条仍会动。近灯下保留局部遮挡，观察整簇是否随提灯突然跳色，反例是树冠变成一串亮球。 |
+| 3 材质色阶 | [PixelLight 源码](https://github.com/SalvaPixel/PixelLight/blob/HEAD/shaders/light.gdshader)按材质、光色和亮度档查表。它是二维示例，最亮光源获胜。[ProPixelizer 色表工具](https://propixelizer.github.io/docs/usage/palette-tools/)支持逐物体选表。[GDC 技术讲义第 16–18 页](https://media.gdcvault.com/gdc2015/presentations/Motomura_Junya_GuiltyGearXrd.pdf)解释法线噪声如何在分档后放大，以及怎样局部调阈值。 | `lighting.ts` 里部分入射光已分档，后续反光和灯色仍可产生中间色。先在叶片或湿石上保留多灯贡献，合成表面受光后按材质选择冷暖色阶，雾、灯晕和发光灯芯单独合成。检查重叠灯光是否突然换色、湿石能否与铜环分开。避免把全景压到同一张色表。 |
+
+**其他算法的适用范围**　[Pixelat3D](https://sol.sbc.org.br/index.php/sbgames/article/view/45414)研究纹理优先级、视角与距离相关的细节选择及描边，摘要报告 62 人研究在多数条件下偏好其方案。可借鉴关键形状优先的思路，不能据此认定本场景的 3 × 3 采样或风格已经获认可。[ProPixelizer 描边](https://propixelizer.github.io/docs/usage/outlines/)适合物体重叠处的轮廓与窄亮边。先留给剑、岸石等局部，不给每片叶子画边。[Pixelated Image Abstraction](https://cragl.cs.gmu.edu/pixelate/)联合选择特征和调色板，可用单帧研究取舍，不能保证连续转镜稳定。[Texel Splatting](https://arxiv.org/html/2603.14587)主要解决透视纹素投影问题，当前正交池塘优先级低。以上为资料链接和方法分析，未引入第三方素材或代码。
+
+###### 五种画法同帧试验
+
+**试验范围**　用户提出五种画法都试。此前水面优先是因为有可比较的动态参考，不能据此排除其余四项。选择在独立试验页同时比较像素簇、横向水纹、材质色阶、叶簇法线、选择性描边。原稿已经有分档照明、叶片法线和深度边缘，关闭某项回到第八批对应画法。保留原稿、第十批入口和框架默认行为，试作不代表决定采用。
+
+**怎么比较**　固定 480 × 270、镜头、灯位、天气、人物与时间。五项各自与第八批比较，再从全开逐个关掉，区分单项收益和叠加副作用。先看 F72 全图，再看 F98、F143 及相同的连续转镜、举灯和熄灯过程。先在正常观看尺寸下判断能否一眼分辨水纹与倒影、看清树冠亮暗和游侠手灯，再放大排查闪点、遮挡与色阶跳变。只在局部放大时可辨、减少了原有层次、运动时爬动或把注意力从手灯引走，都不宜推广。
+
+**初次对照**　五项均可独立切换。雨夜的灯影按行反复明灭，亮暗间隔过于整齐。晴天黄绿叶片和受暖灯照射的叶片都可能红分量高于蓝分量，直接用色差判定会把前者染成棕色。调整水纹疏密和局部相位，改由灯具实际贡献选择暖色。
+
+**可看的版本**　[实时试验页](http://127.0.0.1:5304/)与[离线页](../../test-results/pixel-environment/eleventh/index.html)默认全开。点击单个按钮可以叠加或取消。按 `0` 回第八批，`1` 至 `5` 单独看一项，`6` 全开，`C` 在上次组合和原稿间同帧切换。手机先选第八批再点一项可单看。保留[第十批旧入口](http://127.0.0.1:5303/)。对照来自同一份实时场景，五种方法按本场景独立实现，未移植外部项目或引入新素材。
+
+[原稿与全开并排](../../test-results/pixel-environment/eleventh/pair.png) · [同帧转镜动图](../../test-results/pixel-environment/eleventh/turn.webp) · [全开大图](../../test-results/pixel-environment/eleventh/all.png) · [仅关闭材质色阶](../../test-results/pixel-environment/eleventh/without-palette.png)。并排图均为左八右全开。动图固定 F72，从临水原位开始，两侧按同样路径拖动 24 次。每帧取 1440 × 810 实屏，以最近邻回到 480 × 270，25 对画面无损编码，已核对解码结果。动图只比较转镜，播放速度不代表游戏性能。
+
+| 单项实屏 | 具体改变 | 本次观察与取舍 |
+| --- | --- | --- |
+| [1 像素簇](../../test-results/pixel-environment/eleventh/clusters.png) | 在地表、湿石与叶片内部，按材质、深度、法线和近似色筛选相邻像素。细小高光和点缀缺少邻域支持时不合并 | 单看较轻，配合色阶更明显。近岸稀疏草尖仍有碎点。 |
+| [2 横向水纹](../../test-results/pixel-environment/eleventh/water.png) | 水面用世界坐标选最近波纹中心，向镜头横轴展开短线，依局部相位和灯影遮挡打断反光 | 雨夜两条亮带最容易比较，举灯时能读出水纹方向。熄灯后保留雨圈、去掉灯影。优先保留。 |
+| [3 材质色阶](../../test-results/pixel-environment/eleventh/palette.png) | 在多灯受光后查分材质的八档颜色，留一部分原色。雾、光晕在其后叠加 | 晴天树冠仍为黄绿。雨夜全开时，西岸灯下暖色面积偏大，和手灯争夺视线。建议同时看关闭这项的版本。 |
+| [4 叶簇法线](../../test-results/pixel-environment/eleventh/canopy.png) | 按枝叶三角形的连接关系分组，共享法线，区分上层和背光面，保留原风摆与形状 | 右侧柳树的叶团更清楚，远镜有些区域也更平。倾向保留，注意暗部体积。 |
+| [5 选择性描边](../../test-results/pixel-environment/eleventh/ink.png) | 识别游侠、水面及原有材质标记，结合深度差只在前侧形成暗线或亮边 | 有助于分开角色和岸石，不能区分共享同类标记的每一块石头。单项对全景影响小。 |
+
+**验证与边界**　运行 `npx tsc -p experiments/moon-sun/tsconfig.json --noEmit` 和 `node experiments/moon-sun/eleventh/review.mjs` 可复核，后者可追加实时页地址。Edge 159 [实测记录](../../test-results/pixel-environment/eleventh/verification.json)中，F72 全部 32 种组合各有不同输出。全关与新建第八批及留存原稿一致，禁网离线与实时页的原稿、五单项、全开共七张一致。全开 F72 与原稿有 73.97% 显示像素的 RGB 不同，其中占全图 24.22% 的像素至少一个通道相差 16/255 或更多。仅描述覆盖和幅度，不代表喜欢程度。
+
+全开与原稿还比较了[举灯挥剑](../../test-results/pixel-environment/eleventh/raised.png)、[全塘](../../test-results/pixel-environment/eleventh/wide.png)、[晴天](../../test-results/pixel-environment/eleventh/sun.png)、[断电](../../test-results/pixel-environment/eleventh/blackout.png)等场景。四处可见灯芯切换、四天气、路线、自由行走、转镜缩放、全屏、320 和 390 宽度检查及旧对照入口回归通过。未将每种组合扩展到每个天气机位，未测低端设备性能。新增着色逻辑只随试验页构建，未改正式渲染包。下一步由画面偏好决定采用哪些项，未确认全开为默认画风。
+
+###### 五种画法与分辨率联动
+
+**反馈与判断**　用户仍觉得第十一批缺少 Pixel B 的像素感，希望在五个开关旁同时选分辨率。此前的变化面积只回答了改动覆盖哪里。对照[桥头夜景](../../test-results/pixel-environment/seventh/base/night.png)与[临水全开](../../test-results/pixel-environment/eleventh/all.png)，两边都有短横倒影和成团的叶子。桥头的檐口、窗格、桥栏与石阶按同一组方向反复出现，亮线在关键的转角接起来，暗面能留出成片的空处。池塘的草尖、碎石、湿光和铜环刻线挤在靴边，单个轮廓能看见，连起来的方向少。场景题材和相机不同，这组对照不能单独分离每个因素的贡献。
+
+[桥头建筑](../../tools/asset-pipelines/pixel-b/paint.py)在投影到目标格时按部件决定保留窗棂还是砖缝，地面轴线在固定机位形成 2∶1 的台阶。[第十一批](../../experiments/moon-sun/eleventh/lighting.ts)的像素簇只能合并同类、近色、法线和深度相近的邻点。底色归并后仍有逐点照明，材质八档仍混有原色，随后叠加灯晕。描边区分表面类别，无法单独指定一枚刻度压过一根草。五项对局部色光有效，未重排轮廓和细节的优先顺序。
+
+**接近同一尺度再看**　[两盏岸灯](../../test-results/pixel-environment/eleventh/bridge-pond.png)左为 Pixel B 桥头夜景底图，每米 24 格。右为第十一批全开[临水 F72 拉远四格滚轮](../../test-results/pixel-environment/eleventh/f72-25ppm.png)，沿相机横轴每米 `33 − 4 × 2 = 25` 格。两边各取 160 × 140 个逻辑格，按三倍并排。左边灯罩有完整的亮面，灯下湿光沿砖行截断。右边灯罩的亮边、竖草、石缝和灯脚同时出现许多短线。拉远后这些短线挤得更近。两边题材、灯罩造型、视角和天气合成不同，仅用来观察类似尺度下仍存在哪些差异。拉远会改变构图，与下方保持构图的分辨率开关分开比较。
+
+**使用方式**　[同页切换](http://127.0.0.1:5304/) · [离线页](../../test-results/pixel-environment/eleventh/index.html) · [桌面实屏](../../test-results/pixel-environment/eleventh/viewer.png) · [窄屏实屏](../../test-results/pixel-environment/eleventh/phone-320.png)。点顶部三档或按 `R` 循环，按 `C` 在相同分辨率下对照原稿与上次组合。原有 `0` 至 `6` 选稿不变。默认仍为 480 × 270 全开。复位回到雨夜 F72，保留分辨率和画法。全屏可用 `R` 和 `C`。分辨率改变真实绘制网格并同比调整每米像素，不改变取景范围、灯光与时间线。未改画法和框架默认值。
+
+[同帧局部](../../test-results/pixel-environment/eleventh/density-detail.png)从左到右是 [480 × 270](../../test-results/pixel-environment/eleventh/all.png)、[960 × 540](../../test-results/pixel-environment/eleventh/all-960.png)、[1440 × 810](../../test-results/pixel-environment/eleventh/all-1440.png)。同为 1440 × 810 显示区域，第一档兜帽边的台阶最大，第二档眼睛、提灯和铜环细节分开，第三档更加显出兜帽和靴子的多边形切面。若继续追近桥头画法，建议先选一处岸灯和接触地面，让灯罩、灯脚和一段石板迎光边连贯，旁边草尖和湿石反光适当让位，再转镜复查。此项是建议，未改场景。
+
+**验证**　`npx tsc -p experiments/moon-sun/tsconfig.json --noEmit`、`node experiments/moon-sun/eleventh/review.mjs http://127.0.0.1:5304/` 通过。Edge 159 [实测](../../test-results/pixel-environment/eleventh/verification.json)在 F72 的三档各 32 种组合共 96 张输出可区分，三档全关逐像素匹配独立分辨率页。另测禁网离线三档全开匹配实时页，原稿匹配原留存图，三档各四个灯芯可选。已核对局部组合跨档恢复、天气、断电、镜头、播放、自由行走、全屏快捷键、320 和 390 宽度及旧入口。`npm run ui:audit` 对 1366 × 768 的对照工具栏[抽查五个状态](../../test-results/pixel-environment/eleventh/audit/ui-audit-report.json)，无问题。工具栏沿用网页控件。未测真机触控、低端设备性能或每种天气下的全部组合。
+
+###### 第十二批：部件、色块、线条与材质
+
+**用户决定**　四项都试，尚未选定画风。沿用森林池塘的自由转镜、三档分辨率、五种既有画法、天气与灯光，另开试验入口。以第十一批五项全开的同一帧为直接基线，保留第八批对照与旧入口。不改变框架或游戏默认画法。
+
+**试验设计**　在同一格的多个可见候选间按覆盖率和部件优先级选择完整表面，观察游侠五官、剑尖、灯罩和铜边。按实际石块、衣料与叶团组织色块，保留明暗面和灯色。检查轮廓邻近几格的走向，整理单格缺口、毛刺和阶梯。按石、铜、布、木的不同走向安排纹理。每一项单独加到第十一批，再从合并稿分别关闭。检验临水、挥剑、走动、天气、断电和转镜，不用画面差分面积代替选稿。
+
+**可操作版本**　[实时试验页](http://127.0.0.1:5305/) · [离线页](../../test-results/pixel-environment/twelfth/index.html) · [原第十一批](http://127.0.0.1:5304/)。默认 480 × 270，九项全开。顶部前五项是第十一批，后四项是本批。点击任意画法可叠加或取消，`6` 至 `9` 各自在第十一批五项全开的基础上加一项。`C` 在第十一批和最近的自选组合之间切换，`R` 循环三档。`0` 回第八批，`1` 至 `5` 单看原五项。只看[新增四项](../../test-results/pixel-environment/twelfth/four-only.png)可点第八批，再逐个点右侧四项。
+
+[同帧全景](../../test-results/pixel-environment/twelfth/pair.png) · [游侠、岸灯与柳树](../../test-results/pixel-environment/twelfth/detail.png) · [同步转镜](../../test-results/pixel-environment/twelfth/turn.webp)均为左十一右十二。全景和动图由 1440 × 810 实屏按最近邻取回 480 × 270，局部图按显示像素裁切。动图由 F72 原位及 12 次连续拖动组成，已逐对核对无损解码，停顿时间不代表帧率。
+
+| 单项与实屏 | 能看到什么 | 取舍 |
+| --- | --- | --- |
+| [6 部件优先](../../test-results/pixel-environment/twelfth/priority.png) | 中心和四个子格分别取得实际可见面。按部件覆盖和权重选一份完整颜色、法线、深度、灯芯编号。游侠眼睛、剑尖与灯沿较容易保住 | 单项在近景更好辨认。高档要额外绘制两倍宽高的表面，未测低端设备代价。 |
+| [7 物体色块](../../test-results/pixel-environment/twelfth/blocks.png) | 按连接关系、实例和服装关节分组，用共同底色与受光档组织叶团、石面和衣料。右侧柳树暗部连在一起，远岸较清楚 | 全景影响最容易看出。暗面体积会减少，西岸灯下仍有大块暖斑。 |
+| [8 线条规整](../../test-results/pixel-environment/twelfth/lines.png) | 沿边向两侧各看两格，补单格缺口、收毛刺，优先保住剑和五官。仅为有连续走向的边缘补暗线或亮边 | 初稿灯罩内部接缝过亮，已收掉同类罩片之间的亮线。转镜时芦苇和部分刻度依然会跳格。没有强行锁定所有斜率。 |
+| [9 材质笔触](../../test-results/pixel-environment/twelfth/materials.png) | 石板有错断的层纹，铜面有分段亮痕，木柱与树干有长短木纹。衣料纹理随关节移动，帽子改成两道收尖的短折痕 | 中档衣料与湿石比低档容易分辨。原有湿光仍可盖住一部分纹理。 |
+
+**本次判断**　先看 `7` 在柳树、墙面和地上的变化，再开 `6` 看游侠和灯沿。九项全开在雨夜的实际变化偏局部，仍能看出模型切面。连续转镜中剑和兜帽保持可辨，芦苇交错处仍较碎。保留[480](../../test-results/pixel-environment/twelfth/all.png)、[960](../../test-results/pixel-environment/twelfth/all-960.png)、[1440](../../test-results/pixel-environment/twelfth/all-1440.png)三档供选稿。四项只在第十二批试验构建中生效，部件标记依赖当前模型和原配色，尚未作为通用渲染能力接入。用户未决定保留哪些项。
+
+**验证**　`npx tsc -p experiments/moon-sun/tsconfig.json --noEmit`、第十一批与第十二批 `review.mjs` 均通过。Edge 159 [第十二批记录](../../test-results/pixel-environment/twelfth/verification.json)中，固定第十一批五项全开，三档分别走遍新增四项的 16 种组合，每档均有 16 个不同结果。三档下的第八批和第十一批基线与各自独立预览一致。原第十一批复测 96 种组合通过。抽查新旧混选、四个灯芯点选与断电、滤色与亮度、四天气、全熄、挥剑、转镜、缩放、播放、行走、全屏以及 320、390 宽度。禁网离线页每档六张截图匹配实时页，12 次灯芯选择通过。`npm run ui:audit` 在 1366 × 768 下六个[工具栏状态](../../test-results/pixel-environment/twelfth/audit/ui-audit-report.json)无问题。未穷举九项任意混合的全部组合，未做手机真机或性能验收。复现时先生成第八批与第十一批离线页，再运行 `node experiments/moon-sun/twelfth/review.mjs`，可追加实时页地址。
+
+###### 第八批和第十二批高清性能对比
+
+**当前采用。** 用户看过两版晴日、雨夜同帧对照和性能数据后，暂选第八批高清。普通森林池塘预览和调色台新建高清池塘采用第八批，保留第十二批供手动切换。独立实验页和旧配方继续保留。见[正式入口与配方](ember-creek.md#高清场景与分辨率)。
+
+**结论。** 森林池塘在 RTX 5060 Ti 上，第十二批九项全开比第八批高清每次重绘多用约 1.3–1.6 毫秒 GPU 时间。对照用[第八批三档页](../../test-results/pixel-environment/density/index.html)和[第十二批独立页](../../test-results/pixel-environment/twelfth/index.html)，都选 1440 × 810、临水 F72。晴日、雨夜各两张画布截图与第二十三批审片页的「原版」「十二批高清」对应 PNG 逐字节一致。仅补测已有页面，整景优化仍止于第二十三批。
+
+[逐次计时与页面校验值](../../test-results/pixel-environment/eighth-vs-twelfth-gpu.json)。Edge 159.0.4402.78，WebGL 2，ANGLE D3D11，`EXT_disjoint_timer_query_webgl2`。每轮交替页面顺序，激活拖动后回到原点，预热五次并同步。原位重绘八次，再连续微转八步，每步 0.007 弧度。各取单次 GPU 毫秒中位数。逐帧组每次等查询返回再提交下一次，两轮各条件 16 次。连续组一次提交 16 个独立计时的重绘后统一取结果，四轮各条件 32 次。
+
+| 逐帧等待 | 第八批 | 第十二批 | 增加 | 耗时倍数 |
+| --- | ---: | ---: | ---: | ---: |
+| 晴日原位 | 1.197 | 2.640 | 1.443 | 2.20 倍 |
+| 晴日微转 | 1.123 | 2.597 | 1.473 | 2.31 倍 |
+| 雨夜原位 | 1.153 | 2.723 | 1.570 | 2.36 倍 |
+| 雨夜微转 | 1.099 | 2.670 | 1.570 | 2.43 倍 |
+
+| 连续提交 | 第八批 | 第十二批 | 增加 | 耗时倍数 |
+| --- | ---: | ---: | ---: | ---: |
+| 晴日原位 | 0.679 | 2.008 | 1.329 | 2.96 倍 |
+| 晴日微转 | 0.738 | 1.999 | 1.261 | 2.71 倍 |
+| 雨夜原位 | 0.688 | 2.034 | 1.346 | 2.96 倍 |
+| 雨夜微转 | 0.684 | 2.044 | 1.359 | 2.99 倍 |
+
+第二十三批页按「原版」另测逐帧原位晴日 1.492 毫秒、雨夜 1.352 毫秒。画面相同，独立页面和后续实验页的耗时仍有差异。倍率受提交间隔、页面和设备影响，比较时使用同轮、同条件的独立版本。未测整机帧率、CPU 或手机。本次未拆分九项各自开销。
+
+###### Pixel B 的直接复用边界
+
+**反馈与判断**　用户看过第十二批仍觉得区别不大，询问为什么不能直接用 Pixel B。前几批优先保留池塘模型、实时光照和转镜，分别试了局部画法。固定机位可以直接用 B 已支持的场景和图层。自由转镜可以沿用原模型数据、色表和选色规则，需要针对当前视角重算可见面、遮挡与反射。现有 B 没有接收任意池塘画面并自动重画的入口。第十三批选择保留自由转镜，先移植桥头绘制规则。
+
+**实际分工**　[建筑 Grid](../../tools/asset-pipelines/pixel-b/paint.py#L86) 按部件权重归并材质票，再从同一节点、深度接近的样本汇总日照与遮蔽。源密度为每米 96 格，目标每米 24 格时每格有 4 × 4 个样本。这个数字只适用于该建筑路径。[桥头灯](../../tools/asset-pipelines/pixel-b/environment/bridge.py#L49) 分开建出玻璃、铁肋、黄铜和顶盖，直接投到目标网格。[桥与灯](../../tools/asset-pipelines/pixel-b/environment/bridge_scene.py#L308) 先按材质在七级色阶中选底色，点亮的玻璃再按朝向直接指定两种亮色。另有[铺地砖行](../../tools/asset-pipelines/pixel-b/environment/bridge_scene.py#L187)和[湿石](../../tools/asset-pipelines/pixel-b/environment/water.py#L116)分别安排接缝、亮边与反光强弱。[树冠](../../tools/asset-pipelines/pixel-b/environment/garden.py#L30) 在成品网格上用椭圆和亮点组成叶团。复制建筑投票并不会自动得到桥头的灯与树。
+
+**第十二批的边界**　[五点采样](../../experiments/moon-sun/twelfth/coverage.ts#L32) 在候选部件不同时改选一份表面。[物体底色](../../experiments/moon-sun/twelfth/surfaces.ts#L30)和[受光后色块](../../experiments/moon-sun/twelfth/lighting.ts#L12)都保留了原色贡献，后者跳过玻璃等部件，随后仍叠加光晕。[线条处理](../../experiments/moon-sun/twelfth/lines.ts#L14) 只改局部边缘。它们没有重画树冠外形，也没有让桥头的灯罩与铺地规则决定池塘的出图。之前[近似尺度的岸灯对照](../../test-results/pixel-environment/eleventh/bridge-pond.png)仍混有造型、投影与场景差异，不能量出各因素贡献。
+
+**判断顺序**　同一盏灯先看玻璃能否读成完整亮面、铁肋能否分开、灯脚与砖缝有无被湿光吃掉。固定机位接近时再短转镜检查遮挡和跳格，随后用池塘原灯看换造型后能否保留改善。若固定角度仍差很多，先分开对照部件覆盖、底色和湿光合成。
+
+###### 第十三批：同一盏岸灯的三路对照
+
+**用户决定**　开始第十三批。取 Pixel B 桥头西岸灯与湿石，先比较 A 原程序、B 现有 Pixel World、C 移植 B 画法的实时版，再看实时转镜与池塘上的迁移。保留第十二批与框架默认值。用户此前认为仅调分辨率和局部开关都不足以恢复 B 的像素感。
+
+**输入**　采用原桥头内侧西岸灯的坐标、零件、投影、日照方向、每米 24 格和雨夜，隔离店铺、其他灯和植物，将水线移到近景之外，以便露出灯脚与湿石上的完整光带。A 在构建时调用原程序生成亮灭两张参考图，B 与 C 从同一份三角形、材质编号和机位实时绘制。比较固定机位时分开看灯具与铺地，避免大面积地面掩盖灯罩误差。A 不跟随转镜。
+
+**[桥头三路对照](http://127.0.0.1:5306/) · [离线页](../../test-results/pixel-environment/thirteenth/index.html)**　从左到右依次为 A 原程序、B 现有 Pixel World、C 实时移植。`L` 同步开关灯，横拖 B 或 C 同步转镜，方向键每次 1°，`R` 复位。B 使用现有插件的林地画法与湿石着色，采用日间色板作未照明底色，沿用池塘灯具参数。C 按原七级色表、玻璃朝向、铺地砖行和湿石规则选色，从当前镜头深度和可见玻璃生成倒影与光晕。两套布光模型不同，未单独分离每个参数的贡献。
+
+[点亮](../../test-results/pixel-environment/thirteenth/on.png) · [断电](../../test-results/pixel-environment/thirteenth/off.png) · [两路实时画法微转](../../test-results/pixel-environment/thirteenth/turn.webp) · [分区统计](../../test-results/pixel-environment/thirteenth/comparison.json)。固定机位下，按 A 的部件遮罩在 144 × 175 逻辑网格逐点比较，三个颜色通道都相同才计入。玻璃属于灯具的一部分。
+
+| 比较区域 | C 点亮与 A 同色 | C 断电与 A 同色 |
+| --- | ---: | ---: |
+| 整盏灯 | 838 / 878 | 826 / 878 |
+| 其中的玻璃 | 148 / 148 | 136 / 148 |
+| 湿石 | 24,233 / 24,322 | 24,322 / 24,322 |
+
+灯具差异全部落在中心棱线的一列，点亮的湿石每通道最大偏差为 3（满量程 255）。微转时铁肋遮住的玻璃面和湿石上的倒影一起变化。原程序只有固定机位参照，其他角度仅观察动态表现。这里验证了同模型下选色和反光可以接近原程序，数值不能外推到池塘。
+
+**[森林池塘](http://127.0.0.1:5306/pond/index.html) · [离线页](../../test-results/pixel-environment/thirteenth/pond/index.html) · [独立第十二批](../../test-results/pixel-environment/twelfth/index.html)**　保留池塘模型、角色动作与实时灯具。默认临水 F72、480 × 270、全景适配。`1` 第十二批，`2` [灯具与湿石](../../test-results/pixel-environment/thirteenth/pond/lamps.png)，`3` [全景适配](../../test-results/pixel-environment/thirteenth/pond/canal.png)。`C` 在第十二批和上次选择间切换，`R` 循环 480 × 270、960 × 540、1440 × 810。可点灯芯、改光色、换天气和自由行走。
+
+- 第二档保留直接套用距离衰减的结果。俯视时灯顶大片变橙，灯芯和顶盖难分。第三档按受光面朝向削弱背光处的暖色，保留暗顶和亮铜边。水上暖光聚成较宽的短段，岸边的细亮线减少。
+- 第三档还将 Pixel B 原程序绘制的叶团明暗索引固定在树冠表面，保留风动与人物遮挡。水面取运河四套天气色表和波纹规则，波纹沿岸固定，倒影仍按当前视线求取。大角度转镜会看到斜向波纹。现有树冠、灯具轮廓和游侠造型仍然可辨，不能将这份适配等同于原程序对整幅画面的重绘。
+- [灯与水面同帧裁图](../../test-results/pixel-environment/thirteenth/pond/lamp-water.png)和[同步转镜](../../test-results/pixel-environment/thirteenth/pond/turn.webp)均为左十二右十三。动图取起点与六个连续拖动位置再回放，12 帧无损解码与实屏裁区一致，间隔不代表渲染帧率。用户认为第十三批不如第十二批原版好看。保留试验结果，停止以这份全景适配为候选基准。
+
+**验证与范围**　`npx tsc -p experiments/moon-sun/tsconfig.json --noEmit` 通过。Edge 159 检查桥头亮灭、转镜与复位，池塘三档分辨率切回第十二批时与独立版本逐图相同。抽查四处灯芯点选与开关、滤色与亮度、全熄、四天气、转镜、挥剑、播放、行走输入、窄屏和双向跳转。`ui:audit --require-theme` 的[桥头](../../test-results/pixel-environment/thirteenth/ui-audit/ui-audit-report.json)与[池塘](../../test-results/pixel-environment/thirteenth/pond/ui-audit/ui-audit-report.json)各四个状态均零问题。未测真机性能，未获用户选稿，未改框架默认画法。
+
+复现时先运行 `node experiments/moon-sun/twelfth/build.mjs` 生成独立基线，再运行 `node experiments/moon-sun/thirteenth/review.mjs` 构建两页并采集桥头截图，`python experiments/moon-sun/thirteenth/measure.py test-results/pixel-environment/thirteenth` 计算分区数据，`node experiments/moon-sun/thirteenth/pond/review.mjs` 采集池塘截图。仅生成两页可运行 `node experiments/moon-sun/thirteenth/build.mjs`。
+
+###### 第十二批高清与 Pixel B 原版
+
+**用户决定**　回到第十二批，以高清版和 Pixel B 原版作画面对照。取第十二批九项全开的临水 F72、1440 × 810 实屏，参照一直用于讨论高清像素感的 Pixel B《雨后桥头》完整原图。第十三批单灯的同色率只反映那盏灯的移植精度，不能代替对整幅画的判断。不改游戏、框架默认画法或原试验入口。
+
+**[高清对照页](http://127.0.0.1:5305/hd/) · [本地页](../../test-results/pixel-environment/twelfth/hd/index.html) · [离线包](../../test-results/pixel-environment/twelfth/hd.zip)**　解压后打开 `hd/index.html`。左为[第十二批原大实屏](../../test-results/pixel-environment/twelfth/hd/night.png)，右为[Pixel B 原图](../../test-results/pixel-environment/seventh/base/night.png)。默认对照夜景，可切晴天，点上图查看完整像素。上方为等比例缩览和取景框，下方为局部。原第十二批实时页保留三档，进入后选 `1440 × 810` 和「九项全开」可复现高清基准。
+
+**尺度约定**　[岸灯与湿石](../../test-results/pixel-environment/twelfth/hd/lamp-night.png)、[水面](../../test-results/pixel-environment/twelfth/hd/water-night.png)、[晴天树冠](../../test-results/pixel-environment/twelfth/hd/canopy-sun.png)均从两幅原图各取 480 × 320 格。池塘沿相机横轴每米 99 格，桥头原图 1056 × 720、每米 24 格。同样 480 格各覆盖约 4.85 米和 20 米，物件所占的格数不能直接拿来评价描绘质量。
+
+[同宽十米](../../test-results/pixel-environment/twelfth/hd/scale-night.png)另取同帧高清远景。保持 1440 × 810，将池塘镜头滚轮拉远九格至下限，每米 16 × 3 = 48 格，截取 480 × 320。桥头取 240 × 160，最近邻放大两倍。两边沿相机横轴均为十米。俯角、模型、布光和场景仍不同。池塘夜景含雨线和雨圈，桥头是原程序底图，未叠加动态天气层。晴天用于排除雨线的干扰，不计算两张不同场景的相似率。
+
+**实屏观察**　十二批的游侠、提灯和断环在近景有明确的前后关系，水上已有分段的暖色横纹。十米对照里，池塘北灯的灯顶占了大块暗面，玻璃只露出一条亮边。桥头灯有完整的发光面，亮色在湿石上沿砖行断开。晴天仍能看见池塘右侧树冠上的大块平面、尖角和细碎边缘，桥头的叶团用一层层圆弧分开明暗。镜头和造型都会影响这些差异，现有证据无法分配各自贡献。暂缓先改树冠的建议，先检查原模型上的像素处理。
+
+**核对**　Edge 159 从第十二批独立入口采集，夜景 F72 与 `verification.json` 里 `high/511` 的留存截图一致，桥头两张原图均匹配 `seventh/base/export.json`。两种时段各四个局部在 1440 宽桌面逐像素匹配裁图区，另看 390 宽布局和本地离线打开。[UI 抽查](../../test-results/pixel-environment/twelfth/hd/audit/ui-audit-report.json)五个状态零问题。离线包 16 个文件通过完整性检查。
+
+###### 高清像素的规整度
+
+**反馈**　用户强调 Pixel B 的像素看起来规整、干净，认为 Pixel World 的像素化算法差距更大。保留第十二批高清九项全开作为基准。此前强调树冠造型，依据是剪影差别。这无法解释非植被表面同样出现的线宽、碎色和软边问题。第十三批单灯还原只能说明该灯在固定机位下的画法可复现。
+
+**源码与原图**　[Pixel World 的帧缓冲](../../packages/plugin-pixel-world/src/world.ts#L57)使用最近邻采样、关闭抗锯齿，[相机](../../packages/plugin-pixel-world/src/camera.ts#L18)按投影网格取整。原大实屏已避开非整数显示缩放。影响观感的下一层是哪些格连成线、哪些格共享颜色，以及后续合成保留多少边界。
+
+- **线条**　Pixel B [固定投影](../../tools/asset-pipelines/pixel-b/raster.py#L26)让地面坐标轴在屏幕上形成横二竖一的台阶。[建筑](../../tools/asset-pipelines/pixel-b/paint.py#L86)按覆盖和优先级选材质，再汇总同部件相近深度的光照。第十二批[五点选择](../../experiments/moon-sun/twelfth/coverage.ts#L23)在五点同部件时只取中心，发生竞争时仍取一份完整表面。[线条修正](../../experiments/moon-sun/twelfth/lines.ts#L15)只修局部缺口和短台阶。长边方向随镜头变化，不应在自由转镜时把所有斜线强行改成 2∶1。
+- **色块**　[晴天岸石](../../test-results/pixel-environment/twelfth/hd/lamp-sun.png)无需借助雨线就能看出砖行与碎石的差别。Pixel B [砖行和灯具](../../tools/asset-pipelines/pixel-b/environment/bridge_scene.py#L187)指定何处画接缝、哪段接亮，按材质选档，仍保留局部湿光和灯晕。第十二批[受光面](../../experiments/moon-sun/twelfth/lighting.ts#L12)分档时保留每格色相与部分原色，之后还有灯晕、[空气透视](../../packages/plugin-pixel-world/src/woodlandRamp.ts#L27)和光束。同一明暗档内仍可能有许多相近色。仅靠限制整屏颜色数无法决定这些颜色应在哪些地方连成一块。
+- **线宽**　[夜间池塘](../../test-results/pixel-environment/twelfth/hd/night.png)同时出现硬边短横纹和宽软雨圈。[短纹](../../experiments/moon-sun/eleventh/water.ts#L10)按一行像素确定厚度，[雨圈外缘](../../packages/plugin-pixel-world/src/pondShader.ts#L84)在距中心线 0.012 至 0.047 米间连续衰减。F72 沿相机横轴每侧过渡宽约 0.035 × 99 ≈ 3.5 个高清格，低档约 1.2 格。此为公式推算，实际可见宽度受投影、强度与叠色影响。桥头底图未叠动态雨，不能把雨圈差异当作两套雨效的同条件比较。
+
+**试验依据**　固定第十二批 F72、1440 × 810、模型、光源、天气和构图，逐项检查相同受光档的共色、接缝和点亮区域、短折返与薄件、按格宽分档的雨圈。静帧看体积和轮廓，微转检查细线跳变与剑尖、眼睛丢失。若只改善水面或削平体积，缩小采用范围。单项和组合结果见下节。
+
+###### 第十四批：高清像素绘制
+
+**用户决定**　以第十二批 1440 × 810 九项全开为基准，保留模型、构图、角色、色调和实时转镜。不沿用第十三批的整景改色。分别试像素覆盖与归属、严格色板索引、像素簇重组、轮廓台阶规整、统一像素笔触。各项独立开关，保留整组与基准的同帧切换。未选定应用到框架的组合。
+
+**入口与取景**　[实时开关](http://127.0.0.1:5307/)默认临水 F72、高清、雨夜、五项全开。点击叠加或关闭，键盘 `0` 恢复第十二批，`1`–`5` 各在原版上单加一项，`6` 全开，`C` 在基准与上次组合之间切换，`R` 换分辨率。[三图对照](http://127.0.0.1:5307/compare.html)依次为第十二批、第十四批、Pixel B《雨后桥头》原版。岸灯、水面、树冠各裁 480 × 320 原像素，池塘每米 99 格，桥头每米 24 格。选「同宽十米」时池塘拉远到每米 48 格，桥头取 240 × 160 并最近邻放大两倍。桥头沿用第七批保留的原程序底图，未叠动态雨。只有两份池塘实屏的镜头、模型和光照可逐像素比较。
+
+**实现与取舍**　[试验源码](../../experiments/moon-sun/fourteenth/)单独构建，未改框架默认画法。轮廓先决定可见部件，天气笔触在原材质上确定。保留原光束与雾气合成，在它们之后才选最终色号，避免加法合成重新打散索引色。再整理同面色簇，最近邻呈现。三个档位保持相同视野。高清指逻辑画布，窗口缩览时屏幕格与逻辑格可能不等大。
+
+| 键 | 单项 | 规则与边界 | 雨夜单开相对基准变化的像素数 |
+|---|---|---|---:|
+| 1 | [像素归属](../../experiments/moon-sun/fourteenth/coverage.ts) | 中心及四个子格按覆盖与部件优先级选面。仅相同部件、法向和深度相符的采样参与[直射、天光和局部灯汇总](../../experiments/moon-sun/fourteenth/integrate.ts)，保留灯具编号和中心水纹 | 31,602 |
+| 2 | [色板索引](../../experiments/moon-sun/fourteenth/palette.ts) | 以第十二批晴日与雨夜颜色为基准，13 组各 14 色，另加 24 个滤光色。以原始 RGB 与材质选出一个色号。强滤色仍受色板限制 | 1,065,503 |
+| 3 | [像素簇](../../experiments/moon-sun/fourteenth/finish.ts) | 只替换同面近色中有多数邻格支持的碎点。保留贯穿线、强反差、细件、发光点和水纹 | 8,792 |
+| 4 | [轮廓台阶](../../experiments/moon-sun/fourteenth/stairs.ts) | 沿真实遮挡边界向两侧各跟踪最多五格，多个跨度都支持才修正一格。保护薄件、开口、拐角和高光，不强制固定斜率 | 2,741 |
+| 5 | [像素笔触](../../experiments/moon-sun/fourteenth/strokes.ts) | 雨圈按投影格宽画断弧，保留扩散时序。雨线、水纹、湿石亮点与描边按宽度和强度分档。低档雨滴受原几何宽度限制，可不足一格 | 143,206 |
+
+**实屏结果**　每帧 1,166,400 格。相邻同色率逐对统计整帧横竖相邻 RGB 完全相同的比例。孤立格只计四个正邻都不同色的内部像素，包含刻意保留的单点。两者只量颜色连续性，不能直接作为画质分数。各项影响有重叠，变化像素数不可相加。
+
+| F72 | 第十二批色数 | 第十四批色数 | 相邻同色率 | 孤立格数 |
+|---|---:|---:|---|---|
+| 雨夜 | 32,323 | 170 | 71.10% → 82.38% | 91,113 → 31,995 |
+| 晴日 | 80,678 | 166 | 64.09% → 83.00% | 112,843 → 30,200 |
+
+雨夜单开色板已有 81.47% 相邻同色率，再开像素簇为 82.18%。全开只关像素簇有 33,514 个孤立格，开启后减少 1,519 个。最明显的连续性改善来自最终选色。[水面](../../test-results/pixel-environment/fourteenth/water-night.png)的宽软圈改为细断弧，[晴天湿石](../../test-results/pixel-environment/fourteenth/lamp-sun.png)的分区更整。代价是暗水出现更明确的色带，雨线缩览偏淡。十米同宽看，桥头砖缝与灯柱的长直线仍比池塘的碎石和斜切边规则。
+
+**动作和边界**　[左十二、右十四的八帧微转](../../test-results/pixel-environment/fourteenth/turn.webp)固定 F72，每次横转 0.007 弧度。逐帧可辨眼睛、剑尖和提灯，回到起始角度复现相同画面。细亮边仍会随角度换格。在 415 × 270 的人物裁区，按固定屏幕格统计相邻两次亮度变化均超过 32 且方向相反的次数，左 16,821，右 16,423。该计数包含物体移过像素造成的正常变化，无从证明所有视角都消除闪烁。没有移动真机或帧率数据。
+
+**复核**　在保留第十二批独立页面和第七批 `base` 桥头底图的工作区，`node experiments/moon-sun/fourteenth/review.mjs` 构建并通过 Edge 正常入口取帧，`python experiments/moon-sun/fourteenth/measure.py` 生成[读数](../../test-results/pixel-environment/fourteenth/continuity.json)、裁图和无损动图。`test-results/pixel-environment/fourteenth/` 可直接打开 `index.html` 与 `compare.html`。`npx tsc -p experiments/moon-sun/tsconfig.json --noEmit`、[浏览器检查](../../test-results/pixel-environment/fourteenth/verification.json)与两页 `ui:audit --require-theme` 通过。三档雨夜和高清晴日切回基准均与独立第十二批一致。高清检查了单开和各关一项、自选组合、四种天气、四灯拾取、滤色与亮度、熄灯、转镜、举剑、播放和行走。320 与 390 宽为浏览器窗口检查。
+
+**反馈**　用户认为第十四批仍没有 Pixel B 那么规整、干净。五项全开保留作实验对照。第十二批高清继续作为美术基准。
+
+###### 按物体结构画线与分色
+
+**第十五批决定**　用户已确认试做区域分色、边缘归属、整段轮廓、投影细节分级和跨帧笔触锚定。限石板、三盏岸灯与池塘断环，保留第十二、十四批独立对照。拱门上的旋转日晷和角色沿用原画法。保留模型、整体色调、高清原生密度、转镜和交互。尚未决定扩大范围或合入框架。
+
+**判断与边界**　复用第十四批已验证的[晴日 F72](../../test-results/pixel-environment/fourteenth/sun.png)与[同宽十米](../../test-results/pixel-environment/fourteenth/inspection-scale.png)。晴天没有雨圈干扰，左下岸灯到日晷的石阶仍有真接缝、片内短斜纹、亮边和草尖相交。桥头砖面也有变化，但能沿一行砖往前读。两图地形、机位、原生密度不同，十米图中的桥头还放大了两倍。这是观察线索，不能据此把差距都归给光栅化。雨夜单开色板已有 81.47% 相邻同色率，全开为 82.38%。同色率不区分一条刻意保留的整线与几段无关短划。
+
+**哪一步可能产生多余的线**
+
+- Pixel B 的[铺地](../../tools/asset-pipelines/pixel-b/environment/bridge_scene.py#L187)用同一行号、砖号和砖内位置指定整砖明暗、错缝、接缝、哪段边接光。阴影与灯光另有贡献。无需把池塘换成方砖，也可以让同一块石头的边与明暗共用坐标。
+- 池塘的[石板](../../experiments/moon-sun/eighth/carving.ts#L33)有外圈、收进的顶面和真实倒角。[石面笔触](../../experiments/moon-sun/twelfth/materials.ts#L10)又按独立的斜向网格生成暗纹和短亮边。它锚定在场景里，但没有跟随每块石头的边界。[第十一批轮廓](../../experiments/moon-sun/eleventh/lighting.ts)按大类判断，[第十二批](../../experiments/moon-sun/twelfth/lighting.ts)按部件再判断，[第十四批笔触](../../experiments/moon-sun/fourteenth/strokes.ts)仍在后一套规则内工作。两套可以先后命中，实际重合范围未测。关闭第十四批的「像素笔触」会回到旧规则，不能单独排除这些来源。
+- [像素簇](../../experiments/moon-sun/fourteenth/finish.ts)主要合并相近颜色，明确保留两侧有支撑的细线。[台阶规整](../../experiments/moon-sun/fourteenth/stairs.ts)沿实际深度边向两侧各检查最多五格。面内画出来的假缝可同时满足前一项的保护条件和后一项的跳过条件。继续扩大邻域会威胁真实细节。
+
+**试验设计**　保留 F72、1440 × 810、实时正交转镜、原模型、灯光、色调和角色动作。仍用三维深度决定谁遮挡谁。针对选中材料替换旧笔触，避免在已有线条上再画一层。以下是选取这五项的依据，未选定合入框架。
+
+1. **每条边只做一次绘制决定。** 在[石板和铜轨生成](../../experiments/moon-sun/eighth/steps.ts#L27)时保留原有多边形、真实缺口、弧段、内外缘、刻度的关系。为同一段可见边指定归属，分别允许留空、暗缝或一段向光亮边。几何倒角已经读得清时，取消该处额外描边。石面按顶面、倒角、侧面与受光区取原有材质档，保留跨面的投影和局部灯光。裂纹只从真实缺口或选定的边引出，避免整张面另铺一套假接缝。防止消掉石板之间的层次或把天然石头画成规则砖墙。
+2. **对整条投影路径分配像素。** 原模型已有石板顶点和日晷圆弧参数，在生成三角形前保留。转镜时投影这些路径，共用端点，直线按实际斜率均匀分摊横竖步长。弧线在极值、转折和真实断口处分段，对同向弯曲段的台阶次序做受限调整，权衡反折、偏离原投影和内外缘厚度。沿原路径确定刻度与亮边位置，再按深度裁掉遮挡，防止一根芦苇挡住中间就让两段亮边重新起算。可用局部可见部件和深度约束落笔，不改灯芯拾取。首轮限刚性路径，不从全屏读回追线，不强制所有斜线变成 2∶1。参考 [Inglis 的 Superpixelator 第 3、5 节](https://src.acm.org/binaries/content/assets/src/2012/tiffany-inglis.pdf)，其输入是矢量线，论文也指出独立处理多条线会相互冲突。铜轨内外缘联动和遮挡裁切是本项目提案。
+3. **按投影尺寸选择细节。** 若远景仍碎，按笔画在屏幕上的宽度和间隔给材质细节分级。优先留灯芯、外沿、主刻度和真实断口，先合并贴在一起的副刻度、内侧光丝与叶面反光。保留植被轮廓、缺口和风动。正交相机看投影尺寸与朝向，单看相机距离会误判。细节位置固定在原部件，转镜检查显隐和重新露出时的跳变。参考 [Pixelat3D 的优先级和纹理细节选择](https://doi.org/10.5753/sbgames.2026.25718)及 [Kalnins 等人的轮廓笔触连续性研究](https://gfx.cs.princeton.edu/pubs/Kalnins_2003_CSS/index.php)。论文没有验证本场景的收益或帧率。
+
+**最小对照与反例**　同帧保留第十二批和第十四批全开。先只改西岸灯脚附近的一组石板，用第十四批原色板和固定光源，分别去掉面内假缝、去掉重复描边，再比较合并两项并补回结构亮边。旁边的石板保持原状。看一块石头能否读出完整顶面和厚度、暗缝是否沿真实接触处延伸、提灯扫过时亮区能否跨过砖缝而不抹掉边界。若画面只变空或变平，停止扩大删减。只有在轮廓本身仍有不必要的长短折返时，再用铜环做整段投影试验，比较同一条弧的内外缘、刻度和缺口。近景、十米同宽和连续微转各保留一种观察，重点看遮挡前后亮边位置、靴子与芦苇是否仍分离、转回原角度是否复现。若图形都干净而整体仍杂，另查植被和碎石的疏密。此时再讨论造型，不预先换模型、降低分辨率、沿用第十三批整景调色或继续压低总色数。
+
+**第十五批实屏与操作**　[实时页](http://127.0.0.1:5308/)默认第十五批全开，临水 F72、雨夜、1440 × 810。按 `C` 在第十四批和上次组合间切换，`0`、`7`、`6` 分别看第十二、十四、十五批。点五项可组合，按 `1` 到 `5` 在第十四批上单开，按 `R` 换密度。切晴日看左下石板，滚轮拉远看刻度，拖动转镜看芦苇与铜环交接处。[三图对照](http://127.0.0.1:5308/compare.html)可换基准、昼夜、两倍局部和十米同宽。另有[西岸局部试验](http://127.0.0.1:5308/?west=1)。
+
+| 画法 | 保留和取舍 |
+| --- | --- |
+| 区域分色 | 石板顶面、倒角、侧面分开取色，去掉片内斜向网格，保留真实切角、受光、投影和大块湿痕。侧面压暗、向光倒角提亮，避免删线后失去厚度。灯罩、柱身和铜轨按原部件取色。 |
+| 边缘归属 | 选中面退出旧轮廓和额外折痕。相接顶面由较近的一侧画暗缝，同深度按固定部件号决定。能靠倒角、侧壁和凹槽读出的边留空。 |
+| 整段轮廓 | 从真正的石板内缘、灯具八角边、五段断环开始。直线沿长轴分步。铜轨内外缘共用角度，按投影极值、斜率和弯向分段。只在离原曲线不超过 0.8 格时调整一格台阶。只处理刚性路径，没有照搬整套论文算法。 |
+| 细节分级 | 按投影长度、法向宽度和间隔先减副刻度、内侧细光和细小灯罩折片，留下主刻度、断口和灯芯。F72 雨夜每米 99 格，开关此项画面相同。拉远至每米 48 格，高清画布不变，在十四上单开改动 607 格，从十五全开关掉改动 330 格。 |
+| 笔触锚定 | 石边按原始线段位置、铜轨按原角度定亮段。视图不变时复用整段投影，每帧按可见部件和深度裁切。遮挡不会给后半段另定起点。仍有随视角改变的正常换格。 |
+
+**西岸隔离与取舍**　[从左到右为第十四批、只改分色、只改边缘、五项全开](../../test-results/pixel-environment/fifteenth/west.png)。晴天只处理西岸灯和灯脚周围 1.58 米内以中心计的石板，右方从横坐标 490 起与第十四批逐像素一致。四幅同一裁区的短明暗段依次为 13,508、12,977、12,169、11,817。单改边缘时明暗短线减少，但部分板面和侧边连成一片。全开后以整面倒角交代厚度。单开分色也改变了湿痕和材质明暗，这组数据不能直接推算旧描边重叠次数。
+
+**高清同帧读数**　与第十四批全开比较。沿横纵两个方向，统计两端亮度反向跳变均超过 24、内部无同等跳变、长度 1～3 格的短段。[裁区和原始计数](../../test-results/pixel-environment/fifteenth/continuity.json)含草尖、刻度和有意保留的细边，只用于定位。各区包含周围景物且有交叠，不相加计算全屏收益。
+
+| F72 裁区 | 晴日十四 → 十五 | 雨夜十四 → 十五 |
+| --- | ---: | ---: |
+| 石板 | 8,185 → 5,954（−27.3%） | 5,152 → 3,588（−30.4%） |
+| 西岸灯 | 4,413 → 3,473（−21.3%） | 3,694 → 2,626（−28.9%） |
+| 断环 | 14,477 → 11,575（−20.0%） | 9,892 → 8,090（−18.2%） |
+
+**画面判断**　[晴日](../../test-results/pixel-environment/fifteenth/paired-sun.png)左下几块顶面更完整，灯脚下能读出厚度。[雨夜](../../test-results/pixel-environment/fifteenth/paired-night.png)主刻度更醒目，提灯仍能跨缝照亮相邻踏面。代价是部分石面更素，细湿痕减弱。[同宽十米](../../test-results/pixel-environment/fifteenth/inspection-scale.png)下原模型的不规则铺法和草石交叠仍比桥头密，桥头是原图放大两倍。不能据此判定已经追平 Pixel B。建议保留局部候选，先确认这份石面明暗和断环刻度是否合适。第十二批继续作美术基准。
+
+**转镜与遮挡**　[八帧微转](../../test-results/pixel-environment/fifteenth/turn.webp)与[提灯经过断环](../../test-results/pixel-environment/fifteenth/cross.webp)均左十四、右十五。固定 F72 每步 0.007 弧度，转回首角度两版均逐像素复现。断环 360 × 290 裁区按同一屏幕格计连续两次亮度反向变化均超过 32 的次数，从 16,130 降到 14,020。该数含正常位移。F60、64、68、72、76 五个取样可见剑、芦苇和靴子遮住身后的铜轨，露出部分仍由原断口和刻度定位。未证明任意机位无闪烁。另以 344°～423° 的下沉弧作几何检查，三档每米像素、三档俯角与 24 个方位共 216 个投影，裁切前两轨的连续格均八邻接。
+
+**复核与交付**　[试验入口源码](../../experiments/moon-sun/fifteenth/viewer.ts)与[浏览器记录](../../test-results/pixel-environment/fifteenth/verification.json)。已有独立第十二、十四批页面及第七批桥头底图时，运行 `node experiments/moon-sun/fifteenth/review.mjs` 和 `python experiments/moon-sun/fifteenth/measure.py` 可重建离线页、裁图、无损动图和读数。`npx tsc -p experiments/moon-sun/tsconfig.json --noEmit`、两页 `ui:audit --require-theme` 均通过。Edge 从正常入口核对三档雨夜及高清晴天与两版独立页面一致，验过五项单开和逐项关闭、组合复原、四灯拾取和调节、四种天气、拉远、转镜、挥剑、播放、行走及 320、390 宽窗口。对照页收拢控件后另验换图、放大、窄屏和返回实时页。两页是审片工具。没有移动真机、帧率或用户选稿结论。
+
+###### 第十六批：投影与成组明暗
+
+**反馈与边界**　用户认为第十五批只稍有改善，仍不及 Pixel B 规整干净，已确认实施第十六批。第十二批高清继续作美术基准，第十五批是本次直接对照。原模型、整体色调、角色动作、可操作灯具与自由转镜均保留。暂不将第十三批的全景配色、固定机位或降低输出密度作为解决方案。实验在 `experiments/moon-sun/sixteenth/` 独立进行，不改变框架默认画法。
+
+**为什么局部数字好看，整屏仍相似**　[第十五批读数](../../test-results/pixel-environment/fifteenth/continuity.json)中晴日相对十四批有 56,492 / 1,166,400 格变化，约 4.84%，雨夜约 4.86%。这是 RGB 不同的格数，不能代表感知收益。近景每米 99 格时细节分级没有减笔。三个裁区短段减少并不能解释整幅画。[晴天池塘原图](../../test-results/pixel-environment/fifteenth/sun.png)里，左下石板顶面已成块，剑尖旁的芦苇、板缝里的细叶仍相互穿插，右侧冠面的大切角和细黑线同时存在。[桥头原图](../../test-results/pixel-environment/fifteenth/bridge-sun.png)书摊和瓦片很密，但重复边沿同一组方向排列，旁边有连续铺地。树冠的亮部沿一团叶子的上缘聚集。由此提出两个可分开验证的解释，分别是长边能否反复用同一种像素台阶，以及相邻小物能否合成可辨的一块明暗。不同场景的截图不能确定两者贡献。
+
+**先排除比较条件**
+
+- [桥头相机](../../tools/asset-pipelines/pixel-b/raster.py#L26)方向为 `(√(3/8), 0.5, √(3/8))`，对应方位 45°、仰角 30°，地面 X、Z 轴投影斜率绝对值均为 1/2。[临水 F72](../../packages/plugin-pixel-world/example/pond.ts)方位 −0.27、仰角 0.85 弧度，约 −15.5°、48.7°。由[相机基向量](../../packages/plugin-pixel-world/src/camera.ts#L20)推算，两轴斜率绝对值约 0.21 与 2.71。只对沿轴直线成立，实际斜铺和弧面还有自身角度。平移已经按格取整，不能靠重复吸附恢复不同斜率的规律。已有十米同宽图仍是 48 格/米对 24 格/米放大两倍，纵向压缩也不同。
+- [桥头晴天](../../tools/asset-pipelines/pixel-b/environment/bridge_scene.py#L320)停用灯光贡献和湿石，池塘[晴天同样关闭湿石](../../packages/plugin-pixel-world/src/pond.ts#L130)，但[局部灯增益](../../experiments/moon-sun/eighth/art.ts)还保留 `1−0.57×0.97 ≈ 0.447`。先用现有「晴日」「全部熄灯」看色块交界，再恢复灯具，避免把额外亮带都归于光栅化。熄灯仅用于诊断。
+- 建议同一池塘固定 F72、同一注视点与 99 格/米，只切原镜头和 45°/30° 检查机位，观察拱门基座与岸灯直边，并用弧形断环作反例。再固定镜头只换下述画法。若需直接比较算法，沿用第十三批的同源思路，让桥头原网格中一段连续的灯柱、铺地和桥栏进入实时画法，在每米 24 原生格、原投影与同光源下对照。地面若由程序生成，需共享原有铺地参数。另做高清镜头验证。保留任意角度，检查机位不自动吸附。单灯复现已经做过，无需重做。
+
+**优先算法与适用范围**
+
+1. **按物体组安排明暗和轮廓，优先试。** [Pixel B 叶团](../../tools/asset-pipelines/pixel-b/environment/garden.py#L40)先给一团选明暗档，再沿朝上的边布置小亮簇。[现有树冠](../../experiments/moon-sun/eleventh/canopy.ts)已按三角形连通关系修正法线，但[同一柳枝](../../experiments/moon-sun/eighth/willow.ts)的主扇、肩叶与垂枝可以各自断开。建议在生成时记录所属枝条、草丛或石阶组，深度仍逐面判定，绘制时用组的朝向和受光确定主亮面、背面与少量亮尖。同组内部降低次要轮廓对比，保留剪影、真实空隙、根部接触、主茎、花头和跨物体遮挡。先做西岸灯至剑尖的草石交接和右侧垂柳。另拿无植被的拱门石座作对照，避免把所有问题归给树。借鉴 [Kolliopoulos 等，Segmentation-Based 3D Artistic Rendering](https://www.dgp.toronto.edu/~alexk/segegsr.pdf) 的物体分组、深度和重要性，优先用模型已有层次，避免每帧在全画面跑谱聚类。
+2. **在组内按投影间距选择装饰。** 参照 [Markosian 等，Art-Based Rendering with Continuous Levels of Detail](https://cs.brown.edu/people/jhughes/papers/Markosian-ARW-2000/main.htm)，把主茎、缺口、花和候选亮尖固定在原始表面。两根草各自够宽却投影重叠时，优先保留剪影和主茎，把次要亮尖并入本组中间色。用稳定的部件排序和尺寸过渡控制显隐，避免每帧重新抽取或让遮挡重排笔触。与十五批在远处减副刻度的差别在于近景也检查邻近笔触是否抢同一小块空间。不可改交互深度或把草簇画成平板。
+3. **有证据再简化投影。** 单独看太阳可见性，若叶隙细影确实割裂大面，按 [DeCoro 等，Stylized Shadows](https://gfx.cs.princeton.edu/pubs/DeCoro_2007_SS/index.php) 的思路，先对同一接收面内的阴影边界距离场做有限平滑，再取硬阈值参与光照。约束深度、法线和接收面，保留靴底、灯脚与阶沿接触影，排除角色、提灯、雨线、水纹。不能直接模糊成图。若主要碎线来自几何或材质，此项应跳过。距离场随光源或视角重算的成本待测。上述三篇提供方法依据，没有验证当前 WebGL 场景的效果或耗时。
+
+**第十六批实施与审片**　[实时入口](http://127.0.0.1:5309/) · [四图对照](http://127.0.0.1:5309/compare.html) · [本地离线页](../../test-results/pixel-environment/sixteenth/index.html) · [审片页原图](../../test-results/pixel-environment/sixteenth/comparison.png)。实验已完成，保留作技术对照。默认原机位、晴日临水 F72、1440 × 810、99 格/米、四项全开。`C` 同帧切回第十五批或恢复上次组合，`V` 换构图起点，`R` 换分辨率，`0` 到 `3` 依次选十二、十五、仅组明暗、十六全开。两机位保留缩放与注视点，都能转镜、行走、调灯。重按机位清除拖动偏角。四图页同一行固定机位，左列十五批，右列默认仅成组明暗，可换全开。支持雨夜、点图同步放大、同机位左右联动平移和查看原图。
+
+- [成组与投影间距](../../experiments/moon-sun/sixteenth/planting.ts)在场景准备期按枝扇的起点和连续顶点区间收拢主叶、肩叶与垂枝。按种植根与实例位置区分草丛、石缝酢浆草和芦苇，岸壁切面按共享顶点归回同一石块。枝叶团、草尖和受光石面使用[分档分色](../../experiments/moon-sun/sixteenth/plant.ts)。没有改原几何、地形采样、花头、杆茎、拾取或太阳投射体。落叶色树保留原画法。分组依赖这套模型的构造顺序，不能直接套到任意导入网格。
+- [内部轮廓与太阳阴影](../../experiments/moon-sun/sixteenth/light.ts)按相邻组和深度判定外缘，避免重复描同一簇。次要亮尖与优先级更高、空间最近的笔触比较投影间距和自身宽度，连续降低亮色权重。近邻是静态预选，不能覆盖所有投影重叠。简影只在光照阶段对同接收面做十字邻域截断有符号距离近似，保留硬边，地面和石面排除近接触遮挡。只改地面和石块时晴天成图仅变 120 格，检查太阳图后把同叶团内的细影也纳入。未用整屏距离场或成图模糊。去掉了试稿中大块粘连的暗叶和过亮的重复圆斑。
+- [分组图](../../test-results/pixel-environment/sixteenth/layer-groups.png) · [基础色](../../test-results/pixel-environment/sixteenth/layer-pigment.png) · [太阳可见性](../../test-results/pixel-environment/sixteenth/layer-shadow.png) · [局部灯光](../../test-results/pixel-environment/sixteenth/layer-lamps.png) · [晴日熄灯](../../test-results/pixel-environment/sixteenth/sun-dark.png)。[柳冠](../../test-results/pixel-environment/sixteenth/willow.png)、[剑尖](../../test-results/pixel-environment/sixteenth/sword.png)、[石岸](../../test-results/pixel-environment/sixteenth/bank.png)均从左至右排十五、仅组明暗、十六全开。[八步微转](../../test-results/pixel-environment/sixteenth/orbit.webp)与[雨夜穿行](../../test-results/pixel-environment/sixteenth/cross.webp)左十五、右十六全开，取实机局部帧往返播放。
+
+**读数和取舍**　[原始证据和计量边界](../../test-results/pixel-environment/sixteenth/evidence.json)。固定 F72，晴日原角度全开改变 247,155 / 1,166,400 格（21.19%），标准角度 31.77%，雨夜原角度 22.95%。用十六批导出的同一组号和深度图对齐三种画法，比较植被、石料的相邻灰度差均值。组号仅用于局部比较，雨夜沿用晴天空间取样，包含雨线干扰。
+
+| 画面 | 第十五批组内 / 外缘 | 仅组明暗组内 / 外缘 | 全开组内 / 外缘 |
+| --- | ---: | ---: | ---: |
+| 晴日原机位 | 4.88 / 37.82 | 3.76 / 34.48 | 3.73 / 34.40 |
+| 晴日标准投影 | 3.73 / 34.67 | 2.96 / 32.68 | 2.86 / 32.44 |
+| 雨夜原机位 | 3.60 / 24.12 | 3.02 / 23.13 | 3.12 / 22.56 |
+| 雨夜标准投影 | 2.87 / 18.01 | 2.56 / 17.20 | 2.54 / 16.65 |
+
+- [晴天原角度](../../test-results/pixel-environment/sixteenth/sun-full.png)的同组相邻灰差下降 23.67%，外缘下降 9.05%。[雨夜](../../test-results/pixel-environment/sixteenth/night-full.png)仅组明暗比全开更能保住部分边缘。右侧垂柳的主亮面、下翻暗面和垂枝容易分开，芦苇仍有实体交叉。前后景软化会损失细叶反差，不能据此推定已达到桥头观感。
+- 冻结晴日，每步旋转 0.007 弧度，八步重投影得到 2,002,485 对组内样本。灰差均值 0.7200 → 0.6185，超过 32 级的占比 0.7043% → 0.5973%。已剔除明显遮挡、轮廓和陡面，不能据此排除所有细枝闪动。第十五批近直长边中，按 X 扫描的两格台阶占比为原机位 36.64%、标准角度 44.93%，按 Y 扫描为 33.74%、29.63%。机位改变了入选的边，不能称所有方向都更整齐。[标准机位](../../test-results/pixel-environment/sixteenth/sun-iso.png)前景遮挡池面，[拉到最远](../../test-results/pixel-environment/sixteenth/far-iso.png)右下露出地表边界。保留原缩放范围，建议标准机位只作对照。
+- 简影使太阳可见性图横纵单格段从 11,079 降至 10,171，最终成图相对关闭简影仅改变 729 格。关闭亮尖间距变化 1,711 格，关闭组内轮廓变化 33,598 格。这些差分不是独立收益，不能相加。[转镜计时](../../test-results/pixel-environment/sixteenth/timings.json)在本机 RTX 5060 Ti、Edge 高清晴日下，正反两轮各六次，事件处理到单像素同步读回中位数为十五批 5.8 ms、全开 6.3 ms、仅关闭简影 5.9 ms。包含同步成本，不能推算播放帧率或移动真机性能。
+
+**验证与边界**　[浏览器记录](../../test-results/pixel-environment/sixteenth/verification.json)。`npx tsc -p experiments/moon-sun/tsconfig.json --noEmit` 通过。已有独立十二、十五批页面时，`node experiments/moon-sun/sixteenth/review.mjs` 与 `python experiments/moon-sun/sixteenth/measure.py` 可重建离线页、原图、动图和读数。Edge 逐像素对齐两个独立基准的高清晴天与三档雨夜，验过四项单开和分别关闭、四灯拾取和调光、四种天气、两机位远近、微转和回位、穿行、挥剑、播放、行走及 320、390 宽窗口。审片页 4× 放大已限定在独立裁窗，复验换图、2× 与 4×、同机位平移、窄屏、返回。两页 `ui:audit --require-theme` 均通过。工具栏仍按审片需要保留，未当作游戏 HUD 验收。未修改框架默认值。
+
+###### 从三维可见面到像素画的形状
+
+**第十六批后的反馈**　用户仍觉得画面不如 Pixel B 规整干净，更像像素风格化，要求从底层算法重新判断有没有最优解。暂停在第十六批开关组合中选稿。第十二批高清仍是池塘的美术基准，Pixel B《雨后桥头》是目标参照，第十六批是现有技术对照。
+
+**源码和现有证据**　[第十六批基础色](../../test-results/pixel-environment/sixteenth/layer-pigment.png)中，右侧树冠的尖角、剑尖旁芦苇与断环穿插的形状在最后调色前就已存在。[第十六批植被](../../experiments/moon-sun/sixteenth/plant.ts#L45)共享部分分色和受光方向，外缘仍沿原模型。[内部轮廓](../../experiments/moon-sun/sixteenth/light.ts#L11)在已有边界上改颜色。[桥头](../../test-results/pixel-environment/fifteenth/bridge-sun.png)的[叶团](../../tools/asset-pipelines/pixel-b/environment/garden.py#L30)直接在成品格上用相互覆盖的椭圆生成外形、暗底和沿顶的亮簇，[铺地](../../tools/asset-pipelines/pixel-b/environment/bridge_scene.py#L187)由砖行、砖号和砖内坐标布置错缝与亮边。桥头用不同方法画不同物件。已有[同源岸灯对照](../../test-results/pixel-environment/thirteenth/on.png)验证过特定规则可实时重现。两幅全景的题材、构图、尺度和照明有别，不能据此断言一个环节解释全部差距。
+
+**能否求最优**　查到的算法各有明确的输入、目标和范围，没有一种能保证任意三维场景在任意角度同时满足精确投影、指定画风和稳定运动。举例说，两条暗灯肋和中间一道亮缝要在同一行读成暗、亮、暗，至少占三格。转镜后若只剩两格宽，必须选择扩大、合并或舍去某个特征。给定允许的画法、优先级和代价，可以求其中的最优解。选择哪道缝值得保留，需要物件用途和美术意图。即使网格缩放完全准确，也没有替作者作出这个选择。[Aseprite 的 Pixel-perfect](https://aseprite.org/docs/context-bar/#pixel-perfect-mode)处理画笔笔迹，范围更小。
+
+**已有反证**　[第十四批](#第十四批高清像素绘制)把晴日全帧的颜色从 80,678 种收至 166 种，用户仍觉得不够规整。第十五批已给部分刚性物体分配整段边线，第十六批已在着色前分组。继续把问题归结为缺少调色板、描边或分组会重复旧实验。第十六批[微转计量](../../test-results/pixel-environment/sixteenth/evidence.json)要求两帧都在同组内部，排除了大量剪影与新显露区域，组内跳变减少不能证明轮廓好看或稳定。反过来，第十三批[同一盏点亮岸灯](../../test-results/pixel-environment/thirteenth/comparison.json)在同模型、同投影和同密度下，实时移植与原版有 838 / 878 格完全同色，玻璃 148 / 148 格相同。移植 B 的特定画法有直接证据，套用整景色调已被否决。
+
+**可借用的方法**
+
+| 问题 | 资料与适用边界 |
+| --- | --- |
+| 怎样画一整条线或一个几何形状 | [Inglis 的 Pixelating Vector Art](https://hdl.handle.net/10012/8136)从矢量路径和几何图元出发，兼顾格点瑕疵与形状特征。可用于共享端点的灯肋、铜环和窗格。没有决定哪个物体更重要。 |
+| 怎样从形状安排像素簇 | [Medeiros 的手绘示例](https://saint11.art/pixel_art_articles/article2/)从大色块画向细节，也保留有意义的单像素。[Gerstner 等](https://cragl.cs.gmu.edu/pixelate/journal.html)联合选择特征映射和色板，并支持人工约束。后者输入为静态图像，可作单帧参照。 |
+| 怎样让三维物体提供位置而让笔触决定外形 | [Kowalski 等，第 4 节](https://cs.brown.edu/people/jhughes/papers/Kowalski-ARO-1999/paper.pdf)按屏幕需要控制草木笔触密度，锚回三维表面。可借用它支持外形重画的做法，原论文研究插画风格。 |
+| 怎样让笔触跟随运动 | [Active Strokes](https://gfx.cs.princeton.edu/pubs/Benard_2012_ASC/index.php)用二维曲线跟踪动画三维场景中的线条。[Feature-Aware Pixel Art Animation](https://doi.org/10.1111/cgf.13038)联合优化二维关键帧序列中的特征线。后者可利用未来帧，自由镜头只能依据已知状态作判断。 |
+| 有无直接替换的三维算法 | [Pixelat3D](https://sol.sbc.org.br/index.php/sbgames/article/view/45414)以优先级和纹理细节分级配合描边。[Voxify3D](https://yichuanh.github.io/Voxify-3D/)以六个正交视图优化体素资产。两者的公开结果都没有验证当前池塘在转镜中达到桥头画法。 |
+
+**建议先允许绘制规则决定哪些格属于物件**　保留三维模型、动作、光源、相机、碰撞和交互。为枝团保存稳定的枝点、范围、朝向和前后层次，为灯肋保留共用端点、玻璃开口与主次。投影后在目标格上生成一组候选实心形状。叶团从暗底、向光块和少数边缘亮叶开始，灯罩同时安排外框和内孔。一个候选可以在局部轮廓范围内增减覆盖，区别于第十三批在树面贴叶团色号、第十五批沿边落笔和第十六批在既有叶面换色。
+
+- 先保证关键孔隙、真实遮挡、接触点和可交互部件。需要缩进轮廓时，必须预留背后可见面的颜色与深度。外扩笔触仍测前景深度，不能穿过人物和灯杆。影子、倒影、拾取与新外形错位是具体风险。
+- 对有冲突的相邻形状一起比较候选。优先保住用来辨认物体的关系，再比较偏离投影、意外断线、碎块和相对上帧重投影的无效变化。上一帧只参考同一部件仍可见的部分。有限组合可枚举，简单线段可用动态规划。完整画面不作全局最优承诺，速度待测。
+- 同一形状先分整片明暗，再允许局部灯、接触影等切开色块。不同材料保留不同细节密度。不能靠擦掉所有小亮点或把所有斜线拉成 2∶1 获得干净画面。
+
+###### 第十七批：柳冠与灯罩的像素造型
+
+**用户决定**　确认实施三版实验，限右侧临水垂柳和三盏池岸灯罩。固定第十六批晴日 F72、1440 × 810、原机位、色阶、布光和世界坐标。先看单色剪影，再看完整受光。对照 A 第十六批原稿、B 同一套新笔触裁在原投影内、C 允许这套笔触重画局部外形。后两版只切覆盖限制。原模型继续决定动作、投射太阳阴影与场景交互。实验在 `experiments/moon-sun/seventeenth/`，不替换框架默认值。
+
+**判断方法**　看正常尺寸下叶簇能否读成有前后的几团，柳条与叶隙是否保留，灯肋间是否仍有发光面。若只有可改外形的一版改善，才有理由继续改覆盖规则。若两版相当，选代价更低的做法。若都不足，单独检查造型与布景疏密。静帧成立再检查微转、反转、远近、遮挡后再显露、雨夜提灯和帧耗时，另记外轮廓跳格、开口消失及点击错位。任何出现贴屏滑动、轮廓穿帮或识别度下降的结果均不宜推广。是否接受局部轮廓偏离原投影仍待选稿。
+
+**实现范围**　九个原有柳枝分叉各自带一组随风摆动的落笔点，在目标分辨率上画重叠的椭圆叶团、暗底和亮顶。收窄边缘小团，让垂枝沿原枝条的弯曲方向延伸，用长短错开的尖叶避免串珠感。岸灯按灯位和当前投影，在同一列一起安排八角檐的前后交点、灯肋、透光处和托盘。B 保留原投影中没有被新笔触盖住的格，玻璃和灯肋允许互换，其他物体不能被覆盖。C 让原来的叶面与灯罩退出相机可见性计算，原枝干、水面和其他物体照常写深度，再让笔触竞争这些格。两版使用同一套笔触与原有受光、调色板和灯光编辑器。原模型仍投射太阳阴影。局部新画的外缘并未同步重画投影和水中倒影。
+
+**已实现，待选稿**　[实时页](http://127.0.0.1:5310/)默认展示 C。`1`、`2`、`3` 同帧切换 A、B、C，`0` 回到第十二批，`C` 键在 A 与最近的新稿间切换。可只改柳冠或只改灯罩，拖动转镜、滚轮缩放，点发光玻璃选灯。[三版审片页](http://127.0.0.1:5310/compare.html)支持柳冠、三盏灯与整图同步切换剪影、晴日、雨夜和分区，原图、2×、4× 可核对边缘。[离线实时页](../../test-results/pixel-environment/seventeenth/index.html)和[离线审片页](../../test-results/pixel-environment/seventeenth/compare.html)同目录。第十二批高清仍是美术基准，未改变框架或旧版入口。
+
+**审片结论**　先看 [柳冠剪影](../../test-results/pixel-environment/seventeenth/willow-mask.png)和[灯罩剪影](../../test-results/pixel-environment/seventeenth/lamp-mask.png)，再看[晴日整图](../../test-results/pixel-environment/seventeenth/sun-c.png)与[雨夜整图](../../test-results/pixel-environment/seventeenth/night-c.png)。近图与动图按 A、B、C 排列。F72 晴日原机位的部件占位统计如下。玻璃在剪影图留空，在分区图有独立颜色。比较物体占位时按灯框与玻璃并集计算。
+
+| 指标 | A 第十六批 | B 限原轮廓 | C 重画外形 |
+| --- | ---: | ---: | ---: |
+| 柳叶可见格 | 66,046 | 66,046 | 70,720 |
+| 柳叶包围的空隙格 | 178 | 178 | 351 |
+| 灯罩玻璃格，西／北／东 | 140／142／140 | 595／595／595 | 595／595／595 |
+| 微转时柳叶同格往返占比 | 10.044% | 10.044% | 11.847% |
+| 微转时西灯整体同格往返占比 | 1.937% | 1.937% | 4.871% |
+| 微转时西灯玻璃同格往返占比 | 11.959% | 3.323% | 3.323% |
+| 转镜与单像素同步读回中位数 | 5.9 ms | 5.9 ms | 5.9 ms |
+
+- [柳冠受光](../../test-results/pixel-environment/seventeenth/willow.png)与[微转](../../test-results/pixel-environment/seventeenth/willow-turn.webp)。A 与 B 的柳冠及整灯占位逐格相同。B 已能分出亮顶和背光面，临水外缘仍被原有尖角切断。C 的柳冠新占 9,468 格、让出 4,794 格，左侧轮廓呈成组弧线，两束垂叶间能看到水面。右侧与其他树木相交处仍有原模型的切角。雨夜末端对比弱，细叶转镜时有跳格风险。横向单格边段由 735 降到 688，竖向由 745 升到 754，不能据此笼统称所有边都更规整。
+- [晴日西灯](../../test-results/pixel-environment/seventeenth/lamp.png)、[雨夜西灯](../../test-results/pixel-environment/seventeenth/lamp-night.png)与[微转](../../test-results/pixel-environment/seventeenth/lamp-turn.webp)。B 和 C 的三处发光面各自连成一块，九帧中各为 595–600 格。C 进一步改动罩檐和托盘，西灯整体往返占比更高。仅为保证开口，B 已足够。三盏灯新增发光区分别可选中本灯，东灯[被柳冠遮住](../../test-results/pixel-environment/seventeenth/covered-turn-c.png)时玻璃为 0 格，点该处未选中后方灯，回位后恢复整帧并能重新点中。
+- [测量明细](../../test-results/pixel-environment/seventeenth/evidence.json)和[计时样本](../../test-results/pixel-environment/seventeenth/timings.json)。固定 F72，方位每步增加 0.007 弧度，共八步。同格往返按连续三帧在同一坐标发生两次占位翻转、除以各窗口第一步变化数计算，未补偿镜头运动。细叶划过、遮挡及视差也计入，不能直接当成闪烁率。本机 Edge、RTX 5060 Ti，正反顺序各六个同步样本，精度不足以证明成本相同，不能换算播放帧率或外推移动端。
+
+**验证与复现**　[浏览器记录](../../test-results/pixel-environment/seventeenth/verification.json)。已有独立十二、十六批页面时，`node experiments/moon-sun/seventeenth/review.mjs` 和 `python experiments/moon-sun/seventeenth/measure.py` 重建离线页、原图、动图和读数。`npx tsc -p experiments/moon-sun/tsconfig.json --noEmit` 通过。Edge 逐像素对齐两个独立基准的高清晴日与三档雨夜，检查反转中点和回位、[拉远](../../test-results/pixel-environment/seventeenth/far-c.png)、[拉近](../../test-results/pixel-environment/seventeenth/near-c.png)、两机位、四天气、拾取、灯色与通断、行走、播放及[雨夜举灯挥剑](../../test-results/pixel-environment/seventeenth/strike.png)。两页均验过 320、390 宽布局，审片页还验过四种画面、五种取景、同步变焦平移和返回。[实时页 10 个状态](../../test-results/pixel-environment/seventeenth/audit/ui-audit-report.json)和[审片页 9 个状态](../../test-results/pixel-environment/seventeenth/audit-compare/ui-audit-report.json)的 `ui:audit --require-theme` 均为零问题。
+
+**建议与待决**　推荐把 C 的柳冠作为造型候选，灯罩保留 B 的覆盖限制。这个组合是分项判断，查看器没有将其作为第四版。审片先决定柳冠的圆弧和细垂叶是否比 B 更符合目标，再决定是否继续处理转镜下的细叶稳定性。两类局部样本不足以证明整幅图达到 Pixel B，也不足以支持全场景统一改写轮廓；其余树木、铺地、芦苇与构图未改。若两版都不合适，优先单独检查原始造型和布景密度。
+
+###### 第十七批之后：换场景和模型要改什么
+
+**用户反馈与判断**　用户认为垂柳的感觉不错，追问换场景、材质和模型是否需要重写。这是对垂柳观感的肯定，未指定 B 或 C，未选灯罩或授权推广。第十七批验证了同一个模型转动镜头时可以重画外缘。要把同样的画法用到新模型，当前仍需为模型找出落笔位置，有时还要重写造型。先前建议直接向更多物件扩展，遗漏了这项成本。建议先验证迁移，再决定扩展范围。
+
+**当前边界，按源码核对**　[Pixel World](../../packages/plugin-pixel-world/README.md#内容与时钟)已提供正交相机、深度、基础材质和受光。外部 GLB 可按材质组转换到 `world.paint`，支持贴图、硬透明裁切和蒙皮，尚不覆盖任意透明混合和完整 PBR。[第十七批合成](../../experiments/moon-sun/seventeenth/coverage.ts)把笔触的底色、法线、深度和部件信息交给后续处理，有复用价值。当前仍按柳冠、灯框、玻璃分支，且[借用灯号的高位](../../experiments/moon-sun/seventeenth/study.ts)区分画法，不能直接替换框架的拾取接口。
+
+| 改动 | 当前要动哪里 | 建议的复用边界 |
+| --- | --- | --- |
+| 搬走同一棵柳树，换地方再种两棵 | [取枝点](../../experiments/moon-sun/seventeenth/willow.ts)按世界坐标找第一棵，原来的[生成器](../../experiments/moon-sun/eighth/willow.ts)也按位置决定树型。换位置会影响选中对象和几何生成 | 树种、局部形状随资产保存。场景只放实例、变换、光照和风。不同实例可共用同一份形状 |
+| 同一树型从绿叶换成秋叶 | 新笔触内写了六个固定叶色，换模型底色不能自动改变这套色阶 | 色阶、亮面比例等交给复用的材质预设。换色不改取形和遮挡 |
+| 换五组分枝的树，或重新导出顶点顺序不同的模型 | 当前按顶点排列、分组和特定弯曲系数反推枝条，分枝数不等于九时抛错。南岸已有五组分枝和铜色变体 | 从分组、局部尺寸和实际方向取形。已知枝条曲线才画垂叶。树的外形由输入几何决定 |
+| 换灯名、方灯或发光窗 | [选物件](../../experiments/moon-sun/seventeenth/shapes.ts)依赖 `pond-` 和空间距离。[灯罩](../../experiments/moon-sun/seventeenth/lamps.ts)按固定尺寸画出八角檐和托盘，三盏灯共用同款 | 复用保持发光开口连通、框线不吃掉亮面的规则。方圆、尺度、孔洞取自模型，八角檐和提环归灯具资产 |
+
+**建议的分工，未实施**　沿用[离线分材质填色](#5433-复用分材质填色)区分画法、构件与实例的经验，实时版另验连续运动和前后遮挡。目标是普通模型可直接得到基础像素效果，已支持的画法换资产不写专用绘制代码。不能承诺缺少分件信息的任意模型自动达到垂柳特写的细节。
+
+1. **基础渲染**沿用 Pixel World。按深度、法线、材质边界和屏幕尺度组织色块与轮廓，默认保留原几何。没有可靠分区时也能画完整，列出未识别部件。保留独立的对象身份，绘制规则不挤占灯号。覆盖范围有变时共同检查深度、拾取、太阳投影和水面倒影的偏差。
+2. **造型与材质分开**。一团叶子需要范围和朝向，一根垂枝需要有序路径，一道亮窗需要边框与开口的相邻关系。颜色和材质名不能单独推断这些结构。按这些可重复的几何关系共享笔触，材质决定色阶、受光与细节密度。按屏幕尺寸决定何时合并细节。只有现有规则表达不了的结构或光学行为才评估新算法。
+3. **资产准备**。程序生成树木时，在已有 `bough`、`trail` 构造处同步保留局部范围、曲线和风摆权重，免去从成品三角形倒推。导入外部模型时优先使用现有节点、材质槽与连通分组，预先生成可重复使用的局部数据。只有一张混用贴图时可选加区域遮罩或分组。无法可靠识别垂枝时保留原形。逐枝手填坐标、逐盏重画路径，哪怕放进配置也计作定制工作。
+
+**最先验证的反例**　建议先做一组换件对照。以池边九组分枝的垂柳保住已获肯定的层叠叶团与垂叶，再冻结绘制代码和预设。先换位置、复制实例、单换秋色，再换南岸五组分枝的树。同一生成器只能证明参数变化可覆盖。另用未参与调校、拓扑不同的分材质树模型换到第二个场景，先看无额外标注的输出，再单列必要的材质映射、遮罩和手工修正。用不带垂枝的树检查是否乱长柳条，用同色非植被检查是否误套叶团。按无标注、只映射、逐件定制分别记录实际工时和改动。新模型需要改绘制代码、依赖顶点序号或手放每一笔，便不能算通用画法。能加载但只走基础材质也不能算造型迁移成功。
+
+对照原尺寸剪影和受光，复看自由转镜、风摆、遮挡再显露和往返时的轮廓稳定性。灯具另用不同外形验证开口与拾取。第十七批的单景计时和往返占比不外推。以上是第十七批后的静态判断，树冠实测见下节。
+
+###### 第十八批：树冠画法的跨模型复用
+
+**用户确认实施**　保住第十七批垂柳的观感，验证七项变化。移走原树、同屏多实例、仅换秋色、现有五组分枝的树、不同拓扑的外来树、把外来树换到第二个场景、同色非植被反例。完成第一套画法后冻结代码，不为新树写专门的绘制函数，也不手放每一笔。允许替换模型、配置材质和做必要的分区映射。沿用独立实验入口，框架和游戏默认画法不变。
+
+**实测结论**　七项换件已完成。树冠画法可以在本次四种树型、两个场景间复用。第一棵外来树暴露出导入和调色的准备成本。补齐并冻结这两处后，第二棵外来树只需登记文件，沿用原材质槽，在两处场景都画出了叶团。两棵外来树来自同一个模型包。尚未验证混用贴图、其他作者的模型或整套场景的通用画法。第十七批 C 保留作对照，新柳冠的观感待选。
+
+[同帧审片](http://127.0.0.1:5311/compare.html) · [实时池塘](http://127.0.0.1:5311/) · [第二棵树在山道](http://127.0.0.1:5311/?case=ridge&model=default) · [离线包](../../test-results/pixel-environment/eighteenth/canopy-18.zip)。解压后用 `compare.html` 同步看原尺寸、剪影、夜景和微转，用 `index.html` 自由转镜、切换模型和材质。实时页 `C` 切原网格与重绘，`M` 看树冠剪影。审片页的「原树对照」左侧是第十七批 C。
+
+**实施选择**　池塘垂柳以第十七批 C 为造型参考。先按材质选出叶面，通过共享边分组，在模型局部坐标里取叶团的范围、朝向和垂枝路径。只在顶点相碰的面保持分开。实例共用这些数据，场景负责位置、比例、方向、光照和风。外来样本取自 [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) 2.1，保留作者的 OBJ、MTL、[CC0 许可](../../experiments/moon-sun/eighteenth/assets/License.txt)和[来源校验记录](../../experiments/moon-sun/eighteenth/assets/source.json)。
+
+**换件前冻结**　[冻结清单](../../experiments/moon-sun/eighteenth/freeze.mjs)包括三角形分组、取形、实例放置、两套色阶和共享笔触、覆盖、收尾代码。首次接入外来模型前记录 SHA-256 `665449a508a22dcc9e4c22a931940fadcc4ad34e903eb6740073a6a7981a673e`，构建时核对。模型、格式解码、关卡摆放、相机和审片控件另计。
+
+**首次换件暴露的边界**　第十七批 C 独立页面和重建版在 F72 晴日、部件和雨夜逐像素一致。第一版九组柳枝识别为 9 团、15 条垂枝，五组树为 5 团、6 条。初次布景漏掉原池塘外围两棵南岸树，背景遮挡随之改变，不能拿该帧判断新旧观感。另有两项实质失败。
+
+- `tree_thin.obj` 有 162 个叶面三角形，12 条叶片边界边均与树皮共边，形成三个接口。按材质拆开后叶面有孔，[直接导入](http://127.0.0.1:5311/?case=import&seams=raw)为 0 笔，仍能看到原网格。[接缝处理](../../experiments/moon-sun/eighteenth/seams.ts)只在取形副本上闭合相邻材质共用的平面环。屏幕上的原网格、太阳投影和水面倒影仍用原模型，未保证后两者逐格跟随新轮廓。
+- [初次秋色](../../test-results/pixel-environment/eighteenth/initial-autumn.png)改了六个底色，原林地受光又套上绿叶色阶，51,157 个可见格里仅 10 格红通道高于绿通道。补齐外围树后重做[旧调色对照](http://127.0.0.1:5311/?case=autumn&grade=classic)。相同剪影的 63,849 格里仍只有 10 格偏红。[林地调色](../../experiments/moon-sun/eighteenth/lighting.ts)遵守材质染色强度后为 61,214 格。
+
+**二次冻结与复测**　补齐场景名册、材质分区和调色后，接入层连同首轮指纹的 SHA-256 为 `166465ffd51fb9b964cbf58e08a1f43de2125567f23a115d78baee10f94ab8a5`。两次指纹均通过最终构建核对。随后接入事先指定的 `tree_default.obj`。[关闭接缝处理](http://127.0.0.1:5311/?case=import&model=default&seams=raw)时，它被误判为 1 条垂枝、13 笔。自动闭合 1 处接口后，两场景均识别为 1 个叶团、64 笔、0 条垂枝。两棵外来树都没有新增逐树绘制函数、手填落笔点或手绘遮罩。
+
+| 换件 | 实机结果，高清 1440 × 810，F72 |
+| --- | --- |
+| [移到西岸](http://127.0.0.1:5311/?case=move) | 原树和移位后的树均为 9 团、15 条垂枝、280 笔。位置改变，局部形状不变 |
+| [两棵同屏](http://127.0.0.1:5311/?case=pair) | 两个实例各 280 笔，比例和朝向各自生效，合并后可见 97,710 格 |
+| [单换秋色](../../test-results/pixel-environment/eighteenth/home-autumn.png) | 两版树冠剪影逐格相同，冠内 62,143 格变色，冠外 0 格变色 |
+| [南岸五组分枝](http://127.0.0.1:5311/?case=five) | 5 团、6 条垂枝、133 笔。检验同一生成器改变参数 |
+| [池塘外来树](../../test-results/pixel-environment/eighteenth/base-import.png) | `tree_thin` 自动闭合 3 处接口，2 团、90 笔、0 条垂枝。自动选槽与手选 `leafsGreen` 一致，关闭分区为 0 笔 |
+| [风车山道](../../test-results/pixel-environment/eighteenth/base-ridge.png) | 两棵外来树分别沿用池塘的 90 笔、64 笔。山道可见 24,065、28,291 格，光照、构图和遮挡随场景变化 |
+| [同色路牌](http://127.0.0.1:5311/?case=control) | `enamel` 与树叶底色同为 `#29c9ab`。路牌生成 0 笔，原有 34,289 格树冠的剪影和颜色无变化 |
+
+**原尺寸与运动**　[第十七批 C 与新柳冠](../../test-results/pixel-environment/eighteenth/reference-home.png)都保留了探向水面的两束细垂叶和中间的空隙。新画法的亮面更集中，部分叶尖仍有切角。可见面积从 70,720 格变为 63,849 格，减少 9.72%，剪影交并比 0.794。外来树呈层叠的圆叶团，暗部层次接近。建议先看两版垂叶间的水面和亮叶占比，再看外来树是否保住原树型。
+
+- [柳冠微转](../../test-results/pixel-environment/eighteenth/home-turn.webp)和[外来树微转](../../test-results/pixel-environment/eighteenth/import-turn.webp)沿用第十七批口径，固定 F72，每步 0.007 弧度，共八步。连续两步同格占位往返占比为柳冠 12.015%、外来树 6.070%，第十七批 C 为 11.847%。该数含视差和细枝划过，没有证据表明柳冠跳格减少。
+- 固定池塘相机，F72 到 F75 相邻帧的[柳冠风摆](../../test-results/pixel-environment/eighteenth/home-wind.webp)剪影变化为 894、679、810 格，[外来树](../../test-results/pixel-environment/eighteenth/import-wind.webp)为 43、107、59 格。转镜时东灯可见玻璃从 595 格到[完全遮住](../../test-results/pixel-environment/eighteenth/home-covered.png)，遮住时不能点到后灯，回位后恢复显示和拾取。
+- **反序导出的限制**　保留面绕序和顶点属性，反转 `tree_thin` 的顶点存储和三角形提交顺序。两景晴日树冠剪影及冠内颜色差异均为 0 格。[池塘树皮](../../test-results/pixel-environment/eighteenth/import-bark.png)仍变了 1,082 格，[山道树皮](../../test-results/pixel-environment/eighteenth/ridge-bark.png)变了 1,706 格。旧材质按三角面遍历顺序分配颜色编号，整帧在晴日和夜间均未逐像素复现。
+
+**换件成本**　首轮冻结到接入层冻结的文件时间相隔 12 分 43 秒，包含 OBJ 与材质接入、山道布景、试验和修正。第二棵沿用自动分区，额外标注为零。手选映射为一个材质槽。两棵均无逐枝定制，未测美术人员操作工时。[本机切换计时](../../test-results/pixel-environment/eighteenth/switch.json)取三轮中位数，手选槽 310 ms、恢复自动 290 ms、切到第二棵树 280 ms，包含页面重载、场景重建和 F72 后两次动画帧回调。Edge、RTX 5060 Ti 固定画面同步采样中位数，原网格与重绘分别为柳冠 6.25 / 6.00 ms、池塘外来树 6.30 / 6.30 ms、山道外来树 4.60 / 4.45 ms。样本不足以推断播放帧率或移动端成本。
+
+**验证与复现**　[浏览器记录](../../test-results/pixel-environment/eighteenth/verification.json) · [逐格测量](../../test-results/pixel-environment/eighteenth/metrics.json) · [实景检查](../../test-results/pixel-environment/eighteenth/audit/ui-audit-report.json) · [审片检查](../../test-results/pixel-environment/eighteenth/audit-compare/ui-audit-report.json)。保留独立第十七批离线页。在仓库根目录用 `python -m http.server 5311 --bind 127.0.0.1 --directory test-results/pixel-environment/eighteenth` 提供静态页，再运行 `node experiments/moon-sun/eighteenth/review.mjs http://127.0.0.1:5311/` 和 `python experiments/moon-sun/eighteenth/measure.py`。最终复测通过，涵盖基准、换件、转镜回位、风摆、遮挡拾取、缩放、播放、行走、挥剑和 320、390 宽布局。`npx tsc -p experiments/moon-sun/tsconfig.json --noEmit` 通过。两页 `ui:audit --require-theme` 分别覆盖 11 和 10 个状态，均为零问题。
+
+**实验归档**　第十七、十八批保留独立入口和证据。用户纠正了后续方向，停止以树冠选稿、增加树模型或逐类扩充画法推进整体像素化。框架和游戏默认效果维持原状。
+
+###### 全场景像素化与底层着色器
+
+**第十九批已完成独立实验。用户反馈整体看起来和此前区别不大。** 用户确认的方向是让 Pixel World 用同一套底层算法把完整三维场景实时画成规整、干净的高清像素画。以第十二批 1440 × 810 为池塘美术基准，以 Pixel B 原版为观感参照，保留自由转镜、角色动作、动态灯光和天气。第十八批回答了同一种资产的画法能否复用，无法回答整屏的像素怎样组织。以正常尺寸全景和运动为主。
+
+**结论**　两景已共用同一着色器。风车山道的墙面、草地亮暗和路灯周边更成片。池塘晴日改善较小，雨夜的孤格和窄色条略增，微转也没有一致收益。保持框架默认画法。未把本次结果视为用户已认可的美术方向。
+
+[实时切换](../../test-results/pixel-environment/nineteenth/index.html) · [同帧审片](../../test-results/pixel-environment/nineteenth/compare.html) · [池塘微转](../../test-results/pixel-environment/nineteenth/pond-turn.webp) · [山道微转](../../test-results/pixel-environment/nineteenth/mill-turn.webp) · [离线包](../../test-results/pixel-environment/pixel-world-19.zip)。实时页 `1–4` 切画法，`C` 与原版同帧切换。审片页可以对照第十二批、任意两层、分屏拖线或按 `[` `]` 逐步看微转。动图左原版、右综合版。
+
+**实验范围**　独立入口 `experiments/moon-sun/nineteenth/`。池塘用第八批布景和框架原有光照作为技术对照，第十二批独立页面保留为美术对照。第二景预先选定已有的风车山道，使用原建筑、窗格、旋转风帆和灯具，禁用第十七、十八批的局部重绘。先诊断池塘，固定整景着色参数后复测山道。渲染算法不接收场景名。
+
+**现有能力与疑点**　[材质的片元着色器](../../packages/plugin-pixel-world/src/material.ts)已输出底色、法线、自发光和可选材质标记。[渲染流程](../../packages/plugin-pixel-world/src/world.ts)保存深度，按逻辑像素格绘制，执行全屏光照、光束和最近邻呈现。[全屏光照着色器](../../packages/plugin-pixel-world/src/lighting.ts)对日照、天光和每盏局部灯分别用 `cut()` 分档，再叠色，周围四格的深度和法线参与轮廓判断。不同光源的分档边界可能在同一表面上交错，形成狭窄色条。这个解释需要和底色纹理、几何剪影的影响分开测。
+
+第十一批在部分材质内合并近似底色，第十二批依赖部件分色，第十四批在单格内汇总子采样光照并试过最终色板，晴日整帧从 80,678 色减到 166 色，用户仍觉得不够规整。第十六批共享部分植被组的明暗。下一次要隔离的变量是**跨相邻逻辑像素，怎样共同决定连续受光区域的明暗档位**。继续增加对象专用分支、在成图上压色和单改分辨率都不能回答它。
+
+**第十九批分层初测**　用同一池塘和 F72 相机，取每格显示亮度 `0.2126R+0.7152G+0.0722B`。横向或纵向两侧都比中心亮超过 24 级，或都暗超过 24 级，计一次，去掉边框。晴日底色 8,690 格，连续受光 15,895 格，换回逐光分档 15,763 格。雨夜依次为 8,843、17,062、17,149 格。两种受光均保留原材质响应、折角亮边和近接压暗，未合成外轮廓、光晕、雾与光束。分档后的窄亮暗纹中，晴日 12,541 格、雨夜 13,869 格同时命中深度边、折角或近接掩膜。真实的细线和高光也计入，重合不能证明因果。逐光分档没有造成之前猜测的大幅净增。因此保留合光对照，重点增加定向保边采样和整景边线对照，不继续只调灯光阈值。
+
+**原验证设计**　沿用 WebGL 2 延迟着色。普通材质只需常规表面输入，未标记材质也参加。着色器不读取模型名称、资产类别、场景坐标特例、手工分组或预画轮廓。保留原有真实可见面、深度和拾取。
+
+1. **先求连续光照。** 在现有分档之前保存太阳、天光与局部灯合成的漫反射光，保留冷暖比例，底色和自发光分开。用同一套风格色阶把连续亮度映射到相邻两档。光晕、雾和光束另行合成，单独观察它们是否重新引入碎色。
+2. **让邻格参与选档。** 对每格比较向上和向下两种取舍，代价由偏离原亮度的误差及与相邻格分档不一致的代价组成。按深度重建邻点，结合偏离当前切平面的距离、法线夹角、底色差和连续光照梯度决定权重。平坦面上接近阈值的格子倾向连成片。遮挡、折角、材质断开和强光影边界截断传播。先用两张缓冲交替做有限次局部更新，记录每步成本和是否出现交替跳色。无需每帧回读整张图，也不假设局部迭代能求全局最优。
+3. **同时检查边与运动。** 第一轮固定原有轮廓，以免把改线收益归给光照。若碎线在无光底色或深度图中已经出现，转向全屏覆盖采样和边缘归属，按深度断层与边缘方向决定台阶、线宽和单侧落线。若问题只在运动中出现，单独验证重投影下的选档稳定性。新显露区域、光源突变和缺少可靠运动信息的表面不沿用旧档，防止拖影。禁止靠抹掉细轮廓取得更低的跳变数。
+
+**同帧对照与停止条件**　保留第十二批高清原图用于美术比较。技术对照从同一套 Pixel World 通用输入出发，关闭对象专用重绘，固定模型、镜头、网格、底色、光源和轮廓。依次比较现有分光源分档、合光后逐格分档、合光后邻格共同选档。后两者共用色阶。保留无光底色、连续受光、档位、边缘和最终整帧，找出碎点、短线和窄色带最先出现的位置。
+
+先看晴日和雨夜全景，再看缓慢转镜、回位、举灯扫过、熄灯和遮挡再显露。冻结同一套着色器和参数，用未参与调校、以建筑和硬表面为主的整景复测，不为该景补模型规则。检查大块明暗能否连贯、主体与背景能否分开、细线和接触影能否保留、运动时是否跳色或拖尾，另记 GPU 用时与缓冲成本。只有局部放大有变化、整景变平、第二景需专门重调或运动恶化，都不能据此推广。若碎片主要在几何或底色阶段产生，停止迭代光照参数。像素总色数、孤立格数只能辅助定位。
+
+**实际实现**　[独立实验](../../experiments/moon-sun/nineteenth/)只在打包时替换全屏着色步骤。没有修改框架、布景、模型或之前的实验。池塘初测后锁定着色管线和参数，摘要 `6bcf0ab9cccb24a0889f13ae9b1fbb4fdbcda6f77c686280042ec2f11e920a8c`。山道首次运行前即在验收入口校验摘要，覆盖实验着色源码、设置和接入文件，未覆盖框架依赖或相机脚本。两景没有各自的着色参数表。
+
+- 原版保留框架光照。合光分档和邻格选档共用原轮廓、同一连续受光结果及 OKLab 亮度 0 至 15 档。连续受光图已乘底色，含原材质响应、近接和折角。自发光按原权重回填，光晕、空气透视与光束放到最后。分层页可看底色、深度、法线、连续受光、原版分档表面、深度边与折角、分档表面、边线强度。
+- 邻格选档按深度重建两点，以切平面偏离、法线差、底色、发光和光照差限制四邻影响。对亮度上下档比较量化误差与相邻不一致代价。两次交替更新棋盘的奇偶格。综合版另加沿等亮线的四扇区低方差采样、色度分档和冷暖对比。轮廓在近侧沿切线检查支撑，缩减孤立短线，长边允许向内加一格。保留原来的几何覆盖与深度，无法修复光栅化时已经缺失的细节。
+- 暂停拖镜时重投影上一帧的档位，只对临界格生效，拒绝深度、法线、颜色不符和明显发光表面。播放时间、像素密度或昼夜变化会失效，不混合上一帧颜色。松手后从当前输入重画，消除回位路径差异。没有运动向量，无法证明动态模型逐点稳定。
+
+**整景结果**　[原始量测与定义](../../test-results/pixel-environment/nineteenth/metrics.json)。以下为 Edge、F72、1440 × 810 原图。箭头从原版到综合版。这里统一使用 Pillow 的 8 位灰度，与初测的加权亮度及单格判据分开。孤格需相对上下左右同时亮或暗超过 24，窄条宽 1 至 3 格、两端反向跳变都超过 24，横竖独立计数。平区为完整 5 × 5 窗口内灰度极差不超过 8。细线、反光和接触影也会被计入，三项均不能单独作为美术评分。
+
+| 场景 | 孤格 | 窄条 | 窄条变化 | 平区占比 |
+| --- | ---: | ---: | ---: | ---: |
+| 池塘晴日 | 3,843 → 3,323 | 52,149 → 47,579 | −8.8% | 40.11% → 39.95% |
+| 池塘雨夜 | 2,857 → 2,969 | 36,609 → 36,720 | +0.3% | 44.34% → 43.57% |
+| 山道晴日 | 2,447 → 2,284 | 38,845 → 34,012 | −12.4% | 35.82% → 37.96% |
+| 山道入夜 | 1,243 → 1,013 | 21,276 → 16,575 | −22.1% | 52.22% → 53.22% |
+
+**最有用的分离结果**　池塘晴日成图的 47,579 条中，按同起点、方向和宽度首次过阈，底色 11,295、连续受光 14,322、过滤分档 1,299、最终合成 20,663。最后一组有 14,236 条与轮廓重合，最后一步也包含光晕、雾等，不能全部归因于轮廓。山道晴日有 17,695 条在连续受光时就已出现。仅把合光逐格改为邻格选档，晴日池塘窄条 50,879 → 50,951、山道 37,217 → 36,936。单靠选档的作用有限。
+
+用同一综合版逐项关闭开关复核。关闭连续轮廓后，晴日池塘窄条回升至 50,866、山道至 36,701。关闭定向保边后，两景平区占比分别降至 38.15% 和 34.17%。关闭色度和冷暖调整后反而只剩 47,035 和 33,052 条。原尺可见池塘灯罩、剑刃、窗格、风帆、灯脚暗部仍可辨，山道草地部分高光过亮，屋顶仍有碎斑，雨夜池边碎线未消失。不能将整套组合的结果都记在邻格选档上。
+
+**动态复核**　固定 F72，晴日偏航每步增加 0.007 弧度，正向八步。统计同屏同格连续两步灰度变化均大于 32 且方向相反的次数。池塘 199,746 → 199,869，山道 118,397 → 109,437。相对前七步大跳变的比例分别为 23.12% → 22.43%、19.36% → 19.49%。改用大于 16 后，两景次数均增加，池塘 391,649 → 498,791，山道 251,370 → 315,379。综合版关闭历史选档时大于 32 的次数为 200,055 和 109,216。历史影响小且方向不一。这是同屏位置的压力测试，未经运动补偿，混入视差、遮挡和细线移动。不能据此断言拖影消失或转镜改善。
+
+两景原版、综合版和关闭历史的镜头都经历微转、大角度转出和回位，松手图与起始图完全相同。池塘雨夜另测大角度转过遮挡再回位，以及 F54、66、72、78、90、104 的提灯移动。各帧熄灯会改变画面，重新点亮均还原对应帧。池塘实测三档密度、四种天气、单灯、全灭、染色、亮度、点选、行走和挥剑。山道沿用晴日和入夜。两景均验证拖镜、缩放、播放、复位及 320、390 像素视口。窄屏属于桌面模拟，未测移动设备性能。
+
+**成本与复现**　[Edge 验收及原始 GPU 样本](../../test-results/pixel-environment/nineteenth/verification.json)。RTX 5060 Ti，ANGLE D3D11，WebGL 2 计时查询，晴日 F72 每模式预热后交替顺序测六次。下表为触发一次整帧重绘的 GPU 中位毫秒数，不含显示器呈现，不能直接换算稳定帧率。综合版在原着色位置执行六次全屏绘制，含历史写入。十张 RGBA8 附件含守卫边共 46,836,160 字节，约 44.67 MiB，仅计算实验另分配的颜色附件，切回对照时保留供再次切换。
+
+| 场景 | 原版 | 合光分档 | 邻格选档 | 综合版 |
+| --- | ---: | ---: | ---: | ---: |
+| 森林池塘 | 1.491 | 1.589 | 1.633 | 2.306 |
+| 风车山道 | 1.220 | 1.381 | 1.439 | 1.765 |
+
+执行 `node experiments/moon-sun/twelfth/build.mjs` 准备独立美术基准，已有时可跳过。`node experiments/moon-sun/nineteenth/review.mjs` 构建离线页面并从正常入口取证，`python experiments/moon-sun/nineteenth/measure.py` 用 Pillow 和 NumPy 生成统计与动图。输出在 `test-results/pixel-environment/nineteenth/`。池塘原版在晴日、雨夜均与独立页原版同帧一致。类型检查通过，实景和审片页的主题与交互审计各零问题。两张动图逐帧核对左右原图，四组阶段归因加总均与成图一致。
+
+###### 表面归属、轮廓阶梯与运动连续性
+
+**用户确认实施第二十批**　同格多表面怎样分配、连续斜线和曲线怎样形成规整台阶、镜头运动中怎样保住结构并减少反复跳动。沿用整景、自由转镜和高清目标，不增加按模型名或物件类别绘制的规则。独立入口 `experiments/moon-sun/twentieth/`。20-A 提取覆盖候选，20-B 结构选面，20-C 规整连续轮廓，20-D 跨帧跟踪，20-E 两景复测。保留原版、第十九批和第十二批池塘美术参考，不改默认渲染。
+
+**为什么第十九批看起来变化小**　[实验入口](../../experiments/moon-sun/nineteenth/hook.mjs)在场景已经写入几何缓冲后接管光照。[轮廓](../../experiments/moon-sun/nineteenth/compose.ts)能加深或减弱已选表面内的一两格，[历史](../../experiments/moon-sun/nineteenth/history.ts)能影响临界明暗档。二者都无法把一格从背景重新分给前景。模型剪影、开口、交叠关系及大部分块面结构仍由原采样决定。窄条数可以因降低亮度反差而减少，不能据此判定几何边更规整。第十九批是整景着色试验，未验证整景形状重排的上限。
+
+**对外部分析的复核**
+
+- 有依据的部分。只有两格就不能在同一行放下三段独立的暗、亮、暗。仅凭几何和颜色无法唯一推断作者想留哪段。Pixel B 的[建筑选样](../../tools/asset-pipelines/pixel-b/paint.py#L86)按材质累计经部件权重和中心距离修正的可见样本票，再取完整样本。同一部件近深度的光照才一起汇总。[叶团](../../tools/asset-pipelines/pixel-b/environment/garden.py#L40)和[铺地](../../tools/asset-pipelines/pixel-b/environment/bridge_scene.py#L187)还各有构形规则。它能提供参考，不能从一幅桥头图推断通用着色器的上限。
+- 需要修正的部分。外部分析把第十九批当成待做。实测池塘晴日连续受光 15,895 格、逐光分档 15,763 格命中初测的单格反差判据，无法把主因归给逐灯分档。色数对比只能否定少色就足够。99 与 24 格/米改变特征预算，场景、物件和投影也不同，不能据此推出必须降分辨率。固定 45°/30° 有利于地面主轴，不能整齐化任意朝向。普通直线即使斜率无理，也能让取整误差有界、长短步均匀分布。自由转镜会使离散结果换格，换格与反复闪动需要分开计量。局部单次着色的限制也不等于整个 GPU 渲染流程的限制。
+- 不重复的工作。[第十二批](../../experiments/moon-sun/twelfth/coverage.ts)与[第十四批](../../experiments/moon-sun/fourteenth/coverage.ts)已有中心加四个子样本、部件权重与同面判定。[框架细节层](../../packages/plugin-pixel-world/src/detail.ts)能在局部对指定刚性网格按角色作 3 × 3 选样。[第十四批轮廓](../../experiments/moon-sun/fourteenth/stairs.ts)沿边各查五格，[第十五批](../../experiments/moon-sun/fifteenth/raster.ts)能依据预先提供的直线和弧段排步。缺口在于自动从整景生成可跨帧对应的边界，并在选面前让整段共同决策。
+
+**建议的第一项验证**　先找出还有多少形状可以改变。用现有两景、同一相机和固定的着色设置，输出每格的可见表面候选及其覆盖分布，单独标出有竞争的格子。区分几何遮挡、同面材质分界与受光边。只允许从采到的候选中改选时，只有一个候选的格子无法换面。这是该采样条件下的改动范围上界，漏采细线仍需更密的离线参考检查。若主要碎形在单一表面内部，边缘工作只能改善剪影，需另查面内材质和明暗分区。先以无光、等色的面和轮廓看清变化，再看原尺完整着色，避免把换色当成换形。
+
+**20-A 先导取证**　两景均先做覆盖诊断。发现光照法线有意随地面倾斜，会把同一张薄片内部误判成断面。改用投影位置的片元导数还原几何法线，保留原光照法线用于着色。晴日 F72 实时 3 × 3 子样本的几何竞争面积为池塘 125,310 格（10.74%）、山道 143,650 格（12.32%）。5 × 5 检出而 3 × 3 没检出的分别有 23,832 和 25,118 格，反向为 227 和 359 格。两组格点并不嵌套，密采样也可能漏细线。按现有可见候选重新选面，能动的主要是边界，不能期望大部分单一表面内部自动变形。两个场景均参与先导诊断，后续冻结同一算法复测，不把山道称为未见场景。
+
+1. **同格归属。** 每条子采样射线先独立决定最近可见面，背景也参与。按稳定的实例与局部连续表面聚合，结合平面偏差与法线，避免把共材质的前后两层合在一起，也避免让同一平面上的三角剖分制造缝。以覆盖占比为基准，近似平票时看两侧是否延续成细线、是否会误封开口、是否有可靠的上一帧对应。相邻格联合选择可行的边界。禁止选中完全不可见的面。没有足够证据时回到覆盖基准，保留确定性平票规则。输出胜出样本的深度、法线、底色、发光和拾取身份，避免看得见灯却点到背景。此规则面向不透明和裁切表面，半透明效果单独合成。
+2. **整段阶梯。** 在相同两侧表面的候选带内连接轮廓。先检测转角、交叉、遮挡、极值和曲率变号。直线按实际斜率均匀分配余数。横向十格、纵向四格可排成 `2、3、2、3`，不强迫所有边宽二高一。曲线只在弯向和主轴一致的段内抑制不必要的反折，两侧共同保护线宽、孔隙和端点。比较若干条可行路径的覆盖损失、轮廓偏差和断裂代价。短线和交叉处证据不足就保留原形。自然边的真实尖角应留下。若所有合法选法都无法改掉大形，是否允许超出原覆盖移动轮廓需要另行决定。
+3. **跨帧连续。** 自第一项就保留面身份和连续投影位置。刚性边可借物体变换和原路径位置预测。曲面外轮廓随视点改变，要在当前可见边上重新匹配方向、位置与两侧表面，不能依赖不变的三角形编号。仅在当前候选近似等价时延续旧选择和台阶起点。遮挡、新显露、断开合并、切镜或缺少可信运动信息时使用当前帧。形变需上一帧顶点位置或可靠运动向量。保留停镜可重复性，同时测松手瞬间有没有整段跳回。禁止用旧 RGB 混色掩盖换格。
+
+**验证与停止条件**　相同输入保留原版、第十九批、纯覆盖、覆盖加整段约束、再加历史五条对照。后三条共用子样本及着色设置。用窄杆、孔隙、斜线、弧和交叠遮挡作可判定样例，两景检验完整画面。固定参数后以另一场景复测。对照停镜、分数格平移、单向慢转、反向回位、局部运动、遮挡显露和点灯。按可匹配的边记录多余换面、断线、误封孔隙、偏离投影和延迟跟随，另报匹配覆盖率和失配区域。运动补偿后仍要检查同一结构，不因剔除轮廓得到好数字。若只在放大裁图中改善、靠丢细线减少跳变、拾取错位或明显拖尾，停止推广。GPU 时间、附件开销与正常观看是否可辨同时记录。尚未验证 WebGL 2 下整段求解成本，先以离线同输入对照判断收益，不预设每帧读回或切换后端。
+
+**研究依据**　[Inglis 的矢量线像素化](https://src.acm.org/binaries/content/assets/src/2012/tiffany-inglis.pdf)讨论像素段斜率次序及曲率反折。[Coherent Stylized Silhouettes](https://gfx.cs.princeton.edu/pubs/Kalnins_2003_CSS/kalnins2003css.pdf)传播路径参数并在当前帧重新匹配剪影。[Active Strokes](https://gfx.cs.princeton.edu/pubs/Benard_2012_ASC/index.php)从散乱线样本连接和跟踪三维场景轮廓。它们分别支持上述子问题的研究价值，均未证明本工程能实时得到 Pixel B 的整景观感。
+
+###### 第二十批实测与取舍
+
+**范围**　[独立实验](../../experiments/moon-sun/twentieth/)只在打包时把选面插入几何和光照之间。两景沿用各自原有资产、动画、自由镜头、灯光和天气，通过相同的着色器和参数。第十二批高清池塘只作美术参照。原版、十九批综合、纯覆盖、结构选面、整段台阶、跨帧版分开显示。后四种共用十九批静态着色。原版与上批保留各自绘制流程，跨帧版不叠加十九批的明暗历史。未改动框架默认画法。
+
+**选面和轮廓**　每格九个独立深度结果，按实例、投影位置和几何法线聚合，只保留覆盖最多的两片及中心样本的访问位置。同票优先中心，再按离中心距离和确定顺序取样。三面交界且无多数时保中心。只有一片表面的小缝或薄片才查两侧横截面和纵向、斜向支撑。初版会把 0.65 格和 1.2 格的杆身错认成背景缝，现要求外侧回到同一表面，并保护已占多数的窄结构。胜者的颜色、法线、深度、材质及可点选身份共同写回，未混合新旧颜色。
+
+从有竞争的格沿两侧各走至多 24 格，检查两侧连续性并积分横截面覆盖。把可追踪段投影到正交的一次和二次基底，在斜率、弯曲、残差和偏移有限时用拟合位置决定取整。可用跨度至多 49 格。交点、换面和骤转会截断，不能据此推断任意长度全局最优。沿切面测试的容差也可能截短曲面轮廓。
+
+**时间处理**　记录上一帧获选的身份、深度、法线、子格坐标和刚体变换。在当前帧的两个真实可见面上分别回投，检查上帧相邻关系、法线、切平面误差和相对位移。缺少可信形变信息的动态网格在时间推进时不沿用。早期逐格历史让扰动直线重新多出 2 个异常台阶，弧线从 165 增至 186。改为仅处理短于 9 格且覆盖为 5 对 4 的近似平票，不动已保护的薄结构和长段。第一轮实景仍发现延迟。平移一整格后，池塘有 2,232 处、山道有 2,567 处起始边界未到对应实例。为此改为按当前投影运动方向限制历史，只对逆向变动和极微小位移保留旧选择。停镜使用确定性当前解。
+
+**受控试验**　[原始选择统计](../../test-results/pixel-environment/twentieth/fixture.json)与[对照图](../../test-results/pixel-environment/twentieth/fixture.png)。程序按射线解析生成已知深度、实例和边界，共用实景 GPU 选面、拟合与历史代码。每个宽度在 0 到 2 格再返回间隔 1/8 格采 33 帧，每帧观察 40 行。0.4 格的细杆和狭缝在纯覆盖下各缺 1,320 行，0.65 格分别缺 476、459 行。结构版均为 0，1.2 格基准也未断。0.4 格被画成一格宽，连续性以偏厚为代价。斜率 0.21 的直线原本就能排成四、五格步长。加 0.17 格正弦扰动，非四、五格的完整步从 174 降至 0。受扰圆弧由顶向外变长的异常步从 291 降至 165，仍有残留。相对受扰投影的最大误差由约半格增至 0.66 格。移动前板的测试同时检查遮住、露出及前板残留。短边相机在 ±0.035 格之间往复九帧，输入本身有微动，不能当作单向慢转。
+
+**整景判断**　[实时页](../../test-results/pixel-environment/twentieth/index.html)按 C 在上一批和当前画法之间切换。[同帧审片](../../test-results/pixel-environment/twentieth/compare.html)默认比较十九批综合与本批，可按 F 切换，S 分屏，微转用方括号逐步查看，页末展开受控样例。两景均用 F72、1440 × 810，每景晴日和夜景各一组。[原始度量](../../test-results/pixel-environment/twentieth/metrics.json)。竞争格是九条射线至少见到两个表面的格子。成图差异是相对十九批任一 RGB 通道改变的格数，含选面影响到的相邻描边与光照。台阶改选是诊断图上最终由拟合改选的格数。窄条沿横纵分别数宽一到三格且两端反向灰差大于 24 的段，包含有用细节。
+
+| 画面 | 竞争格占比 | 台阶改选 | 成图差异 | 灰度窄条，十九批 → 本批 | 强反差孤格，十九批 → 本批 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 池塘晴日 | 10.74% | 159 | 4,538（0.39%） | 47,579 → 47,165 | 3,323 → 3,218 |
+| 池塘雨夜 | 11.33% | 188 | 5,043（0.43%） | 36,720 → 36,326 | 2,969 → 2,883 |
+| 山道晴日 | 12.32% | 40 | 9,915（0.85%） | 34,012 → 33,055 | 2,284 → 2,017 |
+| 山道入夜 | 12.32% | 40 | 8,196（0.70%） | 16,575 → 16,160 | 1,013 → 920 |
+
+晴日原版的窄条内部，按面积去重后池塘 43.89%、山道 43.44% 与竞争格重合。过半条内像素不具备当前的换面条件，不能由此认定其余都来自照明。晴日仅按面积选面时窄条更少，池塘 46,907、山道 32,557，但受控细杆和狭缝也会消失。不能按窄条最少选优。原尺观察，人物、提灯、芦苇和风车窗格可读，屋顶碎斑、山道草地强光和池岸交叠碎边仍在。相对十九批整幅构形变化小，未取得用户观感认可。
+
+**资源代价**　高清含守卫边为 1442 × 812。按每个颜色附件与深度各四字节估算，九采样四个颜色附件及深度、五个逻辑尺寸中间附件和选面额外通道合计约 231.15 MiB。再计保留的十九批着色与其对照历史附件约 275.82 MiB。未计原始场景、变换表、其他密度缓存和驱动开销，非实测显存峰值。5 × 5 密采样仅用于诊断，内存更高。
+
+**移动时是否更稳**　[实例追踪与时序统计](../../test-results/pixel-environment/twentieth/motion.json)。受控短边九帧中相邻两步换面又换回 56 → 7 次，不能直接外推到任意转镜。受控前板每个宽度有 32 处从完全被挡变为完全显露，未见残留前板，确定为单一底面的新显露格未见选错。整景另外用两种运动检验。
+
+- **已知平移。** 锁定 F72，相机每步向右移动 1/8 格共八步，投影整体左移一格。追踪首帧逐行的每条实例交界 A|B，期望 B 穿过 A 所在格，把过程中相邻两步出现 B→A 计为反走。保留单格、交叉和第三实例经过的情况。相同实例内部折面不在此统计内。表中箭头为无历史的整段版 → 跨帧版。
+
+| 场景 | 追踪边界 | 反走次数 | 平移结束仍未到 B | 松手后仍未到 B | 松手发生实例变化的格数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 池塘 | 45,031 | 225 → 198 | 16 → 20 | 16 → 16 | 0 → 15 |
+| 山道 | 59,423 | 1,152 → 1,088 | 2 → 6 | 2 → 2 | 0 → 29 |
+
+- **自由微转。** 锁定 F72，每步偏航 0.007 弧度共八步。竞争格中双侧几何匹配占比的逐帧均值为池塘 49.64%、山道 38.15%，包含匹配后保留当前选择的格子。挥剑机位推进一帧仅 35.84%、9.84%，形变和遮挡依然限制可用历史。逐个屏幕位置看连续两步灰差均大于 32 且反向的次数，整段版 → 跨帧版为池塘 198,972 → 199,372、山道 107,684 → 107,811。改用 16 仍小幅增加。第八步松手时，池塘 2,628 格、山道 2,800 格 RGB 改变，灰差超过 24 的分别为 719、336 格。松手后与同机位无历史图完全相同，反向回位及大角度遮挡再回位后也还原。屏幕固定格统计混有真实移动和视差，不能证明转镜时更稳。即使精确回位，也不能宣称松手无跳动。
+
+**运行时间**　[池塘样本](../../test-results/pixel-environment/twentieth/pond-verification.json)和[山道样本](../../test-results/pixel-environment/twentieth/mill-verification.json)。Edge，RTX 5060 Ti，ANGLE D3D11，`EXT_disjoint_timer_query_webgl2`。晴日预热后交替正反顺序各模式测六次，转镜另测连续八步并核对末帧和普通拖动一致。单位为一次重绘的 GPU 毫秒中位数，不含显示器呈现，未测手机性能。
+
+| 场景 | 原版 | 十九批 | 纯覆盖 | 结构选面 | 整段台阶 | 跨帧版静止 | 微转整段版 | 微转跨帧版 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘 | 1.363 | 1.917 | 4.474 | 4.545 | 5.414 | 5.478 | 5.137 | 5.162 |
+| 山道 | 1.157 | 1.660 | 3.833 | 3.742 | 4.801 | 4.728 | 4.676 | 4.835 |
+
+**验证与复现**　[离线包](../../test-results/pixel-environment/pixel-world-20.zip)解压后打开 `index.html` 或 `compare.html`。[池塘](../../test-results/pixel-environment/twentieth/pond-turn.webp)与[山道](../../test-results/pixel-environment/twentieth/mill-turn.webp)动图左原版右本批，八步后倒放。逐帧核对左右原图。晴日与夜景原版和上批综合图同独立十九批对应帧逐像素一致。实测两景自由旋转、滚轮、播放、挥剑及回位，池塘另测三档密度、四种天气、自由行走、熄灯、调色、亮度及直接点选西岸灯。F66、72、78、90、104 五帧的提灯关闭后画面分别改变，再开均与停镜图一致。连续切动作时曾截到上一个运动结果，最终采集分别保留运动帧和停镜帧，在 GPU 完成且浏览器呈现后取图。实景与审片交互、320 和 390 像素宽视口、两页主题审计通过。未做人类盲测。
+
+在仓库根目录执行 `npx tsc -p experiments/moon-sun/tsconfig.json --noEmit`。`node experiments/moon-sun/twentieth/trial.mjs` 构建独立页并输出受控几何数据，`python experiments/moon-sun/twentieth/fixture.py` 评分。`node experiments/moon-sun/twentieth/review.mjs` 构建并采集两景，`python experiments/moon-sun/twentieth/measure.py` 输出画面统计和动图，`python experiments/moon-sun/twentieth/motion.py` 复核同帧、动图和实例运动。依赖此前保存的十二批独立页和十九批基准 PNG。复验本次发布的原始离线页可保留包内 `fixture-input.json`，执行 `node experiments/moon-sun/twentieth/review.mjs --frozen`，按页面摘要校验。框架同期接入画法配置，已另用当时的新源码构建和检查两景四种模式，重绘后的晴日 F72 与本次对应图一致，未改并行框架代码。
+
+**决定与下一步**　按整景收益和成本停止推广，保留为独立研究页。细杆与开口的连续性、有限轮廓的台阶规律、已知平移的反走均有可复核改善。九采样主要成本发生在选面之前，真实转镜的稳定收益仍不足。下一项建议先对固定同一表面内部的材质色块、光照块和描边分别统计，再试整片连通区的分组与跨帧对应，继续保留高清和自由镜头。是否允许超出实采候选改变轮廓尚未决定，本批未做，未启动下一批。
+
+###### 第二十一批面内像素簇
+
+**用户确认实施。** 在同一表面内生成连续色块，规整明暗及材质边界，跟踪运动中的色块。沿用高清 1440 × 810、自由转镜、缩放、点灯、天气和角色运动，池塘和风车山道共用参数。独立目录 `experiments/moon-sun/twenty-first/`。以第二十批作为几何与着色对照，不改框架默认或作品资产。
+
+**判断方法。** 上批发现过半窄条内部格没有采到竞争面，但相邻格仍可能落在其他实例或折面。这次逐段要求条内和两端全部几何连通，再区分底色已有、受光后出现、与描边重合及其他成分。先确认面内能改到的范围，再试区域颜色分组、边界处理和运动回投。保留各阶段同帧对照，成图变化量与实际细节改善分开记录。不能用跨面串色、吞掉细线、降低逻辑分辨率或上一帧残影换取小色块减少。
+
+**先导试验，未采用。** 直接取局部连通多数色，保护自发光分量超过 0.05 的区域。池塘晴日成图中，面积 1–4 格的小块从 57,352 降到 49,223，但沿行列完整连通、灰差大于 24 的窄条从 5,344 增到 5,452。山道也从 6,081 增至 6,120。单独优化小块总数会在区域内部引入新的短边。改为约束相邻边长和色块接触，保留直线和斜线；低强度自发光混合的表面也应参与测量，强发光体继续隔离。先导与后续的有效区域不同，分别对照各自的上一批基准。
+
+**跨帧先导，未采用。** 仅排除逆着位移的候选，仍允许横移时上下相邻色阶延长旧块。相机右移一格分八步，池塘晴日初始 63,407 处同面色阶分界，反走次数从 6,714 降至 4,794，但八步后还没到目标色的边界从 913 增至 5,420。山道从 1,717 增至 9,330。这是拖住边界造成的假改善。改用回投点距最近格心的剩余位移，并检查前后两帧沿运动方向的支撑和当前反侧的颜色。
+
+**第二十一批实测与取舍。** [池塘实景](../../test-results/pixel-environment/twenty-first/index.html) · [风车山道](../../test-results/pixel-environment/twenty-first/index.html?scene=mill) · [同帧与微转](../../test-results/pixel-environment/twenty-first/compare.html) · [离线包](../../test-results/pixel-environment/pixel-world-21.zip)。上一批和本批在同一位置的原始像素见[局部图](../../test-results/pixel-environment/twenty-first/detail.png)，左二十批，右二十一批。上行山道晴日左上角 (624,672)，下行池塘雨夜 (335,216)，各取 160 × 100 格，最近邻放大三倍。选取变化集中的区域，整幅差异小于这些局部。
+
+**实现范围。** 两景同一参数，沿用第二十批 3 × 3 选面与几何历史。保留第十九批连续合光和调色板，在合光分级之后、轮廓、发光、雾及光束之前重选现有色阶。`previous` 为二十批，`groups` 加分组，`clean` 再规整边界，`stable` 在此基础上启用色阶历史。后两版停镜时逐通道完全一致。实景用 C 对照二十批，审片默认上批与跨帧，微转默认规整与跨帧。P 播放或暂停，原尺和两倍可同步平移。未改变场景资产、框架默认和旧批次。
+
+- **表面与分组。** 利用获选子采样的位置重建几何。排除背景和发光分量大于 0.6 的格，要求相同实例、几何法线点积至少 0.94、三维间距至多 4 格、在两侧法线上的偏离至多 0.26 格。诊断红绿分别表示向右、向下连通，蓝为有效格。投票再检查材质标签、底色差、发光差与 OKLab 色阶距离。每行沿可通行的边左右各走最多四格，按同行最常见色阶的实际支持数，向上下各最多四行汇总。只选已有色阶，检查近邻接触、局部周长和直斜线，限制强反差改色。属于有限邻域近似，无全图唯一色块编号。伪色区分实例和色阶，可重复使用。
+- **边界。** 用两侧各三格的双色交界支撑纠正突起和反折，遇到断面、第三色或支撑不足时停止。能处理同一材质内的纹理色阶、阴影和明暗交界。硬材质标签、过大的底色差或不同实例不允许互相借色。没有改写几何轮廓。
+- **运动。** 在覆盖旧几何之前，把当前获选表面经实例矩阵投回前帧。检查实例、法线、深度、位移和前帧相邻同色支撑。仅当当前边界沿回投剩余位移方向也有同一候选、反侧仍支持当前色、邻域有共同历史且色阶代价足够小时改选。历史只读前一帧未跟踪的规整结果，不累积 RGB。大转角、缩放、时间跳变、日光或风力切换不沿用，发生形变的对象在时间推进时拒绝刚体回投。停止后重新计算。这里跟踪的是投影后局部色块的对应关系，未建立可跨遮挡持续存在的对象编号。
+
+**面内碎条的范围。** [测量与口径](../../test-results/pixel-environment/twenty-first/metrics.json)。F72 行列分别计宽 1–3 格、两端反向跳变均大于指定灰差、内部不越阈的条。每条都要通过内部及两端的全部同面连接。对上一批严格面内窄条，按同起点、长度、方向依次检索底色、连续合光和描边强度图，不要求亮暗极性相同。首次重合只作线索，不能证明某层造成该条。其余包含量化、混合和未能单独解释的成分。
+
+| 二十批 · 灰差 >24 | 全屏条数 | 严格面内 | 占全屏条数 | 底色重合 | 合光重合 | 描边重合 | 其余 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘晴日 | 47,165 | 5,462 | 11.58% | 16 | 2,813 | 2,069 | 564 |
+| 池塘雨夜 | 36,326 | 5,688 | 15.66% | 14 | 4,320 | 757 | 597 |
+| 山道晴日 | 33,055 | 6,235 | 18.86% | 11 | 5,653 | 221 | 350 |
+| 山道入夜 | 16,160 | 3,186 | 19.72% | 9 | 2,821 | 129 | 227 |
+
+上批数的是条内部的格子是否有几何竞争，本表数的是整条是否连两端同面。两种分母不能相减。晴日面内强窄条与无光底色直接重合的极少，简单整理材质贴图的覆盖面有限。未通过严格条件的部分还包括折面、细节、强发光和真实遮挡，不能统称为几何噪声。
+
+**成图变化。** 由二十批到本批停镜。1–4 格小块按同面四邻 RGB 各通道差至多 8 的连通块计数。反折取十二条邻边都连通的 3 × 3 窗口，统计连续三行或三列同极性强边回折一格的情况。最后一列为同面右、下邻对灰差绝对值之和的净损失，含正常纹理。四组图排除区的 RGB 改动均为零。
+
+| 条件 | 全图变色 | 面内小块 | 面内窄条 >12 | 面内反折 >12 | 面内窄条 >24 | 面内对比净损失 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘晴日 | 1.40% | 58,626 → 53,655 | 14,539 → 13,125 | 619 → 574 | 5,462 → 5,451 | 3.40% |
+| 池塘雨夜 | 1.35% | 49,420 → 44,954 | 15,341 → 12,250 | 1,081 → 577 | 5,688 → 5,002 | 5.58% |
+| 山道晴日 | 2.15% | 69,926 → 64,636 | 19,738 → 16,814 | 759 → 673 | 6,235 → 6,123 | 4.09% |
+| 山道入夜 | 1.31% | 45,051 → 42,612 | 12,286 → 9,898 | 555 → 485 | 3,186 → 2,953 | 4.85% |
+
+分组本身会增加局部反折。晴日灰差 >12 的池塘和山道面内反折在分组后分别为 802 和 1,334，加入边界规整才低于基准。晴日池塘全屏灰差 >24 的窄条反而从 47,165 增至 47,235，面内强反折也从 185 增至 190。原尺下主角、建筑和大明暗关系很接近，放大可见草地、石阶一些小色斑合并，也有纹理和高光减弱。没有盲测或用户审美验收。
+
+**受控反例。** [WebGL 实测](../../test-results/pixel-environment/twenty-first/fixture.json)。单一平面分别只变明度、只变色度。各扫八个相位，斜率 1/4，测试干净斜线与叠加振幅 0.93 格扰动的斜线。两组均得到同一结果，逆向台阶 477 → 7 → 0，偏离干净参考的格数 876 → 241 → 241，分别为输入、分组和规整。干净线、单格直线与缝、斜线内部和不同实例的窄嵌条未改色。两组各 512 个同面孤点全部消失。设计刻意留下的单格点缀也可能被删，不能把小块越少当作越好。
+
+**运动。** [逐步数据](../../test-results/pixel-environment/twenty-first/motion.json) · [池塘微转](../../test-results/pixel-environment/twenty-first/pond-turn.webp) · [山道微转](../../test-results/pixel-environment/twenty-first/mill-turn.webp)。无损动图左二十批右本批，0–8 步后倒放。下表单独隔离色阶跟踪，箭头为 `clean` → `stable`，几何历史两侧都开启。晴日锁定 F72，右移相机八次，每次 1/8 格。只取首帧同面水平相邻的异色阶 A|B，B 应向左经过 A，反走为相邻两步 B→A。保留第三色经过。松手变化另数全屏描边前色阶。
+
+| 场景 | 追踪边界 | 反走次数 | 第八步未到 B | 松手后未到 B | 松手变化格数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 池塘 | 63,386 | 6,712 → 5,055 | 922 → 878 | 917 → 917 | 26 → 1,300 |
+| 山道 | 94,204 | 11,566 → 8,480 | 1,718 → 1,645 | 1,703 → 1,703 | 70 → 2,413 |
+
+微转每步偏航 0.007 弧度。可处理格中匹配比例逐帧平均为池塘 89.49%、山道 88.59%，挥剑推进一帧为 70.36%、69.14%，包括匹配但未改选。固定屏幕格连续两步灰差 >16 且反向，二十批 → 规整 → 跟踪分别为池塘 497,542 → 483,816 → 482,790，山道 312,472 → 301,673 → 299,513。改为 >32，池塘 199,372 → 199,481 → 199,419，山道 107,811 → 107,577 → 107,576。与视差、遮挡和真实运动混在一起，不能证明自由转镜普遍更稳。微转第八步松手时，规整 → 跟踪的 RGB 改动格数为池塘 2,675 → 5,391，山道 2,843 → 7,797，其中灰差 >24 为 718 → 738、337 → 359。两版松手后逐像素相同。历史有明确的重新归位成本。
+
+**成本与验证。** [池塘计时](../../test-results/pixel-environment/twenty-first/pond-verification.json) · [山道计时](../../test-results/pixel-environment/twenty-first/mill-verification.json) · [审片检查](../../test-results/pixel-environment/twenty-first/gallery-verification.json)。Edge WebGL 2，RTX 5060 Ti，ANGLE D3D11，1440 × 810。`EXT_disjoint_timer_query_webgl2` 单次重绘毫秒中位数，静止预热后正反顺序交替六次，转镜另测八步，计时末帧与手动拖动一致。受采样波动影响，不能据微小反序判断哪一步加速。五张含守卫格 RGBA8 缓冲估算再加 22.33 MiB，另有上批约 231 MiB 选面及原着色缓冲。未测手机性能。
+
+| 场景 | 原版 | 二十批 | 分组 | 规整 | 跨帧静止 | 微转二十批 | 微转规整 | 微转跨帧 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘 | 1.255 | 5.681 | 5.647 | 6.220 | 6.264 | 5.190 | 5.937 | 5.506 |
+| 山道 | 1.075 | 4.925 | 5.398 | 5.701 | 5.784 | 4.972 | 5.657 | 5.711 |
+
+两景日夜原版及上批版与独立二十批相同图逐像素一致。实测转镜、反向、大角度遮挡再回位、缩放、动作、播放、暂停和切景。池塘另测天气、行走、挥剑、三档分辨率、单灯拾取、总开关、滤色和亮度。提灯 F66、72、78、90、104 五帧重新点亮后与停镜原图逐像素一致。两页各七个主题审计状态通过，另测 320、390 像素宽视口、分屏、同步放大、逐步对齐和自动回放。离线包 255 文件通过 CRC 和逐文件比对，含实景、审片、两景 PNG、无损动图和测量结果，解压后直接打开 `index.html` 或 `compare.html`。
+
+复现从仓库根目录运行 `npx tsc -p experiments/moon-sun/tsconfig.json --noEmit`。在 `experiments/moon-sun/twenty-first/` 下执行 `node trial.mjs`、`node review.mjs`、`python -B measure.py`、`python -B motion.py`。需要已保存的二十批日夜原图和其中的十二批参照。`node review.mjs --frozen` 可重新采集已打包实景。当前 `index.html` SHA-256 为 `a25aaa57caa7aa6ca49518d15cb0025b74a2a388fef03362699d2778b7b870ec`。
+
+**决定和下一步。** 保留为独立研究页，不接入框架默认。面内中等反差碎条和平移反走有收益，正常尺寸的整景差异依然小，强反差窄条多数不满足同面条件。下一步建议先把剩余强边按真实物体遮挡、同实例折面、内外描边与光照交界分开，原尺检查哪些短边影响主体可读性。只有能保住细线和真实纹理时，再试在着色前合并连续的明暗分区。未决定允许跨实例改形，未启动下一批。
+
+###### 第二十二批跨面强边与明暗分区
+
+**用户确认实施。** 继续做整景通用底层算法，保留两景、1440 × 810、自由视角、缩放、日夜、天气、点灯及动作。第二十一批综合版为同机位对照。独立目录 `experiments/moon-sun/twenty-second/`。不改作品素材、旧批实验或框架默认。不按树、建筑或角色名称写规则，不允许跨实例改写几何归属。
+
+**先定作用范围。** 上批严格面内的强反差窄条只占晴日总条数的 11.58% 和 18.86%。先给每对相邻像素记录实例、几何连续性及深度断差，区分同面、折面、近接、遮挡候选和背景。再分别关掉最终描边、接触与折痕、主光投影和局部灯光，核对原有强边、碎条哪些消失、哪些新增。几何和着色证据允许重叠，近接不等于同一物体。按实际覆盖率选择明暗分区和跨面处理方式，分别验证是否牺牲长边、单格结构、亮点和运动稳定。
+
+**先导结果与选路。** 四种单独关项均用真实渲染重新合成，核对两景晴日和夜景的框架原版、第二十一批综合版均与独立原图逐像素一致。晴日池塘 47,235 条强窄条中，20,986 条穿过不同实例且有视深断差，关描边后该组有 61.8% 不再以原位置、宽度和极性出现。山道 32,888 条中同类为 19,376 条，其中关描边影响 43.0%，关主光投影影响 41.7%。山道仅同一连续面的一组 6,123 条中，有 93.2% 对主光投影敏感。关投影同时让池塘增加 16,689 条、消失 11,755 条，不能用全局减光取代明暗组织。池塘雨夜同实例近折面有 67.5% 对接触和折痕项敏感。
+
+据此在材质计算前先组织主光可见区，再独立试跨面接缝处的描边及接触关系。保留局部灯、投影、深度和轮廓，不把跨实例色彩平均混在一起。分别对比只改光、只改接缝和两者合用。长边保留和局部纹理损失与碎条变化同时检查。
+
+**首轮取舍。** 在光源视角直接利用投影深度图、接收面朝向和相对格点支撑，先确定明暗，再计算材质响应。首版综合处理的晴日池塘、山道强窄条分别从 47,235、32,888 降至 41,178、28,314，但旧长边原位连续保留率只有 86.88%、82.05%。接缝图还把连续斜坡的大块区域标成接触项。仅凭相邻视深差不足以区分斜坡和接缝。剔除同一连续面，并提高长轮廓的保护权重，复测净损益。不能用成图变化面积选优。
+
+剔除连续斜面后，山道晴日变色面积从 19.19% 降至 5.56%，长边原位保留从 82.05% 升至 85.33%，强窄条 28,690。两景晴日微转灰差 >32 的反向跳变次数均下降。但单格投影在台阶转折处两侧支撑未必正好相对，异色短轮廓也可能被弱化。继续保护跨过中心的斜向支撑、强色差与强发光邻面，另用独立图案核对。
+
+**交付与判断。** [森林池塘](../../test-results/pixel-environment/twenty-second/index.html) · [风车山道](../../test-results/pixel-environment/twenty-second/index.html?scene=mill) · [同帧审片](../../test-results/pixel-environment/twenty-second/compare.html) · [局部三倍图](../../test-results/pixel-environment/twenty-second/detail.png) · [离线包](../../test-results/pixel-environment/pixel-world-22.zip)。实景按 C 在第二十一批和当前画法间切换，1–5 选原版、上批、只调整明暗、只处理跨面、综合。审片可分屏、定位、同步放大和逐步回放。池塘另附第十二批高清独立参照。正常尺寸下，人物、建筑、轮廓层次和大块亮暗仍很接近。局部草地的点状投影减少，部分石缝、高光及小叶片也变淡。仍有密集的锯齿和碎色。保留独立研究，不替换默认渲染。未做盲测，未获用户审美确认。
+
+**最终算法。** 两景相同参数。保留原有几何采样、历史匹配和色阶分组。明暗处理在材质响应之前，接缝分别作用于连续光照和最终描边。只读周边几何，不转移其他实例的颜色、深度或归属。
+
+- [主光分区](../../experiments/moon-sun/twenty-second/zones.ts)用受光面的平面斜率换算 5 × 5 投影深度图中各点的接收深度。中心在内圈属少数且外圈也不同意，或内圈有至少七格不同意时，才翻转可见性。沿任一轴两侧都有同类支撑就保留，允许细影拐一格。低入射角、背光与强发光沿用单次投影。这个范围只处理局部主光边界，不重画大块光型，也不改局部灯的分布。
+- [相邻关系](../../experiments/moon-sun/twenty-second/geometry.ts)用实例、法线、重建后的空间距离及离面距离区分连续面、折面与深度跳变。[跨面衔接](../../experiments/moon-sun/twenty-second/seams.ts)沿近侧轮廓双向各找最多四格，允许一格台阶。在近色、缺少支撑的短边减轻重复描边，浅接缝适当减弱接触暗色和折痕。底色差大或强发光的交界保留，单格细杆和长边保护外侧描边。内侧第二道线、相邻接触项和后续分组仍可变化。
+- [九种诊断](../../experiments/moon-sun/twenty-second/pipeline.ts)包括底色、几何、四种单独关项、投影分区、接缝和改动。改动图显示着色决策，含随后量化成同色的格。最终 RGB 差异另从截图计算。
+
+**静帧。** [全屏指标](../../test-results/pixel-environment/twenty-second/metrics.json) · [几何分组和关项对照](../../test-results/pixel-environment/twenty-second/survey.json)。F72，1440 × 810。灰度为 Pillow L。窄条宽 1–3 格，两侧灰差 >24 且方向相反，内部相邻灰差 ≤24。按行、列分别计，含真实纹理。变色指任一 RGB 通道改变。长边要求同极性的强边邻对连续至少八行或列，每步允许一格横移。原位保留先取同位置、同极性且仍超阈的交集，再找长边，轻微挪动或一处变淡也能切断整段。净对比损失为全图水平、垂直邻对绝对灰差总和的降幅。
+
+| 场景 | 上批强窄条 | 只改明暗 | 只改接缝 | 综合 | 减少 | 变色 | 长边原位保留 | 净对比损失 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘晴日 | 47,235 | 45,968 | 44,840 | 43,585 | 7.73% | 3.08% | 92.41% | 3.19% |
+| 池塘雨夜 | 35,595 | 33,876 | 31,154 | 29,422 | 17.34% | 3.49% | 86.24% | 5.89% |
+| 山道晴日 | 32,888 | 30,284 | 32,148 | 29,542 | 10.17% | 5.02% | 87.76% | 4.37% |
+| 山道入夜 | 15,872 | 14,791 | 14,702 | 13,622 | 14.18% | 4.24% | 87.63% | 4.63% |
+
+**收益集中在哪里。** 所有宽度按所跨相邻关系中优先级最高的一类唯一归组，异实例且有深度跳变的组优先于近接、同实例和同面。综合版池塘晴日少了 6,505 条旧窄条，也出现 2,855 条新窄条。净减少的 3,650 条中，同实例近折面贡献 1,566，连续面贡献 1,049，异实例深度跳变贡献 673。山道晴日连续面净少 1,703 条，异实例近接反增 158 条。异实例深度跳变组两景晴日仅从 20,986 降至 20,313 和 19,376 降至 18,481，降幅 3.21% 和 4.62%。直接关闭描边会影响很多边，本批能安全减弱的范围小得多。灰差 >12 和 >24 下，逐类旧数减消失加新增均与独立全屏计数相符。
+
+**细节反例。** [WebGL 受控图](../../test-results/pixel-environment/twenty-second/fixture.json)用同一着色器独立检查明暗和权重。光暗互换各扫八个相位，扰动斜边偏离理想边界的格数各从 591 降至 278。干净半平面、单格直线与缝、台阶折线、斜线内部、强发光点均无翻转。平面和每格视深变化 3.125 格的斜面上，孤点各 64 个都被消去，斜面内部的接缝权重未变。美术有意留下的孤立投影也可能丢失。近色短接缝选点的描边与接触权重为 15、77，满值 255。强色差与强发光对照均为 255、255，长线和单格杆为 255、77。实景强发光标记包含水面，不能等同灯具。池塘晴日、雨夜分别有 16、31 个标记格最终 RGB 变化，山道均为 0，四组均无标记格灰差 >24。
+
+**运动。** [平移及松手记录](../../test-results/pixel-environment/twenty-second/motion.json) · [池塘无损微转](../../test-results/pixel-environment/twenty-second/pond-turn.webp) · [山道无损微转](../../test-results/pixel-environment/twenty-second/mill-turn.webp)。左上批、右本批。逐帧核对 0–8 再 7–1 共 16 帧，倒放不计统计。晴日冻结 F72，微转每步偏航 0.007 弧度，统计同一屏幕格连续两步都超阈且方向相反的次数。平移每步 1/8 格，共八步。首帧两版同时有同极性灰差 >24 的水平邻对 A|B，按各自灰度记录左格更接近 B 后又退回 A 侧的次数。与上批描边前的同面色阶跟踪口径不同。
+
+| 场景 | 微转反向 >16 | 微转反向 >32 | 共同平移邻对 | 平移反走 | 其中退回灰差 >24 | 微转松手 RGB 改变 | 其中灰差 >24 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘 | 482,790 → 460,278 | 199,419 → 185,806 | 66,084 | 1,772 → 1,907 | 829 → 727 | 5,391 → 5,414 | 738 → 702 |
+| 山道 | 299,513 → 282,623 | 107,576 → 93,720 | 48,098 | 1,571 → 1,536 | 783 → 783 | 7,797 → 8,255 | 359 → 360 |
+
+池塘平移反走总数增加，退回灰差 >12 的次数为 1,371 → 1,367，新增集中于小幅变化。松手后仍偏 A 的邻对为池塘 82 → 82、山道 99 → 98。反向拖回和大角度遮挡回位均与起点逐像素相同。微转包含视差、遮挡与真实运动，部分改善可能来自反差减弱，不能推断任意自由镜头更稳。
+
+**成本与验收。** [池塘计时](../../test-results/pixel-environment/twenty-second/pond-verification.json) · [山道计时](../../test-results/pixel-environment/twenty-second/mill-verification.json) · [审片检查](../../test-results/pixel-environment/twenty-second/gallery-verification.json)。Edge WebGL 2，RTX 5060 Ti，ANGLE D3D11。`EXT_disjoint_timer_query_webgl2` 单次重绘毫秒中位数。静止预热后正反交替六轮，转镜另测八步。山道转镜计时较低，样本少且有波动，不据此判定加速。新增一张含守卫格的 RGBA8 纹理，4,683,616 字节，约 4.47 MiB。仍依赖此前约 231 MiB 的选面、22.33 MiB 的分组和原有着色缓冲。未测手机硬件。
+
+| 场景 | 原版 | 二十一批 | 只改明暗 | 只改接缝 | 本批综合 | 转镜上批 | 转镜本批 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘 | 1.750 | 5.859 | 6.139 | 6.264 | 6.296 | 5.671 | 6.088 |
+| 山道 | 1.171 | 5.592 | 5.854 | 6.029 | 5.898 | 5.951 | 5.562 |
+
+两景日夜原版和第二十一批综合与上批保存帧逐像素相同。验过拖动、反向、遮挡回位、缩放、动作、播放暂停、切景、C 切换及诊断恢复。池塘另验三档分辨率、天气、行走挥剑、灯具拾取、开关、滤色和增益，提灯 F66、72、78、90、104 复亮与停镜原图相同。两页分别通过七个主题审计状态，无违规。另验 320、390 像素宽视口、分屏、联动缩放与定位、前进和循环回放。离线包 226.4 MiB，含两页、243 张 PNG、两张无损 WebP 和七份 JSON，共 254 个文件，CRC 和逐文件 SHA-256 相符。解压后直接打开 `index.html` 或 `compare.html`。
+
+复现从仓库根目录运行 `npx tsc -p experiments/moon-sun/tsconfig.json --noEmit`。在 `experiments/moon-sun/twenty-second/` 依次执行 `node trial.mjs`、`node review.mjs`、`python -B measure.py`、`python -B motion.py`、`python -B survey.py`。依赖前两批保存的原图、NumPy 和支持动画 WebP 的 Pillow。`node review.mjs --frozen` 可重采已打包页面。本批 `index.html` SHA-256 为 `ef17d55d30f6c4b78b8cff00a568f8a8d4493dfd21af5ac44ecdf97a6c9ff5d2`。
+
+**待决定。** 建议先在同一批微转帧中分辨能稳定追踪的遮挡轮廓与时隐时现的短边，再决定是否给连续轮廓统一安排线宽和断续。对照保留强结构线的版本，同时看原尺、平移小幅反走和长边损失。继续扩大局部消点范围可能进一步抹掉亮缝与纹理。未决定改变几何归属或进入下一批。
+
+###### 第二十三批跨帧轮廓与明暗形状
+
+**用户确认实施。** 沿用第二十二批综合版对照。先追踪跨帧轮廓，再根据稳定结构与短暂碎边的实测差异试验连续轮廓的线宽、台阶和断续，独立尝试改变明暗区边界形状。继续做整景通用算法，森林池塘与风车山道共用参数，保留高清 1440 × 810、自由转镜、角色动作、天气、调灯及缩放。独立 `experiments/moon-sun/twenty-third/`，不改旧批、游戏或框架默认。
+
+**验收设计。** 近侧和远侧同时核对实例、位置、方向和深度，避免用同一屏幕格的明暗反转代替轮廓身份。只积累连续匹配时长，未匹配可能是遮挡或新出现，不能直接判为噪点。先用相同八步微转测覆盖，再比较只改轮廓、只改明暗、综合和关闭轮廓历史的综合版。保留长边、薄杆、窄缝和发光细节为反例。对照旧批独立原图，单列平移反走幅度、松手跳色、运动和 GPU 成本。
+
+**先导结果。** 逐帧把当前可见近侧和远侧的实际采样点投到上一帧，核对两侧身份、朝向、法线和离面距离。每个方向最多记八帧。匹配时长与同一对实例的轮廓长度分开测，最长方向至少八格记长边。激活拖动后连续八步，每一步独立计当帧可见的近侧格。剔除两侧夹紧的细线和强发光保护格后，池塘长边、短边连续两次及以上匹配的比例为 77.34%、68.88%，山道为 67.33%、61.46%。短边也有大量稳定结构，不能按长度整组抹去。另保留不使用轮廓历史的综合版对照，检验历史实际带来的变化。
+
+**第一轮取舍。** 以最长 15 格的跟踪段估计局部台阶，近侧内部减轻第二道线。以接收面外推 11 × 11 光源投影，检查实心区域与细线。初版山道晴日碎条从 29,542 降到 26,889，但长边原位保留只有 83.99%，描边诊断显示 95,598 格减弱、59 格增强，还出现整段斜坡。原因是没有记录轮廓的格并不都属于轮廓内侧。改为核对真实外侧边的方向、深度和相邻近侧身份才调整第二道线，并加强明暗边界中窄影和孔隙的保护。
+
+**追踪反例。** 收紧内侧描边后，开启轮廓历史相对关闭时，山道微转灰差 >32 的反向变化反增 7 次，灰差 >16 反增 262 次。松手时全屏 RGB 变动 16,906 格，上批为 8,255。按失配程度普遍减淡短线会在松手时恢复很多本来稳定的线。取消普遍减淡，只让历史影响两侧都有支撑、局部出现方向反折的段，失配时避免把描边内移到新面。
+
+**交付与结论。** [实时演示](../../test-results/pixel-environment/twenty-third/index.html) · [同帧审片](../../test-results/pixel-environment/twenty-third/compare.html) · [三倍局部](../../test-results/pixel-environment/twenty-third/detail.png) · [离线包](../../test-results/pixel-environment/pixel-world-23.zip) · [独立实现](../../experiments/moon-sun/twenty-third/)。原尺看，山道草地的投影较连贯，池畔芦苇间的重复暗线变轻，个别细亮缝也变淡。角色、风车和前景的整体轮廓接近上批。微转时主要改善来自当前帧的轮廓和明暗处理，历史单独带来的变化很少。保留对照入口供审片，未进入框架默认流程，未获人工美术验收。
+
+**最终处理。** [追踪](../../experiments/moon-sun/twenty-third/tracking.ts) · [连续段](../../experiments/moon-sun/twenty-third/paths.ts) · [描边](../../experiments/moon-sun/twenty-third/ink.ts) · [明暗](../../experiments/moon-sun/twenty-third/shapes.ts)。同一对近远实例沿切向最多检查左右各七格，取最长段，等长时固定方向，避免历史改变方向。用两侧各三格估算台阶偏移，连续段有支撑且存在局部反折时，允许将一部分描边向近侧内移一格。运动中匹配不足三帧的双侧反折只减淡，不内移。历史不提供颜色，不改变几何归属。主光投影用接收面外推的 11 × 11 邻域判断明暗区域是否有足够支撑，约束窄线、亮缝和宽区。本批处理有界连续段和局部明暗区，未做跨整幅的轮廓拟合或连通域重绘。
+
+**连续性。** [逐步计数](../../test-results/pixel-environment/twenty-third/paths.json) · [池塘第八步](../../test-results/pixel-environment/twenty-third/pond-sun-history-turn-8.png) · [山道第八步](../../test-results/pixel-environment/twenty-third/mill-sun-history-turn-8.png)。等长时固定方向后，每步只记当前可见格，八步相加。连续指至少连续匹配两次，首次指仅匹配到上一帧。诊断图分别用青、金、紫表示连续、首次和未匹配。未匹配可能来自正常遮挡变化。两景超过六成短边连续匹配，缺乏按短边长度统一淡出的依据。
+
+| 场景与边型 | 连续 | 首次 | 未匹配 | 连续占比 |
+| --- | ---: | ---: | ---: | ---: |
+| 池塘长边 | 229,975 | 25,365 | 42,310 | 77.26% |
+| 池塘短边 | 112,095 | 17,815 | 34,414 | 68.22% |
+| 池塘细线和保护格 | 68,113 | 8,864 | 13,153 | 75.57% |
+| 山道长边 | 249,212 | 36,271 | 84,944 | 67.28% |
+| 山道短边 | 135,195 | 27,294 | 59,589 | 60.88% |
+| 山道细线和保护格 | 66,922 | 9,673 | 18,116 | 70.66% |
+
+**静帧。** [完整计量](../../test-results/pixel-environment/twenty-third/metrics.json) · [池塘描边变化](../../test-results/pixel-environment/twenty-third/pond-sun-ink.png) · [山道明暗变化](../../test-results/pixel-environment/twenty-third/mill-sun-shadows.png)。F72，1440 × 810。同位置、同机位的原版与上批综合均与上批存图逐像素相同。强反差碎条为宽 1–3 格、两端灰差 >24 且方向相反、内部未越阈的水平或竖直条。反折为三行同极性强边左右左或右左右，转置再计。长边原位保留要求同位置、方向、极性且交集仍连续至少八格，允许每步侧移一格。挪位或稍微变淡也可能打断长边。对比度净损按全图右、下相邻灰差绝对值总和计算。
+
+| 画面 | 上批碎条 | 只改轮廓 | 只改明暗 | 综合 | 减少 | 反折前 → 后 | 原位长边保留 | 对比度净损 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [池塘晴日](../../test-results/pixel-environment/twenty-third/pond-sun-final.png) | 43,585 | 41,395 | 42,650 | 40,454 | 7.18% | 1,222 → 1,000 | 90.78% | 1.92% |
+| [池塘雨夜](../../test-results/pixel-environment/twenty-third/pond-night-final.png) | 29,422 | 28,486 | 28,420 | 27,498 | 6.54% | 1,278 → 1,025 | 91.75% | 1.80% |
+| [山道晴日](../../test-results/pixel-environment/twenty-third/mill-sun-final.png) | 29,542 | 28,871 | 27,840 | 27,176 | 8.01% | 1,024 → 844 | 87.59% | 4.11% |
+| [山道入夜](../../test-results/pixel-environment/twenty-third/mill-night-final.png) | 13,622 | 13,066 | 12,781 | 12,226 | 10.25% | 491 → 393 | 88.70% | 3.03% |
+
+晴日池塘只改轮廓时原位长边保留 93.04%，只改明暗为 97.66%。山道相应为 95.51%、92.01%。两景造成长边损失的主要环节不同。四帧综合版分别有 3.27%、3.42%、4.79%、4.21% 的格子变色。强发光中心格中，池塘晴日、雨夜有 1、3 格 RGB 变化，山道两帧均为零，四帧均无灰差 >24 的变化。
+
+**与上批断边分类衔接。** 四帧 `links` 与上批逐像素一致。沿用 [上批 events 与六类优先级](../../experiments/moon-sun/twenty-second/survey.py)，对每条碎条覆盖的所有邻对取最高类别，横竖分别计数，各类加总与上表一致。下表只列跨不同实例且视深差超过 2.85 格的一类。它含真实细节，实例也不等于逻辑物件。山道晴日该类仍占剩余碎条近三分之二，异实例近接一类还从 1,510 增至 1,595。
+
+| 场景 | 上批 | 只改轮廓 | 只改明暗 | 综合 | 减少 | 占综合全部碎条 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘晴日 | 20,313 | 19,320 | 20,057 | 19,072 | 6.11% | 47.14% |
+| 池塘雨夜 | 11,786 | 11,515 | 11,513 | 11,263 | 4.44% | 40.96% |
+| 山道晴日 | 18,481 | 18,025 | 17,669 | 17,222 | 6.81% | 63.37% |
+| 山道入夜 | 8,241 | 7,828 | 7,909 | 7,497 | 9.03% | 61.32% |
+
+**运动。** [原始统计](../../test-results/pixel-environment/twenty-third/motion.json) · [池塘微转](../../test-results/pixel-environment/twenty-third/pond-turn.webp) · [山道微转](../../test-results/pixel-environment/twenty-third/mill-turn.webp)。无损 WebP 左为上批，右为本批，0–8 再 7–1 循环，每帧 120 毫秒。统计只用正向八步，晴日 F72 每步 0.007 弧度。同屏格连续两步灰差均 >32 且方向相反计一次。未补偿视差和遮挡，细节变少也会降低计数。
+
+| 场景 | 上批 | 只改轮廓 | 只改明暗 | 综合关历史 | 综合开历史 | 综合比上批减少 | 单独开历史减少 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘 | 185,806 | 181,295 | 180,877 | 176,419 | 176,374 | 5.08% | 45 次 |
+| 山道 | 93,720 | 92,891 | 88,006 | 87,174 | 87,162 | 7.00% | 12 次 |
+
+开启历史相对关闭仅少 0.026%、0.014%，灰差 >16 也只分别少 24、16 次。微转松手时任一通道变动的格数仍由 5,414、8,255 增到 6,170、9,703。灰差 >24 的变动从 702、360 降至 679、353。反向拖回起点松手时，池塘从 585 增至 590，山道从 127 降至 126。两景反拖与大角度遮挡回位的最终画面都与各自起点逐像素一致。
+
+每步右移 1/8 格，共八步。仅统计本次两版起点共有的同极性强边，分母与上批对照组不同。某格更接近右侧亮度后又退回左侧亮度算反走，可能受到第三色干扰。池塘平移松手的强跳色增加，保留 `motion.py` 的警告。
+
+| 场景 | 共用强边 | 反走前 → 后 | 退回灰差 >24 | 末步仍落后 | 松手灰差 >24 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 池塘 | 63,187 | 1,887 → 1,834 | 702 → 564 | 93 → 99 | 25 → 29 |
+| 山道 | 45,848 | 1,619 → 1,565 | 777 → 683 | 126 → 125 | 29 → 29 |
+
+**成本与验收。** [池塘实测](../../test-results/pixel-environment/twenty-third/pond-verification.json) · [山道实测](../../test-results/pixel-environment/twenty-third/mill-verification.json) · [审片实测](../../test-results/pixel-environment/twenty-third/gallery-verification.json) · [WebGL 反例](../../test-results/pixel-environment/twenty-third/fixture.json)。Edge WebGL 2、RTX 5060 Ti、ANGLE D3D11。GPU 查询中位数，静止重绘六次，转镜八步，单位毫秒。历史和轮廓缓冲各 9,367,232 字节，共新增 17.87 MiB，仍需原有选面和着色缓冲。未测手机硬件。
+
+| 场景 | 原版 | 上批 | 只改轮廓 | 只改明暗 | 综合 | 转镜上批 | 转镜综合 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 池塘 | 1.217 | 6.243 | 6.591 | 6.594 | 7.266 | 6.478 | 6.690 |
+| 山道 | 1.131 | 6.098 | 6.648 | 6.331 | 7.237 | 6.208 | 6.689 |
+
+受控图案中连续追踪时长 1、2、3，替换身份或改变深度后回到 1。直边、细杆、强发光中心保留原描边，失配反折不向内移。明暗互换各测四相位，干净斜面、单格折线、直细线和宽区均零误改，小块各从 68 格降到 20 格。这不能保证实景所有小块都应删除。
+
+两景已验日夜、缩放、微转、反拖、遮挡回位、动作、播放暂停、换景、C 切换和诊断恢复。池塘另验天气、三档分辨率、行走挥剑、调灯拾取、增益、滤色、单灯及全灭，提灯 F66、72、78、90、104 五帧开关后复亮一致。审片页已验切换、分屏、联动放大、定位、逐步与循环、追踪开关对照和返回。窄屏检查 320、390 像素宽。[实时页七状态](../../test-results/pixel-environment/twenty-third/audit/ui-audit-report.json)和[审片页八状态](../../test-results/pixel-environment/twenty-third/audit-compare/ui-audit-report.json)主题审计零违规。离线包 227.5 MiB，含两页、273 张 PNG、两张无损 WebP、七份 JSON，共 284 个文件，CRC 与逐文件 SHA-256 均相符。解压后直接打开 `index.html` 或 `compare.html`。
+
+复现从仓库根目录运行 `npx tsc -p experiments/moon-sun/tsconfig.json --noEmit`。在 `experiments/moon-sun/twenty-third/` 依次运行 `node trial.mjs`、`node review.mjs`、`python -B paths.py`、`python -B measure.py`、`python -B motion.py`。依赖上批存图、NumPy 和支持动画 WebP 的 Pillow。`node review.mjs --frozen` 可采集既有页面。`index.html` SHA-256 为 `2a882af5771309f0d2c36976adc71ca9be8bf7cfd615364a007ce55549049850`。
+
+**用户决定到此结束。** 用户对比原版后认为整景改善有限，性能成本过高。整景渲染优化止于第二十三批，不启动第二十四批，不把实验画法设为框架默认。保留已有实验和对照。长边挪位与真实中断的区分、更长段拟合和历史取舍不再列为待办。
+
+**「原版」的含义。** [实时页](../../experiments/moon-sun/twenty-third/viewer.ts)的 `1` 对应 `stock`，沿用框架原有渲染。森林池塘使用[第八批精修布景](../../experiments/moon-sun/eighth/compare.ts)的高清档 1440 × 810，审片页的「十二批高清」是另存的美术参照。风车山道使用[原山道场景](../../experiments/moon-sun/nineteenth/mill.ts)和框架原画法。两景从第十九批起沿用这个技术对照。按 `C` 默认对照的是第二十二批。
+
+###### 林地与营火的像素光影参考
+
+**外部作品分析，未改画法或选稿。** [异星田园风的演示](https://www.bilibili.com/video/BV1N7ULzoEGN/)自述为 3/4 俯视、八向移动的 HD-2D 像素生存游戏，火是主要光源和玩法中心。细节依据用户给的七张截图，动态依据原片的分段抽帧。浏览器播放流为 576 × 360，只用于判断变化。未见工程，无法认定引擎、资产生成方式、内部缓冲区尺寸或具体着色器。
+
+**像素格测量。** 补充的四张截图原文件为 2132 × 1305，去掉左右黑边的视频有效宽度约 2090 像素。在每张图的相同区域，将水平相邻颜色差的 RGB 向量长度取 1.3 次方，按列平均、去均值后看频谱。场景最明显的间隔约 2.45 像素，右下角游戏帮助文字约 3.26 像素。按[投稿元数据](https://api.bilibili.com/x/web-interface/view?bvid=BV1N7ULzoEGN)的 2560 像素宽折回，约为每 3 像素一格和每 4 像素一格。人物、茅檐、岸草和投影边缘的场景格位置吻合，提示与署名另有节距。这支持多种素材共用场景采样格的推断。平台转码和截图缩放都会引入其他周期，不能反推素材原图大小。复现相同构图密度时，可以先试横向约 853 个场景格、640 个 UI 格，各自按最近邻采样放大再合成。两层都要避免细线随镜头微动而闪烁。
+
+**像素的形状。** 人物红头带、眼睛和肩披用相连的实色块。草屋先有一层层暗檐，再在每层里画下垂的短亮笔。针叶树以深绿为底，上沿一簇簇黄绿受光叶分出层次。许多草和苔藓只在暗部内部小幅变色。缩小仍能读出大块阴影、亮带和前后遮挡，放大才看见叶尖。像素格控制边界，颜色仍能在很多格之间渐变。
+
+| 取景 | 观察依据 | 可尝试的画法 |
+| --- | --- | --- |
+| [00:05 营地](https://www.bilibili.com/video/BV1N7ULzoEGN/?t=5) | 屋外亮、檐口暗，棚内火芯近白，后墙和地面变橙。烟越过屋顶，前栅栏仍深。左边青灯和右下发光物只在附近染色。 | 天光、火光和局部自发光分开。先画墙、地面和人物各自受的光，再叠火焰、火星、烟与小范围辉光。栅栏保留遮挡。 |
+| [00:21 捕鱼](https://www.bilibili.com/video/BV1N7ULzoEGN/?t=21) | 亮带斜穿两岸，左下泥地上的草影可辨，草尖朝光一面金黄。水道大部灰暗，提篮后有白色水花。 | 树冠空隙控制直射光。阴影区留下较冷的环境光，近地保留草叶的投影和根部暗色。水花按事件叠到水面。 |
+| [01:06 蜂巢](https://www.bilibili.com/video/BV1N7ULzoEGN/?t=66) | 树下草地、树干和人物多在阴影中。远树融进棕金雾，蜂巢周围少量亮点改变位置。 | 给叶团留暗底与迎光面，逆光时强调受光的薄叶。远处减小明暗反差，前景保持遮挡。局部亮点不需要照亮整片森林。 |
+| [01:22–01:25 打水漂](https://www.bilibili.com/video/BV1N7ULzoEGN/?t=82) | 坐下时镜头从俯视向低角度靠近，近草变大，树冠和树干相对位移，远处亮口、斜光束和水面亮带展开。岸边香蒲仍是深剪影。 | 为树和岸保留深度。在同一片遮挡下，地表只看落点能否见光，空气沿视线累积受光的雾。水面按视角混入亮口和树影的倒映，用小幅波纹打散。 |
+
+**三个动态对照。** 判断视角影响用 01:22 起的连续变化，单比捕鱼和打水漂的两张静图会混入位置差异。判断局部光用以下三段。
+
+- [02:20–02:22 点火](https://www.bilibili.com/video/BV1N7ULzoEGN/?t=140)中，暗棚内的小火星发展成明火，附近墙面和地面转暖，树丛仍暗。
+- [02:31–02:35 变天](https://www.bilibili.com/video/BV1N7ULzoEGN/?t=151)时，同机位的林间金光退去，雨中棚内仍暖，门前湿地出现竖向亮斑。随后界面和暗角也发生变化，不能把后续全部变暗归给天气。
+- [09:23–09:27 火把照岩壁](https://www.bilibili.com/video/BV1N7ULzoEGN/?t=563)时，以岩画和中央立柱为参照，橙亮区从左侧鹿形附近移到右侧掌印，又回到中间和左侧。可见暖光跟随火把改变位置。用带距离衰减的点光照亮岩壁，或对岩壁做局部受光遮罩，都能产生类似效果。片段未证明动态阴影贴图、全局光照或某一种反射算法。
+
+**如何复现和辨别。** 画面符合有空间深度的场景搭配像素角色。低多边形地形、带透明裁切的枝叶片和面向镜头的角色精灵是一条可行路线。让草尖受光、树冠挡光和雾中光束共享太阳方向与遮挡。地表计算环境光加上可见的直射光和局部光。雾中可以沿视线分段检查哪些位置能看见太阳，累积到最近的不透明表面为止。这样草影可以锐利，光束边缘仍柔和。有固定机位时也可以用分层遮罩近似，切低机位时需同步处理前景遮挡和视差。
+
+全屏降分辨率无法自行安排叶团和屋檐。泛光能扩散亮部，却无法独自决定棚内哪面墙受光、哪根树干挡光。若用于池塘，保持第十七批的形状对照与光照对照独立。可另固定树和镜头，分别关掉地表投影、空气散射、辉光，观察地面草影、空中光束、火边柔光是否分别消失。关掉辉光后，后墙受光应仍在。第十二批高清基准和现有实验范围不变。
+
+**当前框架能做到哪一步**
+
+建议沿用 [Pixel World](../../packages/plugin-pixel-world/README.md) 的 Three.js / WebGL 2 渲染路径。现有功能足以搭建带动态日照、光束、提灯和水面的俯视森林。要达到参考演示的逆光纵深、低机位水面和棚内烟火，需要针对场景制作素材并扩展部分着色与合成。这个判断基于当前代码和存量验收，尚未制作同构图样景，也没有目标设备帧率结论。第十二批高清和第十七批造型实验均不计为插件默认效果。
+
+| 对照片段 | 框架已具备 | 需要验证或扩展 |
+| --- | --- | --- |
+| 01:06 树下采集 | [相机与绘制](../../packages/plugin-pixel-world/src/world.ts#L75)可调内部分辨率、每米像素数、俯角和方位，最近邻放大。支持硬透明裁切、植被随风、[叶尖透光和远雾](../../packages/plugin-pixel-world/src/woodlandRamp.ts#L4)。 | 先布置有空隙的树冠、密疏不同的岸草和可辨认的角色。改变逻辑宽度时按比例调整每米格数以保持取景，否则比较混入变焦。比较行走和慢转时的细叶跳格。 |
+| 00:21、01:22–01:25 斜射光和低机位 | [24 层光束](../../packages/plugin-pixel-world/src/lighting.ts#L145)与地面共用太阳深度图，受前景深度裁切。 | [当前增益](../../packages/plugin-pixel-world/src/world.ts#L188)按太阳与视线夹角的余弦绝对值减弱，朝光源看与背光源看对称。林地白天远雾偏青。先试暖色远雾和朝太阳方向更强的散射，保留前景剪影。正交镜头能降低、推近，但同尺寸物体没有近大远小。低角度还会扩大太阳阴影覆盖，需查细草投影。只有确实缺透视时再改投影、深度重建和拾取。 |
+| 00:05、02:20、09:23 营火和移动火把 | [局部灯](../../packages/plugin-pixel-world/src/lighting.ts#L69)按表面朝向和距离照亮物体，每视图最多 16 盏，灯晕可被前景遮住。 | 普通墙面尚无逐灯遮挡，灯晕也不是整屏高亮扩散。先让火把经过木柱和实墙，观察墙背。对关键灯补遮挡，给烟雾加随场景深度裁切的半透明合成。 |
+| 01:25 溪水和 02:34 雨后湿地 | [池塘材质](../../packages/plugin-pixel-world/src/pondShader.ts#L82)已有浅滩、碎波、树冠近似倒影、选定灯影、湿石与雨圈。 | 目前不反射完整远景。先用太阳方向、视角和林隙遮挡控制一条暖色亮带，再用已有波纹打散。只有倒影确需辨认具体景物时再评估额外反射渲染。 |
+
+[现有 Edge 记录](../../test-results/pixel-world/verification.json)覆盖平移和太阳阴影变化。[池塘记录](../../test-results/pixel-environment/seventh/verification.json)中，转镜后北灯有 87 个水面采样点受石柱遮挡，未见漏光。它只证明池塘专用反射路径在该例有效，不能推及普通墙面。`woodland` 与自定义 `atmosphere`、`surfaceRamp` 互斥，要保留现有林地画法需在林地内部提供可选变化，或在独立样景同时提供自定义材质和大气。
+
+**建议的最小对照，未实施。** 在同一段原创林溪、同一套树和同一时刻，用现有画法拍俯视与压低机位两段。再只调整远雾和光束的方向响应，观察人物走过亮带时，地面草影、空气光束与水上亮带能否对应同一处树隙，角色暗面能否保留。随后移火把绕过岸边木墙，确认遮挡和背面漏光。先用同一批素材区分布景、光照与镜头的差距，暂不更换引擎或改写全部光照。方案独立于池塘造型选稿。
 
 #### 5.43.11 Sculta 内核借鉴
 

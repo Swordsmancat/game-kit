@@ -21,6 +21,9 @@ footer{margin:0;padding-top:8px}kbd{color:var(--fg);font:14px Consolas,monospace
 @media(max-width:735px){.brand svg{width:46px}h1{font-size:20px}#editions{margin-left:auto}#editions button{padding:7px 10px}#stops{flex-basis:100%}#tools{order:3;flex-basis:100%;justify-content:space-between}#tools button{padding-inline:6px}#gain{flex:1;min-width:40px}#local{width:88px}#walkKeys{gap:4px}#walkKeys button{min-width:38px}.play{padding-top:10px}footer{justify-content:center}#walkHint{display:none}}
 @media(max-width:445px){#editions{width:100%;margin:6px 0 0}#editions button{flex:1}.brand svg{width:40px}#local{width:90px;padding-inline:4px}#tools #power{min-width:54px}#tools button{font-size:12px}#amount{font-size:12px;min-width:31px}#walkKeys{flex-basis:100%}}
 @media(max-width:365px){#tools{display:grid;grid-template-columns:90px auto 1fr auto}#tools #dark{grid-area:1/3/2/5}#tint{justify-self:end}#gain{width:100%;grid-column:2/4}}
+#editions.density button{font:600 14px/1.5 Consolas,monospace;letter-spacing:0;padding:8px 14px}#full{color:var(--jade);padding:4px 10px}footer{row-gap:6px}
+#pool:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;outline:0;background:#060e17}
+@media(max-width:650px){#editions.density{width:100%;margin-top:6px}#editions.density button{font-size:13px;flex:1;padding:7px 3px}}
 </style>
 </head>
 <body>
@@ -35,9 +38,7 @@ footer{margin:0;padding-top:8px}kbd{color:var(--fg);font:14px Consolas,monospace
     </svg>
     <div><small>PIXEL WORLD　/　森林池塘</small><h1>沉入水中的日晷</h1></div>
   </div>
-  <div class="row" id="editions" role="group" aria-label="同帧对照">
-    <button id="before" aria-pressed="false">第七批 · 原稿</button><button id="after" aria-pressed="true">第八批 · 精修</button>
-  </div>
+  <div class="row" id="editions" role="group" aria-label="同帧对照"></div>
 </header>
 <div id="pool" class="stage" tabindex="0" aria-label="森林池塘实时画面，拖动转镜，滚轮缩放"></div>
 <p id="error" role="alert"></p>
@@ -62,7 +63,7 @@ footer{margin:0;padding-top:8px}kbd{color:var(--fg);font:14px Consolas,monospace
   </div>
   <button class="quiet" id="reset">复位</button>
 </div>
-<footer><span><kbd>C</kbd> 同帧切换　·　拖动转镜　·　滚轮缩放　·　点灯芯选灯</span><span>480 × 270　/　24 帧动作</span></footer>
+<footer><span><span id="keys"><kbd>C</kbd> 同帧切换</span>　·　拖动转镜　·　滚轮缩放　·　点灯芯选灯</span><span id="fixedSize">480 × 270　/　24 帧动作</span><button id="full" hidden>全屏查看</button></footer>
 </main>
 <script type="module" src="./viewer.ts"></script>
 </body></html>

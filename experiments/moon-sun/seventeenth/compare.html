@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>第十七批 · 森林池塘 F72 三版同帧对照</title>
+<script>
+// 从源码目录打开时也使用离线包中的实屏和实时页。
+if (location.pathname.endsWith('/experiments/moon-sun/seventeenth/compare.html')) {
+  const base = document.createElement('base');
+  base.href = '../../../test-results/pixel-environment/seventeenth/';
+  document.head.append(base);
+}
+</script>
+<style>
+:root{color-scheme:dark;--gk-ui-surface:#0b1824;--line:#355161;--mute:#b0c5cf;--jade:#93e4d3;--gold:#ffd090;background:var(--gk-ui-surface);color:#f7f1e4;font:14px/1.5 'Microsoft YaHei','PingFang SC',sans-serif}
+*{box-sizing:border-box}body,h1,p,figure{margin:0}main{margin:auto;padding:16px 20px;max-width:clamp(1040px,calc((100svh - 208px) * 3.15 + 64px),1792px)}
+header,nav,.choices,figcaption,footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between}
+h1{font:700 22px/1.4 SimSun,serif;letter-spacing:.06em}h1 small{font:600 14px/1.5 'Microsoft YaHei',sans-serif;color:var(--gold)}
+a{color:var(--jade);text-underline-offset:4px;white-space:nowrap}nav{width:fit-content;gap:22px;margin:14px 0 8px}.choices{gap:4px;color:var(--mute)}
+button{background:none;color:inherit;font:inherit;cursor:pointer;border:0;padding:0}.choices button{border:1px solid var(--line);padding:6px 12px;white-space:nowrap}
+.choices button:hover{border-color:var(--jade)}.choices button[aria-pressed=true]{background:var(--jade);color:#102831;border-color:var(--jade)}#sky button[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#guide,footer,figcaption{font-size:13px;color:var(--mute)}#guide{margin-bottom:14px}#legend span{white-space:nowrap;margin-right:12px}#legend span::before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;background:var(--swatch)}
+#panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}figcaption{padding-bottom:7px}strong{font-size:16px;color:#f7f1e4}strong b{font:700 17px monospace;margin-right:8px;color:var(--mute)}figure:nth-child(2) b{color:var(--jade)}figure:nth-child(3) b{color:var(--gold)}
+.scene{display:block;position:relative;width:100%;aspect-ratio:var(--ratio);overflow:hidden;outline:1px solid var(--line);background:#07121c;cursor:zoom-in}
+.scene:hover,.scene:focus-visible{outline-color:var(--gold)}.scene:focus-visible{outline-width:2px}#panels[data-zoom="4"] .scene{cursor:crosshair}
+.scene .crop{position:absolute;inset:0;overflow:clip;pointer-events:none}
+.scene img{display:block;position:absolute;pointer-events:none;user-select:none;left:var(--left);top:var(--top);width:var(--width);height:var(--height);image-rendering:pixelated}
+#panels[data-region="fit"][data-zoom="1"] img{image-rendering:auto}.scene:disabled{cursor:default;color:var(--mute)}.scene:disabled img{display:none}
+footer{margin-top:12px}#size{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:1040px){main{padding:12px}.choices button{padding-inline:8px}nav{gap:6px}h1{font-size:20px}}
+@media(max-width:850px){nav{justify-content:flex-start;gap:8px 16px}.choices{font-size:13px}.choices button{min-height:36px;padding-inline:6px}}
+@media(max-width:720px){main{max-width:520px}#panels{grid-template-columns:1fr;gap:16px}h1{font-size:17px}h1 small,header a{font-size:12px}nav{margin-top:10px}nav .choices{width:100%}.choices button{flex:1;padding-inline:3px}#guide,footer{font-size:12px}strong{font-size:15px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>森林池塘 · 三版同帧 <small>F72</small></h1>
+    <a id="live" href="./index.html">返回实时对照</a>
+  </header>
+  <nav aria-label="审片设置">
+    <div class="choices" role="group" id="region" aria-label="取景">
+      <button id="willow">柳冠</button><button id="west">西岸灯</button><button id="north">北岸灯</button><button id="east">东岸灯</button><button id="fit">整图</button>
+    </div>
+    <div class="choices" role="group" id="sky" aria-label="画面">
+      <button id="sun">晴日</button><button id="night">雨夜</button><button id="silhouette">单色剪影</button><button id="parts">部件分区</button>
+    </div>
+    <div class="choices" role="group" id="magnification" aria-label="相对所选取景的倍率">
+      <button id="reset">还原</button><button id="zoom" data-scale="2">2×</button><button id="detail" data-scale="4">4×</button>
+    </div>
+  </nav>
+  <p id="guide" aria-live="polite">
+    <span id="note">B 和 C 使用同一套新笔触。切换画面时保留取景。</span>
+    <span id="legend" hidden><span style="--swatch:#46c094">柳冠</span><span style="--swatch:#e18e44">灯罩非玻璃部分</span><span style="--swatch:#fff5c0">玻璃</span></span>
+  </p>
+  <div id="panels"></div>
+  <footer>
+    <p id="hint">点图同步放大，4× 时点选中心。方向键平移，Esc 还原取景。</p>
+    <span id="size" aria-live="polite"></span>
+  </footer>
+</main>
+<script>
+(() => {
+const panels = document.getElementById('panels');
+const regions = {
+  willow: [980, 160, 460, 452],
+  west: [278, 448, 160, 152],
+  north: [786, 0, 160, 152],
+  east: [1030, 70, 160, 152],
+  fit: [0, 0, 1440, 810],
+};
+let region = 'willow', mode = 'sun', zoom = 1;
+let left, top, width, height;
+
+function select(group, id) {
+  for (const button of document.querySelectorAll(`#${group} button`)) {
+    button.setAttribute('aria-pressed', button.id === id);
+  }
+}
+
+// 同一组原图像素坐标控制三列，切换受光或分区不移动视口。
+function frame(scale, x, y) {
+  const [originX, originY, w, h] = regions[region];
+  zoom = scale;
+  width = w / zoom;
+  height = h / zoom;
+  left = Math.max(0, Math.min(1440 - width, Math.round(x - width / 2)));
+  top = Math.max(0, Math.min(810 - height, Math.round(y - height / 2)));
+  Object.assign(panels.dataset, { region, zoom, left, top, width, height });
+  panels.style.setProperty('--ratio', `${w} / ${h}`);
+  panels.style.setProperty('--left', `${-100 * left / width}%`);
+  panels.style.setProperty('--top', `${-100 * top / height}%`);
+  panels.style.setProperty('--width', `${100 * 1440 / width}%`);
+  panels.style.setProperty('--height', `${100 * 810 / height}%`);
+  const restored = zoom === 1 && left === originX && top === originY;
+  select('magnification', restored ? 'reset' : zoom === 4 ? 'detail' : zoom === 2 ? 'zoom' : '');
+  document.getElementById('size').textContent = `取景 ${width} × ${height} 像素 · 左上角 (${left}, ${top})`;
+}
+
+function resetFrame() {
+  const [x, y, w, h] = regions[region];
+  frame(1, x + w / 2, y + h / 2);
+}
+
+function makePanel(key, label) {
+  const figure = document.createElement('figure');
+  figure.innerHTML = `<figcaption><strong><b>${key.toUpperCase()}</b>${label}</strong><a id="original-${key}" target="_blank" rel="noopener">查看原图</a></figcaption>
+    <button class="scene" id="scene-${key}" aria-describedby="hint"><span class="crop"><img draggable="false"></span><span class="error"></span></button>`;
+  const scene = figure.querySelector('button');
+  const image = figure.querySelector('img');
+  const error = figure.querySelector('.error');
+  const link = figure.querySelector('a');
+  image.onerror = () => {
+    scene.disabled = true;
+    error.textContent = `无法加载 ${image.getAttribute('src')}`;
+  };
+  scene.onclick = event => {
+    const rect = scene.getBoundingClientRect();
+    const x = event.detail ? (event.clientX - rect.left) / rect.width : 0.5;
+    const y = event.detail ? (event.clientY - rect.top) / rect.height : 0.5;
+    if (!event.detail && zoom === 4) return resetFrame();
+    frame(Math.min(zoom * 2, 4), left + x * width, top + y * height);
+  };
+  scene.onkeydown = event => {
+    const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
+    const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
+    if (!dx && !dy) return;
+    event.preventDefault();
+    frame(zoom, left + width / 2 + dx * Math.round(width / 8), top + height / 2 + dy * Math.round(height / 8));
+  };
+  panels.append(figure);
+  return { key, label, scene, image, error, link };
+}
+
+const items = [makePanel('a', '第十六批'), makePanel('b', '限原轮廓'), makePanel('c', '重画外形')];
+function updateImages() {
+  select('sky', mode);
+  panels.dataset.mode = mode;
+  const note = document.getElementById('note');
+  document.getElementById('legend').hidden = mode !== 'parts';
+  note.hidden = mode === 'parts';
+  note.textContent = mode === 'silhouette' ? '只显示柳冠和灯罩结构，玻璃处留空。' : 'B 和 C 使用同一套新笔触。切换画面时保留取景。';
+  for (const { key, label, scene, image, error, link } of items) {
+    const path = `${mode}-${key}.png`;
+    const name = `${label}，${document.getElementById(mode).textContent}`;
+    link.href = path;
+    link.setAttribute('aria-label', `查看原图，${name}`);
+    error.textContent = '';
+    scene.disabled = false;
+    image.alt = name;
+    image.src = path;
+  }
+}
+
+for (const button of document.querySelectorAll('nav button')) {
+  button.onclick = () => {
+    if (button.parentElement.id === 'sky') {
+      mode = button.id;
+      updateImages();
+    } else if (button.dataset.scale) {
+      frame(Number(button.dataset.scale), left + width / 2, top + height / 2);
+    } else {
+      if (button.parentElement.id === 'region') region = button.id;
+      select('region', region);
+      resetFrame();
+    }
+  };
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') resetFrame();
+});
+select('region', region);
+resetFrame();
+updateImages();
+})();
+</script>
+</body>
+</html>

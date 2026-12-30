@@ -1,6 +1,8 @@
-import { applyPixelWorldLook, pixelWorldLookRanges, validatePixelLocalLightLook, validatePixelPondLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2, validatePixelWorldLook } from '@game-kit/plugin-pixel-world';
+import { applyPixelWorldLook, emberLook, pixelWorldLookRanges, validatePixelLocalLightLook, validatePixelPondLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2, validatePixelWorldLook } from '@game-kit/plugin-pixel-world';
 import { pond, pondControls } from './worldPond.js';
 import { createPondWorld, pondCues, pondFps, pondFrames } from '../../../packages/plugin-pixel-world/example/pond';
+import { brokenDial } from '../../../packages/plugin-pixel-world/example/hd/art';
+import { preparePond } from '../../../packages/plugin-pixel-world/example/hd/prepare';
 import { baseLook, fixtureIds, localControls, localKind, withBase } from './worldLights.js';
 import { createPassageWorld, passageCues, passageFps, passageFrames } from '../../../packages/plugin-pixel-world/example/passage';
 import { createGroveWorld } from '../../../packages/plugin-pixel-world/example/grove';
@@ -36,8 +38,41 @@ export function realtime(refresh) {
     } else validate(look);
     water.remember(look);
   };
-  let world, grove, mode, route;
+  let world, grove, mode, route, brush;
   const base = () => baseLook(state.value);
+  // Resolution follows the editor, never the recipe or its undo history. Compare both looks at the same density.
+  const resolution = $('worldDensity');
+  const densityKey = hd => hd ? 'pixel-world/density-hd' : 'pixel-world/density';
+  function preference(hd) {
+    try {
+      const saved = Number(localStorage.getItem(densityKey(hd)));
+      if (saved === 1 || saved === 2 || saved === 3) return saved;
+    } catch { /* Storage may be unavailable. Keep changes for this session. */ }
+    return hd ? 3 : 1;
+  }
+  const densities = { normal:preference(false), hd:preference(true) };
+  let scale;
+  function updateSize() {
+    state.size = `逻辑 ${480*scale} × ${270*scale} · PNG ${world.canvas.width} × ${world.canvas.height}`;
+  }
+  function syncDensity() {
+    const next = base().art ? densities.hd : densities.normal;
+    if (next === scale) return;
+    world.setDensity(next);
+    scale = next;
+    resolution.value = scale;
+    updateSize();
+  }
+  resolution.onchange = () => {
+    const hd = !!base().art;
+    densities[hd ? 'hd' : 'normal'] = Number(resolution.value);
+    syncDensity();
+    previous = 0;
+    draw();
+    refresh();
+    try { localStorage.setItem(densityKey(hd), resolution.value); }
+    catch { notify('分辨率仅在本次打开期间生效。'); }
+  };
   function replaceBase(next) {
     const value = state.value;
     if (base().kind === pond && next.kind !== pond && value.kind === localKind) {
@@ -51,7 +86,14 @@ export function realtime(refresh) {
     }
     state.replace(withBase(value, next));
   }
-  const forestLook = () => ({ kind:woodland, lighting:base().lighting ?? base(), brassHighlight:base().brassHighlight ?? 1 });
+  const forestLook = () => ({ kind:woodland, lighting:base().lighting ?? base(), brassHighlight:base().brassHighlight ?? 1,
+    ...(base().style && {style:base().style}) });
+  const currentForest = () => base().lighting ? base() : forestLook();
+  $('emberPreset').onclick = () => replaceBase({ ...currentForest(), style:'ember', lighting:emberLook });
+  $('ember').onclick = () => {
+    const { style, ...rest } = currentForest();
+    replaceBase(style ? rest : { ...rest, style:'ember' });
+  };
   $('classic').onclick = () => { if (base().lighting) replaceBase(base().lighting); };
   $('woodland').onclick = () => { if (base().kind !== woodland) replaceBase(forestLook()); };
   $('passage').onclick = () => {
@@ -93,8 +135,9 @@ export function realtime(refresh) {
     const dense = look.kind === passage;
     pressed('classic', !look.lighting);
     pressed('woodland', look.kind === woodland);
+    pressed('ember', look.style === 'ember');
     pressed('passage', dense);
-    $('woodName').textContent = look.kind === pond ? '森林池塘' : dense ? '林下追光' : '日晷林地';
+    $('woodName').textContent = look.art ? '高清池塘' : look.kind === pond ? '森林池塘' : dense ? '林下追光' : '日晷林地';
     $('passageSettings').hidden = !routes[look.kind];
     $('passageEffects').hidden = $('passageHint').hidden = !dense;
     $('woodlandSettings').hidden = $('woodlandHint').hidden = !look.lighting;
@@ -212,34 +255,59 @@ export function realtime(refresh) {
   }, { passive:false });
   const observer = new ResizeObserver(() => {
     if (host.hidden) return;
+    updateSize();
     draw();
-    state.status('', `${world.canvas.width} × ${world.canvas.height} · WebGL 2`);
+    refresh();
   });
+  function createPond(look) {
+    const { brassHighlight, style } = look;
+    if (!look.art) return createPondWorld(host, brassHighlight, undefined, 1, { style });
+    brush = { value:0 };
+    const scene = createPondWorld(host, brassHighlight, brokenDial, 1, { style, ripples:true, brush });
+    try {
+      // Prepare the live pond shader even if this recipe starts with the original water material.
+      scene.grove.pond.apply({ ...look.pond, enabled:true });
+      preparePond(scene, brush);
+      return scene;
+    } catch (error) {
+      scene.world.dispose();
+      throw error;
+    }
+  }
   const unchanged = [];
   let appliedBase, appliedLights;
   state.draw = displayed => {
     const atPond = base().kind === pond;
-    if (atPond && state.comparing) displayed = water.compare(state.value);
+    let compareBrush = false;
+    if (atPond && state.comparing) {
+      const comparison = water.compare(state.value);
+      displayed = comparison.look;
+      compareBrush = !!comparison.flipBrush;
+    }
     const comparingLights = !atPond && state.comparing && state.value.lights?.length;
     const look = comparingLights ? base() : baseLook(displayed);
     const dense = base().kind === passage;
     const next = dense ? passage : look.kind;
     // Comparing in the glade must not replace the layout, pose, or camera.
-    if (mode !== next) {
+    if (mode !== next || !!appliedBase?.art !== !!look.art) {
       pause();
       const view = route || routes[next] ? null : world?.view;
       observer.disconnect();
       world?.dispose();
-      openRoute(next);
-      ({ world, grove } = atPond ? createPondWorld(host, look.brassHighlight) :
-        dense ? createPassageWorld(host, base().brassHighlight, true) :
-        createGroveWorld(host, look.kind === woodland ? 'woodland' : 'classic', look.brassHighlight, true));
+      if (mode !== next) openRoute(next);
+      brush = undefined;
+      ({ world, grove } = atPond ? createPond(look) :
+        dense ? createPassageWorld(host, base().brassHighlight, true, look.style) :
+        createGroveWorld(host, look.kind === woodland ? 'woodland' : 'classic', look.brassHighlight, true, look.style));
       mode = next;
-      appliedBase = appliedLights = undefined;
+      scale = appliedBase = appliedLights = undefined;
       if (view) Object.assign(world.view, view);
       observer.observe(world.canvas);
     }
+    syncDensity();
+    if (brush) brush.value = (look.art === 'hd') !== compareBrush ? 511 : 0;
     if (appliedBase !== look) {
+      if (world.woodland?.style !== look.style) world.woodland.setStyle(look.style);
       if (dense) grove.setEffects(state.comparing && !comparingLights ? { crownCutout:false, wideRing:false } : look);
       if (world.woodland) world.woodland.setBrassHighlight(look.brassHighlight ?? 1);
       applyPixelWorldLook(world.lighting, look.lighting ?? look);

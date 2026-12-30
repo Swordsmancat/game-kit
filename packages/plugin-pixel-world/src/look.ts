@@ -29,17 +29,26 @@ export interface PixelWorldLook {
   rays: number;
 }
 
+/** Starting light for the ember material/atmosphere variant. Independent of the scene and camera. */
+export const emberLook: Readonly<PixelWorldLook> = Object.freeze({
+  kind:'pixel-world/v1', daylight:.62, turn:-61, height:.58, bands:7, ink:.47, rays:.48,
+  sunTint:'#ffbb72', sunPower:1.48, skyTint:'#86b6e6', skyPower:.85,
+  lampTint:'#fff0d8', lampPower:1.05, exposure:1, saturation:1,
+});
+
 /** Lighting stays a complete v1 look. Camera, clock and scene tags are not serialized. */
-export interface PixelWoodlandLook {
-  kind: 'pixel-world/woodland-v1';
+interface WoodlandSettings {
+  style?: 'ember';
   lighting: PixelWorldLook;
   brassHighlight: number;
 }
 
-export interface PixelWoodlandLookV2 {
+export interface PixelWoodlandLook extends WoodlandSettings {
+  kind: 'pixel-world/woodland-v1';
+}
+
+export interface PixelWoodlandLookV2 extends WoodlandSettings {
   kind: 'pixel-world/woodland-v2';
-  lighting: PixelWorldLook;
-  brassHighlight: number;
   crownCutout: boolean;
   wideRing: boolean;
 }
@@ -55,10 +64,10 @@ export interface PixelPondSettings {
   rain: number;
 }
 
-export interface PixelPondLook {
+export interface PixelPondLook extends WoodlandSettings {
   kind: 'pixel-world/pond-v1';
-  lighting: PixelWorldLook;
-  brassHighlight: number;
+  /** Both use the refined shore. Only 'hd' enables all nine brushes. Omit for the original scenery. */
+  art?: 'eighth' | 'hd';
   pond: PixelPondSettings;
 }
 
@@ -80,12 +89,12 @@ export function validatePixelPondLook(input: unknown): asserts input is PixelPon
   const look = input as PixelPondLook;
   if (look?.kind !== 'pixel-world/pond-v1') throw new TypeError('Expected a pixel-world/pond-v1 look');
   for (const key of Object.keys(look)) {
-    if (key !== 'kind' && key !== 'lighting' && key !== 'brassHighlight' && key !== 'pond') {
+    if (key !== 'kind' && key !== 'lighting' && key !== 'brassHighlight' && key !== 'style' && key !== 'pond' && key !== 'art') {
       throw new TypeError(`Unknown pond look property: ${key}`);
     }
   }
-  validatePixelWorldLook(look.lighting);
-  validateBrassHighlight(look.brassHighlight);
+  if (look.art !== undefined && look.art !== 'eighth' && look.art !== 'hd') throw new TypeError('Invalid pond art');
+  validateWoodlandSettings(look);
   validatePixelPondSettings(look.pond);
 }
 
@@ -121,26 +130,34 @@ export function validateBrassHighlight(value: number) {
   if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError('Invalid brassHighlight');
 }
 
+export function validateWoodlandStyle(style: unknown) {
+  if (style !== undefined && style !== 'ember') throw new TypeError('Invalid woodland style');
+}
+
+function validateWoodlandSettings(look: WoodlandSettings) {
+  validateWoodlandStyle(look.style);
+  validatePixelWorldLook(look.lighting);
+  validateBrassHighlight(look.brassHighlight);
+}
+
 export function validatePixelWoodlandLook(input: unknown): asserts input is PixelWoodlandLook {
   const look = input as PixelWoodlandLook;
   if (look?.kind !== 'pixel-world/woodland-v1') throw new TypeError('Expected a pixel-world/woodland-v1 look');
   for (const key of Object.keys(look)) {
-    if (key !== 'kind' && key !== 'lighting' && key !== 'brassHighlight') throw new TypeError(`Unknown woodland property: ${key}`);
+    if (key !== 'kind' && key !== 'lighting' && key !== 'brassHighlight' && key !== 'style') throw new TypeError(`Unknown woodland property: ${key}`);
   }
-  validatePixelWorldLook(look.lighting);
-  validateBrassHighlight(look.brassHighlight);
+  validateWoodlandSettings(look);
 }
 
 export function validatePixelWoodlandLookV2(input: unknown): asserts input is PixelWoodlandLookV2 {
   const look = input as PixelWoodlandLookV2;
   if (look?.kind !== 'pixel-world/woodland-v2') throw new TypeError('Expected a pixel-world/woodland-v2 look');
   for (const key of Object.keys(look)) {
-    if (key !== 'kind' && key !== 'lighting' && key !== 'brassHighlight' && key !== 'crownCutout' && key !== 'wideRing') {
+    if (key !== 'kind' && key !== 'lighting' && key !== 'brassHighlight' && key !== 'style' && key !== 'crownCutout' && key !== 'wideRing') {
       throw new TypeError(`Unknown woodland-v2 property: ${key}`);
     }
   }
-  validatePixelWorldLook(look.lighting);
-  validateBrassHighlight(look.brassHighlight);
+  validateWoodlandSettings(look);
   if (typeof look.crownCutout !== 'boolean') throw new TypeError('Invalid crownCutout');
   if (typeof look.wideRing !== 'boolean') throw new TypeError('Invalid wideRing');
 }

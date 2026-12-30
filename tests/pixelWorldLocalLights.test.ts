@@ -1,7 +1,7 @@
 import { BoxGeometry, Mesh, Vector3, WebGLRenderTarget } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  applyPixelWorldLook, createPixelLocalLights, validatePixelLocalLightLook,
+  applyPixelWorldLook, createPixelLocalLights, emberLook, validatePixelLocalLightLook,
   type PixelLighting, type PixelLocalLightLook, type PixelWorldLook,
 } from '@game-kit/plugin-pixel-world';
 import { createLighting } from '../packages/plugin-pixel-world/src/lighting';
@@ -132,8 +132,32 @@ describe('named Pixel World fixtures', () => {
       const edited = { ...source, pond:{ ...pond, ...patch } };
       expect(() => validatePixelLocalLightLook({ ...input, base:edited },ids)).toThrow(/pond/);
     }
+    for (const art of ['original', false, 3, null]) {
+      expect(() => validatePixelLocalLightLook({ ...input, base:{ ...source, art } },ids)).toThrow(/pond art/);
+    }
     expect(() => validatePixelLocalLightLook({ ...input, base:{ ...source, frame:72 } },ids)).toThrow(/Unknown/);
     expect(() => validatePixelLocalLightLook(input,['left'])).toThrow(/Unknown fixture/);
+  });
+
+  it('keeps the ember material choice separate from lighting and locked fixtures on all forest routes', () => {
+    const lighting = { ...emberLook, exposure:.81 };
+    for (const route of [
+      { kind:'pixel-world/woodland-v1' },
+      { kind:'pixel-world/woodland-v2', crownCutout:true, wideRing:false },
+      { kind:'pixel-world/pond-v1', pond:{ weather:'after', enabled:true, reflection:.9, wetness:1, rain:0 } },
+      { kind:'pixel-world/pond-v1', art:'eighth', pond:{ weather:'night', enabled:true, reflection:1, wetness:.73, rain:1 } },
+      { kind:'pixel-world/pond-v1', art:'hd', pond:{ weather:'night', enabled:true, reflection:1, wetness:.73, rain:1 } },
+    ]) {
+      const forest = { ...route, style:'ember', lighting, brassHighlight:.8 };
+      const saved: unknown = JSON.parse(JSON.stringify({ ...look, base:forest }));
+      validatePixelLocalLightLook(saved,ids,look);
+      expect(saved.base).toEqual(forest);
+      for (const style of ['unknown',null,1]) {
+        expect(() => validatePixelLocalLightLook({ ...look, base:{ ...forest, style } },ids)).toThrow(/style/);
+      }
+      expect(() => validatePixelLocalLightLook({ ...saved, lights:[] },ids,look)).toThrow(/Protected/);
+    }
+    expect(() => validatePixelLocalLightLook({ ...look, base:{ ...lighting, style:'ember' } },ids)).toThrow(/Unknown/);
   });
 
   it('validates nested woodland settings and prevents an imported edit from dropping or changing a lock', () => {

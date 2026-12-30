@@ -72,6 +72,8 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 
 **林下追光**。`?style=passage` 或调色台「林下追光」查看 `pixel-world/woodland-v2`。使用 `validatePixelWoodlandLookV2` 校验，保留完整 `lighting`、`brassHighlight` 和独立的 `crownCutout`、`wideRing`。用 `createPixelCrownCutout` 的种植参数和世界坐标脚点、剑尖跟随角色；只处理树冠，不透实墙，不改太阳阴影。`createPixelSecondaryRing` 改日晷副环管径，不是调曝光。先按「穿枝」「回望」分别核对，再原速复看转镜。
 
+**林间归火**。想要冷暗近林、雾中暖光与窄亮轮廓时，框架 `npm run pixel:world` 加 `?style=passage&look=ember` 或 `?style=pond&look=ember`。调色台 Pixel World 选「林间归火」。建世界时传 `woodland: {style:'ember'}`，人物衣装标 `woodlandTag.actor`，水面标 `woodlandTag.water`。有导出配方时先按林地或池塘版本校验，建世界时保留 `style` 和 `brassHighlight`，再应用 `lighting`。镜头另选，关掉运镜复看人物与背景能否分开。见[取景与画风](../game-design/references/art-direction.md#让视线跟着角色发现目标)。
+
 以本作 `visual-bible.json` 管理材质色阶和关键预警色。可以按角色取子集，不要把各自独立量化的参考图直接拼在一起。换色无法修正视角和体积差异。轨道 A 先生成色板，在 `.px.js` 中 `include("./palette.px.js")`。轨道 B 用[共享色板示例](./references/codixel-ref-and-rig.md)或 `unify_2d_assets.py`。轨道 C 按同一规范构造 `PixelPalette`。
 
 ```bash

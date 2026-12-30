@@ -1,20 +1,29 @@
+import { pondWeather } from '../../../packages/plugin-pixel-world/example/hd/art';
 import { $, pressed, slider } from './controls.js';
 import { baseLook, withBase } from './worldLights.js';
 
 export const pond = 'pixel-world/pond-v1';
-const skies = {
-  sun:   { name:'晴日', daylight:.97, rays:.32, wind:.82 },
-  rain:  { name:'雨中', daylight:.36, rays:.055, wind:1.53 },
-  after: { name:'雨后', daylight:.73, rays:.30, wind:.52 },
-  night: { name:'雨夜', daylight:0, rays:.16, wind:1.13 },
-};
+const names = { sun:'晴日', rain:'雨中', after:'雨后', night:'雨夜' };
+const skies = Object.fromEntries(Object.keys(names).map(key => [key, {
+  standard:pondWeather(key, false), hd:pondWeather(key, true),
+}]));
 
-// Match the pond's sun arc without replacing the user's grade or any lamp settings.
-function weatherLook(look, weather) {
-  const { daylight, rays } = skies[weather];
-  const height = Math.round(100 * (.81 + .42 * daylight) / (.37 + .8 * daylight)) / 100;
-  const lighting = { ...look.lighting, daylight, rays, height, turn:0 };
-  return { ...look, lighting, pond:{ ...look.pond, weather } };
+// Keep custom grades and lamp adjustments. Only follow the HD sky palette where it is still unedited.
+function weatherLook(look, weather, defaults) {
+  const hd = !!look.art;
+  const next = hd ? skies[weather].hd : skies[weather].standard;
+  const { daylight, rays, height, turn } = next.lighting;
+  const lighting = { ...look.lighting, daylight, rays, height, turn };
+  const settings = { ...(look.pond ?? next.pond), weather };
+  if (hd) {
+    const old = look.pond && skies[look.pond.weather].hd;
+    const previous = old?.lighting ?? defaults;
+    for (const key of Object.keys(lighting)) {
+      if (look.lighting[key] === previous[key]) lighting[key] = next.lighting[key];
+    }
+    if (old && settings.wetness === old.pond.wetness) settings.wetness = next.pond.wetness;
+  }
+  return { ...look, lighting, pond:settings };
 }
 
 export function pondControls(state, forestLook, replaceBase) {
@@ -24,11 +33,19 @@ export function pondControls(state, forestLook, replaceBase) {
     const look = baseLook(value);
     return withBase(value, { ...look, pond:{ ...look.pond, [key]:n } });
   };
-  $('pond').onclick = () => {
-    if (base().kind === pond) return;
-    const settings = { enabled:true, reflection:1, wetness:1, rain:1 };
-    replaceBase(weatherLook({ ...forestLook(), kind:pond, pond:settings }, 'night'));
-  };
+  function open(hd) {
+    if (base().kind === pond) {
+      const { art, ...look } = base();
+      if (hd !== !!art) replaceBase(hd ? { ...look, art:'eighth' } : look);
+      return;
+    }
+    const look = { ...forestLook(), kind:pond, ...(hd && { art:'eighth' }) };
+    replaceBase(weatherLook(look, 'night', state.defaults));
+  }
+  $('pond').onclick = () => open(false);
+  $('pondHD').onclick = () => open(true);
+  $('pondEighth').onclick = () => replaceBase({ ...base(), art:'eighth' });
+  $('pondTwelfth').onclick = () => replaceBase({ ...base(), art:'hd' });
   $('pondEnabled').onclick = () => state.replace(update(state.value, 'enabled', !base().pond.enabled));
   for (const button of buttons) button.onclick = () => replaceBase(weatherLook(base(), button.dataset.pondSky));
   const levels = {};
@@ -49,16 +66,19 @@ export function pondControls(state, forestLook, replaceBase) {
     return value.lights?.some(light => light.id === id) && !value.protect.includes(id) ? id : undefined;
   }
   function compare(value) {
-    if (value === candidate) return original;
+    if (value === candidate) return { look:original };
     const id = selectedEdit(value);
-    if (id) {
-      return { ...value, lights:value.lights.filter(light => light.id !== id) };
-    }
-    return update(value, 'enabled', !baseLook(value).pond.enabled);
+    if (id) return { look:{ ...value, lights:value.lights.filter(light => light.id !== id) } };
+    if (baseLook(value).art) return { look:value, flipBrush:true };
+    return { look:update(value, 'enabled', !baseLook(value).pond.enabled) };
   }
   state.fields.push(value => {
-    const settings = baseLook(value).pond;
-    pressed('pond', !!settings);
+    const { pond:settings, art } = baseLook(value);
+    pressed('pond', !!settings && !art);
+    pressed('pondHD', !!art);
+    $('pondArt').hidden = !art;
+    pressed('pondEighth', art === 'eighth');
+    pressed('pondTwelfth', art === 'hd');
     $('pondSettings').hidden = $('scrub').hidden = !settings;
     if (!settings) return;
     const { weather, enabled } = settings;
@@ -70,17 +90,19 @@ export function pondControls(state, forestLook, replaceBase) {
     levels.rain.disabled = !enabled || weather === 'sun' || weather === 'after';
     $('pondHint').textContent = value === candidate ? '对照原版可看导入前的池塘配方。镜头与动作帧保持一致。' :
       selectedEdit(value) ? '对照原版只还原所选灯，保留其他灯和天气。' :
+      art === 'eighth' ? '对照原版可同帧查看第十二批九项全开的效果。' :
+      art === 'hd' ? '九项画法全开。对照原版可同帧查看第八批。' :
       `对照原版可看${enabled ? '基础画法' : '池塘效果'}。切天气会同步调整日照与风，保留单灯设置。`;
   });
   return {
     remember, compare,
     apply(world, grove, settings) {
-      world.lighting.wind = skies[settings.weather].wind;
+      world.lighting.wind = skies[settings.weather].standard.wind;
       grove.pond.apply(settings);
     },
     pose(frame, view) {
       const { weather } = base().pond;
-      return `${skies[weather].name} (${weather}) · F${frame} / 24 fps · 水平角 ${view.yaw.toFixed(4)}、仰角 ${view.elevation.toFixed(4)} 弧度、${view.pixelsPerMetre.toFixed(2)} px/m`;
+      return `${names[weather]} (${weather}) · F${frame} / 24 fps · 水平角 ${view.yaw.toFixed(4)}、仰角 ${view.elevation.toFixed(4)} 弧度、${view.pixelsPerMetre.toFixed(2)} px/m`;
     },
   };
 }

@@ -213,6 +213,8 @@ npm run pixel:b -- --clock --look .local/clock-review/closed/look.json --street 
 
 - **[Pixel World](http://127.0.0.1:5198/#world)**：直接打开此页签不启动 Python。需要 WebGL 2。选「W3 穿林日色」后调整「铜环高光」，切换光色预设时保留画法与高光。画法切换保留当前镜头与时刻。PNG 是当前画布截图。原版导出 [`pixel-world/v1`](../../packages/plugin-pixel-world/README.md#复用调色台配方)，W3 导出 [`pixel-world/woodland-v1`](../../packages/plugin-pixel-world/README.md#可选画法穿林日色)，包含 `lighting` 与 `brassHighlight`，不含镜头、动作和物件布局。
 - **[林下追光](../../packages/plugin-pixel-world/README.md#可选画法林下追光)**：在实时页选择密林路线，「穿枝」查看角色与前景，「回望」查看铜环副线。`pixel-world/woodland-v2` 另存 `crownCutout` 和 `wideRing`，布尔值互相独立，不把动作进度或角色坐标写入画法。原版对照保留同一密林布局和姿势，关闭两项并恢复基础光照。只比较一项时单点对应开关。要自己走动和挥剑，用 `pixel:world` 的 `?style=passage`。
+- **[林间归火](../../packages/plugin-pixel-world/README.md#林间归火)** 在 Pixel World 页点「套用林间归火」应用冷暗林地、远雾和暮色布光。单点「归火画法」保留当前调光并切换材质和大气。在林地、密林和池塘配方中保留 `style: "ember"`，照明字段仍在 `lighting` 内。可操作的稳镜挥剑与涉水另见 `pixel:world`。
+- **[高清池塘与逻辑分辨率](../../packages/plugin-pixel-world/README.md#高清池塘与逻辑分辨率)** 新建高清池塘使用第八批精修布景，首次使用 1440 × 810。在「池水与岸石」可切到第十二批九项全开。第八批保存 `art: "eighth"`，第十二批沿用 `art: "hd"`，未指定画法的旧池塘沿用原布局。所有 Pixel World 场景可选三档逻辑分辨率。切换不改变取景，PNG 按显示画布导出。分辨率独立于配方。
 - `npm run verify:pixel-studio` 用系统 Edge 在独立调色台验证两页。默认占用本地端口 5278、5279（可设 `STUDIO_TEST_PORT` 和其后一端口），对照稿与截图在 `test-results/pixel-studio/`。实时示例的地形、动作与资源释放另用 `npm run verify:pixel-world`。
 
 ## 1. Visual Bible 单一事实源编译器 (`compile_visual_bible.py`) + 3 套视觉母版 (`presets/`)

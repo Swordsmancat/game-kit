@@ -13,7 +13,7 @@ const scene = $('environmentScene');
 for (const [index, entry] of STUDIO_MODEL.scenes.entries()) {
   scene.add(new Option(STUDIO_MODEL.scenes.length === 1 ? entry.title : `${index+1} · ${entry.title}`, index));
 }
-const actions = ['load','save','png','compare','undo','redo','reset','day','night','density','matte','play','home',
+const actions = ['load','save','png','compare','undo','redo','reset','day','night','density','matte','play','home','worldDensity',
   'environmentScene','envPlay','envRestart','envStep','envReload','envRecover'].map($);
 $('envReload').hidden = $('envRecover').hidden = STUDIO_MODEL.sample;
 actions.push(...document.querySelectorAll('[data-env-mode]'));

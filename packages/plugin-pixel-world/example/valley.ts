@@ -53,7 +53,8 @@ export function createValley(world: PixelWorld, plant?: ValleyPlanting, fixtures
   const heights = Float32Array.from({length:n*n},(_,i) => hill((i%n)*cell-extent,Math.floor(i/n)*cell-extent));
   const terrain = createPixelTerrain({columns:n,rows:n,heights,cellSize:cell,originX:-extent,originZ:-extent,rampThreshold:.36,topColor},paint);
   scene.add(terrain.mesh);
-  const water = new Mesh(new PlaneGeometry(14,11).rotateX(-Math.PI/2),paint({color:0x339798,water:true,ink:.35}));
+  const water = new Mesh(new PlaneGeometry(14,11).rotateX(-Math.PI/2),paint({color:0x339798,water:true,ink:.35,
+    surfaceTag:world.woodland ? woodlandTag.water : undefined}));
   water.position.set(7.4,-.32,2.9);
   scene.add(water);
 

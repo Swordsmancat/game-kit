@@ -1,5 +1,5 @@
 {
   "extends": ["../../tsconfig.base.json", "../../tsconfig.paths.json"],
   "compilerOptions": { "types": [], "lib": ["ES2022", "DOM", "DOM.Iterable"] },
-  "include": ["*.ts", "transfer/*.ts", "third/**/*.ts", "fourth/**/*.ts", "waters/**/*.ts", "eighth/**/*.ts"]
+  "include": ["*.ts", "transfer/*.ts", "third/**/*.ts", "fourth/**/*.ts", "waters/**/*.ts", "eighth/**/*.ts", "density/**/*.ts", "tenth/**/*.ts", "eleventh/**/*.ts", "twelfth/**/*.ts", "thirteenth/**/*.ts", "fourteenth/**/*.ts", "fifteenth/**/*.ts", "sixteenth/**/*.ts", "seventeenth/**/*.ts", "eighteenth/**/*.ts", "nineteenth/**/*.ts", "twentieth/**/*.ts", "twenty-first/**/*.ts", "twenty-second/**/*.ts", "twenty-third/**/*.ts"]
 }

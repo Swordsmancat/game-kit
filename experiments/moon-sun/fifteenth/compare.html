@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>第十五批 · 森林池塘与雨后桥头</title>
+<style>
+:root{color-scheme:dark;--gk-ui-surface:#0b1824;--line:#355161;--mute:#b0c5cf;--jade:#93e4d3;--gold:#ffd090;background:var(--gk-ui-surface);color:#f7f1e4;font:14px/1.6 'Microsoft YaHei','PingFang SC',sans-serif}
+*{box-sizing:border-box}body,h1,p,figure{margin:0}main{max-width:1496px;padding:14px 16px;margin:auto}
+header,figcaption,nav,footer,.choices{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,nav,footer,figcaption{justify-content:space-between}
+header,nav{max-width:100%;width:fit-content;margin-inline:auto;gap:24px;justify-content:center}
+header{padding-bottom:10px}nav{margin-bottom:18px}nav .choices:last-child{gap:12px}
+h1{font:700 24px/1.4 SimSun,serif;letter-spacing:.09em}.choices{gap:4px}a{color:var(--jade);text-underline-offset:4px}
+button{background:none;border:1px solid var(--line);font:inherit;color:var(--mute);cursor:pointer;padding:7px 14px;white-space:nowrap}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button:hover{border-color:var(--jade)}button[aria-pressed=true]{background:var(--jade);color:#102831;border-color:var(--jade)}#sky button[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+#size,p,footer,figcaption,#baseline{color:var(--mute)}#baseline{gap:6px}#panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figcaption{padding:0 0 8px;gap:4px;font-size:13px}strong{color:#efefde;font-size:16px}figure:nth-child(2) strong{color:var(--jade)}figure:last-child strong{color:var(--gold)}
+.scene,.crop{display:block;position:relative;overflow:hidden;outline:1px solid var(--line)}.crop{aspect-ratio:3/2;margin-top:12px}.scene{aspect-ratio:16/9}.scene img{object-fit:contain;width:100%;height:100%;display:block}.scene span{position:absolute;left:50%;top:0;transform:translateX(-50%);height:100%;aspect-ratio:16/9}figure:last-child .scene span{aspect-ratio:1056/720}
+.scene i{position:absolute;box-shadow:inset 0 0 0 1px var(--gold),0 0 0 1px #071722bb}.crop img{position:absolute;image-rendering:pixelated}.crop:hover,.scene:hover{outline-color:var(--gold)}
+footer{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;font-size:13px}footer a{white-space:nowrap}
+@media(max-width:1100px){#panels{gap:8px}figcaption{flex-direction:column;align-items:start}strong{font-size:15px}#size{font-size:13px}}
+@media(max-width:780px){main{padding:10px 12px}header,nav{gap:8px;max-width:480px;justify-content:space-between}h1{font-size:18px;width:100%}button{font-size:13px;padding:6px 7px}#regions{flex:1 0 100%}#regions button{flex:auto;padding:7px 1px}nav .choices:last-child{gap:8px;flex-wrap:nowrap}#size{font-size:12px;line-height:1.45;text-wrap:balance}#panels{grid-template-columns:1fr;max-width:480px;margin:auto;gap:14px}figcaption{flex-direction:row;align-items:center;font-size:12px;padding-bottom:4px}.scene{display:none}.crop{margin:0}footer{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>森林池塘 · 高清像素对照</h1>
+  <div class="choices" role="group" id="baseline" aria-label="基准版本">基准<button id="base">第十四批</button><button id="original">第十二批</button></div>
+  <div class="choices" role="group" id="sky" aria-label="时段"><button id="sun">晴天</button><button id="night">夜景</button></div>
+</header>
+<nav aria-label="观察区域">
+  <div id="regions" class="choices"><button id="stone">石板路</button><button id="lamp">西岸灯</button><button id="dial">断裂日晷</button><button id="scale">同宽十米</button></div>
+  <div class="choices"><button id="zoom">放大两倍</button><span id="size" aria-live="polite"></span></div>
+</nav>
+<div id="panels"></div>
+<footer><p>池塘取自临水 F72 同帧实屏。Pixel B 桥头为原版底图，未叠动态雨。点击画面查看原图。</p><a href="./index.html">进入第十五批实时对照</a></footer>
+</main>
+<script>
+const centers={stone:[[244,580],[650,392]],lamp:[[356,564],[930,384]],dial:[[500,348],[766,190]],scale:[[570,422],[914,411]]};
+let sky='sun',region='stone',baseline='base',zoom=false;
+const zoomButton=document.getElementById('zoom');
+const panels=Array.from({length:3},()=>{
+  const panel=document.createElement('figure');
+  panel.innerHTML='<figcaption><strong></strong><span></span></figcaption><a class="scene" target="_blank" rel="noopener"><img><span><i></i></span></a><a class="crop" target="_blank" rel="noopener"><img></a>';
+  document.querySelector('#panels').append(panel);
+  return panel;
+});
+function measure(){
+  const native=panels[0].querySelector('.crop').clientWidth===480;
+  const note=region==='scale'?'横向各取十米，桥头放大两倍':zoom?'取原图 240 × 160 像素':'取原图 480 × 320 像素，场景范围不同';
+  document.querySelector('#size').textContent=note+(native?'':'　·　当前缩览');
+}
+function draw(){
+  const far=region==='scale';
+  zoomButton.hidden=far;
+  for(const b of document.querySelectorAll('button')) b.ariaPressed=String(b===zoomButton?zoom:b.id===sky||b.id===region||b.id===baseline);
+  const labels=[baseline==='base'?'第十四批 · 全开':'第十二批 · 全开','第十五批 · 全开','Pixel B · 雨后桥头'];
+  panels.forEach((panel,i)=>{
+    const bridge=i===2;
+    const [cx,cy]=centers[region][bridge?1:0];
+    const [w,h]=bridge?[1056,720]:[1440,810];
+    const [cw,ch]=(far?bridge:zoom)?[240,160]:[480,320];
+    const x=Math.min(cx-cw/2,w-cw),y=cy-ch/2;
+    const path=(bridge?'bridge-':(i===0?baseline+'-':'')+(far?'far-':''))+sky+'.png';
+    panel.querySelector('strong').textContent=labels[i];
+    panel.querySelector('figcaption span').textContent=`${w} × ${h}　${bridge?24:far?48:99} 像素/米`;
+    for(const img of panel.querySelectorAll('img')) {
+      img.alt=labels[i]+(img.parentElement.className==='crop'?'局部':'全景');
+      if(img.getAttribute('src')!==path) img.parentElement.href=img.src=path;
+    }
+    Object.assign(panel.querySelector('i').style,{left:x/w*100+'%',top:y/h*100+'%',width:cw/w*100+'%',height:ch/h*100+'%'});
+    Object.assign(panel.querySelector('.crop img').style,{left:-x/cw*100+'%',top:-y/ch*100+'%',width:w/cw*100+'%'});
+  });
+  measure();
+}
+for(const b of document.querySelectorAll('button')) b.onclick=()=>{
+  if(b===zoomButton) zoom=!zoom;
+  else if(b.parentElement.id==='sky') sky=b.id;
+  else if(b.parentElement.id==='baseline') baseline=b.id;
+  else region=b.id;
+  draw();
+};
+window.addEventListener('resize',measure);
+draw();
+</script>
+</body>
+</html>

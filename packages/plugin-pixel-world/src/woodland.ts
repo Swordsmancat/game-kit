@@ -1,5 +1,5 @@
 import { Color, DataTexture, LinearFilter, Vector4, type Vector3 } from 'three';
-import { validateBrassHighlight } from './look';
+import { validateBrassHighlight, validateWoodlandStyle } from './look';
 import type { PixelPaint } from './material';
 import type { PixelTerrain } from './terrainMesh';
 import type { PixelPlanting } from './vegetation';
@@ -7,6 +7,9 @@ import { woodlandCrown } from './woodlandCrown';
 import { woodlandAir, woodlandTag } from './woodlandRamp';
 
 export interface PixelWoodland {
+  readonly style?: 'ember';
+  /** Change material response and grading on the next draw. Lighting stays under caller control. */
+  setStyle(style: 'ember' | undefined): void;
   /** Only the extra reflections on surfaces marked woodlandTag.brassRing, from 0 to 1. */
   readonly brassHighlight: number;
   setBrassHighlight(value: number): void;
@@ -18,7 +21,7 @@ export interface PixelWoodland {
 // height (-2 to 6 m), not sunlight: direction, clouds and occlusion remain live.
 const size = 88;
 
-export function createWoodland(paint: PixelPaint, initialHighlight: number) {
+export function createWoodland(paint: PixelPaint, initialHighlight: number, style?: 'ember') {
   const brassHighlight = { value: initialHighlight };
   const meadow = { value: null as DataTexture | null };
   const bounds = new Vector4();
@@ -66,6 +69,11 @@ export function createWoodland(paint: PixelPaint, initialHighlight: number) {
   }
 
   const controller: PixelWoodland = {
+    get style() { return style; },
+    setStyle(value) {
+      validateWoodlandStyle(value);
+      style = value;
+    },
     get brassHighlight() { return brassHighlight.value; },
     setBrassHighlight(value) {
       validateBrassHighlight(value);

@@ -1,5 +1,5 @@
 import { DodecahedronGeometry, InstancedMesh, Matrix4 } from 'three';
-import { createPixelLocalLights, createPixelWorld, type PixelLight, type PixelLightFixture, type PixelWorld, type PixelWorldOptions } from '@game-kit/plugin-pixel-world';
+import { createPixelLocalLights, createPixelWorld, woodlandTag, type PixelLight, type PixelLightFixture, type PixelWorld, type PixelWorldOptions } from '@game-kit/plugin-pixel-world';
 import { createValley, type ValleyPlanting } from './valley';
 import { createRanger } from './ranger';
 
@@ -7,13 +7,13 @@ export const groveView = { x: 0, y: 1.45, z: 0, yaw: .47, elevation: .56, pixels
 
 export type GroveStyle = 'classic' | 'woodland';
 
-export function groveWorldOptions(host: HTMLElement, style: GroveStyle, brassHighlight = 1): PixelWorldOptions {
-  return { host, view: groveView, woodland: style === 'woodland' ? { brassHighlight } : undefined };
+export function groveWorldOptions(host: HTMLElement, style: GroveStyle, brassHighlight = 1, variant?: 'ember'): PixelWorldOptions {
+  return { host, view: groveView, woodland: style === 'woodland' ? { brassHighlight, style:variant } : undefined };
 }
 
 /** Standalone editor entry. The interactive host uses the same options via the service plugin. */
-export function createGroveWorld(host: HTMLElement, style: GroveStyle = 'classic', brassHighlight = 1, editableLights = false) {
-  const world = createPixelWorld(groveWorldOptions(host, style, brassHighlight));
+export function createGroveWorld(host: HTMLElement, style: GroveStyle = 'classic', brassHighlight = 1, editableLights = false, variant?: 'ember') {
+  const world = createPixelWorld(groveWorldOptions(host, style, brassHighlight, variant));
   try {
     return { world, grove: createGrove(world, undefined, editableLights) };
   } catch (error) {
@@ -25,7 +25,7 @@ export function createGroveWorld(host: HTMLElement, style: GroveStyle = 'classic
 /** Scenes finish placing their own lamps before binding the local controls. */
 export function createGroveSet(world: PixelWorld, planting?: ValleyPlanting, fixtures?: PixelLightFixture[]) {
   const valley = createValley(world, planting, fixtures);
-  const ranger = createRanger(world.paint, !!fixtures);
+  const ranger = createRanger(world.paint, !!fixtures, world.woodland ? woodlandTag.actor : undefined);
   if (ranger.emitter) fixtures!.push({ id:'ranger', light:ranger.lantern, emitters:[ranger.emitter] });
   world.scene.add(ranger.root);
   return { valley, ranger };

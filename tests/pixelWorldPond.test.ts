@@ -1,13 +1,15 @@
-import { Box3, Color, DataTexture, Mesh, PlaneGeometry, Scene, Vector3, type ShaderMaterial } from 'three';
+import { Box3, Color, DataTexture, Group, Mesh, PlaneGeometry, Scene, Vector3, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  createPixelLocalLights, createPixelPond, createPixelTerrain, type PixelLighting, type PixelPondSettings,
+  createPixelLocalLights, createPixelPond, createPixelTerrain, PIXEL_POND_CONTACT_LIMIT,
+  type PixelLighting, type PixelPondContact, type PixelPondSettings,
 } from '@game-kit/plugin-pixel-world';
+import { createPondWalk } from '../packages/plugin-pixel-world/example/wade';
 import { pixelPainter } from '../packages/plugin-pixel-world/src/material';
 
 const night: PixelPondSettings = {enabled:true,weather:'night',wetness:1,reflection:1,rain:1};
 
-function pondScene() {
+function pondScene(ripples?: boolean, bank = false) {
   const scene = new Scene(), materials = new Set<ShaderMaterial>();
   const paint = pixelPainter({value:0},{value:1},{value:false},materials,true);
   const lamp = {x:.8,y:1,z:.6,color:0xff8040,intensity:2,radius:3};
@@ -18,7 +20,9 @@ function pondScene() {
   };
   const world = {scene,paint,lighting};
   const locals = createPixelLocalLights(world,[{id:'hand',light:hand},{id:'lamp',light:lamp}]);
-  const terrain = createPixelTerrain({columns:3,rows:3,cellSize:1,heights:[1,-1,-1,1,-1,-1,1,-1,-1]},paint);
+  const terrain = createPixelTerrain(bank
+    ? {columns:3,rows:4,cellSize:3,originX:3,originZ:-2.32,heights:[0,0,0,0,-1,-1,0,-1,-1,0,0,0]}
+    : {columns:3,rows:3,cellSize:1,heights:[1,-1,-1,1,-1,-1,1,-1,-1]},paint);
   const original = paint({water:true,ink:.35});
   const stone = paint({surfaceTag:'attribute',ink:.81}), dry = stone.uniforms;
   const surface = new Mesh(new PlaneGeometry(2,2).rotateX(-Math.PI/2),original);
@@ -28,8 +32,13 @@ function pondScene() {
   const crown = new Mesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2),paint({}));
   crown.position.set(1,5,1);
   const bounds = new Box3(new Vector3(0,-2,0),new Vector3(2,9,2));
+  if (bank) {
+    surface.scale.set(3,1,4);
+    surface.position.set(6,-.32,1.5);
+    bounds.set(new Vector3(3,-2,-2.5),new Vector3(9,9,5.5));
+  }
   const pond = createPixelPond(world,{
-    terrain,surface,stone,stoneTag:1,crown,bounds,blockers:[],lights:[lamp,hand,lamp],
+    terrain,surface,stone,stoneTag:1,crown,bounds,blockers:[],lights:[lamp,hand,lamp],ripples,
   });
   pond.apply(night);
   const uniforms = surface.material.uniforms;
@@ -89,6 +98,84 @@ describe('Pixel World pond', () => {
     expect(map.version).toBe(version);
     expect(lamp.intensity).toBe(2);
     expect(lighting.daylight).toBe(.1);
+  });
+
+  it('accepts only actual water hits, including on a translated surface with dry banks', () => {
+    const hit = {x:1,z:1,time:2,strength:.75};
+    const plain = pondScene();
+    expect(plain.pond.contact(hit)).toBe(false);
+    expect(plain.uniforms.pondContacts).toBeUndefined();
+    const {pond,surface,stone,uniforms,lighting} = pondScene(true);
+    expect(stone.uniforms.pondContacts).toBeUndefined();
+    expect(pond.contact({...hit,x:.43})).toBe(false);
+    expect(pond.contact({...hit,strength:0})).toBe(false);
+    expect(pond.contact({...hit,z:3})).toBe(false);
+    expect(()=>pond.contact({...hit,strength:1.1})).toThrow(RangeError);
+    expect(()=>pond.contact({...hit,time:NaN})).toThrow(RangeError);
+    surface.position.x = 2.25;
+    pond.rebuild();
+    expect(pond.contact(hit)).toBe(false);
+    hit.x = 1.5;
+    expect(pond.contact(hit)).toBe(true);
+    hit.x = 1.9;
+    lighting.lights = [];
+    pond.apply({...night,reflection:0,rain:0});
+    pond.update();
+    expect(uniforms.sourceCount!.value).toBe(0);
+    expect(uniforms.pondContactCount!.value).toBe(1);
+    expect(Array.from(uniforms.pondContacts!.value as Float32Array).slice(0,4)).toEqual([1.5,1,2,.75]);
+    expect(pond.contact(hit)).toBe(true);
+    pond.apply({...night,enabled:false});
+    expect(pond.contact(hit)).toBe(false);
+    pond.apply(night);
+    expect(uniforms.pondContactCount!.value).toBe(0);
+    pond.dispose();
+    expect(pond.contact(hit)).toBe(false);
+  });
+
+  it('retains the newest impulses at their world positions, clearing them when the pond moves', () => {
+    const {pond,surface,uniforms} = pondScene(true);
+    for (let i=0;i<PIXEL_POND_CONTACT_LIMIT+2;i++) pond.contact({x:1,z:1,time:i/16,strength:1});
+    const samples = uniforms.pondContacts!.value as Float32Array;
+    expect(uniforms.pondContactCount!.value).toBe(PIXEL_POND_CONTACT_LIMIT);
+    expect([...samples.filter((_,i)=>i%4===2)].sort((a,b)=>a-b)).toEqual(
+      Array.from({length:PIXEL_POND_CONTACT_LIMIT},(_,i)=>(i+2)/16));
+    surface.position.y = -1.5;
+    pond.rebuild();
+    expect(uniforms.pondContactCount!.value).toBe(0);
+    expect(pond.contact({x:1,z:1,time:1,strength:1})).toBe(false);
+  });
+
+  it('delivers the same landings across dropped frames and replay without phantom steps on takeover', () => {
+    const {pond,terrain,surface,uniforms} = pondScene(true,true);
+    const ranger = new Group();
+    ranger.scale.setScalar(1.13);
+    const hits: PixelPondContact[] = [];
+    const walk = createPondWalk(ranger,terrain,surface.position.y,pond,hit=>hits.push(hit));
+    walk.advance(1.86);
+    walk.takeOver();
+    walk.advance(4);
+    expect(hits).toEqual([]);
+    walk.reset();
+    walk.advance(2.1);
+    walk.advance(0);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.time).toBe(1.875);
+    expect(hits[0]!.x).toBeCloseTo(6.48);
+    const {x,z,time,strength} = hits[0]!;
+    expect((uniforms.pondContacts!.value as Float32Array).slice(0,4)).toEqual(new Float32Array([x,z,time,strength]));
+    walk.advance(4.9);
+    const route = hits.splice(0);
+    expect(route.map(hit=>hit.time)).toEqual([1.875,4.375,4.625,4.875,5.125]);
+    walk.reset();
+    expect(uniforms.pondContactCount!.value).toBe(0);
+    for (let i=0;i<168;i++) walk.advance(1/24);
+    expect(hits).toEqual(route);
+    walk.takeOver();
+    walk.advance(.5,Math.PI);
+    expect(hits.slice(route.length).map(hit=>hit.time)).toEqual([7.125,7.375]);
+    walk.advance(1);
+    expect(hits).toHaveLength(route.length+2);
   });
 
   it('rebuilds the shoreline and translated crown after terrain and water-level changes', () => {

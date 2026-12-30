@@ -1,10 +1,18 @@
+import type { BufferGeometry } from 'three';
 import { woodlandTag, type PixelLightFixture, type PixelWorld } from '@game-kit/plugin-pixel-world';
 import type { ValleyShore } from '../../../packages/plugin-pixel-world/example/valley';
-import { carving, type Point, type Relief } from './carving';
+import { carving, type FlagGuide, type Point, type Relief } from './carving';
 
 const slate = [0x657689,0x4d596a,0x88808a,0x646675,0x536e76,0x7e8187];
 const verdigris = 0x43877b, bronze = 0xb55b2e, gold = 0xffbf57;
 const degree = Math.PI/180;
+
+// Wet flags keep the shared stone tag so they still receive live pond reflections.
+export const dialTag = {
+  wet:woodlandTag.stone, basalt:7, bed:8, rim:9, rail:10, patina:11,
+  hour:12, minor:13, jewel:14, leaf:15, lip:16,
+} as const;
+const leafFold = [.17,.65,1.78,1.05];
 
 // Offset from the standing mark: the flooded side lies beyond the stepped lip.
 function polar(r:number, degrees:number):Point {
@@ -15,8 +23,20 @@ function section(a:number,b:number,inside:number,outside:number):Point[] {
   return [polar(inside,a),polar(outside,a),polar(outside,b),polar(inside,b)];
 }
 
-export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore, fixtures:readonly PixelLightFixture[]) {
-  const {flag,face,plate,mesh} = carving();
+// Optional source paths for a single-layer study. Ranges address emitted
+// vertices, so shared materials and unrelated pieces need no new draw calls.
+export interface PavingGuides {
+  flag: FlagGuide;
+  arc(from:number,to:number,top:Relief,project:typeof polar):void;
+  bind(geometry:BufferGeometry):void;
+  span(start:number,end:number,part:'bed'|'inner'|'outer'|'hour'|'half'|'minor'|'flute'):void;
+}
+export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore, fixtures:readonly PixelLightFixture[], guides?:PavingGuides) {
+  const path=carving(0,guides?.flag);
+  const dial=world.detail ? carving(dialTag.basalt) : path;
+  const {flag,face,plate}=dial;
+  const tag=world.detail ? dialTag : undefined;
+  const nearby=(x:number,z:number)=>world.detail && (x-4.14)**2+(z+.46)**2<2.67**2;
   const level=water.position.y;
   // Cut off a different corner on each flag. The two sides of the path have
   // independent joints, with darker blocks running through the centre.
@@ -29,7 +49,7 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
       const u=p[0]*w,v=p[1]*d;
       p[0]=x+u*cos-v*sin; p[1]=z+u*sin+v*cos;
     }
-    flag(rim,y,slate[i%slate.length]!,y-level+.17);
+    (nearby(x,z) ? dial : path).flag(rim,y,slate[i%slate.length]!,y-level+.17);
   }
   const approach = [
     [-.62,1.96,.73,.56,-.5],[-.33,1.3,.67,.42,-.35],[.08,1.68,.71,.57,-.39],
@@ -71,29 +91,38 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
   for (let i=0;i<8;i++) {
     const a=i*45;
     face([polar(.055,a-22),polar(.215,a-19),polar(i%2?.31:.57,a),polar(.22,a+18)],()=>.067,
-      i%2 ? verdigris : bronze, i%2 ? 0 : woodlandTag.brass);
+      i%2 ? verdigris : bronze, i%2 ? tag?.patina : tag?.rail ?? woodlandTag.brass);
   }
   // One inlaid rail, fractured into sections. Each has a dark bed, patinated
   // shoulder and two fine turned rims. The outer ticks point at the same centre.
   function rail(from:number,to:number,top:Relief) {
+    guides?.arc(from,to,top,polar);
     const ledge:Relief=(x,z)=>top(x,z)-.037;
     const n=Math.ceil((to-from)/7.5);
     for (let i=0;i<n;i++) {
       const a=from+(to-from)*i/n,b=from+(to-from)*(i+1)/n;
-      plate(section(a,b,1.255,1.656),ledge,.15,0x372733);
-      face(section(a,b,1.292,1.61),(x,z)=>top(x,z)-.029,i%7===1 ? 0x386763 : 0x6e4435);
-      plate(section(a,b,1.228,1.314),top,.070,i%5 ? bronze : verdigris,i%5 ? woodlandTag.brass : 0);
-      plate(section(a,b,1.58,1.674),top,.078,i%7 ? gold : verdigris,i%7 ? woodlandTag.brass : 0);
+      const start=dial.count;
+      plate(section(a,b,1.255,1.656),ledge,.15,0x372733,tag?.bed);
+      face(section(a,b,1.292,1.61),(x,z)=>top(x,z)-.029,i%7===1 ? 0x386763 : 0x6e4435,tag?.bed);
+      const inner=dial.count;
+      plate(section(a,b,1.228,1.314),top,.070,i%5 ? bronze : verdigris,i%5 ? tag?.rail ?? woodlandTag.brass : tag?.patina);
+      const outer=dial.count;
+      plate(section(a,b,1.58,1.674),top,.078,i%7 ? gold : verdigris,i%7 ? tag?.rim ?? woodlandTag.brass : tag?.patina);
+      guides?.span(start,inner,'bed');
+      guides?.span(inner,outer,'inner');
+      guides?.span(outer,dial.count,'outer');
     }
     for (let a=Math.ceil((from+1)/7.5)*7.5;a<to-1;a+=7.5) {
       const hour=a%30===0, half=a%15===0;
       const w=hour ? 1.9 : 1;
-      face(section(a-w,a+w,hour?1.317:half?1.387:1.471,1.577),top,hour?0xffdf83:0xf3ab50);
+      const start=dial.count;
+      face(section(a-w,a+w,hour?1.317:half?1.387:1.471,1.577),top,hour?0xffdf83:0xf3ab50,hour ? tag?.hour : tag?.minor);
       if (hour) {
         const diamond=[polar(1.065,a),polar(1.214,a-4.2),polar(1.329,a),polar(1.214,a+4.2)];
-        plate(diamond,(x,z)=>top(x,z)+.013,.048,gold,woodlandTag.brass);
-        face([polar(1.157,a),polar(1.22,a-2),polar(1.275,a),polar(1.22,a+2)],(x,z)=>top(x,z)+.024,0x266267);
+        plate(diamond,(x,z)=>top(x,z)+.013,.048,gold,tag?.hour ?? woodlandTag.brass);
+        face([polar(1.157,a),polar(1.22,a-2),polar(1.275,a),polar(1.22,a+2)],(x,z)=>top(x,z)+.024,0x266267,tag?.jewel);
       }
+      guides?.span(start,dial.count,hour ? 'hour' : half ? 'half' : 'minor');
     }
   }
   rail(162,229,()=>.118);
@@ -104,6 +133,7 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
 
   // Fractures, water-polished short edges and moss creeping over the joints.
   function tuft(x:number,z:number,y:number,size:number,dir:number) {
+    const local=nearby(x,z);
     for (let i=0;i<9;i++) {
       const a=dir+i*2.4, c=Math.cos(a),s=Math.sin(a),r=size*(1-i*.061);
       const u=x+r*c, v=z+r*s;
@@ -111,7 +141,9 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
       const h:Relief=(px,pz)=>y+((px-x)*c+(pz-z)*s)*(.34+.24*(i%3));
       const wing:Point=[x+r*(.39*c-.204*s),z+r*(.39*s+.204*c)];
       const left:Point=[x+r*(.56*c+.165*s),z+r*(.56*s-.165*c)];
-      face([base,left,tip,wing],h,i%3===1?0x95bb65:i%2?0x46785d:0x395958);
+      const tint=i%3===1?0x95bb65:i%2?0x46785d:0x395958;
+      if (local) dial.face([base,left,tip,wing],h,tint,dialTag.leaf,leafFold);
+      else path.face([base,left,tip,wing],h,tint);
     }
   }
   for (const [x,z,y,s] of [[2.71,-.19,.102,.37],[2.53,-.4,.046,.21],[2.91,-1.37,.088,.29],
@@ -122,7 +154,7 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
   }
   for (const [a,b,r] of [[81,90,.837],[109,135,.82],[153,165,.89],
     [185,198,1.73],[227,230,1.2],[317,331,1.17],[343,353,.89]] as const) {
-    face(section(a,b,r-.034,r),()=>.071,0x82b6bd);
+    face(section(a,b,r-.034,r),()=>.071,0x82b6bd,tag?.lip);
   }
   // Shelter the lamp bases with dark chips and sage. Short triangular flutes
   // follow the pitch of each octagonal shade, widening towards the eaves.
@@ -132,8 +164,10 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
       for (let j=0;j<8;j++) {
         const a=(j+.5)*Math.PI/4, c=Math.cos(a),s=Math.sin(a);
         const cap:Relief=(u,v)=>y+.599-((u-x)*c+(v-z)*s)*.864;
-        face([[x+.14*c,z+.14*s],[x+.37*c+.09*s,z+.37*s-.09*c],[x+.344*c,z+.344*s],
+        const start=path.count;
+        path.face([[x+.14*c,z+.14*s],[x+.37*c+.09*s,z+.37*s-.09*c],[x+.344*c,z+.344*s],
           [x+.37*c-.09*s,z+.37*s+.09*c]],cap,j%2?0x257174:0x427874);
+        guides?.span(start,path.count,'flute');
       }
     }
     for (let j=0;j<8;j++) {
@@ -158,12 +192,15 @@ export function paveSteps(world:PixelWorld, {masonry,water,terrain}: ValleyShore
       tuft(u,v,h+.028,r*.54,a);
       if (i===3 || r<.30) continue;
       const k=h+r*(.37+.092*(i%3));
-      plate([[u-.052,v],[u,v-.05],[u+.058,v],[u,v+.06]],()=>k,k-h,0xe57165,0,0x614052);
-      face([[u-.06,v-.016],[u-.03,v-.067],[u+.039,v-.061],[u+.008,v+.01]],()=>k+.024,0xffcf96);
+      path.plate([[u-.052,v],[u,v-.05],[u+.058,v],[u,v+.06]],()=>k,k-h,0xe57165,0,0x614052);
+      path.face([[u-.06,v-.016],[u-.03,v-.067],[u+.039,v-.061],[u+.008,v+.01]],()=>k+.024,0xffcf96);
     }
   }
   // Use the same pond receiver as the original path, including its live
   // visibility tests. Instanced structures use Three's default white vertex.
   masonry.vertexColors=true;
-  world.scene.add(mesh(masonry));
+  const paving=path.mesh(masonry);
+  guides?.bind(paving.geometry);
+  world.scene.add(paving);
+  if (world.detail) world.detail.add(dial.mesh(masonry));
 }

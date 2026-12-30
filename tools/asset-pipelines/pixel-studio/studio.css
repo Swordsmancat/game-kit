@@ -1,6 +1,7 @@
 :root {
   color-scheme: dark;
-  --bg: #15171c; --panel: #22252c; --well: #181a20; --line: #383c45;
+  --gk-ui-surface: #22252c;
+  --bg: #15171c; --panel: var(--gk-ui-surface); --well: #181a20; --line: #383c45;
   --ink: #f4f2eb; --dim: #afb5c0; --gold: #ffce82; --mint: #82dbc9;
   font: 14px/1.45 system-ui, 'Microsoft YaHei', sans-serif;
 }
@@ -47,6 +48,8 @@ main { display: grid; grid-template-columns:minmax(0,1fr) 352px; height: calc(10
 #passageSettings .row { margin:12px 0 0; }
 #passageSettings button,#cue,#routes button,#pondSettings .pair button { flex:1; }
 #routes button { padding-inline:6px; }
+#routes + .row { margin-top:8px; }
+#emberPreset,#ember { flex:1; }
 #scrub { display:flex; align-items:center; gap:10px; margin-top:10px; font-size:13px; }
 #scrub input { flex:1; min-width:0; margin:0; }
 #frameNumber { min-width:4ch; text-align:right; }

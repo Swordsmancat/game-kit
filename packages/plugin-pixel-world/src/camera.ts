@@ -19,8 +19,8 @@ export interface SnappedView {
 }
 
 /** Project on camera right/up, preserving depth even over a slope or at oblique yaw. */
-export function snapPixelView(view: PixelView, out: SnappedView = {x: 0, y: 0, z: 0, offsetX: 0, offsetY: 0}): SnappedView {
-  const { x, y, z, yaw, elevation, pixelsPerMetre: ppm } = view;
+export function snapPixelView(view: PixelView, out: SnappedView = {x: 0, y: 0, z: 0, offsetX: 0, offsetY: 0}, ppm = view.pixelsPerMetre): SnappedView {
+  const { x, y, z, yaw, elevation } = view;
   if (!(ppm > 0 && Number.isFinite(ppm))) throw new RangeError('pixelsPerMetre must be finite and positive');
   const s = Math.sin(yaw), c = Math.cos(yaw), h = Math.sin(elevation), v = Math.cos(elevation);
   const right = (x * c - z * s) * ppm;

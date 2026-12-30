@@ -4,7 +4,7 @@ export * from './world';
 export * from './localLights';
 export * from './pond';
 export {
-  applyPixelWorldLook, pixelWorldLookRanges, validatePixelWorldLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2,
+  applyPixelWorldLook, emberLook, pixelWorldLookRanges, validatePixelWorldLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2,
   type PixelGrade, type PixelWorldLook, type PixelWoodlandLook, type PixelWoodlandLookV2,
   validatePixelPondLook, validatePixelPondSettings, type PixelPondLook, type PixelPondSettings, type PixelPondWeather,
 } from './look';

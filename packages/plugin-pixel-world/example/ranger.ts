@@ -110,7 +110,10 @@ function costumeBatch() {
   return { loft, block, build };
 }
 
-export function createRanger(paint: PixelPaint, separateLantern = false) {
+// The forward boot lands halfway through each step, right foot first.
+export const rangerStride = { seconds: .25, reach: .308, offset: .14 } as const;
+
+export function createRanger(paint: PixelPaint, separateLantern = false, actorTag?: number) {
   const root = new THREE.Group();
   const rig = new THREE.Object3D();
   const cloth = costumeBatch();
@@ -195,9 +198,9 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
   for (const x of [-0.089, 0.089]) block(lamp, leather, x, -0.26, 0.08, 0.024, 0.195, 0.025);
 
   function leg(side: number) {
-    const thigh = joint(rig, side * 0.14);
+    const thigh = joint(rig, side * rangerStride.offset);
     const shin = joint(thigh, 0, -0.31);
-    const boot = joint(rig, side * 0.14);
+    const boot = joint(rig, side * rangerStride.offset);
     boot.rotation.y = side * 0.15;
     loft(thigh, [[-0.348, 0.09, 0.107], [-0.18, 0.114, 0.126], [0.03, 0.105, 0.12]], [midnight, petrol]);
     loft(shin, [[-0.324, 0.088, 0.094], [-0.135, 0.105, 0.108], [-0.08, 0.121, 0.121], [-0.008, 0.103, 0.099]], [leather, brass, midnight]);
@@ -219,7 +222,7 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
   }
   const rightLeg = leg(-1);
   const leftLeg = leg(1);
-  const body = cloth.build(paint({ vertexColors: true, emissive: 0.16, grain: 0, ink: 0.96 }));
+  const body = cloth.build(paint({ vertexColors: true, emissive: 0.16, grain: 0, ink: 0.96, surfaceTag: actorTag }));
   const luminous = light.build(paint({ vertexColors: true, emissive: 0.9, grain: 0, ink: 0.2 }));
   const trail = createBladeTrail(paint, { lifetime: 0.18, capacity: 4, subdivisions: 12 });
   root.add(body, luminous, trail.mesh);
@@ -232,12 +235,12 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
   function value(i: number) {
     return frame.from[i]! + (frame.to[i]! - frame.from[i]!) * frame.alpha;
   }
-  function pose(t: number, moving: boolean, age: number, lampLift = 0) {
+  function pose(t: number, moving: boolean, age: number, lampLift = 0, lookDown = 0) {
     slash.sample(age, frame);
     const attack = value(0);
     const free = 1 - attack;
     const stride = moving ? free : 0;
-    const gait = t * Math.PI * 4;
+    const gait = t * Math.PI / rangerStride.seconds;
     const step = Math.sin(gait) * stride;
     const swingFoot = Math.cos(gait);
     const breath = Math.sin(t * 3.1) * (moving ? 0 : free);
@@ -247,10 +250,10 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
     const lunge = value(2) * attack;
     chest.position.set(0, 0.68 + breath * 0.018 - stride * (0.04 + 0.037 * Math.abs(Math.sin(gait))) - value(1) * attack, lunge);
     chest.rotation.set(lean, twist, -0.035 * step, 'YXZ');
-    const lead = 0.085 * (1 - stride) + 0.308 * step + lunge * 1.48;
+    const lead = 0.085 * (1 - stride) + rangerStride.reach * step + lunge * 1.48;
     rightLeg(Math.max(0, swingFoot) * 0.207 * stride, lead);
     leftLeg(Math.max(0, -swingFoot) * 0.207 * stride, -lead * (1 - 0.49 * attack));
-    head.rotation.set(-0.189 - lean * 0.82 + breath * 0.042, -twist * 0.82 + free * (0.13 + Math.sin(t * 1.72) * 0.105), -0.047 + 0.059 * flutter);
+    head.rotation.set(-0.189 - lean * 0.82 + breath * 0.042 + lookDown, -twist * 0.82 + free * (0.13 + Math.sin(t * 1.72) * 0.105), -0.047 + 0.059 * flutter);
     cape.rotation.set(0.096 + 0.49 * stride + 0.28 * flutter + free * Math.sin(t * 5) * 0.052, -0.54 * twist, -0.15 * step);
     scarf.rotation.set(0.51 + 0.69 * stride + 0.34 * flutter, -0.62 - 0.86 * twist, 0.36);
     tail.rotation.set(0.13 + free * Math.sin(t * 6) * 0.26, 0.17, 0.28 * free * Math.cos(t * 4.8) - 0.53 * flutter);
@@ -283,17 +286,17 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
   let previousAge = -1;
   let previousTick = -Infinity;
   let previousMoving = false;
-  let previousLift = 0;
+  let previousLift = 0, previousLook = 0;
   let emitted = 0;
-  function update(timeSeconds: number, moving: boolean, attackAge: number | null, lampLift = 0) {
+  function update(timeSeconds: number, moving: boolean, attackAge: number | null, lampLift = 0, lookDown = 0) {
     const age = attackAge !== null && attackAge >= 0 && attackAge < SWING_SECONDS ? attackAge : -1;
     const tick = Math.floor(timeSeconds * 16);
-    if (tick !== previousTick || moving !== previousMoving || age !== previousAge || lampLift !== previousLift) {
+    if (tick !== previousTick || moving !== previousMoving || age !== previousAge || lampLift !== previousLift || lookDown !== previousLook) {
       if (age < previousAge) {
         trail.clear();
         emitted = 0;
       }
-      pose(tick / 16, moving, Math.max(0, age), lampLift);
+      pose(tick / 16, moving, Math.max(0, age), lampLift, lookDown);
       if (age >= 0) {
         while (emitted < arc.length && firstSweepKey + emitted <= frame.index) {
           const point = arc[emitted++]!;
@@ -304,6 +307,7 @@ export function createRanger(paint: PixelPaint, separateLantern = false) {
       }
       previousMoving = moving;
       previousLift = lampLift;
+      previousLook = lookDown;
       previousTick = tick;
       previousAge = age;
     }
