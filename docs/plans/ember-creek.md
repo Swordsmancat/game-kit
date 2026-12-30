@@ -174,6 +174,20 @@ ffmpeg -y -framerate 30 -i test-results/ember-creek-v3/timing/%03d.png -vf forma
 
 **同帧核对。** Edge 下正式预览与离线版的雨夜 F72 [480](../../test-results/pixel-world/pond-480.png)、[960](../../test-results/pixel-world/pond-960.png)、[1440](../../test-results/pixel-world/pond-1440.png) 在 1440 × 810 显示区域与[第八批原图](../../test-results/pixel-environment/density/)逐字节一致。正式预览另核对高清晴日、手动切换到第十二批的晴日和雨夜及按 `0` 返回第八批，各自与审片参照一致。调色台已验[新建高清池塘](../../test-results/pixel-studio/pond-choice-fresh.png)、切换、撤销、配方导入、旧版单灯配方复原及 [390 像素宽布局](../../test-results/pixel-studio/pond-choice-narrow.png)。性能记录测的是独立实验页，未对正式入口重新计时。
 
+### 第八批的框架复用范围
+
+**结论。** 第八批适合作为新场景的制作参考。通用运行时已在 `@game-kit/plugin-pixel-world`，可在仓内游戏按需使用。暂定第八批的决定适用于森林池塘。保留其他游戏的现有画法和分辨率。
+
+| 范围 | 已有能力 | 游戏需要提供的内容 |
+| --- | --- | --- |
+| [世界与镜头](../../packages/plugin-pixel-world/src/world.ts) | 像素对齐、三档逻辑密度、相机射线和可见灯芯拾取 | 按设备选档，设置镜头、地形和场景。使用第八批基础画法可省略 `brush` |
+| [池塘](../../packages/plugin-pixel-world/src/pond.ts)与[灯光](../../packages/plugin-pixel-world/src/localLights.ts) | 四天气、水面灯影、湿石、触水波纹、单灯开关和滤色 | 指定水面与岸线范围、石材标记、遮挡体和灯具，按游戏事件提交触水位置与时间 |
+| [调色台配方](../../tools/asset-pipelines/pixel-studio/worldPond.js) | 保存与校验第八批、第十二批和旧布局选择，保留天气及单灯调整 | 绑定项目里的表面和灯具。`art: 'eighth'` 记录示例画法选择，JSON 不含模型和布景 |
+
+**适合继续提取的部分。** 优先把[天气与光色](../../packages/plugin-pixel-world/example/hd/art.ts)中可独立应用的参数整理为可选预设，让另一张地图用自己的地形、灯位与角色复用。断环坐标、[石阶路径](../../packages/plugin-pixel-world/example/hd/steps.ts)、柳树造型、提灯动作和运镜留在示例。第十二批九项仍供对照，第十九至二十三批不进入默认渲染。
+
+**验证边界。** [插件出口](../../packages/plugin-pixel-world/src/index.ts)和 [SDK 打包规则](../../scripts/pack-local-sdk.mjs)不提供 `example/hd` 作为包入口。现有同帧验证覆盖仓内示例。若进一步提取预设，建议用另一张地图从隔离安装的候选包公开入口接入，检查换天气、调灯、三档切换与 GPU 成本。未验证该候选包或手机性能，未发布 SDK。
+
 ### 画法与配方
 
 [接入说明](../../packages/plugin-pixel-world/README.md#林间归火)给出了初始化和复用方式。`woodland: {style:'ember'}` 启用[林间归火](../../packages/plugin-pixel-world/src/ember.ts)，同时提供 `emberLook` 初始光色。近处枝叶压暗，远林与低处薄雾降低反差，叶尖透光，石面斑驳。人物朝光一侧留一格亮边，水底压暗让出反光。局部光峰值压缩后写入原八位缓冲。贴近水面时降低手灯亮度，避免盖住岸灯的青色倒影。灯的位置、强度搭配和接触时机由场景自己决定。

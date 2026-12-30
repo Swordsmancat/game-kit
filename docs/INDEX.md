@@ -15,7 +15,7 @@
 
 - [Pixel World 整景渲染实验](plans/retro-diffusion-workflow-integration.md#第二十三批跨帧轮廓与明暗形状)止于第二十三批。用户对比后认为画面改善有限，性能成本过高。保留框架原画法和实验对照。森林池塘「原版」采用第八批高清布景。[第八批和第十二批高清性能对比](plans/retro-diffusion-workflow-integration.md#第八批和第十二批高清性能对比)已补测。
 
-- [林间归火与高清池塘](plans/ember-creek.md#高清场景与分辨率)的森林池塘预览和调色台新建高清池塘暂用第八批，保留第十二批和已有配方。见[三档操作与复用](../packages/plugin-pixel-world/README.md#高清池塘与逻辑分辨率)。
+- [林间归火与高清池塘](plans/ember-creek.md#高清场景与分辨率)的森林池塘预览和调色台新建高清池塘暂用第八批，保留第十二批和已有配方。见[三档操作](../packages/plugin-pixel-world/README.md#高清池塘与逻辑分辨率)与[第八批的框架复用范围](plans/ember-creek.md#第八批的框架复用范围)。
 - [林间归火 · 独立试作](plans/ember-creek.md#v3--林间归火)与[原片分析](plans/retro-diffusion-workflow-integration.md#林地与营火的像素光影参考)保留原始实机证据。框架选用方式见 [Pixel World 使用说明](../packages/plugin-pixel-world/README.md#林间归火)。
 
 - [第七批临水提灯和选窗提示](plans/retro-diffusion-workflow-integration.md#第七批让灯影跟着提灯走)已接入并集中验收。[森林池塘](../packages/plugin-pixel-world/README.md#森林池塘与湿石) · [定镜受光提示](../tools/asset-pipelines/README.md#在整景里改一扇窗)。下次制作可直接按单灯或接收面选稿，具体设备预算留给采用该画法的项目。
