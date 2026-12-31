@@ -12,6 +12,7 @@ import { packLocalSdk } from './pack-local-sdk.mjs';
 import { initExternalGame } from './game-kit-sdk.mjs';
 import { runNpm, seedRegistryLock, tsc } from './sdk-consumer.mjs';
 import { externalDirectory, jsonText } from './sdkProject.mjs';
+import { millFrameDifference } from './millFrameDifference.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const out = join(repoRoot,'test-results/pixel-landscape');
@@ -36,7 +37,8 @@ async function buildExternal() {
   }
   const entry = realpathSync(local.resolve('@game-kit/plugin-pixel-world'));
   assert(entry.startsWith(realpathSync(game)+sep));
-  const {createPixelWeather} = await import(pathToFileURL(entry));
+  const {createPixelWeather,createPixelWheelSpray} = await import(pathToFileURL(entry));
+  assert.equal(typeof createPixelWheelSpray,'function');
   const {lighting,pond} = createPixelWeather('night');
   report.sdk = {version, packages:result.packages, skills:result.skills, sha256:sdk.packages['@game-kit/plugin-pixel-world'].sha256};
   const npm = args => execFileSync(process.platform==='win32' ? 'npm.cmd' : 'npm', args,
@@ -79,30 +81,9 @@ async function inspect(page, url, look) {
     assert.deepEqual(report.errors,[]);
     return image;
   };
-  // ANGLE can round isolated channels to adjacent bytes on a redraw. Compare the displayed RGB,
-  // keeping the affected area and largest error in the report instead of comparing PNG encodings.
   report.comparisons = {};
   async function compare(label, a, b, changed = false) {
-    const delta = a.equals(b) ? { pixels:0, max:0 } : await page.evaluate(async images => {
-      const [first,second] = await Promise.all(images.map(async image => {
-        const bitmap = await createImageBitmap(new Blob([Uint8Array.fromBase64(image)],{type:'image/png'}));
-        const {width,height} = bitmap;
-        if (width!==1440 || height!==810) throw Error('Unexpected capture size');
-        const ctx = new OffscreenCanvas(width,height).getContext('2d');
-        ctx.drawImage(bitmap,0,0);
-        bitmap.close();
-        return ctx.getImageData(0,0,width,height).data;
-      }));
-      let pixels = 0, max = 0;
-      for (let i=0;i<first.length;i+=4) {
-        const difference = Math.max(Math.abs(first[i]-second[i]),Math.abs(first[i+1]-second[i+1]),Math.abs(first[i+2]-second[i+2]));
-        if (difference) pixels++;
-        max = Math.max(max,difference);
-      }
-      return {pixels,max};
-    },[a.toString('base64'),b.toString('base64')]);
-    report.comparisons[label] = delta;
-    assert(changed ? delta.max>1 : delta.max<=1 && delta.pixels<1440*810*.0001, `${label}: ${JSON.stringify(delta)}`);
+    report.comparisons[label] = await millFrameDifference(page,label,a,b,changed);
   }
   const weather = sky => click(`[data-sky=${sky}]`);
   const density = n => page.selectOption('#density',String(n));
@@ -117,6 +98,14 @@ async function inspect(page, url, look) {
     shots.push(image);
   }
   const night = shots[3];
+  // A recipe can remove water while leaving painted trees and grass intact.
+  await upload({...look,pond:{...look.pond,enabled:false}});
+  await page.waitForFunction(()=>document.querySelector('output').textContent.includes('已应用'));
+  const disabled = await capture('disabled');
+  await compare('disabled-water',night,disabled,true);
+  await canvas.click({position:{x:720,y:631}});
+  assert.equal(await page.textContent('output'),'落点在岸上');
+  await compare('disabled-no-contact',disabled,await capture());
   await weather('sun');
   await upload(look);
   await page.waitForFunction(()=>document.querySelector('output').textContent.includes('已应用'));
@@ -201,6 +190,25 @@ async function inspect(page, url, look) {
     assert(report.timing[n].samples.every(value => value>0 && Number.isFinite(value)));
     await click('#home');
   }
+  // Compare through the shipped navigation and installed package only.
+  await weather('after');
+  await click('#home');
+  const advance = n=>page.evaluate(count=>{
+    const step = document.getElementById('step');
+    for (let i=0;i<count;i++) step.click();
+  },n);
+  await advance(12);
+  const push = await capture('push');
+  await click('#try');
+  await page.locator('[data-mode=crafted][aria-pressed=true]').waitFor();
+  await compare('default-painted-scene',shots[0],await capture());
+  await advance(12);
+  await compare('default-wheel',push,await capture());
+  await page.keyboard.press('5');
+  await compare('legacy-impact',push,await capture('legacy-impact'),true);
+  await page.keyboard.press('6');
+  await compare('wheel-restored',push,await capture());
+  await page.goto(`${url}?paused`);
   await page.setViewportSize({width:390,height:780});
   await weather('sun');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

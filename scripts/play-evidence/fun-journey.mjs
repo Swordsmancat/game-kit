@@ -51,8 +51,10 @@ function journey(run, index, context) {
     const clip = { stepSeq, scope, clock, sourceRef, evidenceRef: `runs[${index}].episodes[${i}]` };
     if (lab) {
       check(lab.build === build && lab.clock === clock && (lab.game ?? context.game) === context.game && lab.runs?.length === 1, `${id} 局部测量不符`);
-      const { control, readyPredicate, opportunityUnit, runs: [local] } = analyzeFunLab(lab);
+      const { control, readyPredicate, opportunityUnit, runs: [local], target, footageOnly, objective } = analyzeFunLab(lab);
       clip.payoff = { control, readyPredicate, opportunityUnit, ...local.payoff };
+      clip.measurement = { target, footageOnly, objective, id: local.id, source: local.source, value: local.value,
+        reached: local.reached, complete: local.complete, reason: local.reason };
     }
     if (seriesSha256 !== undefined) check(!series && /^[a-f0-9]{64}$/.test(seriesSha256), `${id} 轨迹摘要无效或重复`);
     const ledger = seriesSha256 ? context.traces.get(seriesSha256) : series;

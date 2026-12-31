@@ -4,6 +4,59 @@
 
 [既有库](../../.agents/skills/game-design/library/README.md)有作品拆解、原理、模式、玩法底盘与品类档案；[三套工作流](gamedev-workflow-distillation.md)已吸收 UI 状态、改版保护与操作反例；[数值二期](numerical-design.md#二期验收)已有产线与正式规则对照。新资料首先补“为什么这一版被推翻、换别人做时如何判断”，不重复写百科，不把名作销量当作机制有效性的证据。
 
+## 二十条游戏机制的取舍
+
+**用户确认的技能改进已在仓内落地。** [按玩家原话选读](../../.agents/skills/game-design/SKILL.md)接入[机制冲突](../../.agents/skills/game-design/references/playtesting-critique.md#机制放在一起以后)、[读招与收益](../../.agents/skills/game-design/references/combat-feel.md#为什么看懂了还不躲)、[失败后的下一次练习](../../.agents/skills/game-design/references/playtesting-critique.md#再练刚才那一步)和[可复跑的对照](../PLAY_EVIDENCE.md#该改组合时机还是目标)。已知问法召回改善，四道题的首选没有改变。未验证玩家体验提升。独立于下文已交付的四批。
+
+[原仓库说明](https://github.com/luisMDev/game-mechanics-skill/tree/eef5c8ddcffeb66da4910e3df7bcb800bcd77024)将文字和提示词归给 Gogna，LuisMDev 负责非官方转录、插图描述和用法。[技能正文](https://github.com/luisMDev/game-mechanics-skill/blob/eef5c8ddcffeb66da4910e3df7bcb800bcd77024/skills/game-mechanics/SKILL.md)建议先看作品已有机制，按问题选一至三条，对照常见失败和项目决定，并说明难度变化。这个检索次序值得借。该版本未见明确的内容再分发许可，建议只链接出处，自写案例和判断。核对范围是仓库文本，未独立核实原帖、各例游戏的实现或效果。
+
+原文把规则、反馈、节奏和重试体验放在一起，适合启发局部改稿。示例参数缺少本作的操作、经济和关卡条件。比如第 1 条的冒险路线同时更快、奖励更多，熟练后若已无风险，安全路线就可能失去用途。第 3 条的逐击续时也允许反复用同一招，恰好会造成该条自己提醒的误用。**把「常见错误」改成一次能推翻方案的玩家操作，比直接把提示词交给实现者更有用。**
+
+### 按制作问题吸收
+
+编号沿用原仓库。下表是本地取舍与审稿时可用的反例。相近的原理或手册不代表已有同名运行时功能。旧「差一点再来」里失败页续命的产品做法保留为历史案例，删去主动制造近失和趁机推销的通用建议。
+
+| 原条目 | 对应入口 | 审稿时的判断 |
+| --- | --- | --- |
+| 1 风险回报、2 见好就收、8 一份资源两种用途 | [主动贪婪](../../.agents/skills/game-design/library/patterns/voluntary-greed.md)、[撤离](../../.agents/skills/game-design/library/chassis/push-your-luck-extraction.md)、[系统规则](../../.agents/skills/game-design/references/systems-mechanics.md) | 把「进不进险路」「已经赚到的要不要再押」「同一份东西给谁用」分开。带着空背包和满背包各走一次。若都能无损折返或等到两样全买，先查代价。无需默认输光。 |
+| 3 连击、4 精准时机、9 危险预告 | [战斗与操控](../../.agents/skills/game-design/references/combat-feel.md)、[预告与回应](../../.agents/skills/game-design/library/patterns/telegraphed-intent.md) | 优先补互相冲突的奖励。看见预告后照做是否反而吃亏？试重复快攻、主动避开、精准反击。精确判定要按设备和动作复核，保留普通成功的用途。 |
+| 5 三选一、6 协同、20 系统交互 | [少选一](../../.agents/skills/game-design/library/patterns/pick-one-of-few.md)、[旧物件新用](../../.agents/skills/game-design/references/systems-mechanics.md#让旧物件彼此有用) | 分别查选掉了什么、两件合用改变哪一步、第三件能否读到同一状态。换处境或拿走一件再走旧解。已有覆盖，不新增抽卡规格、联动比例或全局元素表。 |
+| 7 强克制、11 落后追赶 | [多人对抗](../../.agents/skills/game-design/references/narrative-multiplayer.md)、[反向激励](../../.agents/skills/game-design/references/playtesting-critique.md#核心玩法的反向激励) | 落后者拿到机会后，双方还有哪一步能改结果？再试故意放慢、囤补偿到终点。若主动落后稳定得利，先改触发和消耗，避免暗中惩罚领先者。 |
+| 10 短时强势、12 空间收缩、18 张弛 | [体验节奏](../../.agents/skills/game-design/references/systems-mechanics.md#学习精通与体验节奏)、[关卡](../../.agents/skills/game-design/references/level-onboarding.md) | 检查强势期是否有可追的目标，收缩前能否改道，喘息时能否真的停手。若空场消耗刚拿到的强势时间，先移机会，别直接加时。 |
+| 13 差一点、14 快速重试 | [差一点再来](../../.agents/skills/game-design/library/patterns/near-miss-retry.md)、[失败归因](../../.agents/skills/game-design/library/principles/productive-failure.md)、[近失的证据边界](../../.agents/skills/game-design/library/principles/near-miss.md) | 优先分开「看见真实差距」「知道哪一步能改」「多久能再试那一步」。同局再练与重新发牌分列。旧模式里失败页续命的描述只作案例，不能据此推荐制造假近失、绑定广告或强制重开。 |
+| 15 意外奖励 | [分段揭晓](../../.agents/skills/game-design/library/patterns/staged-payoff-reveal.md)、[数值设计](../../.agents/skills/game-design/references/numerical-design.md)、[动机边界](../../.agents/skills/game-design/references/player-psychology.md) | 先看没中大奖的一路能否继续，中奖后能否用上，重复演出能否跳过。概率、保底和等待时间不随原文导入。再开一次不能证明喜欢。 |
+| 16 挑战个人最佳轨迹 | [重放与对照](../PLAY_EVIDENCE.md)、[运行时边界](../ARCHITECTURE.md) | 按竞速项目需求再做。先比同版、同路线、同规则下的分段时间，再决定是否需要无碰撞、可关闭的轨迹。岔路不可比时不报虚假领先。开发期回放和 Steam 异步对战快照均不能直接算交付了本地竞速功能。 |
+| 17 隐藏近路、19 新能力打开旧区域 | [回环与探索](../../.agents/skills/game-design/references/level-onboarding.md#标杆底层法则学原理不抄外皮) | 分开测试「知道以后就能走」和「必须拿到能力才能走」。取回工具后再给一个没有专用锁的场景，看它能否改变普通移动或处理问题的方法。保留有意的单用途钥匙。 |
+
+### 两个会改变改法的条件
+
+**奖励会不会惩罚本想教会的动作？** 假设一场战斗希望玩家读招后闪避，连击却只能靠命中续时。敌人蓄力后离场，安全躲开再打必然断连，迎着攻击补一刀却能保住倍率。先从同一预告前重放两条输入，比较后续能否继续、损血和最终收益。若硬吃伤害才划算，先试让一次成功避险把连击保留到下次可命中，闪避本身不加倍率。再试对空连滚、反复蹭弱敌、正常躲避后放弃追击。若空滚也能永久保连，撤回。若本作刻意让人押血换分，保留原冲突，只核对代价能否预见。此例是纸面推演，保护连击会降低保分难度。
+
+**玩家要再试的到底是哪一步？** 假设关底能立刻重开，开局仍要重走整段熟路。分开量失败到重新可控、重新可控到同类难点再次可操作的时间。若前面已无选择，可试练习起点。若前面分配资源决定后面还能否赢，保留这次投入，或分开练习与正式成绩。对照多阶段首领，当前阶段只剩少量生命不能当作整场胜率。对照本库的随机重开，重抽成功也不能直接记为学会。这比统一规定一秒内重开更能指导修改。
+
+### 验证结果与边界
+
+**原话能否找到相关材料。** 复用 `library.py search --text` 的 `symptoms` 和 `aliases`，改了十份原理和一份已有模式，未改排序。改动前后索引 SHA-256 前缀分别为 `8e0ecb844d34`、`f102e5cf056e`。用同一检索器，按预列目标是否出现在前四条原理判断。下列十句用于调校和回归，不能估计陌生问法的命中率。
+
+| 题面 | 旧版 | 新版对应原理 |
+| --- | --- | --- |
+| 玩起来太平，没有紧张感 | 空 | `outcome-uncertainty` |
+| 每局玩法都一样 | 空 | `emergent-depth` |
+| 升级了也没感觉、明明开了大招却没怪可打 | 均空 | `earned-payoff` |
+| 战斗就是一直按攻击、一躲就断连，硬吃伤害更划算 | 均空 | `meaningful-choice` |
+| 死了就不想再玩、怎么每次重试都得重新跑图 | 均空 | `productive-failure` |
+| 地图很大却不想探索 | 命中 | `curiosity-gap` |
+| 后期越来越无聊 | 空 | `mastery-learning` |
+| 只改构建脚本里的变量名、量子猫完全不相关 | 均空 | 均空 |
+
+**能否选对改法。** 两版取相同位置的战斗与反向激励、挑战与失败归因节选。每个条件各交给一次无历史、无工具的默认模型独立作答。两版都选择避险时保倍率、押血争榜时保留风险、固定直渠可跳过、燃料要回到分配前再选。新版回答补了空躲和不追能否无限保连、入口到可控再到能改手的分段计时。旧版也指出了预告是否太迟、跳过直渠应保留入弯速度。**首选相同，未证明判断质量提升。** 保留反例供按需查询，没有引入日常必答表。题型与相邻条件见[判断题 E144–149](../../.agents/skills/game-design/evals/execution.md#机制相遇与重试判断题)。[本机题面、节选、答复和检索结果](../../test-results/play-diagnostics/mechanic-review-hk055z_3/review.json)只覆盖本次小样，不是盲测或真人评价。
+
+**规则和正常入口。** [破礁与邮局](../../test-results/play-diagnostics/fun-lab-2KaJv2/handoff-Pe7ndS/handoff.md)中，破礁换序改变路径但胜负相同，同装从边路改瞄中央多清两处且由败转胜。[派工](../../test-results/play-diagnostics/fun-study-mpk7XV/fun-study-UDaSM9/handoff.md)中，早班分拣多送两封，晚班没有待分拣的信。[实机对照](../../test-results/play-diagnostics/edge-v8jN6b/handoff-v0kkpg/handoff.md)中，目标三封固定打法能过两班，五封时固定打法只能过一班，看库存能过两班，只看已发运数又只能过一班。双炉同一输入重放战果相同，覆盖范围改变。[首航规则](../../test-results/play-diagnostics/outpost-study-3wKXXi/)两组各五次，罗盘降价的机会都及时，烧瓶降价的机会都晚于首航。没有把自动输入当作玩家发现，也没有测量真实玩家的重试时长。
+
+`library.py index` 与 `validate` 校验 73 份资料无错误，放置 RPG 小游戏和割草生存档案仍各只有一份拆解。`npm test -- tests/designLibrary.test.ts` 通过 32 项。根目录运行 `node tests/funLabExercise.mjs`、`node tests/funStudyExercise.mjs`、`node tests/diagnosticExercises.mjs` 和 `node tests/outpostStudyExercise.mjs` 均通过。复跑会生成独立证据目录。
+
+**工程取舍与下一次应用。** 继续使用现有技能、[按问题审稿](../../.agents/skills/game-design/references/playtesting-critique.md#机制审稿八问)和[模式入库条件](../../.agents/skills/game-design/library/README.md#模式格式)。开放立项仍先排除默认做法。没有新增插件、打分或门槛，没有修改游戏、发布 SDK 或同步外部仓库。个人最佳轨迹按竞速项目需求再定。下一次检验可用[《逆猎》的拾荒嗅须](riverbend-framework-review.md#最先改什么)比较持有不同能力时跟随猎手与主动击杀的收益，再查正常局能否在下次威胁前兑现。游戏侧接入和真人观察另行决定。
+
 ## 第一批：一次离开、一次回来、一次改派
 
 **先学桌面陪伴的注意力设计，再学经营自动化的异常反馈，用不提示答案的试玩把两者串起来。** 这是对当前作品形态的优先级，不是对所有游戏的要求。

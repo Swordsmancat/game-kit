@@ -14,6 +14,10 @@ export const BANNED_LEAKAGE_KEYS = new Set([
   'expectedBehavior',
   'internalRules',
   'replaySteps',
+  'facts',
+  'events',
+  'groundTruth',
+  'aliases',
 ]);
 
 export const BLIND_MOTION_QUESTIONS = [
@@ -53,13 +57,23 @@ function sha256(data) {
   return createHash('sha256').update(data).digest('hex');
 }
 
-function assertNoLeakage(obj, context) {
+function leakageKey(obj) {
   if (!obj || typeof obj !== 'object') return;
   for (const key of Object.keys(obj)) {
-    if (BANNED_LEAKAGE_KEYS.has(key)) {
-      throw new Error(`ISOLATION_LEAKAGE ${context} 含禁传内部设计/源码字段: ${key}`);
-    }
+    if (BANNED_LEAKAGE_KEYS.has(key)) return key;
+    const nested = leakageKey(obj[key]);
+    if (nested) return nested;
   }
+}
+
+function assertNoLeakage(obj, context) {
+  const key = leakageKey(obj);
+  if (key) throw new Error(`ISOLATION_LEAKAGE ${context} 含禁传内部设计/源码字段: ${key}`);
+}
+
+// 封样清单同时绑定起点版本、回放、时间线和原片，盲包只带摘要。
+function runDigest(runDir) {
+  return sha256(readFileSync(join(runDir, 'manifest.json')));
 }
 
 function classifyNeutralInput(input) {
@@ -205,6 +219,7 @@ export function buildBlindMotionPacket(options) {
     frameCount,
     sampleTimestampsMs: timestamps,
     sourceWebmSha256: run.checksums['play.webm'],
+    sourceRunSha256: runDigest(runDir),
     frameImageHashes,
     audio: {
       status: run.audio,
@@ -248,21 +263,125 @@ export function buildBlindMotionPacket(options) {
   return { packet, packetPath, htmlPath };
 }
 
+const eventFields = ['source', 'target', 'outcome'];
+const label = value => typeof value === 'string' && value.trim().length > 0;
+const names = value => Array.isArray(value) ? value : [value];
+const uncovered = reason => ({ status: 'uncovered', reason });
+
+// 先按同一画面里的可见后果找归属。只认项目明确列出的等价说法，未收录的词留给复核。
+function locateObservation(observation, events) {
+  const atFrame = events.filter(event => event.frameMs === observation.frameMs);
+  const agrees = (event, field) => event[field].includes(observation[field]?.trim());
+  const known = eventFields.filter(field => observation[field] !== null);
+  const matches = atFrame.filter(event => known.every(field => agrees(event, field)));
+  if (matches.length) return { candidates: matches, status: known.length === 3 ? 'matched' : 'unknown' };
+
+  if (known.length === 3) {
+    const sameOutcome = atFrame.filter(event => agrees(event, 'outcome') && (agrees(event, 'source') || agrees(event, 'target')));
+    const candidates = sameOutcome.length ? sameOutcome : atFrame.filter(event => agrees(event, 'source') && agrees(event, 'target'));
+    if (candidates.length === 1) {
+      const field = eventFields.find(key => !agrees(candidates[0], key));
+      if (atFrame.some(event => agrees(event, field))) {
+        return { candidates, status: field === 'source' ? 'misattributed' : `wrong-${field}` };
+      }
+    }
+    if (candidates.length) return { candidates, status: 'review' };
+  }
+  return { candidates: atFrame, status: 'review' };
+}
+
+function compareObservations(events, observations) {
+  const readings = observations.map(observation => locateObservation(observation, events));
+  const unmatched = [];
+  const identified = new Set();
+  for (const { candidates, status } of readings) {
+    if (status === 'matched' && candidates.length === 1) identified.add(candidates[0]);
+  }
+  for (const [index, reading] of readings.entries()) {
+    // 明确看清一项、另一项填未知时，保留已经辨认出的结果。
+    if (reading.status === 'unknown') reading.candidates = reading.candidates.filter(event => !identified.has(event));
+    if (!reading.candidates.length) unmatched.push(index);
+    for (const event of reading.candidates) event.observationIndexes.push(index);
+  }
+  let status = unmatched.length ? 'review' : 'matched';
+  const results = events.map(event => {
+    const { frameMs, role, evidence, observationIndexes } = event;
+    const reading = readings[observationIndexes[0]];
+    // 一条描述不能抵两件事。同刻出现多个可能对应或互相矛盾的描述时，不靠数组先后裁决。
+    let result = 'missed';
+    if (reading) {
+      const unambiguous = observationIndexes.length === 1 && (reading.candidates.length === 1 || reading.status === 'unknown');
+      result = unambiguous ? reading.status : 'review';
+    }
+    if (result === 'review' || result === 'unknown') status = 'review';
+    else if (result !== 'matched' && status === 'matched') status = 'mismatch';
+    return { frameMs, role, evidence, source: event.source[0], target: event.target[0], outcome: event.outcome[0],
+      status: result, observationIndexes };
+  });
+  return { status, events: results, unmatched };
+}
+
+function checkRecognition(packet, observations, facts, runDir) {
+  if (!facts || facts.packetSha256 !== packet.packetSha256) return uncovered('FACTS_PACKET_MISMATCH');
+  if (!runDir || !packet.sourceRunSha256 || facts.sourceRunSha256 !== packet.sourceRunSha256 ||
+      facts.sourceWebmSha256 !== packet.sourceWebmSha256) return uncovered('FACTS_SOURCE_MISMATCH');
+  const { start, end } = packet.windowMs;
+  if (facts.windowMs?.start !== start || facts.windowMs?.end !== end ||
+      !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > packet.durationMs) {
+    return uncovered('FACTS_WINDOW_MISMATCH');
+  }
+  if (!Array.isArray(observations) || !observations.length) return uncovered('OBSERVATIONS_MISSING');
+  const inStrip = ms => ms >= start && ms <= end && packet.sampleTimestampsMs.includes(ms);
+  if (observations.some(row => !row || !inStrip(row.frameMs) ||
+      Object.keys(row).some(key => key !== 'frameMs' && !eventFields.includes(key)) ||
+      eventFields.some(field => row[field] !== null && !label(row[field])))) return uncovered('INVALID_OBSERVATION');
+  if (!Array.isArray(facts.events) || facts.events.some(event => typeof event?.observable !== 'boolean')) {
+    return uncovered('INVALID_FACTS');
+  }
+  const events = [];
+  for (const event of facts.events) {
+    if (!event.observable) continue;
+    const { role, frameMs, evidence } = event;
+    if (!['primary', 'secondary'].includes(role) || !inStrip(frameMs) || !label(evidence)) return uncovered('INVALID_EVENT_EVIDENCE');
+    const item = { role, frameMs, evidence, observationIndexes: [] };
+    for (const field of eventFields) {
+      const aliases = names(event[field]);
+      if (!aliases.length || !aliases.every(label)) return uncovered('INVALID_EVENT_LABEL');
+      item[field] = aliases.map(name => name.trim());
+    }
+    events.push(item);
+  }
+  if (!events.some(event => event.role === 'primary')) return uncovered('PRIMARY_EVENT_MISSING');
+
+  // 只读命令行指定的原件。外部替代帧图没有与原片同帧的凭证，仍可做旧版感知盲评。
+  if (!existsSync(join(runDir, 'manifest.json')) || !existsSync(join(runDir, 'play.webm'))) return uncovered('RECORDING_MISSING');
+  if (runDigest(runDir) !== packet.sourceRunSha256) return uncovered('FACTS_SOURCE_MISMATCH');
+  const run = readRun(runDir);
+  if (run.failure || run.checksums['play.webm'] !== packet.sourceWebmSha256 || run.timeline.durationMs !== packet.durationMs ||
+      packet.frameImageHashes.length || !packet.sampleTimestampsMs.every(ms => inStrip(ms) && run.frames.includes(ms))) {
+    return uncovered('UNVERIFIED_STRIP');
+  }
+  return compareObservations(events, observations);
+}
+
 /**
  * Validate an isolated blind motion-strip review against its sealed packet.
- * Never silently passes when review is missing or unverified.
+ * Only a separate private key and the original sealed run enable event comparison.
  */
-export function validateBlindMotionReview(packet, review) {
+export function validateBlindMotionReview(packet, review, facts, runDir) {
   if (!packet || typeof packet !== 'object' || typeof packet.packetSha256 !== 'string') {
     throw new Error('无效的盲审动作条带包');
   }
   assertNoLeakage(packet, 'packet');
+  const requested = facts !== undefined || runDir !== undefined;
+  let recognition = requested ? uncovered('REVIEW_NOT_BOUND') : { status: 'not-checked' };
 
   if (review === null || review === undefined) {
     return {
       status: 'uncovered',
       ok: false,
       packetSha256: packet.packetSha256,
+      recognition,
       blockers: ['BLIND_MOTION_REVIEW_MISSING'],
       warnings: [...(packet.warnings ?? [])],
       summary: '尚未提交隔离视听体验官的盲审作答；缺失盲审不可放行。',
@@ -274,6 +393,7 @@ export function validateBlindMotionReview(packet, review) {
       status: 'fail',
       ok: false,
       packetSha256: packet.packetSha256,
+      recognition,
       blockers: ['INVALID_REVIEW_FORMAT'],
       warnings: [],
       summary: '盲审作答格式非法。',
@@ -283,15 +403,13 @@ export function validateBlindMotionReview(packet, review) {
   const blockers = [];
   const warnings = [...(packet.warnings ?? [])];
 
-  for (const key of Object.keys(review)) {
-    if (BANNED_LEAKAGE_KEYS.has(key)) {
-      blockers.push(`ISOLATION_LEAKAGE:${key}`);
-    }
-  }
-  if (review.packetSha256 !== packet.packetSha256) {
+  const leak = leakageKey(review);
+  if (leak) blockers.push(`ISOLATION_LEAKAGE:${leak}`);
+  const { packetSha256, ...payload } = packet;
+  if (review.packetSha256 !== packetSha256 || sha256(JSON.stringify(payload)) !== packetSha256) {
     blockers.push('PACKET_SHA_MISMATCH');
   }
-  if (review.isolated !== true) {
+  if (packet.isolated !== true || review.isolated !== true) {
     blockers.push('ISOLATION_NOT_CONFIRMED');
   }
   if (typeof review.reviewer !== 'string' || !review.reviewer.trim()) {
@@ -303,10 +421,11 @@ export function validateBlindMotionReview(packet, review) {
     blockers.push('EMPTY_OBSERVATION');
   }
 
+  const perceptionFailures = [];
   if (!VALID_CAUSE.has(review.playerCauseVisible)) {
     blockers.push('INVALID_PLAYER_CAUSE_ANSWER');
   } else if (review.playerCauseVisible === 'no') {
-    blockers.push('PLAYER_CAUSE_INVISIBLE');
+    perceptionFailures.push('PLAYER_CAUSE_INVISIBLE');
   } else if (review.playerCauseVisible === 'partial') {
     warnings.push('PLAYER_CAUSE_PARTIAL');
   }
@@ -314,7 +433,7 @@ export function validateBlindMotionReview(packet, review) {
   if (!VALID_MYSTERY.has(review.mysterySymbols)) {
     blockers.push('INVALID_MYSTERY_SYMBOLS_ANSWER');
   } else if (review.mysterySymbols === 'blocking') {
-    blockers.push('BLOCKING_MYSTERY_SYMBOLS');
+    perceptionFailures.push('BLOCKING_MYSTERY_SYMBOLS');
   } else if (review.mysterySymbols === 'minor') {
     warnings.push('MINOR_MYSTERY_SYMBOLS');
   }
@@ -322,7 +441,7 @@ export function validateBlindMotionReview(packet, review) {
   if (!VALID_CLARITY.has(review.motionClarity)) {
     blockers.push('INVALID_MOTION_CLARITY_ANSWER');
   } else if (review.motionClarity === 'fail') {
-    blockers.push('MOTION_CLARITY_FAIL');
+    perceptionFailures.push('MOTION_CLARITY_FAIL');
   } else if (review.motionClarity === 'warn') {
     warnings.push('MOTION_CLARITY_WARN');
   }
@@ -331,24 +450,37 @@ export function validateBlindMotionReview(packet, review) {
     if (!VALID_AUDIO_ALIGN.has(review.audioAlignment)) {
       blockers.push('INVALID_AUDIO_ALIGNMENT_ANSWER');
     } else if (review.audioAlignment === 'no' && packet.audio?.status === 'signal') {
-      blockers.push('AUDIO_VISUAL_DESYNC');
+      perceptionFailures.push('AUDIO_VISUAL_DESYNC');
     } else if (review.audioAlignment === 'partial') {
       warnings.push('AUDIO_ALIGNMENT_PARTIAL');
     }
   }
 
-  const uniqueBlockers = [...new Set(blockers)];
+  // 答卷缺项或未隔离时不揭示答案。感知自报不通过仍可独立核对归因。
+  if (requested && !blockers.length) {
+    recognition = checkRecognition(packet, review.observations, facts, runDir);
+    if (recognition.status !== 'matched') blockers.push(recognition.reason ?? `RECOGNITION_${recognition.status.toUpperCase()}`);
+  }
+  const uniqueBlockers = [...blockers, ...perceptionFailures];
   const uniqueWarnings = [...new Set(warnings)];
 
+  const note = {
+    'not-checked': '未核对事件事实。',
+    uncovered: '事件核对缺证。',
+    review: '事件对应不明确，需复核。',
+    mismatch: '观察与事件事实不符。',
+    matched: '结构化观察与该条带的可见事件相符。',
+  }[recognition.status];
   if (uniqueBlockers.length > 0) {
     return {
       status: 'fail',
+      recognition,
       ok: false,
       packetSha256: packet.packetSha256,
       reviewer: review.reviewer ?? null,
       blockers: uniqueBlockers,
       warnings: uniqueWarnings,
-      summary: `盲视动态体检未通过 (${uniqueBlockers.join(', ')})。`,
+      summary: `盲视动态体检未通过 (${uniqueBlockers.join(', ')})。${note}`,
     };
   }
 
@@ -356,27 +488,30 @@ export function validateBlindMotionReview(packet, review) {
     return {
       status: 'warn',
       ok: true,
+      recognition,
       packetSha256: packet.packetSha256,
       reviewer: review.reviewer,
       blockers: [],
       warnings: uniqueWarnings,
-      summary: `盲视动态体检通过但存在感知警示 (${uniqueWarnings.join(', ')})。`,
+      summary: `盲审自报通过但存在感知警示 (${uniqueWarnings.join(', ')})。${note}`,
     };
   }
 
   return {
     status: 'pass',
     ok: true,
+    recognition,
     packetSha256: packet.packetSha256,
     reviewer: review.reviewer,
     blockers: [],
     warnings: [],
-    summary: '盲视动态体检通过：操作因果可见、动作连贯且无阻塞性神秘符号。',
+    summary: `盲审自报通过。${note}`,
   };
 }
 
-export function loadAndVerifyBlindMotion(packetPath, reviewPath) {
+export function loadAndVerifyBlindMotion(packetPath, reviewPath, factsPath, runDir) {
   const packet = readJson(packetPath);
   const review = reviewPath ? readJson(reviewPath) : null;
-  return validateBlindMotionReview(packet, review);
+  const facts = factsPath === undefined ? undefined : readJson(factsPath);
+  return validateBlindMotionReview(packet, review, facts, runDir);
 }

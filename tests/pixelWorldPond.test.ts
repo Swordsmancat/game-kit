@@ -2,14 +2,14 @@ import { Box3, Color, DataTexture, Group, Mesh, PlaneGeometry, Scene, Vector3, t
 import { describe, expect, it } from 'vitest';
 import {
   createPixelLocalLights, createPixelPond, createPixelTerrain, PIXEL_POND_CONTACT_LIMIT,
-  type PixelLighting, type PixelPondContact, type PixelPondSettings,
+  type PixelLighting, type PixelPondContact, type PixelPondSettings, type PixelPondShoreProfile, type PixelRiverFlow,
 } from '@game-kit/plugin-pixel-world';
 import { createPondWalk } from '../packages/plugin-pixel-world/example/wade';
 import { pixelPainter } from '../packages/plugin-pixel-world/src/material';
 
 const night: PixelPondSettings = {enabled:true,weather:'night',wetness:1,reflection:1,rain:1};
 
-function pondScene(ripples?: boolean, bank = false) {
+function pondScene(ripples?: boolean, bank = false, flow?: PixelRiverFlow, shoreProfile?: PixelPondShoreProfile) {
   const scene = new Scene(), materials = new Set<ShaderMaterial>();
   const paint = pixelPainter({value:0},{value:1},{value:false},materials,true);
   const lamp = {x:.8,y:1,z:.6,color:0xff8040,intensity:2,radius:3};
@@ -38,7 +38,7 @@ function pondScene(ripples?: boolean, bank = false) {
     bounds.set(new Vector3(3,-2,-2.5),new Vector3(9,9,5.5));
   }
   const pond = createPixelPond(world,{
-    terrain,surface,stone,stoneTag:1,crown,bounds,blockers:[],lights:[lamp,hand,lamp],ripples,
+    terrain,surface,stone,stoneTag:1,crown,bounds,blockers:[],lights:[lamp,hand,lamp],ripples,flow,shoreProfile,
   });
   pond.apply(night);
   const uniforms = surface.material.uniforms;
@@ -133,6 +133,52 @@ describe('Pixel World pond', () => {
     expect(pond.contact(hit)).toBe(false);
   });
 
+  it('moves an offset plane in world metres, keeping rain, wet stone and immediate water hits in sync', () => {
+    const {pond,surface,stone,rain,uniforms,map} = pondScene(true);
+    const parent = new Group();
+    parent.position.y = 2;
+    parent.scale.y = 2;
+    parent.add(surface);
+    surface.geometry.translate(0,.25,0);
+    pond.rebuild();
+    const start = pond.level, version = map.version;
+    const shore = {x:.25,z:1,time:0,strength:1}, deep = {...shore,x:1};
+    expect(start).toBeCloseTo(2.5);
+    expect(pond.contact(shore)).toBe(true);
+    pond.setLevel(.5);
+    expect(pond.level).toBe(.5);
+    expect(new Vector3(0,.25,0).applyMatrix4(surface.matrixWorld)).toEqual(new Vector3(1,.5,1));
+    expect(stone.uniforms.pondLevel!.value).toBe(.5);
+    const shower = (rain as Mesh).material as ShaderMaterial;
+    expect(shower.uniforms.rainRange!.value.x).toBe(.5);
+    expect(pond.contact(shore)).toBe(false);
+    expect(pond.contact(deep)).toBe(true);
+    expect(uniforms.pondContactCount!.value).toBe(2);
+    pond.setLevel(-1);
+    expect(pond.contact(deep)).toBe(false);
+    pond.setLevel(start);
+    expect(surface.position).toEqual(new Vector3(1,0,1));
+    expect(pond.contact(shore)).toBe(true);
+    expect(map.version).toBe(version);
+  });
+
+  it('retains the live level while water paint is disabled and rejects invalid moves without changing it', () => {
+    const {pond,surface,uniforms} = pondScene(true,false,undefined,{width:2,depth:1,scaleZ:1.5});
+    pond.apply({...night,enabled:false});
+    pond.setLevel(-.75);
+    for (const y of [NaN,Infinity,Number.MAX_VALUE]) expect(()=>pond.setLevel(y)).toThrow(RangeError);
+    pond.apply(night);
+    expect(pond.level).toBe(-.75);
+    expect(surface.position.y).toBe(-.75);
+    expect(uniforms.pondLevel!.value).toBe(-.75);
+    expect(pond.contact({x:1,z:1,time:0,strength:1})).toBe(true);
+    pond.dispose();
+    expect(()=>pond.setLevel(1)).toThrow();
+    expect(surface.position.y).toBe(-.75);
+    expect(()=>pondScene(false,false,undefined,{width:1,depth:0})).toThrow(RangeError);
+    expect(()=>pondScene(false,false,undefined,{width:1,depth:1,scaleX:NaN})).toThrow(RangeError);
+  });
+
   it('retains the newest impulses at their world positions, clearing them when the pond moves', () => {
     const {pond,surface,uniforms} = pondScene(true);
     for (let i=0;i<PIXEL_POND_CONTACT_LIMIT+2;i++) pond.contact({x:1,z:1,time:i/16,strength:1});
@@ -144,6 +190,68 @@ describe('Pixel World pond', () => {
     pond.rebuild();
     expect(uniforms.pondContactCount!.value).toBe(0);
     expect(pond.contact({x:1,z:1,time:1,strength:1})).toBe(false);
+  });
+
+  it('splits upstream current around a foot, keeps dry banks still and releases the extra map', () => {
+    const {pond,uniforms,crown,surface} = pondScene(true,false,{
+      depth:1, velocity:(_x,_z,v)=>v.set(.8,0), obstacles:[{x:1.25,z:1,radius:.19}],
+    });
+    const texture = uniforms.riverMap!.value as DataTexture;
+    const {width,height} = texture.image;
+    const water = (x:number,z:number) => {
+      const k = (Math.floor(z*height/2)*width+Math.floor(x*width/2))*4;
+      const data = texture.image.data as Uint8Array;
+      return {x:data[k]!-128,z:data[k+1]!-128,foam:data[k+2]!};
+    };
+    expect(water(.1,1).x).toBe(0);
+    expect(water(.65,1).x).toBeGreaterThan(0);
+    expect(water(1.25,1).x).toBe(0);
+    expect(water(1.08,.84).z).toBeLessThan(0);
+    expect(water(1.08,1.16).z).toBeGreaterThan(0);
+    expect(water(1,1).foam).toBeGreaterThan(water(1.5,1).foam);
+    expect(water(1.57,1).x).toBeLessThan(water(.93,1).x);
+    expect(pond.contact({x:1,z:1,time:0,strength:.75})).toBe(true);
+    crown.position.x+=1;
+    pond.refreshCrown();
+    expect(uniforms.pondContactCount!.value).toBe(1);
+    surface.position.y=-1.1;
+    pond.rebuild();
+    expect(water(1.08,.84)).toEqual({x:0,z:0,foam:0});
+    let frees = 0;
+    texture.addEventListener('dispose',()=>frees++);
+    pond.dispose();
+    pond.dispose();
+    expect(frees).toBe(1);
+  });
+
+  it('prepares future flood cells once and refreshes changed obstacles without losing contacts', () => {
+    let calls = 0;
+    const foot = {x:1.5,z:1,radius:.12};
+    const {pond,map,uniforms} = pondScene(true,false,{
+      depth:1,maxLevel:1.5,obstacles:[foot],velocity(_x,_z,out) { calls++; out.set(.8,0); },
+    });
+    const flow = uniforms.riverMap!.value as DataTexture;
+    const {width,height} = flow.image, data = flow.image.data as Uint8Array;
+    const transport = (x:number) => data[(Math.floor(height/2)*width+Math.floor(x*width/2))*4]!-128;
+    const samples = calls, shoreVersion = map.version, flowVersion = flow.version;
+    const shore = {x:.25,z:1,time:0,strength:1};
+    expect(pond.contact(shore)).toBe(false);
+    expect(transport(1.5)).toBe(0);
+    pond.setLevel(1.25);
+    expect(pond.contact(shore)).toBe(true);
+    expect(transport(shore.x)).toBeGreaterThan(0);
+    pond.setLevel(-.5);
+    expect(pond.contact(shore)).toBe(false);
+    expect(calls).toBe(samples);
+    expect(flow.version).toBe(flowVersion);
+    foot.x = shore.x;
+    pond.refreshFlow();
+    pond.setLevel(1.25);
+    expect(transport(shore.x)).toBe(0);
+    expect(transport(1.5)).toBeGreaterThan(0);
+    expect(flow.version).toBeGreaterThan(flowVersion);
+    expect(map.version).toBe(shoreVersion);
+    expect(uniforms.pondContactCount!.value).toBe(1);
   });
 
   it('delivers the same landings across dropped frames and replay without phantom steps on takeover', () => {

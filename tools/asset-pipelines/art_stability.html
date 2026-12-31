@@ -1,0 +1,100 @@
+<div id="toolbar" class="row">
+<select id="track" aria-label="比较区域"></select><select id="pair" aria-label="相邻帧对"></select><button id="flag">下一处跳变</button>
+</div>
+<section>
+<figure>
+<div class="paper" id="paper"><canvas id="view" aria-label="序列原帧与可选差异"></canvas></div>
+<input id="seek" type="range" min="0" value="0" aria-label="播放帧">
+<figcaption><span id="slot"></span><span id="time"></span></figcaption>
+<div class="row"><button id="play" class="primary">播放</button><button id="prev">上一帧</button><button id="next">下一帧</button>
+<select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+<label><input type="checkbox" id="overlay" checked>标差异</label><label><input type="checkbox" id="region">画范围</label></div>
+</figure>
+<aside>
+<h2 id="result"></h2><div id="detail"></div>
+<div class="group"><p class="note compact" id="totals"></p><p id="note" class="compact"></p></div>
+</aside>
+</section>
+<footer id="foot"></footer>
+<script type="module">
+const modes={fixed:'固定',pan:'平移补偿',turn:'转镜',object:'物体运动'};
+const states={quiet:'阈值内',jump:'闪跳候选',drift:'漂移候选',unknown:'未测',excluded:'有意变化'};
+const frames=data.frames, last=frames.length-1, canvas=$('view'), ctx=canvas.getContext('2d');
+canvas.width=w;canvas.height=h;
+setup('运动稳定性', `${data.source}　·　${frames.length} 帧　·　${data.tracks.length} 个区域`);
+let current=0, track, running=false, clock=0, stamp, ticket;
+const cache=new Map();
+function load(path) {
+  if(!cache.has(path)){
+    const image=new Image();cache.set(path,image);image.onload=()=>{if(cache.get(path)===image) draw()};
+    image.onerror=()=>{$('slot').textContent=`无法读取 ${path}`};image.src=path;
+  }
+  return cache.get(path);
+}
+function draw(){
+  const pair=track.pairs[current-1], frame=frames[current];
+  const paths=[frame.rgba];
+  if(pair?.overlay && $('overlay').checked) paths.push(pair.overlay);
+  const next=frames[current+1]?.rgba;
+  for(const key of cache.keys())if(key!==next&&!paths.includes(key))cache.delete(key);
+  if(next)load(next);
+  const image=load(frame.rgba);
+  if(!image.naturalWidth)return;
+  ctx.clearRect(0,0,w,h);ctx.drawImage(image,0,0);
+  if(paths.length===2){const mark=load(paths[1]);if(mark.naturalWidth)ctx.drawImage(mark,0,0)}
+  if(pair && $('region').checked && pair.region){
+    const [x,y,rw,rh]=pair.region;ctx.strokeStyle='#71f5c9';ctx.strokeRect(x+.5,y+.5,rw-1,rh-1);
+  }
+  if(pair?.bounds && $('overlay').checked){
+    const [x,y,rw,rh]=pair.bounds;ctx.strokeStyle='#ffbf76';ctx.strokeRect(x-2.5,y-2.5,rw+5,rh+5);
+  }
+}
+function show(index){
+  current=index;const frame=frames[current], pair=track.pairs[current-1];
+  $('slot').textContent=`第 ${current} 帧 · 源帧 ${frame.source_frame}`;$('time').textContent=`停留 ${frame.durationMs} ms`;
+  $('prev').disabled=current===0;$('next').disabled=current===last;$('seek').value=current;
+  $('pair').value=current;$('detail').replaceChildren();
+  $('result').textContent=pair?`${current-1} → ${current}　${states[pair.state]}`:'首帧 · 比较起点';
+  $('result').className=pair?.changed?'warn':'';
+  const line=text=>{const p=document.createElement('p');p.textContent=text;$('detail').append(p)};
+  if(pair?.reason)line(pair.reason);
+  if(pair?.compared){
+    line(pair.samples?'同点投影 · 只比可见采样点':`预定位移 (${pair.shift.join(', ')}) px`);
+    line(`变化 ${pair.changed.toLocaleString()} / ${pair.compared.toLocaleString()}　峰值 ${pair.peak}`);
+    if(pair.at)line(`后帧峰值坐标 (${pair.at.join(', ')})`);
+    if(pair.drift)line(`残余偏移 (${pair.drift.px.join(', ')}) px · 重对齐误差 ${pair.drift.before.toLocaleString()} → ${pair.drift.after.toLocaleString()}`);
+  }
+  draw();
+}
+function choose(){
+  track=data.tracks[+$('track').value];$('pair').replaceChildren(new Option('第 0 帧',0));
+  for(const [i,p] of track.pairs.entries())$('pair').add(new Option(`${i} → ${i+1} · ${states[p.state]}`,i+1));
+  $('flag').disabled=!track.pairs.some(p=>p.changed);
+  $('totals').textContent=Object.keys(states).map(s=>`${states[s]} ${track.pairs.filter(p=>p.state===s).length}`).join('　');
+  stop();show(current);
+}
+function stop(){running=false;cancelAnimationFrame(ticket);$('play').textContent='播放'}
+function update(now){
+  clock+=(now-stamp)*+$('speed').value;stamp=now;
+  let index=current;
+  while(clock>=frames[index].durationMs){clock-=frames[index].durationMs;if(index===last){stop();break}index++}
+  if(index!==current)show(index);
+  if(running)ticket=requestAnimationFrame(update);
+}
+$('play').onclick=()=>{
+  if(running){stop();return}
+  if(current===last)show(0);
+  running=true;stamp=performance.now();clock=0;$('play').textContent='暂停';ticket=requestAnimationFrame(update);
+};
+$('seek').max=last;$('seek').oninput=()=>{stop();show(+$('seek').value)};
+$('pair').onchange=()=>{stop();show(+$('pair').value)};
+$('prev').onclick=()=>{stop();show(current-1)};$('next').onclick=()=>{stop();show(current+1)};
+$('flag').onclick=()=>{
+  stop();for(let d=0;d<last;d++){const i=(current+d)%last;if(track.pairs[i].changed){show(i+1);break}}
+};
+$('overlay').onchange=$('region').onchange=draw;
+for(const [i,t] of data.tracks.entries())$('track').add(new Option(`${modes[t.mode]} · ${t.name}`,i));
+$('track').onchange=choose;$('note').textContent=data.note;
+$('foot').textContent=`粉色标记差值达到 ${data.jump} 的采样，橙框圈出变化范围，青框标出补偿后的重叠矩形。先关标记看原速。未知与有意变化均不计为稳定。`;
+choose();
+</script>

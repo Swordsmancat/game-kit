@@ -572,11 +572,10 @@
         "grab-goose"
       ],
       "principles": [
-        "loss-aversion",
         "near-miss",
         "productive-failure"
       ],
-      "problem": "让失败停在「看起来只差一步」的位置，并把重开成本压到近乎为零，使挫败转成「再来一局」而不是弃坑；付费或广告续命只放在这个瞬间。",
+      "problem": "玩家失手后，怎样知道自己真正做到了哪里、下次哪一步可以改变结果，并能自己决定是否再试？",
       "path": "patterns/near-miss-retry.md"
     },
     {
@@ -828,7 +827,11 @@
         "触控精度",
         "迟半拍",
         "慢半拍",
-        "错过时机"
+        "错过时机",
+        "精准时机",
+        "完美格挡",
+        "危险预告",
+        "读招"
       ],
       "definition": "把同一手的挑战拆成理解成本（能否预测动作后果）、决策成本（如何权衡后果）和执行成本（能否按计划做成），找出玩家想练的那一项。",
       "teardowns": [],
@@ -1106,14 +1109,20 @@
         "只跟箭头",
         "只看任务",
         "不知道去哪",
-        "日志剧透"
+        "日志剧透",
+        "不想回旧地图",
+        "拿到能力没地方用",
+        "找不到近路"
       ],
       "aliases": [
         "自主探索",
         "好奇心驱动",
         "非线性探索",
         "知识进度",
-        "环境线索"
+        "环境线索",
+        "隐藏捷径",
+        "隐藏近路",
+        "能力解锁"
       ],
       "definition": "好奇心是一种认知诱发的剥夺感：人察觉到自己的知识或理解存在缺口时产生，驱使他去填补这个缺口。",
       "teardowns": [
@@ -1388,7 +1397,13 @@
         "挂机也能",
         "只看演出",
         "没区别",
-        "没起作用"
+        "没起作用",
+        "升级了也没感觉",
+        "升级没感觉",
+        "升级没用",
+        "感觉不到变强",
+        "没怪可打",
+        "大招用不上"
       ],
       "aliases": [
         "结果归因",
@@ -1396,7 +1411,10 @@
         "亲手触发",
         "控制感",
         "自动演出",
-        "连锁反应"
+        "连锁反应",
+        "短时强势",
+        "爆发期",
+        "成长反馈"
       ],
       "definition": "能动感指感到自己在控制行动并引起外界变化，既受结果是否随行动而变的影响，也会被事后的成败反馈改写。",
       "teardowns": [],
@@ -1463,13 +1481,17 @@
         "打法都一样",
         "打法一样",
         "打法没变",
+        "玩法都一样",
+        "每局一个套路",
         "换装备",
         "换配件",
         "换卡",
         "只加数值",
         "一招通吃",
         "没有配合",
-        "套路雷同"
+        "套路雷同",
+        "组合没用",
+        "配什么都一样"
       ],
       "aliases": [
         "涌现深度",
@@ -1481,6 +1503,8 @@
         "组件组合",
         "连锁反应",
         "规则交互",
+        "系统交互",
+        "协同效应",
         "联动",
         "配装",
         "配队",
@@ -2333,8 +2357,7 @@
         }
       ],
       "patterns": [
-        "day-budget",
-        "near-miss-retry"
+        "day-budget"
       ],
       "path": "principles/loss-aversion.md"
     },
@@ -2425,6 +2448,20 @@
         "intrinsic-motivation",
         "cognitive-load"
       ],
+      "symptoms": [
+        "后期越来越无聊",
+        "后期太无聊",
+        "后期很无聊",
+        "后面没意思",
+        "成型就无聊",
+        "玩到后面就腻",
+        "学会就腻"
+      ],
+      "aliases": [
+        "后期节奏",
+        "张弛节奏",
+        "精通曲线"
+      ],
       "definition": "游戏的乐趣主要来自掌握新规律的过程：大脑在识别、吃透一个模式时感到快乐，模式被吃透后乐趣消退为无聊。",
       "teardowns": [
         "baba-is-you",
@@ -2438,7 +2475,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/mastery-learning.md#在游戏里",
-          "line": 47,
+          "line": 49,
           "context": "- [拆解:baba-is-you#循环]：每个子世界引入一组新词，每关只藏一个把戏；拼出「墙即胜利」那一下就是规律被吃透的瞬间 [推断]。"
         },
         {
@@ -2448,7 +2485,7 @@
           "relation": "counterexample",
           "counterexample": true,
           "source": "principles/mastery-learning.md#在游戏里",
-          "line": 48,
+          "line": 50,
           "context": "- [拆解:baba-is-you#反例]：后期变量叠加、词义含糊被批评疲惫且不满足，规律超出工作记忆就从学习滑向噪声；《Scribblenauts》词多而属性浅，规律太早被看穿 [推断]。"
         },
         {
@@ -2458,7 +2495,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/mastery-learning.md#在游戏里",
-          "line": 49,
+          "line": 51,
           "context": "- [拆解:slay-the-spire#规则交互]：Runic Dome 拿走意图显示，玩家只能靠背熟敌人的固定行动规律补回信息，已学会的模式变成新挑战的工具 [推断]。"
         },
         {
@@ -2468,7 +2505,7 @@
           "relation": "counterexample",
           "counterexample": true,
           "source": "principles/mastery-learning.md#在游戏里",
-          "line": 50,
+          "line": 52,
           "context": "- [拆解:into-the-breach#反例]：废案中机甲是唯一目标时明牌威胁无关紧要、走开就行，可学的规律太浅，只能靠堆敌人加难 [推断]。"
         },
         {
@@ -2478,7 +2515,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/mastery-learning.md#在游戏里",
-          "line": 51,
+          "line": 53,
           "context": "- [拆解:vampire-survivors#决策结构]：满槽之后一局内已无新东西可学，局外解锁新武器和新角色给下一局补上新规律 [推断]。"
         }
       ],
@@ -2589,7 +2626,14 @@
         "没有取舍",
         "无脑选",
         "都走同一",
-        "永远选"
+        "永远选",
+        "一直按攻击",
+        "只按攻击",
+        "一躲就断连",
+        "连击断了",
+        "硬吃伤害",
+        "躲起来等",
+        "没抽到就输"
       ],
       "aliases": [
         "伪选择",
@@ -2600,7 +2644,13 @@
         "设计减法",
         "做减法",
         "砍系统",
-        "系统精简"
+        "系统精简",
+        "资源两用",
+        "一份资源两种用途",
+        "三选一",
+        "强克制",
+        "反向激励",
+        "连击"
       ],
       "definition": "有意义的玩法指行动与结果之间的关系既可辨识（玩家知道刚才发生了什么），又被整合进整局（这个结果会影响之后的局面）。",
       "teardowns": [
@@ -2747,6 +2797,18 @@
         "machine-zone",
         "dark-patterns"
       ],
+      "symptoms": [
+        "只差一步",
+        "差一点就赢",
+        "就差一刀",
+        "只剩一丝血",
+        "总差最后一步"
+      ],
+      "aliases": [
+        "差一点",
+        "险败",
+        "失败进度"
+      ],
       "definition": "差一点效应指外观上接近成功的失败（老虎机两个樱桃加一个柠檬、只差一两步过关）比普通失败更能促使人继续玩；在纯机会游戏里，这种失败不含任何关于下次胜率的信息。",
       "teardowns": [
         "grab-goose",
@@ -2761,7 +2823,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/near-miss.md#在游戏里",
-          "line": 46,
+          "line": 48,
           "context": "- [拆解:merge-watermelon#招牌时刻]：两块柠檬无限接近却碰不到、差一颗葡萄合不成西瓜；落点是玩家自己选的，这是技能型近失，玩家说得出下次怎么改 [推断]。"
         },
         {
@@ -2771,7 +2833,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/near-miss.md#在游戏里",
-          "line": 47,
+          "line": 49,
           "context": "- [拆解:sheep-a-sheep#招牌时刻]：桌面只剩几张、槽位逼满，失败页立刻弹出复活；而 [拆解:sheep-a-sheep#节奏与数值骨架] 的纺锤形牌堆让「剩牌少」多半是遮挡造成的错觉，更接近机会型近失 [推断]。"
         },
         {
@@ -2781,7 +2843,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/near-miss.md#在游戏里",
-          "line": 47,
+          "line": 49,
           "context": "- [拆解:sheep-a-sheep#招牌时刻]：桌面只剩几张、槽位逼满，失败页立刻弹出复活；而 [拆解:sheep-a-sheep#节奏与数值骨架] 的纺锤形牌堆让「剩牌少」多半是遮挡造成的错觉，更接近机会型近失 [推断]。"
         },
         {
@@ -2791,7 +2853,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/near-miss.md#在游戏里",
-          "line": 48,
+          "line": 50,
           "context": "- [拆解:grab-goose#反馈与美术签名]：进度百分比常驻，失败时直接看到离成功多近，大鹅还在失败时嘲讽激将，把挫败推向「再来」。"
         },
         {
@@ -2801,7 +2863,7 @@
           "relation": "counterexample",
           "counterexample": true,
           "source": "principles/near-miss.md#在游戏里",
-          "line": 49,
+          "line": 51,
           "context": "- [拆解:grab-goose#反例]：羊被评为「更像随机生成、靠运气过关」，鹅被认为能靠记形状、挖掘和道具时机努力通过；失败能否归因于自己，决定近失被读成「我差一点」还是「被安排了」。"
         }
       ],
@@ -2918,6 +2980,24 @@
         "productive-failure",
         "peak-end"
       ],
+      "symptoms": [
+        "没有紧张感",
+        "没紧张感",
+        "毫无悬念",
+        "不值得冒险",
+        "从不撤退",
+        "不敢再贪",
+        "故意落后",
+        "开局就知道谁赢"
+      ],
+      "aliases": [
+        "风险回报",
+        "风险与回报",
+        "见好就收",
+        "落后补偿",
+        "追赶机制",
+        "缩圈"
+      ],
       "definition": "结果不确定性指玩家在揭晓前无法确知自己能否达成目标；它通过悬念影响享受，被许多设计者视为游戏的必要成分。",
       "teardowns": [],
       "teardownRefs": [
@@ -2928,7 +3008,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/outcome-uncertainty.md#在游戏里",
-          "line": 49,
+          "line": 51,
           "context": "- [拆解:slay-the-spire#可借的结构]：敌人意图完全明牌，随机只留在抽牌和奖励里，不确定性被放在决策之前，玩家仍能做完整信息下的解题 [推断]。"
         },
         {
@@ -2938,7 +3018,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/outcome-uncertainty.md#在游戏里",
-          "line": 50,
+          "line": 52,
           "context": "- [拆解:into-the-breach#决策结构]：在完全确定的回合里塞进建筑抵抗几率这种结果随机，开发者承认它惹恼过玩家 [推断]。"
         },
         {
@@ -2948,7 +3028,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/outcome-uncertainty.md#在游戏里",
-          "line": 51,
+          "line": 53,
           "context": "- [拆解:merge-watermelon#决策结构]：看不到下一颗是什么，物理滚动让落点只决定起点；[拆解:merge-watermelon#反例] 里《西瓜游戏》补上下一颗预告，给了规划依据 [推断]。"
         },
         {
@@ -2958,7 +3038,7 @@
           "relation": "counterexample",
           "counterexample": true,
           "source": "principles/outcome-uncertainty.md#在游戏里",
-          "line": 51,
+          "line": 53,
           "context": "- [拆解:merge-watermelon#决策结构]：看不到下一颗是什么，物理滚动让落点只决定起点；[拆解:merge-watermelon#反例] 里《西瓜游戏》补上下一颗预告，给了规划依据 [推断]。"
         },
         {
@@ -2968,7 +3048,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/outcome-uncertainty.md#在游戏里",
-          "line": 52,
+          "line": 54,
           "context": "- [拆解:balatro#反馈与美术签名]：分数不直接出结果，逐张牌、逐个小丑一环一环结算，把揭晓拉长成悬念 [推断]。"
         }
       ],
@@ -3167,13 +3247,24 @@
         "为什么输",
         "怪运气",
         "不想重试",
-        "没法补救"
+        "没法补救",
+        "死了就不想再玩",
+        "输了不想再来",
+        "重试太慢",
+        "重开太慢",
+        "重新跑图",
+        "从头再跑",
+        "又要重打"
       ],
       "aliases": [
         "失败归因",
         "重试成本",
         "失误恢复",
-        "试错成本"
+        "试错成本",
+        "快速重试",
+        "即时重开",
+        "原地重试",
+        "同局重试"
       ],
       "definition": "玩家明知大概率失败、失败时也不快乐，却仍主动选择挑战并从中得到乐趣，Juul 称之为失败悖论；失败会变成「再来」还是「放弃」，取决于玩家把原因放在内外、稳定性、可控性三个维度的哪一端。",
       "teardowns": [
@@ -3886,6 +3977,17 @@
         "outcome-uncertainty",
         "dark-patterns"
       ],
+      "symptoms": [
+        "一直抽不到",
+        "不开出就过不了",
+        "全靠掉落",
+        "开箱动画太长"
+      ],
+      "aliases": [
+        "惊喜奖励",
+        "意外奖励",
+        "随机大奖"
+      ],
       "definition": "强化程序规定行为在什么条件下得到强化：按动作次数（比率）或按经过时间（间隔），固定或可变；不同程序产生稳定可辨的反应模式。间歇强化下习得的行为在奖励停止后消退得更慢，称部分强化消退效应。",
       "teardowns": [
         "backpack-battles",
@@ -3902,7 +4004,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/variable-reinforcement.md#在游戏里",
-          "line": 47,
+          "line": 49,
           "context": "- [拆解:vampire-survivors#反馈与美术签名]：宝箱用老虎机转轴开奖，每次开几件是变的，期待来自可变的那部分 [推断]；[拆解:vampire-survivors#节奏与数值骨架] 里新存档前几个宝箱件数写死，先固定、后随机 [推断]。"
         },
         {
@@ -3912,7 +4014,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/variable-reinforcement.md#在游戏里",
-          "line": 47,
+          "line": 49,
           "context": "- [拆解:vampire-survivors#反馈与美术签名]：宝箱用老虎机转轴开奖，每次开几件是变的，期待来自可变的那部分 [推断]；[拆解:vampire-survivors#节奏与数值骨架] 里新存档前几个宝箱件数写死，先固定、后随机 [推断]。"
         },
         {
@@ -3922,7 +4024,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/variable-reinforcement.md#在游戏里",
-          "line": 48,
+          "line": 50,
           "context": "- [拆解:backpack-battles#循环]：商店刷新是玩家主动触发的可变比率，每刷一次都可能出现配方缺的那件；刷新价随次数上涨，给这个循环装了刹车 [推断]。"
         },
         {
@@ -3932,7 +4034,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/variable-reinforcement.md#在游戏里",
-          "line": 49,
+          "line": 51,
           "context": "- [拆解:balatro#决策结构]：连刷商店是花钱买随机抽取，但刷不刷、要什么由构筑需求决定，随机结果是下一步决策的材料 [推断]。"
         },
         {
@@ -3942,7 +4044,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/variable-reinforcement.md#在游戏里",
-          "line": 50,
+          "line": 52,
           "context": "- [拆解:xianyu-zhi-wang#节奏与数值骨架]：挂机满时长才出箱是固定间隔，箱子按概率出红将是可变比率；玩家既按点上线、又反复开箱 [推断]。"
         },
         {
@@ -3952,7 +4054,7 @@
           "relation": "example",
           "counterexample": false,
           "source": "principles/variable-reinforcement.md#在游戏里",
-          "line": 51,
+          "line": 53,
           "context": "- [拆解:stardew-valley#循环]：每晚出货结算是固定节拍，钓鱼和矿洞下探的收获是可变的；固定的给规划，可变的给每天的悬念 [推断]。"
         }
       ],

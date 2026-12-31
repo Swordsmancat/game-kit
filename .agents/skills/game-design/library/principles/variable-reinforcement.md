@@ -2,6 +2,8 @@
 {
   "formatVersion": 1,
   "id": "variable-reinforcement",
+  "aliases": ["惊喜奖励", "意外奖励", "随机大奖"],
+  "symptoms": ["一直抽不到", "不开出就过不了", "全靠掉落", "开箱动画太长"],
   "title": "可变奖励与强化程序",
   "originalTitle": "Schedules of Reinforcement / Partial Reinforcement Extinction Effect",
   "layer": "reinforce",
@@ -58,6 +60,7 @@
 - **多活动并行**：主活动进入停顿时，由其他活动接手，玩家的注意力被留在游戏内 [S4]。
 - **保底与公开概率**：给无奖长尾封顶，降低痛苦和不公感 [推断]。
 - **随机服务于决策**：让随机结果成为下一步取舍的原料，而不是终点，见 [原理:meaningful-choice]。
+- **惊喜和必需品分开**。沿普通奖励走到下个难关，再让大奖出现在最后一次可用机会之后。若前者根本无法推进，查基础供给。若后者只能看演出，检查能否提前用上或跳过重复揭晓，见[分段揭晓](../patterns/staged-payoff-reveal.md) [推断]。
 
 ## 过量与误用
 

@@ -17,6 +17,7 @@ const help = `node scripts/authoring-bench/index.mjs
   stress [--out NEWFILE]
   play [--out NEWFILE]
   paired prepare|checkpoint|grade TASK --project DIR
+  judgment prepare|freeze|reveal (run judgment --help for arguments)
 Tasks: ${Object.keys(tasks).join(', ')}`;
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -24,7 +25,7 @@ const options = ['project', 'baseline', 'undo', 'model', 'arm', 'pair', 'session
 
 function main() {
   if (!process.argv[2] || ['--help', '-h', 'help'].includes(process.argv[2])) return console.log(help);
-  if (['stress', 'play', 'paired'].includes(process.argv[2])) {
+  if (['stress', 'play', 'paired', 'judgment'].includes(process.argv[2])) {
     const entry = resolve(import.meta.dirname, process.argv[2], 'index.mjs');
     const child = spawnSync(process.execPath, [entry, ...process.argv.slice(3)], { stdio: 'inherit' });
     if (child.error) throw child.error;

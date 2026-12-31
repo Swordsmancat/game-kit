@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, DepthTexture, InstancedMesh, Matrix4, Mesh, NearestFilter,
   OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, Scene, SkinnedMesh, Vector2, Vector3,
-  WebGLRenderer, WebGLRenderTarget, type BufferGeometry, type Ray, type ShaderMaterial,
+  WebGLRenderer, WebGLRenderTarget, type BufferGeometry, type IUniform, type Ray, type ShaderMaterial, type Texture,
 } from 'three';
 import { createCoverage } from './brush/coverage';
 import { snapPixelView, type PixelView } from './camera';
@@ -81,6 +81,30 @@ const layers = 24;
 
 /** Only meshes painted by this world's paint() write the required two surface attachments. */
 export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
+  return createWorldRenderer(options);
+}
+
+/** A landscape pass borrows the lit logical frame before upscaling. */
+export interface LitFrame {
+  renderer: WebGLRenderer;
+  camera: OrthographicCamera;
+  scene: Scene;
+  lit: WebGLRenderTarget;
+  uniforms: Record<string,IUniform>;
+  mirrorPass: IUniform<boolean>;
+}
+
+// A woodland can acquire its landscape after the host has created the world.
+// Keep the renderer and its attachments private to this package.
+interface LandscapePass {
+  /** The ordinary receiver remains available to raycasts between draws. */
+  readonly receiver: Mesh | undefined;
+  draw(frame: LitFrame): Texture;
+  dispose(): void;
+}
+export const landscapePasses = new WeakMap<Scene, LandscapePass>();
+
+export function createWorldRenderer(options: PixelWorldOptions, composite?: (frame: LitFrame) => Texture): PixelWorld {
   const { host, width = 480, height = 270, shadowSize = 1024, brush } = options;
   if (brush !== undefined && (!Number.isInteger(brush?.value) || brush.value < 0 || brush.value > 511)) {
     throw new RangeError('Expected a 9-bit brush mask');
@@ -116,8 +140,8 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
   const materials = new Set<ShaderMaterial>();
   const ramp = style ? woodlandRamp : options.surfaceRamp;
   const tagged = !!ramp || !!options.detail || !!brush;
-  const pickPass = {value:false};
-  const paint = pixelPainter(phase, wind, solarPass, materials, tagged, pickPass);
+  const pickPass = {value:false}, mirrorPass = {value:false};
+  const paint = pixelPainter(phase, wind, solarPass, materials, tagged, pickPass, mirrorPass);
   const woodland = style && createWoodland(paint, style.brassHighlight ?? 1, style.style);
   const shift = new Vector2();
   const g = target(width+2, height+2, tagged ? 3 : 2, true);
@@ -136,6 +160,7 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
   const screen = new Mesh(new PlaneGeometry(2,2), light);
   screen.frustumCulled = false;
   const present = pixelOutput(lit, shift, ember);
+  const input = (composite || woodland) && {renderer,camera,scene,lit,uniforms,mirrorPass};
   // Pre-Ember gallery build hook: const present = pixelOutput(lit, shift);
   const sunbeams = new InstancedMesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2),sheets,layers);
   sunbeams.frustumCulled = false;
@@ -185,6 +210,15 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
 
   function render(time: number) {
     if (disposed) throw new Error('Pixel world has been disposed');
+    const painting = woodland && landscapePasses.get(scene);
+    const receiver = painting?.receiver;
+    if (!receiver) return drawFrame(time,painting);
+    receiver.visible = false;
+    try { drawFrame(time,painting); }
+    finally { receiver.visible = true; }
+  }
+
+  function drawFrame(time: number, painting?: LandscapePass) {
     update(lighting);
     woodland?.update();
     const useEmber = woodland?.controller.style === 'ember';
@@ -237,6 +271,7 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
       sheets.uniforms.gain!.value = lighting.rays / layers * (.18+.82*lighting.daylight) * scatter;
       renderer.render(sunbeams,camera);
     }
+    if (input) present.uniforms.frame!.value = composite ? composite(input) : painting ? painting.draw(input) : lit.texture;
     renderer.setRenderTarget(null);
     screen.material = present;
     present.uniforms.exposure!.value = lighting.grade?.exposure ?? 1;
@@ -301,6 +336,7 @@ export function createPixelWorld(options: PixelWorldOptions): PixelWorld {
     disposed = true;
     observer.disconnect();
     canvas.remove();
+    landscapePasses.get(scene)?.dispose();
     const geometries = new Set<BufferGeometry>();
     for (const layer of detail ? [scene,detail.scene] : [scene]) {
       layer.traverse(object => {

@@ -119,6 +119,36 @@ node scripts/play-evidence/index.mjs verify-motion $m.packetPath review.json
 - `blind-motion` 自动剥离游戏名、场景名、规则动作名和 DOM `data-testid`，只保留 6–8 帧连续画面、中性物理输入时间点（`pointer-down`/`key-down` 等）和 20ms 音频包络，并计算 `packetSha256`。
 - `verify-motion` 校验指纹与隔离标记；**未提交盲审结果时返回 `status: "uncovered"` 且退出码为 1，绝不静默放行**。回答 `playerCauseVisible: "no"`、`mysterySymbols: "blocking"` 或 `motionClarity: "fail"` 时直接判定 `fail`。
 
+### 核对辨认出的事件
+
+```powershell
+node scripts/play-evidence/index.mjs verify-motion $m.packetPath review.json --facts private.json --run-dir $a.dir
+```
+
+先让隔离评审自由描述。再在原 `review.json` 补 `observations`，按实际条带帧时间填，语义字段可填 `null` 表示未知。下面示范同一刻的两个结果，时间需替换为包内帧。
+
+```json
+{"observations":[
+  {"frameMs":200,"source":"主嘴","target":"虾群","outcome":"落空"},
+  {"frameMs":200,"source":"背炮","target":"虾群","outcome":"清掉"}
+]}
+```
+
+判卷方预先独立保存 `private.json`，只从**同次录制**的新包复制前三个摘要与 `windowMs`。`sourceRunSha256` 对应 `manifest.json` 原字节。用实拍与事件原件确定角色、可观察粒度、别称和依据。看得出清掉一群却数不准时，只核群体结果。隐藏数值不作为观察题。
+
+```json
+{
+  "packetSha256":"包摘要", "sourceRunSha256":"录制清单摘要", "sourceWebmSha256":"视频摘要",
+  "windowMs":{"start":100,"end":600},
+  "events":[
+    {"role":"primary","observable":true,"frameMs":200,"source":["自动攻击","背炮"],"target":"虾群","outcome":["清掉","消灭"],"evidence":"命中记录 12，画面中虾群消失"},
+    {"role":"secondary","observable":true,"frameMs":200,"source":"主嘴","target":"虾群","outcome":"落空","evidence":"记录 13，嘴在群外闭合"}
+  ]
+}
+```
+
+只核可观察项，至少一项主要结果。私有答案与核对报告都不能交给尚未作答的评审。`--facts` 与 `--run-dir` 成对使用，附带外部替代帧图时缺同帧凭证。`recognition.status` 区分 `matched`、`mismatch`、`review`、`uncovered`。未要求比对时为 `not-checked`，旧盲审仍可使用。需复核的别称或歧义回原片裁决，工具无法证明填报事实、原速可读性或审美偏好。另看一段只有挥空的反例，避免靠场景猜结果。
+
 ## 整局研究与反例搜索
 
 用户问「成型以后还值不值得看」「要不要换玩法」时，用一次研究串起普通开局、可达分支与待验证的改法。单个动作仍走[六项局部实验](#fun-lab六项玩法体验实验)。只在可信项目脚本中主动执行规则。离线命令只读命令行指定的文件。
@@ -160,12 +190,44 @@ node $t fun-study study.json --run run:1 --step 0 --prediction prediction.json -
 | `fixed` | 与 [decision](#固定打法与看局面换手) 相同的 `actions,objective,budget,costUnit`。按 `results[objective.metric]` 和实扣 `branch.cost` 建矩阵，`branch.visible` 是选前信息组。`common / noCommon` 只在矩阵完整可比时判 |
 | `variant` | `variant,metric,direction` 只能用声明的可比值。`improved / worse / unchanged` 对原样结算。禁用对照不符、首处变化不符或后续输入不可执行均不归因 |
 | `buildJourney` | 指定里程碑名 `invest,formed,payoff`，可加 `reuse,policy`。按每种策略每个普通起点的首条路线，列选择前可选项、投入、放弃的动作、成型、首次与再次兑现。结果为 `notFormed / noRecordedInvestment / notPaid / paidOnce / paidAgain`。特设 `probe` 单列，中断留缺证。重复兑现不证明享受 |
+| `payoffWindow` | [投入赶得上下一次机会吗](#投入赶得上下一次机会吗)。用 `invest,opportunity,payoff,deadline` 对齐同一目标的投入、首次可用、首次实收与首次截止。可限 `policy` 和 `split`，不把错过的第一班改算第二班 |
+| `choicePayoff` | 对齐[首次提供与选后实收](#首次提供与选后实收)。指定原样 `action`、观察窗口 `scope` 及 Fun Lab 的 `target,control,readyPredicate,opportunityUnit`，可限 `policy` |
 | `buildTransformation` | 实际配置数组 `before,after`，各试 `reference,action`。按 `metric,direction,costWeight` 比较动作相对基准的净收益。结果为 `old_action_value_increased / old_action_value_decreased / old_action_value_reversed / unchanged_action`，反转须严格跨零。缺格不外推。可加 `contributions` 列出专属于各旧组件的实收字段 |
 | `playerObservation`、`presentation`、`persona` | 各写 `criterion,outcomes`。证据种类依次为 `human-playtest`、`presentation`、`synthetic-persona`，以上规则检查均为 `simulation`。人工项只接受同类 `observations`，不从规则分数推断 |
 
 人工观察仅留匿名必要项 `{check,runId,build,scope,evidenceKind,code,sourceRef}`。`sourceRef` 是标识，不会被打开。真人须先同意并声明 `consented:true`，`unprompted:true` 的检查还需 `prompted:false`。检查 `scope` 指向规则检查时给对应 `caseId` 并匹配该案例的分支。实拍需对应同范围片段。画像评估另用[冻结与揭盲](#重复版本比较与真人预测)，不当真人。每个候选实验写 `{id,predictions:{解释ID:结果类别},requires:[检查ID],changes:[改动项],cost,nextAction,stopIf}`。排除与 `preserve` 同名的改动，缺前提列入 `skipped`。优先区分会导致不同改法且预期不同的未决解释对，同等条件优先复用现成案例、少改变量、低成本、稳定 ID。没有可区分的实验就留空。
 
 若只谈整作，检查与观察都指定 `scope:'whole_game'`，省略 `runId,stepSeq`。具体片段用相同开局及 `stepSeq`，只有匹配本步的观察进入 `segmentFeedback`。预测、画像和整作意见不能代填。每个判断的 `basis` 区分案例、对照、覆盖和实际观察种类。要断言频率，先为 `milestone` 限定策略，在解释中给 `minRate`。分母包含未知开局，按未知全部符合与全部不符合的两端判断。发现与留出分报。实验的 `requires` 也可写对象，如 `{check:'notice',code:'yes',evidenceKind:'human-playtest',runId:'run:1',stepSeq:0}`。`objectives` 中加 `knownActions,threshold` 可从已采样分支找预算内其他达标动作，见 `branches.alternatives`。
+
+### 投入赶得上下一次机会吗
+
+在仓库根运行 `node tests/outpostStudyExercise.mjs`。从[远征原有首购实验](../games/p1-2d-outpost/balance/first-purchase.json)取两套总价相同的报价和分组，进入已解锁星盘的下一局。用真实开局、购买、出航、车队和结算重放。每次在 `test-results/play-diagnostics/` 新建目录，保留 `plan.json`、`study.json`、`report.json` 和 `handoff.md`。用前述 `fun-study` 命令和同目录的 `--plan` 可离线复查，加 `--run run:1 --step 1` 查看罗盘选择。演练只读项目规则，不改商店。
+
+```json
+{"id":"clock","kind":"payoffWindow","policy":"pursue","invest":"compass","opportunity":"star-available","payoff":"star-bought","deadline":"departure"}
+```
+
+- 项目在对应 `steps[].milestones` 写四个不同的事件名。第一件是实际投入，第二件是满足前置且能买，第三件是确实入袋，第四件是世界的截止点。按同一对象、同一规则时钟标记。不同猎物或不同批次的交付要分开命名。仅记录有把握的事实，资料残缺的开局标中断。已完成的路线须完整报告约定事件，分析器无法发现漏报的命中。
+- 只取每个普通起点每种策略的首条路线。按已接受步骤从 0 计数。先取第一次截止，即便它早于投入。机会与收益从首次投入当步开始找。中断、截止未记录、兑现缺少先行或同一步的机会，以及与截止同一步无法区分顺序，均列 `uncovered`。同帧有明确先后时按实际子步骤拆开，不能猜。
+- `noInvestment` 未投入，`closedBeforeInvestment` 投入时已截止，`noOpportunity` 投入后没有机会，`lateOpportunity` 第一次机会已晚，`unusedOpportunity` 有机会但全程未兑现，`latePayoff` 有及时机会但兑现太晚，`onTime` 截止前已经兑现。看 `checks[].cases[].detail` 的四个步骤与原件引用。按策略和场景分别列首例，未知不能填零。缺时间上限的作品照用 `buildJourney`。
+- 远征的 `baseline` 先买烧瓶，`pursue` 优先星盘，`avoid` 走工程师加固。`choicePayoff` 只看首航前，回合制结算不虚构毫秒。`buildJourney` 另查首航后，三种策略都在车队到场时停止购物并玩到结局。`buildTransformation` 在同一商人买罗盘后，交叉比较是否买烧瓶、首航采集或加固，统一按星盘优先继续。以车队到来前星盘是否入袋为目标，实扣另列，不给金币虚构权重。`fixed` 查有无共同解。只覆盖声明的动作，不代表全商店最优或玩家偏好。
+
+**接到其他玩法。** 先认准当前游戏、场景、构建和正式结算入口。按[搜索驱动](#从正常开局接到合法分支)接入可见信息、实扣和结果。先用一个可达起点检查两种选择各走两种行为，再用未挑开的普通局估频率。若早期实收没有改变下一次投资，保留这条反例。只缺机会就查顺序与供给，换手不值就比较成本与收益。旁路演示、安装 SDK 或同仓另一玩法的报告都不能填补本作缺证。
+
+### 首次提供与选后实收
+
+在 `plan.checks` 中加入一项。用同一个 ID 引用解释与反例，例题见 [Tide Post 早晚班实测](../tests/funStudyExercise.mjs)。
+
+```json
+{"id":"dispatch","kind":"choicePayoff","action":"sort","policy":"baseline","scope":"last-round",
+ "target":"多运出信件","control":"automatic","readyPredicate":"已派工分拣","opportunityUnit":"末轮仍有待分拣的信堆"}
+```
+
+按策略、场景和发现或留出组分列。每个普通起点只取第一次开局、首次提供该动作的步骤。窗口是项目声明的选后区间，例如到下一次升级，再用另一个 `scope` 观察更长区间。在该步的 `episodes` 放 `{stepSeq,scope,clock:'simulation',sourceRef,lab}`，`lab` 是同一局、同版本、相同目标和口径的单局 [Fun Lab 原件](#fun-lab六项玩法体验实验)。分别给抢同一份食物和单独省路建口径。身份和实收由项目判定，只有伸舌时不要报 `impact`。如有量化收益，用 `objective` 及局内 `value` 记录实际值，零和未测分开。时间按规则时钟，单步结算可全为 0。
+
+- `notOffered / notChosen` 分别指未提供、提供但另选。单选、自动分配、被拒的输入、截止与未完成窗口保留缺证。重试和特设分支不能填补首局。错来源或口径记 `incomparable`，缺少对应局部测量记 `uncovered`。
+- 已选且观察完整后区分 `noChance / blocked / unused / noImpact`，分别是没有机会、全部受阻、未触发、触发却没产生目标后果。`paidOnce` 表示至少一次兑现，`paidAgain` 还要求首次兑现之后出现的独立机会再次兑现。旧机会迟到的结果不能算再次使用。
+- 先在 `fun-study-preview` 预测，再看 `segment.payoffs` 的案例及反例引用，按 `checks[].cases` 核对实收和事件链。`handoff.md` 并列同一步的预测、实际选取、目标、反例及若推翻该怎么办。普通开局按 `groups` 给各类分母，测到收益仍需单独看当时能否认出、是否喜欢。未提供检查时沿用原流程。
 
 ### 从正常开局接到合法分支
 
@@ -199,6 +261,18 @@ node $t handoff --fun-lab reef.json --fun-lab post.json --intent '查连锁与�
 | 碾压体验 | `runs[].domination` | 对成型后的全场清除与可追溯到目标触发的清除分别做滑窗。返回最高数量的实际首尾事件与首次达到预设数量的时间。两者不一致先查别的伤害来源 |
 | 玩家贡献 | `contribution.pairs` | 固定起点、构筑等，只改操作。分翻盘、反向输局、胜负不变、未知；即使都赢也看实收目标和代价。多局面固定解另用 [decision](#固定打法与看局面换手) |
 | 战场演化 | `runs[].evolution` | 前中后按相邻阶段和首末分别对照实际作用路径及同机位画面。画面变而行为没变时，核对是否只是数字、镜头或背景动画 |
+
+### 该改组合、时机还是目标
+
+[机制冲突审稿](../.agents/skills/game-design/references/playtesting-critique.md#机制放在一起以后)里，先选本次要分清的原因。以下练习在仓库根目录运行，实机采样用系统 Edge。独立游戏项目可取本作的合法分支按相同问题复查。
+
+| 想判断什么 | 可复跑的对照 | 证据到哪里为止 |
+| --- | --- | --- |
+| 连锁再强，手动瞄准还有用吗 | `node tests/funLabExercise.mjs` 的破礁规则。`combo.pairs` 先看同样瞄准下分叉与贯穿换序。再看 `contribution.pairs` 中同一配置从边路改瞄中央，比较剩余目标和胜负 | 换序改变命中路径与瞄准改变结局分别判断。另一份邮局的画面采样不能说明玩家认出了破礁的变化 |
+| 没有收益就要提高加成吗 | `node tests/funStudyExercise.mjs` 的 `dispatch`。两班都能派分拣，和不增援相比早班多发两封，晚班连可分拣的信都没有 | `paidOnce` 与 `noChance` 指向不同改法。不能用加强分拣解决没有可分拣物。按 `three` 和 `five` 另查不增援是否已经够用 |
+| 强化有没有赶上那一次机会 | [远征的首航](#投入赶得上下一次机会吗)里先对齐投入、机会和截止，再看有没有实际买到星盘 | 事后买到不算用于首航。若只是来不及，先调整供给时机。目标未变时再比较收益 |
+
+重新试同一处时，保留原起点和资源前缀。另记失败判定、重试可用、实际重试、重新可控、再次能修改关键选择的呈现时刻。没有抵达则记原因。`decision` 的 `recovery` 只回答同损失、同援助下改手能否赢并推进，不能代算这些时长。
 
 ### 项目怎么采样
 

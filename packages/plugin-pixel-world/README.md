@@ -12,9 +12,23 @@
 
 `npm run verify:pixel-world` 使用系统 Edge 生成 `test-results/pixel-world/index.html`（可离线单独打开）、实机图和读回报告。浏览器需 WebGL 2。演示仅有场景内的简单行走限制，不提供通用碰撞规则、关卡或战斗判定。
 
+## 晴坡同景对照
+
+`npm run pixel:world` 打开 `/meadow/`，加 `?paused` 定格或 `?view=pair&paused` 打开同帧拖动对照。这个独立试景只含一棵树、一块带凹缝的石头和一片草坡。A 调用现有种植器与普通石材，B 可选树、石和草。按 A、B、C 切换原版、试作、拖动对照。按「全开」恢复整套试作。在 A 上只勾一项能单独看它，在 B 上逐项关闭可看缺少该项的效果。新草簇可以单独关闭根部受光，观察树影是否切进同一丛草。两版共用时钟、树位、坡面、岩石的基本轮廓和太阳。B 的岩石还会改变切面起伏。转到侧面观察树冠高低与亮斑，反转日向看石棱与暗缝，再看草坡影缘的叶片和花枝。
+
+拖动整图转镜，滚轮缩放，拖动对照时左右移动分隔线。「环视」连续转镜，「单帧」推进 1/24 秒，「复位」恢复起始镜头、日向和时间。试作不改变其他场景。运行 `npm run verify:pixel-meadow`，在 `test-results/pixel-meadow/` 生成可以独立打开的 `index.html`、实机图和对照记录。
+
+## 晴汀水面
+
+`npm run pixel:world` 后打开 `/meadow/?water`。A 为现有晴天池塘，B 在同一处浅滩试画水面。B 全部取消勾选后可单看水深分色和投影，再逐项打开镜面倒影、水下折射、短横波和入水细边。保留倒影切换短横波看叶影边缘，切换折射看浅滩光斑，切换细边看石脚白沫的聚散。按 C 或打开 `/meadow/?water&view=pair&paused` 拖动对照。镜头、日向和时间操作与晴坡相同。点水产生涟漪，暂停时用「单帧」推进，「复位」清空涟漪。运行 `npm run verify:pixel-water` 在 `test-results/pixel-water/` 生成离线交互页、实机图和对照记录。此试景不影响 `/mill/` 或森林池塘。
+
 ## 搭建新场景
 
 在 `npm run pixel:world` 的地址打开 `/mill/`，加 `?paused` 可停在第一帧。拖动转镜、滚轮缩放，点亮窗或灯芯开关单灯，点河面试涟漪。选雨夜后逐帧看水轮叶片触水。这个[水磨坊](example/mill/mill.ts)只从包根和 Three.js 导入，构图、房屋、河道与时钟都归项目。
+
+`/mill/` 和新建的仓外磨坊默认使用第 6 档「水轮拨水」。点「画法对照」或打开 `/mill/?study=crafted&paused`，按 `1` 到 `4` 选择原版、仅树、仅水、树与水。按 `5` 看晴坡的树石草和晴汀的水面，按 `6` 看修剪后的前景和沿轮板移动的白沫。两档共用同一座磨坊和木轮。暂停后可转镜、单步、点水再切换，手动涟漪会保留。运行 `npm run verify:pixel-mill` 生成离线页 `test-results/pixel-mill/index.html`、同帧对照图和检查记录。
+
+沿河道流动可在 `water.flow` 或 `createPixelPond` 的 `flow` 提供 `depth`（河床隐没的深度，单位米）、`velocity(x,z,out)`（把世界 XZ 流速写入 `out.set(vx,vz)`，每轴上限 2 米/秒）以及可选的圆形入水截面 `obstacles`。水纹只影响显示。改河道或障碍后调用 `pond.rebuild()`，仅换树冠网格可调用 `pond.refreshCrown()` 保留触水波。将 `flow.enabled` 改成 `false` 可对照静水，省略 `flow` 可省掉流向图。
 
 仓内用 `npm run pixel:landscape -- --init art/mill`。已装本版 `@game-kit/plugin-pixel-world`、`three` 和 `@types/three` 的仓外项目用 `npm run gk:pixel-landscape -- --init art/mill`。目标必须是新目录。启动 Vite 后打开 `/art/mill/`，单独构建可用 `npx vite build art/mill --base ./`。在框架执行 `npm run verify:pixel-landscape` 可复验临时仓外安装、类型、生产构建、浏览器操作和三档计时。报告在 `test-results/pixel-landscape/verification.json`。
 
@@ -28,12 +42,21 @@ const heights = createPixelShoreHeight(() => .35, {
 });
 const land = createPixelLandscape(world, {
   terrain: { columns: 97, rows: 97, originX: -12, originZ: -12, cellSize: .25, heights, tint: {} },
-  vegetation: { seed: 21, density: 4, trees: [{ x: -3, z: -4, color: 0xd97532 }] },
+  vegetation: { seed: 21, density: 22, trees: [{ x: -3, z: -4, color: 0xd97532 }] },
+  painted: { rocks: [{ x: 1.4, y: .06, z: 2.1, size: .85, yaw: .4 }] },
   water: { level: 0, ripples: true }, weather: 'after',
 });
 world.setDensity(2);
 land.render(0);
 ```
+
+### 画法与拨水
+
+- `painted: {}` 让这张静态地图使用叶簇、草花根部受光与水面合成。省略 `painted` 保留原版植被与池塘。草、叶各有一张锚点表，每张最多 65,536 簇。树色分绿、金、红三组。`treeShape` 可按树位调整宽高、朝向、上枝偏移和低冠姿态，见[磨坊布景](example/mill/mill.ts)。`rocks` 接收石心、大小和朝向，入水截面另填 `water.flow.obstacles`。这套画法占用表面标签 9 和 17–27。
+- 通过 `land.render(time)` 绘制，倒影会增加一次镜像绘制，采样水位以上 16 米内的景物。将天气配方的 `pond.reflection` 设为 `0` 可省下该次绘制。没有 `water` 时可单用岸景。折射采样可见的河床，画外或被遮挡的细节无法还原。只有需要同帧切换时才传 `painted.originalDensity`，它会保留原版植被，调用 `land.painted?.setEnabled(false)` 切回。原版的 `crown` 和 `cutout` 不作用于叶簇。
+- `createPixelWheelSpray(world, { x, y, z, level, radius, vanes, speed, paddleWidth, paddleDepth, paddleThickness, flow })` 用米、秒和弧度。轴心在水位上方，轮缘部分入水，轮轴沿 Z，水下轮板朝 +X 转。将返回值的 `mesh` 加到 `world.scene`，每帧先设 `spray.mesh.visible = !!land.painted?.waterEnabled`，再用 `wheel.rotation.z = spray.draw(time)` 同步轮缘和泡沫。角度零点对应第一片轮板沿 +X。连续拨水不消耗点水的波纹名额。
+
+### 布景与生命周期
 
 - 每个新 `woodland` 世界组合一次，宿主插件可直接用 `PIXEL_WORLD_SERVICE`。在自己的渲染循环内，先更新角色、灯位和 `land.cutout?.setFocus(...)`，再 `land.render(秒)`。触水事件调用 `land.pond?.contact({x,z,time,strength})`，回放跳转前 `clearContacts()`。独立创建的世界退出时 `world.dispose()`，宿主插件由宿主释放。
 - `terrain.heights` 支持原有顶点数组或世界坐标函数。`createPixelShoreHeight` 的负区挖低，零为岸，正区接回原有陆地。沿河用到中心线的距离减半宽，池塘用到中心的距离减半径。用足够密的网格和合适的 `rampThreshold` 避免将缓坡切成断崖。`tint: {}` 选用第八批草地、岩面过渡，也能传 `grass`、`rock` 和 `mask`。省略 `tint` 保持原色。草根和反弹光在上色后采样。
@@ -210,6 +233,14 @@ function openWoods(host: HTMLElement, input: unknown) {
 - **局部返修**：`world.woodland!.setBrassHighlight(.4)` 下次绘制生效；`world.woodland!.brassHighlight` 可读回。范围 0–1，仅控制 `woodlandTag.brassRing` 的反光带和闪点，不改变底色、自发光、灯位或其他材质。示例只给三个铜环这个标记；其余铜饰为 `brass`，石拱为 `stone`，游侠不标记。材质不按 RGB 推断。未标记表面沿用普通材质响应，但也受到全景云影、地面反色和远雾影响。
 - **混合批次**：`world.paint({surfaceTag:'attribute'})` 从几何的 `surfaceTag` 读取逐顶点或逐实例的非归一化字节值，同一三角形各顶点标记保持一致。0 为无标记。种植自动标记地表、草、普通树冠和透光叶尖；自定义树色保留原色。见[林地场景](example/valley.ts)。
 - **编辑与成本**：每个世界绑定一块地形，同一 `planting` 可用于其多个植被块。编辑 `ground.rebuild()` 后按原种子重建受影响的植被并释放旧几何与实例缓冲，保留共享材质。下一帧按新三角网更新反色，换光、转镜和调整高光不用重采样。启用时增加一张 R8 标记缓冲；绑定地形后增加 88 × 88 RGBA 贴图，覆盖整块地形（日晷林地 44 × 44 米），高度按 −2 至 6 米截取。这是整图更新的局部反光近似，不是全局光照；尚未验证大世界、连续笔刷或低端设备预算。`world.dispose()` 一并释放内部贴图。
+
+### 树形和叶色
+
+`createPixelGrove` 和 `createPixelLandscape` 按种子和种植点长出高冠、偏冠或双梢。改 `trees[i].color` 可换叶色，树形和摆动保持原样。根系还会采样树干周围的地面，跨过陡坎、空洞或水边禁种区的根会收住。分块种植时，让相邻块共用同一个世界坐标高度函数，地形编辑后也要重种根系触及该处的树。
+
+自建树可以继续传 `crown`。`batch.limb` 生成有厚度的木枝，叶面用正的 `sway`，木料用零。直接复用 `sight.planting.cutoutMaterial` 的自建网格，在树冠上设置 `crownMask = 1`，区分普通绿叶 `woodlandTag.leaf`、透光叶尖 `woodlandTag.tip` 和保留自选底色的 `0`。同一三角形保持一致的材质和枝叶归属。叶纹来自摆动前的位置，叶缘缺口也会投影。角色让路只切相机视野。自建网格的外形、独立树干材质和根拱仍由项目控制。
+
+在示例的 `?style=passage&density=3` 看穿枝和回望，切到 `?style=pond&density=3` 检查临水垂柳。新增的 128 × 128 双通道叶纹由树木材质持有并随其释放，沿用原有合批。
 
 ## 可选画法：林下追光
 

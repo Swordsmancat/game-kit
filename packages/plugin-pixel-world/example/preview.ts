@@ -25,6 +25,8 @@ if (previewScene==='classic') variant.onclick = () => {
 function show(id: string, visible: boolean) {
   document.getElementById(id)!.hidden = !visible;
 }
+show('meadow', location.protocol !== 'file:');
+show('shallows', location.protocol !== 'file:');
 show('directed', previewScene === 'passage');
 if (pond) {
   document.body.classList.add('pond');

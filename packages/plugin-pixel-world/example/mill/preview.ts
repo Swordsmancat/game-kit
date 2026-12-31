@@ -4,14 +4,16 @@ import { createMill } from './mill';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const view = { x: 0, y: 2.08, z: .31, yaw: .32, elevation: .445, pixelsPerMetre: 27 };
-const world = createPixelWorld({host: el('river'), woodland: {}, view});
-const { landscape, draw, rewind } = createMill(world);
+const params = new URLSearchParams(location.search);
+const { world, landscape, contact, draw, rewind, compare } = createMill(
+  createPixelWorld({host:el('river'),woodland:{},view}),params.has('study'));
+if (params.has('paused')) el<HTMLAnchorElement>('try').href = '?study=crafted&paused';
 const { canvas } = world;
 const status = el('status'), hint = status.textContent;
 const lamp = el<HTMLSelectElement>('lamp'), density = el<HTMLSelectElement>('density');
 const skies = document.querySelectorAll<HTMLButtonElement>('[data-sky]');
 const off = new Set<string>();
-let time = 0, playing = !new URLSearchParams(location.search).has('paused');
+let time = 0, playing = !params.has('paused');
 let frame = 0, previous = performance.now();
 function drawNow() { draw(time); }
 function advance(now: number) {
@@ -102,7 +104,7 @@ canvas.onpointerup = e => {
   if (id) return toggle(id);
   const ray = new Ray(), point = new Vector3();
   world.ray(e.clientX,e.clientY,ray);
-  if (ray.intersectPlane(new Plane(new Vector3(0,1,0)),point) && landscape.pond!.contact({x:point.x,z:point.z,time,strength:1})) {
+  if (ray.intersectPlane(new Plane(new Vector3(0,1,0)),point) && contact({x:point.x,z:point.z,time,strength:1})) {
     status.textContent = '水纹已触发';
     drawNow();
   } else status.textContent = '落点在岸上';
@@ -120,6 +122,24 @@ window.addEventListener('pagehide', e => {
   cancelAnimationFrame(frame);
   world.dispose();
 });
+if (compare) {
+  el('try').hidden = true;
+  el('study').hidden = false;
+  const modes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-mode]'));
+  function select(button: HTMLButtonElement) {
+    const mode = button.dataset.mode!;
+    compare!(mode);
+    for (const item of modes) item.ariaPressed = String(item===button);
+    params.set('study',mode);
+    if (location.protocol!=='file:') history.replaceState(null,'',`?${params}`);
+  }
+  select(modes.find(item=>item.dataset.mode===params.get('study')) ?? modes.at(-1)!);
+  for (const button of modes) button.onclick = () => { select(button); drawNow(); };
+  window.addEventListener('keydown',event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLSelectElement) return;
+    if (/^[1-6]$/.test(event.key)) modes[Number(event.key)-1]?.click();
+  });
+}
 highlight('after');
 resize();
 play(playing);

@@ -1,8 +1,16 @@
 export * from './pure';
 export * from './plugin';
-export * from './world';
+export { createPixelWorld, type PixelWorld, type PixelWorldOptions } from './world';
 export * from './localLights';
-export * from './pond';
+export {
+  createPixelPond, PIXEL_POND_CONTACT_LIMIT, type PixelPond, type PixelPondContact, type PixelPondOptions,
+  type PixelPondShoreProfile, type PixelRiverFlow,
+} from './pond';
+export { createPixelWheelSpray, type PixelWheelOptions } from './painted/splash';
+export {
+  createPixelPainting, type PixelPaintingOptions, type PixelLandscapePaint, type PixelPaintedRock,
+  type PixelLeafCluster, type PixelTreeShape,
+} from './painted/bank';
 export {
   applyPixelWorldLook, emberLook, pixelWorldLookRanges, validatePixelWorldLook, validatePixelWoodlandLook, validatePixelWoodlandLookV2,
   type PixelGrade, type PixelWorldLook, type PixelWoodlandLook, type PixelWoodlandLookV2,
@@ -19,4 +27,4 @@ export * from './vegetation';
 export { createPixelSecondaryRing } from './secondaryRing';
 export * from './bladeTrail';
 export { PIXEL_LIGHT_LIMIT, type PixelAtmosphere, type PixelLight, type PixelLighting } from './lighting';
-export type { PixelPaint, PixelSurface } from './material';
+export type { PixelOcclusion, PixelPaint, PixelSurface } from './material';

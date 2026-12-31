@@ -12,6 +12,7 @@ export * from './balance/recommendation';
 export * from './balance/sensitivity';
 export * from './balance/economy';
 export * from './balance/statistics';
+export * from './balance/duel';
 export * from './balance/comparison';
 export * from './balance/sweep';
 export * from './balance/search';

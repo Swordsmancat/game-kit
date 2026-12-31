@@ -13,6 +13,10 @@
 
 验收时用单键动作、无输赢创作、已定方案、跨品类创作和严格三卡复现分别检查。前四者可以直接选合适媒介，严格实验仍能抓住错误。证据要求不因流程变短而降低。
 
+### 参考系统与首版取舍
+
+希望吸收一套已有规则时，从[参考资料中的选择](../.agents/skills/game-design/references/design-core.md#从参考系统做出本作)起步。分清用户要保留的体验、参考配置、推测和本作的原创解法。手感可试一次。成长、构筑或经营依赖多次投入时，首版就算到[下一次机会](../.agents/skills/game-design/references/numerical-design.md#首版就算到下一次机会)。先做一次有代价的选择，追到它改变下一次决定或让人享用成果。选定题材无需重开海选。例题见[远征的两种降价](PLAY_EVIDENCE.md#投入赶得上下一次机会吗)。
+
 ### 成型以后到底变了什么
 
 整作问题先用[整局研究与反例搜索](PLAY_EVIDENCE.md#整局研究与反例搜索)。从正常入口追到第一次换手，再用可达的特设起点查同样获胜却过程相反的两局。先锁定怎样的观察会让人改主意，判断模式转向时分别验证规则结果、看得懂和愿意继续。
@@ -48,6 +52,16 @@
 - 打开「河图工坊」，看同一串风在每阵结束就收走靠岸灯时的结果。返回原局后可退一步试别的风。「查看本湾解法」另找最短路，区分旧解失效、风数不够和不可达。
 - 送达后，工坊会列出同一串风还能解的其他入选河图和到岸顺序。选编号查看是否入选，按「放灯」自己重走。分开看[题材承诺](../.agents/skills/game-design/references/design-core.md#立项题材替玩家带来了什么)、[旧物件新用](../.agents/skills/game-design/references/systems-mechanics.md#让旧物件彼此有用)、[非线性与内容生成](../.agents/skills/game-design/references/level-onboarding.md#程序生成先保能玩再看有效变化)。练习不联网、不存档，筛选分布不代表玩家实际体验。
 
+### 只移一石，挑出第二批河图
+
+离线打开[借一湾风](../.agents/skills/game-design/examples/lantern-bend.html)，展开「河图工坊 → 局部重抽 · 选第二批」。首次打开取本湾开局。换湾后点「以本湾开局为底」才重取，半途灯位不会混入。编号图的「放灯」仍按原来的三至六阵筛选。改稿另在底图最短阵数与三阵中的较大者到六阵之间定两图的共同限额。
+
+1. **先留一关换路题。** 从「石桥」选「只动 A1 石」，点 A3。虚线圈住旧石，印色标出新址。「重抽落点」在其余水格中换一个，完整 17 个落点始终可查，超预算与不可达也算。三阵稿选「换路练习」并「留入第二批」。再放宽到四阵，展开「逐阵重放与解法」，在旧解里选「左右上左」看哪条仍能过。详见[选关反例](../.agents/skills/game-design/references/level-onboarding.md#只重抽一层选第二批关卡)。
+2. **再留一关练熟题。** 恢复三阵，选「只换景色」，改用途为「教学重复」再留入。另用「整图对照」选 48 号看同一输入为何会改变先后。每个比较只相对选定底图。空吹计费，双灯到岸即止。先看原串通关、提前通关、失效各多少。部分失效记部分重复，全能过但有提前或先后改变记同解异果。新增解按完整串另计。全部旧法失效且限内有解才记需要新解。换了路线也要查能否绕开想教的机关。
+3. **交出谜面。** 选单可重看、移除或「试走」，在河面按「回选图」复查。选单留在内存，刷新前逐张复制「单图链接」保留。链接带河图版本、两份实际布局、景色、编号、改动、限额和用途，打开从空白风路开始，工坊与手记收起。跨机器需同版页面，离线路径不同可把 `?bend=` 起的部分接到本机地址。给首次试玩者只开谜面，操作记录与真人判断另验。
+
+仓内安装 Playwright 和系统 Edge 后运行 `node tests/lanternBend.mjs`。脚本从页面实点四湾、对照、选关与重开，独立逐格推演双灯，在留出的 86、95、117 号各查四块石的全部落点，并各取一张新解图试走。桌面和 360 × 720 触摸模拟截图保存在 `test-results/lantern-bend/edge-*`。自动操作只能证明这些规则与入口的结果，无法替代真机和真人迁移测试。
+
 ### 商店里看到的那一手，重开后还能接着做吗
 
 [雪线末班](../.agents/skills/game-design/examples/snowline.html)可离线打开。先尝试「一趟车能否同时让旅店亮灯、让天文台看星星？」再试只送信。操作台可以在中文、英语和阿拉伯语之间切换。货号和山上的位置不随书写方向改变。对比[短介和镜头](../.agents/skills/game-design/references/store-demo.md)与自己实际能做的事；给首次体验者时不要先交代取舍。
@@ -78,11 +92,40 @@
 | 经营 | 现金流、等待、策略与反向激励 | 余额增长代表决策有效 |
 | 叙事、创造 | 选择后果、表达差异、玩家描述和收尾 | 无胜负或不复玩代表失败 |
 
-**数值工作按阶段介入**。玩具只保住可选动作，不微调；做深时用[数值设计](../.agents/skills/game-design/references/numerical-design.md)反推一次交锋或购买，扩内容前复算[数值骨架](BALANCE_SKELETON_TEMPLATE.md)。章节成形后再[分策略设定约束](AI_GAME_TOOLS.md#按打法约束分位数和样本)，用正式规则和没参与调校的场景验证。没有该类设计目标的作品不补表，历史协议不变。
+**数值工作按阶段介入。** 首版就保住决定玩法的时间、资源与成长关系。做深时核实不同做法的代价与收益，扩内容前复算完整[数值骨架](BALANCE_SKELETON_TEMPLATE.md)。章节成形后再[分策略设定约束](AI_GAME_TOOLS.md#按打法约束分位数和样本)，用正式规则和没参与调校的场景验证。没有该类设计目标的作品不补表，历史协议不变。
 
 验收覆盖跨项目隔离、替代记录、相同起点的不同输入、缺证据、单动作与严格审计。框架只能证明实际测过的事。
 
 实机操作见[录制与对照](PLAY_EVIDENCE.md)，挑战关用[逐关回放](AI_GAME_TOOLS.md#逐关回放)核对合法路线。可将交接稿、设计记忆、逐关回放和两份录制[关联到同一验收报告](AUDIT_PROFILES.md#关联交接与证据)。
+
+### 说不清想改什么
+
+直接说「这版不好看」「不够爽」或「太简单」。[game-design](../.agents/skills/game-design/references/design-feedback.md) 先用当前作品和已有取舍。只有答案会改变改法才问一句，可以回答「不知道」或直接指出喜欢的一小块。没有方向就看差异明显的例子，局部返修保留原稿与一个不能丢的优点。需要学原理时先自己选，再让主笔用这个例子讲一个概念。选择后随时可补充「只试，不替换」。
+
+例如在港口整屏比较中，「B 更近，两张都还不能用」可以记录成下面这条**示例**。下一次仍可拿 B 参照，不能当成获准替换原版。若另有明确的局部取舍，单独记录该局部。用户没说原因就写未说明，推测另作 `proposal`。没有长期保留需求时只在当次交接说明。
+
+```json
+{
+  "project":"harbor", "id":"pier-dusk", "topic":"码头远景", "issueId":"pier-light",
+  "scope":"runtime-screen", "version":"2", "kind":"observation", "origin":"user",
+  "text":"近岸 A 与暮色 B 对照，B 更近，两张都还不能用。",
+  "reason":"未说明", "source":"本次整屏选稿，近岸与暮色"
+}
+```
+
+### 仓外游戏的设计记忆
+
+从框架根使用 `--project` 指定独立游戏目录。下例 `$p` 是已有游戏目录，`feedback.json` 是允许留存的本次反馈，命令不需要运行游戏或加载适配器。
+
+```powershell
+node scripts/design-memory.mjs show harbor --project $p
+node scripts/design-memory.mjs add harbor feedback.json --project $p
+node scripts/design-memory.mjs recall harbor pier-light runtime-screen --project $p
+```
+
+- 目录须包含 `package.json`，ID 取 `gameKit.id`，缺省取 `.game-kit.json` 的 `slug`，均缺省取目录名。已有两个 ID 须相符。`contracts`、`check-contracts` 也接受这一参数，跨项目的 `methods` 与 `recurring` 不接受。仓外 [技能同步](plans/external-game-consumption.md#升级联调与技能分开决定)只传技能，命令使用框架脚本。
+- 只合并指定游戏的 `docs/design-memory/<ID>.json` 和 `.local/design-memory/<ID>.json`，仅追加后者。显式指定游戏后忽略 `GAME_KIT_MEMORY_DIR`，原件路径以游戏目录为准，反馈输入文件仍从调用目录读取。记忆目录和原件不能通过链接越界。缺图不影响原决定。未给 `--project` 时保留下方原有用法。
+- 重开会话先查 `show` 的有效决定与约束，再 `recall` 对应 `issueId` 和范围。`evidence` 包括相对偏好，`reviews` 记录旧解释为什么失手。确认和明确否决从 `decisions` 取，自动观察不能替用户作决定。
 
 ### 设计记忆的读写
 
@@ -114,6 +157,32 @@ node scripts/design-memory.mjs recurring clay jump
 - `open` 收录 `question` 和设计者 `designer` 的 `proposal`。问题可指定 `requires`，只有符合来源的 `verified` 才能结案。
 - `evidence` 收录 `observation` 和 `verified`，来源用 `simulation`、`inspection` 或 `playtest`。用户原话也可按 `user` 记观察。来源是填报声明，仍需核对原件。
 - 在新条目加 `"supersedes": "heat"` 指向本项目同主题的有效前项。旧条目保留在 `history`。决定只能由新决定取代。实测逐版本保留。说不准、未玩和缺少证据都不能自动结案。
+
+### 按问题找正反例
+
+美术返修若连续几版难以取舍，先按[什么时候换方向](../.agents/skills/game-design/references/art-tech-review.md#什么时候换方向)找上次的证据。框架示例运行 `node scripts/design-memory.mjs recall pixel-world scene-style runtime-screen`。从 `reviews` 追到第二十三批的成本和停用理由，从 `evidence` 区分晴坡的整套变化和根点取光的作用。两个场景各有自己的基准，不能直接排名。没有本机截图时按 `decisions` 保留选择，`unavailable` 表明缺少哪件原图。
+
+```powershell
+node scripts/design-memory.mjs recall jump landing-read runtime-screen 侧视 960x540
+node scripts/design-memory.mjs methods jump clay
+```
+
+原 `add` 记录可同时加 `issueId` 和 `scope`。问题 ID 沿用记录 ID 格式，与[作品对照](../scripts/authoring-bench/README.md#玩法与美术判断对照)共用。范围选 `gameplay`、`concept-single`、`concept-screen`、`runtime-single` 或 `runtime-screen`。同项目、同题、同范围才合看。概念认可不自动成为实机认可。
+
+```json
+{
+  "project":"jump", "id":"landing-good", "version":"2", "topic":"落点辨认",
+  "issueId":"landing-read", "scope":"runtime-screen", "origin":"user", "kind":"confirmed",
+  "text":"转身时仍能看清落点，保留这版", "reason":"脚边逆光清楚", "source":"获准反馈记录第 2 项",
+  "example":{"file":"shots/landing.png", "goal":"看清落点", "subject":"转身整屏",
+    "camera":"侧视", "size":"960x540", "limits":"仅近景"}
+}
+```
+
+上例为格式示意。用真实来源替换，用户没有给原因时如实记未知。`example` 只附在明确的 `confirmed / rejected` 上。`file` 按运行目录定位，`recall` 的 `positive / negative` 各取最近一个有效且文件存在、非空的例子，可省略机位和尺寸过滤。不可用的材料看 `unavailable`，需自行核对图像内容、版本和使用权限。先看 `show` 中项目全局决定与约束，避免只看某道题。
+
+- **复盘误判。** 把推测单独写成 `designer` 的 `proposal`。已有执行和反馈时，可附 `"review":{"recommendation":"plan","choice":"try","result":"measure","feedback":"no"}`，依次指向同题同范围已有的提案、用户采纳的决定、实测 `verified` 和最终确认或否决。结果与最终反馈要同版。`text/reason` 说明哪个解释落空，下次先试什么。无采纳或无结果就分开留原记录，不编造引用。`recall` 的 `reviews` 便于回查，已被取代的偏好仍按历史处理。
+- **跨项目借方法。** 只在实测 `verified` 上附 `"method":{"procedure":"同机位原速看两版，再逐帧核对","limits":"相同尺寸和输入"}`。`methods` 要求范围、方法、边界一致且至少两个不同项目 ID，输出方法、限制和出处 ID。方法文字中不要放个人信息和偏好。独立性、效果仍需回原件确认，不自动写入规则或技能。已有 `recurring` 仍只查重复决定。
 
 ## P2　用新题检验限制和收益
 

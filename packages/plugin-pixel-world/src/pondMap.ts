@@ -38,23 +38,23 @@ function paintCrowns(mesh: Mesh, data: Float32Array, region: Vector4, width: num
   }
 }
 
-/** R = shore distance, G = terrain height, B = canopy height, A = warm foliage. */
+/** R = distance to the last baked shore, G = bed Y, B = canopy Y, A = warm foliage. */
 export function createPondMap(bounds: Box3, terrain: PixelTerrain, crown?: Mesh) {
   const resolution = (span: number) => Math.min(1024,Math.ceil(span*12));
   const width = resolution(bounds.max.x-bounds.min.x), height = resolution(bounds.max.z-bounds.min.z);
   const region = new Vector4(), data = new Float32Array(width*height*4);
   const texture = new DataTexture(data,width,height,RGBAFormat,FloatType);
-  function rebuild(level: number) {
+  const level = {value:0};
+  function rebuild(surfaceY: number) {
+    level.value = surfaceY;
     const {min,max} = bounds;
     region.set(min.x,min.z,max.x-min.x,max.z-min.z);
     const dx = region.z/width, dz = region.w/height, diagonal = Math.hypot(dx,dz);
     for (let j=0; j<height; j++) for (let i=0; i<width; i++) {
       const k = (j*width+i)*4;
       const y = terrain.heightAt(region.x+(i+.5)*dx,region.y+(j+.5)*dz) ?? -1e20;
-      data[k] = y>=level ? 0 : 4;
+      data[k] = y>=surfaceY ? 0 : 4;
       data[k+1] = y;
-      data[k+2] = -1e20;
-      data[k+3] = 0;
     }
     // Chamfer sweeps, including border cells. Distances beyond the shoals saturate.
     for (const step of [1,-1]) {
@@ -73,8 +73,15 @@ export function createPondMap(bounds: Box3, terrain: PixelTerrain, crown?: Mesh)
         data[k] = d;
       }
     }
+    refreshCrown();
+  }
+  function refreshCrown() {
+    for (let k=2; k<data.length; k+=4) {
+      data[k] = -1e20;
+      data[k+1] = 0;
+    }
     if (crown) paintCrowns(crown,data,region,width,height);
     texture.needsUpdate = true;
   }
-  return { texture, region, rebuild };
+  return { texture, region, level, rebuild, refreshCrown };
 }

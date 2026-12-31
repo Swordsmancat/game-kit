@@ -2,6 +2,10 @@
 
 | 范围 | 方案 | 当前状态 | 下一步 |
 | --- | --- | --- | --- |
+| 框架与创作技能 | [把模糊反馈接入 game-kit](plans/game-design-judgment.md#把模糊反馈接入-game-kit) · [直接可用的问法](plans/game-design-judgment.md#说不清哪里不对时怎么和-ai-协作) | 三批已获准实施，反馈手册已接入 | 补仓外记忆读写，检查不同回答和真实返修结果。 |
+| 框架美术判断 | [两批实施与验证](plans/pixel-world-trees.md#两批实施与验证) · [星图匿名对照](../test-results/art-judgment/20261231-151519/index.html) | 前两批已实施。夜雨题主动检索，星图两稿均通过操作与像素核验 | 保持匿名，待人工比较是否值得保留。跨场景画法复用另议。 |
+| 框架本地出图 | [日井驿站本轮验收](plans/rtx5060ti-local-art-stack-review.md#本轮用户验收) | 用户只认可 FLUX 3 原版车站背景。其余背景、角色、道具和动作样张均未通过 | 保留该背景作参考。若继续评估，先检查不同场景下的背景质量是否稳定。 |
+| 框架与创作技能 | [逆猎首潮与动态场景复用](plans/pixel-world-trees.md#逆猎首潮与动态场景复用) · [SDK 0.6.0 与逆猎交接](plans/pixel-world-trees.md#sdk-060-与逆猎交接) · [上次同步](plans/riverbend-framework-review.md#本机发行与逆猎同步) · [三批升级实证](plans/riverbend-framework-review.md#三批升级的实测结果) · [商业设计与数值转化](plans/riverbend-framework-review.md#拿到商业游戏的设计和数值以后) · [玩法与美术判断](plans/riverbend-framework-review.md#框架落地与验证) · [像素场景选型](plans/riverbend-framework-review.md#像素场景选型与接入核对) | 《逆猎》已装 0.6.0，沿用原画法。动态水位和自建植被复用建议待决定。《雪线印坊》两组作品已封存 | 先复验首潮穿洞与退潮，再评估分层接入。获准后比较初见偏好与返修保留项，换题复验创作效果。《逆猎》选牌时机研究另行接入。 |
 | 框架批量制作 | [AI 批量制作的五层建议复核](plans/framework-distillation.md#ai-批量制作的五层建议复核) | 静态评估完成，未决定实施。优先验证第二批玩法差异与事前改动要求 | 用河图旧解选关、隔离商店错价与漏改对照，先复用已有判卷。 |
 | 商业独游框架 | [第四批验收](plans/commercial-slice.md#第四批框架验收) · [使用与交接](PLAY_EVIDENCE.md#给下一位制作者的诊断交接) · [游戏侧交接](plans/commercial-slice.md#给神骸军团游戏侧-ai-的交接) | **四批框架验收完成**。呈现条件、投入收益、诊断交接和投影采样已落地；第一、三批曾在深谷回用 | 游戏接入和复测归游戏侧 AI；分段资源待独立需求，成品随实际发行另验。 |
 | 框架工作流 | [三套游戏开发工作流的增量价值](plans/gamedev-workflow-distillation.md) | **蒸馏已落地**。共享控件、录制资源身份、按需诊断均已接入，不改游戏 | 正式静态包仍需项目自己的发行验收。 |
@@ -13,13 +17,19 @@
 
 ## 相关入口
 
-- [二维像素美术三批升级](plans/agent-sprite-forge.md#框架升级)已完成本地 SDK 候选验收。[双场景性能优化](plans/agent-sprite-forge.md#双场景显示性能)开局绘制从每帧 29 次降至 5 次，暂停归零，默认 Edge 仍约 32 次回调每秒。[雪窑与潮钟](../test-results/pixel-combat/index.html) · [仓外使用与重建](../tools/asset-pipelines/README.md#双场景战斗与-sdk)。正式发行前在直连显示器和目标手机复测呈现帧时间与长时切场。
+- [经典游戏技术文章四批实施与验收](plans/curated-articles-absorption.md#四批实施与验收)已完成框架回归，含[战斗改时序与转场](../test-results/pixel-combat/index.html)、[河图选关](../.agents/skills/game-design/examples/lantern-bend.html)、[反击之前](../test-results/balance-duel/index.html)、[雪窑换色](../test-results/art-layers/index.html)与[运动审片](../test-results/art-stability/index.html)。下一次实际制作用新内容核实返修工时和玩家辨识。
 
-- [像素游戏选型](FRAMEWORK.md#渲染与资产方向)已按[确认的两套方案](plans/ember-creek.md#第八批的框架复用范围)统一。二维用 Pixel Stage，可搭配 Pixel B 离线出图。三维用 Pixel World。新项目按[镜头与交互](../.agents/skills/pixel-art/references/pixel-world.md)选择运行时。
+- [二十条游戏机制的取舍](plans/game-craft-distillation.md#二十条游戏机制的取舍)已接入 `game-design`。[机制冲突](../.agents/skills/game-design/references/playtesting-critique.md#机制放在一起以后) · [失败后再练](../.agents/skills/game-design/references/playtesting-critique.md#再练刚才那一步) · [练习与验收](plans/game-craft-distillation.md#验证结果与边界)。已知问法召回改善，四道改稿题两版首选一致。实际项目效果需结合具体作品判断。
 
-- [Pixel World 整景渲染实验](plans/retro-diffusion-workflow-integration.md#第二十三批跨帧轮廓与明暗形状)止于第二十三批。用户对比后认为画面改善有限，性能成本过高。保留框架原画法和实验对照。森林池塘「原版」采用第八批高清布景。[第八批和第十二批高清性能对比](plans/retro-diffusion-workflow-integration.md#第八批和第十二批高清性能对比)已补测。
+- [二维像素美术三批升级](plans/agent-sprite-forge.md#框架升级)已随本机 SDK 0.5.0 发行。[双场景性能优化](plans/agent-sprite-forge.md#双场景显示性能)开局绘制从每帧 29 次降至 5 次，暂停归零，默认 Edge 仍约 32 次回调每秒。[雪窑与潮钟](../test-results/pixel-combat/index.html) · [仓外使用与重建](../tools/asset-pipelines/README.md#双场景战斗与-sdk)。游戏发行前在直连显示器和目标手机复测呈现帧时间与长时切场。
 
-- [Pixel World 第八批通用化](plans/ember-creek.md#第八批的框架复用范围)已完成。[水磨坊](../packages/plugin-pixel-world/README.md#搭建新场景)通过隔离 SDK 安装、生产构建与浏览器验收。森林池塘和调色台新建高清池塘暂用第八批，保留第十二批、归火和旧配方。新游戏按[制作与验收](../.agents/skills/pixel-art/references/pixel-world.md)选型，在目标设备复测，候选包未发布。
+- [像素游戏选型](FRAMEWORK.md#渲染与资产方向)沿用[确认的两套方案](plans/ember-creek.md#第八批的框架复用范围)。新作或整体升级按[同镜头操作](../.agents/skills/pixel-art/references/pixel-world.md#在同一处比较)比较现有画法、Pixel Stage 与 Pixel World。用 [pixel:inspect](FRAMEWORK.md#核对游戏实际用到的渲染能力)分查本地包、入口和画布。
+
+- [Pixel World 整景渲染实验](plans/retro-diffusion-workflow-integration.md#第二十三批跨帧轮廓与明暗形状)止于第二十三批。用户对比后认为画面改善有限，性能成本过高。保留框架原画法和实验对照。森林池塘「原版」采用第八批高清布景。[第八批和第十二批高清性能对比](plans/retro-diffusion-workflow-integration.md#第八批和第十二批高清性能对比)已补测。另见[晴坡复盘](plans/pixel-world-trees.md#为什么晴坡这次变化更明显)。
+
+- [水磨坊画法接入框架](plans/pixel-world-trees.md#水磨坊画法接入框架)已随[本机 SDK 0.6.0](../.local/sdk-releases/0.6.0/manifest.json)发布。[新磨坊](../test-results/pixel-mill/index.html)默认用第 6 档，其他场景[按需启用](../packages/plugin-pixel-world/README.md#画法与拨水)。[仓外候选包验收](../test-results/pixel-landscape/verification.json)通过。
+
+- [Pixel World 第八批通用化](plans/ember-creek.md#第八批的框架复用范围)已纳入[本地 SDK 0.5.0](plans/riverbend-framework-review.md#sdk-050-与逆猎同步)，已同步《逆猎》开发环境。[水磨坊](../packages/plugin-pixel-world/README.md#搭建新场景)可独立试景。森林池塘和调色台新建高清池塘暂用第八批，保留第十二批、归火和旧配方。按[制作与验收](../.agents/skills/pixel-art/references/pixel-world.md)在目标设备复测。
 - [林间归火 · 独立试作](plans/ember-creek.md#v3--林间归火)与[原片分析](plans/retro-diffusion-workflow-integration.md#林地与营火的像素光影参考)保留原始实机证据。框架选用方式见 [Pixel World 使用说明](../packages/plugin-pixel-world/README.md#林间归火)。
 
 - [第七批临水提灯和选窗提示](plans/retro-diffusion-workflow-integration.md#第七批让灯影跟着提灯走)已接入并集中验收。[森林池塘](../packages/plugin-pixel-world/README.md#森林池塘与湿石) · [定镜受光提示](../tools/asset-pipelines/README.md#在整景里改一扇窗)。下次制作可直接按单灯或接收面选稿，具体设备预算留给采用该画法的项目。

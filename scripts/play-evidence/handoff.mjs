@@ -304,6 +304,11 @@ export function studyHandoff(path, { plan, trace = [], focus, prediction: review
   return { report, markdown: studyMarkdown(report) };
 }
 
+const choiceLabels = { notOffered: '未提供', notChosen: '未选', noChance: '无机会', blocked: '全部受阻', unused: '未触发',
+  noImpact: '触发未兑现', paidOnce: '首次兑现', paidAgain: '再次兑现', uncovered: '缺证', incomparable: '不可比' };
+const windowLabels = { noInvestment: '未投入', closedBeforeInvestment: '投入前已截止', noOpportunity: '投入后无机会',
+  lateOpportunity: '机会太晚', unusedOpportunity: '有机会未兑现', latePayoff: '兑现太晚', onTime: '及时兑现', uncovered: '缺证' };
+
 function studyMarkdown(report) {
   const { question, decision, next, branches, gaps, checks, journey } = report;
   const { segment, segmentFeedback, decided } = report;
@@ -326,6 +331,23 @@ function studyMarkdown(report) {
       segment.next ? `- 下一步才出现的局面　${show(segment.next.visible)}。可选　${show(segment.next.offered)}` : `- 本段在此结束，${show(segment.end)}`,
       `- 原件　${show(segment.evidenceRef)}。对应实拍　${clips.length ? show(clips) : '缺失'}`);
     if (segment.alternatives.length) lines.push(`- 同一处的其他输入　${show(segment.alternatives.slice(0, 3))}。`);
+    for (const c of checks.filter(c => c.kind === 'choicePayoff')) {
+      const row = c.cases.find(r => r.ids[0] === segment.runId && r.detail.stepSeq === d.seq);
+      if (!row) continue;
+      const p = row.detail;
+      const expectation = !review ? '事后复盘' : review.action !== c.action ? '预测未选此项' :
+        review.matchesAction ? `选前期待 ${show(review.expected)}` : '实际未采用预测动作';
+      lines.push(`- ${show(c.id)} · ${show(c.action)} · ${show(c.scope)}（${expectation}）　${show(c.target)}，${show(p.reason ?? choiceLabels[row.code])}。`);
+      if (p.chances !== undefined) {
+        lines.push(`  - 机会 ${p.chances}（${show(c.opportunityUnit)}），受阻 ${p.blocked}，用上 ${p.used}，兑现 ${p.paid}。` +
+          (p.firstPayoff ? `首次 ${show(p.firstPayoff.chain.join(' → '))}，之后新机会兑现 ${p.postPayoff.paid}。` : '') +
+          (p.objective ? `${show(p.objective.metric)} 实收 ${show(p.value)}。` : '') + `原件 ${show(p.sourceRef)}。`);
+      }
+      for (const h of report.hypotheses.filter(h => h.scope === c.id)) {
+        const counter = c.cases.find(r => h.contraryCaseIds.includes(r.caseId));
+        lines.push(`  - ${show(h.claim)}　反例 ${counter ? `${show(counter.caseId)} / ${show(counter.ids[0])}，${choiceLabels[counter.code]}` : '未见'}。若推翻则${show(h.onContrary)}。`);
+      }
+    }
     for (const c of checks.filter(c => c.kind === 'buildJourney')) {
       const path = c.cases.find(row => row.ids.includes(segment.runId));
       if (path) lines.push(`- 同一路线　${show(path.code)}，投入步骤 ${show(path.detail.investments.map(i => i.seq))}，成型 ${show(path.detail.formed)}，首次兑现 ${show(path.detail.payoff)}，再次兑现 ${show(path.detail.reuse)}。`);
@@ -388,6 +410,22 @@ function studyMarkdown(report) {
   for (const a of branches.alternatives.slice(0, 3)) lines.push(`- 已列动作外的达标分支 ${show(a.id)} · ${show(a.action)}，${show(a.metric)} ${a.value}，成本 ${a.cost}。`);
   for (const group of branches.reversals) lines.push(`- ${group.split} · ${plain(group.start)} · ${plain(group.from)} → ${plain(group.action)}，${group.direction} 共 ${group.pairs.length} 对，同一操作条件。`);
   for (const row of branches.orders.slice(0, 3)) lines.push(`- ${row.split} · ${plain(row.pair.join(' → '))} 正序胜 ${row.forward.won}/${row.forward.total}，反序胜 ${row.reverse.won}/${row.reverse.total}，覆盖 ${row.starts} 个起点。`);
+  for (const c of checks.filter(c => c.kind === 'choicePayoff')) {
+    for (const group of c.groups) {
+      const counts = Object.entries(group.counts).map(([key, count]) => `${choiceLabels[key]} ${count}`);
+      lines.push(`- ${show(c.id)} · ${c.split} · ${show(group.scenario)} / ${show(group.policy)}，普通首局 ${group.started}，${counts.join('，')}。`);
+    }
+    if (!c.groups.length) lines.push(`- ${show(c.id)} · 无匹配的普通开局。`);
+  }
+  for (const c of checks.filter(c => c.kind === 'payoffWindow')) {
+    lines.push(`- ${show(c.id)} · ${c.split} · 截止事件 ${show(c.deadline)}（步骤从 0 起）`);
+    for (const group of Map.groupBy(c.cases, row => JSON.stringify([row.detail.scenario, row.detail.policy, row.code])).values()) {
+      const { detail: d, code, caseId, ids } = group[0];
+      const steps = `投入 ${show(d.invest)}，机会 ${show(d.opportunity)}，兑现 ${show(d.payoff)}，截止 ${show(d.deadline)}`;
+      lines.push(`  - ${show(d.scenario)} / ${show(d.policy)} · ${windowLabels[code ?? 'uncovered']} ${group.length} 条，` +
+        `首例 ${show(caseId)} ${show(ids[0])}，${d.reason ? show(d.reason) : steps}。`);
+    }
+  }
   for (const c of checks.filter(c => c.kind === 'buildJourney')) {
     for (const [outcome, group] of Map.groupBy(c.cases, row => row.code ?? 'uncovered')) {
       lines.push(`- ${plain(c.id)} · ${outcome} 共 ${group.length} 条，首例 ${plain(group[0].caseId)}。重复兑现只证明发生过。`);

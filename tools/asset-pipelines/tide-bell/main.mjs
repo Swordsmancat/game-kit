@@ -1,4 +1,4 @@
-import { encounter, step, exhibition, ground, bossX, heroDuration, beastDuration } from './src/core/battle.ts'
+import { encounter, step, exhibition, ground, bossX, heroProgress, beastDuration } from './src/core/battle.ts'
 import { layer, glow, receiveLight, quay } from './quay.mjs'
 import { drawHero } from './hero.mjs'
 import { drawTitan } from './titan.mjs'
@@ -31,7 +31,7 @@ function paint(){
   if(mode.fx)effects.draw(p,'back',mode.light)
   actors.clearRect(0,0,640,360);hero.clearRect(0,0,640,360)
   const beast=drawTitan(actors,{x:bossX,y:ground,time,action:s.boss,t:s.phase/beastDuration(s),broken:!s.armor})
-  drawHero(hero,{x:s.x,y:ground,time,action:s.hero,t:s.age/heroDuration(s),weapon:s.weapon,backward})
+  drawHero(hero,{x:s.x,y:ground,time,action:s.hero,t:heroProgress(s),weapon:s.weapon,backward})
   if(mode.light){
     receiveLight(actors,bossX,time);receiveLight(hero,s.x,time)
   }

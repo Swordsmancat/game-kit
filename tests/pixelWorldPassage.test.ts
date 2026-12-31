@@ -1,12 +1,54 @@
-import { Vector3 } from 'three';
+import { ShaderMaterial, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { createPassageCamera, passageFrames, passageYaw } from '../packages/plugin-pixel-world/example/passage';
+import { bindLeafFocus } from '../packages/plugin-pixel-world/src/focus';
+import { pixelPainter } from '../packages/plugin-pixel-world/src/material';
+import { createPixelFocus } from '../packages/plugin-pixel-world/src/vegetation';
 
 function scene() {
   const foot = new Vector3(.16, .92, -1.22);
   const view = {x:0, y:0, z:0, yaw:0, elevation:.5, pixelsPerMetre:20};
   return {foot, view, camera:createPassageCamera(view, foot)};
 }
+
+it('retains the posed snapshot across a canopy replacement and drops the previous weapon on reuse', () => {
+  const focus = createPixelFocus();
+  const foot = new Vector3(1, 2, 3), bladeTip = new Vector3(4, 5, 6);
+  const old = new ShaderMaterial(), next = new ShaderMaterial();
+  bindLeafFocus(old, focus);
+  focus.setFocus([{foot, bladeTip}]);
+  foot.set(7, 8, 9);
+  bladeTip.set(10, 11, 12);
+  old.dispose();
+  bindLeafFocus(next, focus);
+  const {focusCount, focusFoot, focusTip} = next.uniforms;
+  expect(focusCount!.value).toBe(1);
+  expect(focusFoot!.value[0].toArray()).toEqual([1, 2, 3, 1]);
+  expect(focusTip!.value[0].toArray()).toEqual([4, 5, 6]);
+  focus.setFocus([{foot}]);
+  expect(focusFoot!.value[0].toArray()).toEqual([7, 8, 9, 0]);
+  focus.clear();
+  expect(focusCount!.value).toBe(0);
+  next.dispose();
+});
+
+it('rejects a fifth focus without partially replacing the four visible poses', () => {
+  const focus = createPixelFocus(), canopy = new ShaderMaterial();
+  bindLeafFocus(canopy, focus);
+  const poses = [1, 2, 3, 4].map(x => ({foot: new Vector3(x, 0, 0)}));
+  focus.setFocus(poses);
+  expect(() => focus.setFocus([{foot: new Vector3()}, ...poses])).toThrow(RangeError);
+  expect(canopy.uniforms.focusCount!.value).toBe(4);
+  expect(canopy.uniforms.focusFoot!.value.map(({x}: {x: number}) => x)).toEqual([1, 2, 3, 4]);
+  canopy.dispose();
+});
+
+it.each([-.01, 1.01, NaN])('rejects invalid occlusion softness %s before allocating a material', softness => {
+  const owned = new Set<ShaderMaterial>();
+  const paint = pixelPainter({value:0}, {value:1}, {value:false}, owned);
+  expect(() => paint({occlusion:{center:new Vector3(), radius:.5, softness}})).toThrow(RangeError);
+  expect(owned.size).toBe(0);
+});
 
 it('crosses the yaw seam by the short arc in either direction', () => {
   const near = Math.PI - .2;

@@ -49,15 +49,33 @@
   .folds{border-top:1px solid var(--line);margin-top:15px;display:flex;align-items:flex-start;gap:4%}
   details{flex:1;min-width:0}summary{padding-inline:0;color:var(--ochre);letter-spacing:.1em;width:fit-content}
   .facts{align-items:flex-start;gap:15px}.facts summary{font-size:.96em;color:var(--seal);letter-spacing:.02em}
-  .picker{flex-wrap:wrap;justify-content:flex-start;gap:5px 12px}.picker label{font-weight:bold}.picker .stamp:disabled{background:#7b725e;color:#fff4df}
+  .picker{flex-wrap:wrap;justify-content:flex-start;gap:5px 12px}.picker label{font-weight:bold}
   details p{font-size:.94em;margin:6px 0}.fine{font-size:.87em;color:#715538}#compareText{margin:8px 0;color:#703825}
   #check{padding:0;text-decoration:underline;text-underline-offset:4px;color:var(--seal)}[hidden]{display:none!important}
+  #variants{margin-top:6px;border-top:1px dashed var(--line)}
+  #variants>summary,#evidence>summary,#verdict,#again{color:var(--seal)}
+  #variants select{max-width:100%}#variants button,#variants select{min-height:44px}
+  #variants .picker{gap:2px 6px}#variants button:not(.stamp):enabled,#variants a{color:var(--seal);text-underline-offset:4px}
+  .draft{display:grid;grid-template-columns:minmax(260px, .84fr) 1fr;gap:4%;margin:9px 0}
+  .draft>div{min-width:0}#origin,#changeText{font-weight:bold}#verdict{font-size:1.26em;letter-spacing:.08em}
+  #shoal{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;margin:8px 0;background:#60958b;border:4px solid #194b4c;color:#fff1cd;max-width:336px}
+  #shoal.night{background:#456080;border-color:#122941}
+  #shoal>*{position:relative;display:grid;place-items:center;min-width:0;aspect-ratio:1;background:#215658;color:inherit;padding:1px;font-weight:bold}
+  #shoal.night>*{background:#173d59}#shoal small{position:absolute;top:1px;left:3px;font:11px/1.1 Georgia,serif;color:#c6ddd1}
+  #shoal svg{width:80%;height:auto}#shoal .origin{outline:2px dashed #ffe19a;outline-offset:-3px}
+  #variants #shoal button{padding-top:10px;color:inherit}#shoal button:enabled:hover,#shoal button:focus-visible{box-shadow:inset 0 0 0 3px #ffe5a1;outline:0}
+  #shoal button[aria-pressed=true]{background:var(--seal);box-shadow:inset 0 0 0 2px #ffe5a1}
+  .stamp:disabled{background:#7b725e;color:#fff4df}#evidence,#selection{border-block:1px solid var(--line);margin:8px 0}
+  #frames{padding-left:1.8em;font-size:.91em;margin:5px 0}#frames b{color:var(--seal)}#selection{border-bottom:0;padding-top:7px}
+  #selection .picker+.picker{border-top:1px dashed var(--line)}#selection a{padding:8px 4px}
+  @media(min-width:791px){.folds:has(#variants[open]) #notes{flex:0 0 7em}.folds:has(#variants[open]) .facts{display:block}}
   @media(max-width:790px){
     body{font-size:16px;align-items:start}main{margin:8px auto;width:min(510px,98vw);padding:10px 12px}
     article{display:flex;flex-direction:column;gap:0}.book{display:contents}header{order:-2;margin:1px 0 6px}h1{font-size:30px}.chop{font-size:11px}
     nav{order:-1;padding:0}.picture{width:min(100%,max(250px,40svh));margin:6px 0 0}.line{margin:2px 0 0;padding:2px 0}#place{font-size:1.1em}.mission{margin:5px 0 0;font-size:1em}.sub{font-size:.87em}
     .wind{gap:13px;margin:9px 0 7px}.wind button{width:49px}.tools{gap:0}.tools button{padding:4px 8px}#story{min-height:2.9em;font-size:.98em;line-height:1.36}#history{height:auto;font-size:.87em}
     .folds{margin-top:5px;display:block}.folds>details+details{border-top:1px solid var(--line)}
+    .draft{display:block}.draft>div+div{margin-top:12px}#shoal{margin-inline:auto}
   }
 </style>
 <main>
@@ -133,6 +151,7 @@
       <p id="story" role="status"></p>
       <div class="tools">
         <button id="undo">退一阵</button><button id="reset">重来</button><button id="scene" aria-pressed="false">换夜景</button><button id="next" class="stamp" hidden>下一湾</button><button id="back" class="stamp" hidden>返回原局</button>
+        <button id="again" hidden>回选图</button>
       </div>
     </section>
   </article>
@@ -159,6 +178,48 @@
       <p id="spread" class="fine"></p>
       <button id="check" aria-expanded="false" aria-controls="analysis">查看本湾解法</button>
       <p id="analysis" hidden></p>
+      <details id="variants">
+        <summary>局部重抽 · 选第二批</summary>
+        <div class="picker">
+          <strong id="origin"></strong><button id="pin">以本湾开局为底</button>
+          <label>两图各限 <select id="limit"></select> 阵</label>
+        </div>
+        <p id="coordinates" class="fine"></p>
+        <div class="draft">
+          <div>
+            <div class="picker">
+              <label>改动 <select id="layer"></select></label>
+              <button id="roll" class="stamp">重抽落点</button>
+              <label id="other" hidden>河图 <select id="peer"></select></label>
+            </div>
+            <p class="fine" id="locks"></p>
+            <div id="shoal" role="group" aria-label="候选河面"></div>
+            <p id="tally" class="fine"></p>
+          </div>
+          <div>
+            <p id="changeText"></p>
+            <div class="picker"><strong id="verdict" role="status"></strong><button id="trial" class="stamp">试走此图</button></div>
+            <p id="overlap"></p>
+            <p id="orders"></p>
+            <p class="fine" id="removed"></p>
+            <details id="evidence">
+              <summary>逐阵重放与解法</summary>
+              <label>旧解 <select id="oldPath"></select></label>
+              <p id="turning"></p>
+              <ol id="frames"></ol>
+              <label>新图解 <select id="newPath"></select></label>
+              <p id="solution" class="fine"></p>
+              <p class="fine">含空吹，双灯到岸即止。提前到岸算旧法有效，只按完整风路核对新增。先后按阵末计。</p>
+            </details>
+            <div class="picker">
+              <label>用途 <select id="purpose"><option>换路练习</option><option>教学重复</option><option>观察先后</option><option>换景歇脚</option></select></label>
+              <button class="stamp" id="keep">留入第二批</button>
+            </div>
+          </div>
+        </div>
+        <div id="selection"></div>
+        <p class="fine">选单只留在本页。复制单图链接可重开谜面和底图。判断只对这份底图与阵数成立。</p>
+      </details>
     </details>
   </section>
 </main>
@@ -226,6 +287,44 @@ function solve(board, collect) {
   }
   return {cost,routes}
 }
+// Unlike shortest-path search, this counts histories, including a gust spent against a bank.
+// Six gusts give at most 4 + ... + 4^6 = 5,460 edges per layout. Stop on the winning gust.
+function winningPaths(layout,limit) {
+  const paths = new Map()
+  function visit(pos,path) {
+    for (const dir in winds) {
+      const after = gust(layout,pos,dir,false)
+      if (arrivals(layout,after) === 3) paths.set(path+dir,orderNames[arrivals(layout,pos)])
+      else if (path.length+1 < limit) visit(after,path+dir)
+    }
+  }
+  if (layout.normal.cost <= limit) visit(layout.start,'')
+  return paths
+}
+function winningPrefix(wins,path) {
+  while (path && !wins.has(path)) path = path.slice(0,-1)
+  return path
+}
+function comparePaths(old,layout,limit) {
+  const wins = winningPaths(layout,limit)
+  let exact = 0, early = 0, reversed = 0, failedPath, changedPath
+  for (const [path,order] of old) {
+    // The new tree already replayed every live prefix. A terminal prefix consumes no suffix.
+    const used = winningPrefix(wins,path)
+    if (!used) {
+      failedPath ??= path
+      continue
+    }
+    if (used === path) exact++
+    else early++
+    if (wins.get(used) !== order) reversed++
+    if (used !== path || wins.get(used) !== order) changedPath ??= path
+  }
+  const kept = exact+early
+  const verdict = !Number.isFinite(layout.normal.cost) ? '不可达' : !wins.size ? '超预算'
+    : !kept ? '需要新解' : kept < old.size ? '部分重复' : reversed || early ? '同解异果' : '旧解照用'
+  return {layout,wins,exact,early,reversed,verdict,example:failedPath ?? changedPath ?? old.keys().next().value}
+}
 const atlas = new Map()
 function chart(seed) {
   if (!atlas.has(seed)) {
@@ -255,6 +354,7 @@ function catalogue() {
       groups[routes.size > 1 ? '多种' : routes.keys().next().value]++
     }
     seedBox.add(new Option(String(seed),String(seed)))
+    $('#peer').add(new Option(String(seed),String(seed)))
   }
   $('#spread').textContent = `河图一版 · 128 张：不通 ${impossible}，少于三阵 ${short}，超过六阵 ${long}。入选 ${eligible.length} 张中，限风内只可荷先 ${groups.荷先}，只可鱼先 ${groups.鱼先}，只可同阵 ${groups.同阵}，先后有多种 ${groups.多种}。按先后分类，不代表不同玩法数。`
   seedBox.value = String(board.seed)
@@ -271,12 +371,13 @@ const arrow = {ArrowUp:'上',ArrowRight:'右',ArrowDown:'下',ArrowLeft:'左'}
 const x = cell => 80 + cell%5*100
 const y = cell => 162 + Math.floor(cell/5)*100
 const cellName = cell => `第${Math.floor(cell/5)+1}行第${cell%5+1}列`
+const budget = layout => layout.limit ?? layout.normal.cost
 let board, bayIndex, route, at, comparing = false
 function render(previous) {
   const arrived = arrivals(board,at)
-  const won = arrived === 3, left = board.normal.cost - route.length
+  const won = arrived === 3, left = budget(board) - route.length
   const done = won || left === 0
-  const label = bayIndex < 0 ? `河图 ${board.seed}` : names[bayIndex]
+  const label = board.limit ? '试走' : bayIndex < 0 ? `河图 ${board.seed}` : names[bayIndex]
   $('#place').textContent = label + (comparing ? ' · 收灯对照' : '')
   $('#remaining').textContent = `余风 ${left} 阵`
   $('#history').textContent = route ? `风路　${[...route].join('　')}` : '方向键 · 划水面 · 点风钮'
@@ -307,17 +408,18 @@ function render(previous) {
   } else if (!left) story.textContent = '风歇了，' + (arrived ? lanterns[arrived === 1 ? 1 : 0] + '还在河里。' : '两盏灯都还在河里。') + '可以退一阵。'
   else if (previous && at[0] === previous[0] && at[1] === previous[1]) story.textContent = '风被挡住了，灯没有挪窝。'
   else if (arrived) story.textContent = (arrived === 1 ? '荷灯' : '鱼灯') + '系住了。另一盏会停在哪儿？'
-  else story.textContent = route ? '两盏灯都还在找自己的埠。' : ['风向你定，两盏灯一起走。','石桥那块角石，挪到了左岸中间。','今晚，谁会先收到灯？','埠前水急，哪里能停一停？'][bayIndex] || '没见过的水路，试试旧办法。'
+  else story.textContent = route ? '两盏灯都还在找自己的埠。' : ['风向你定，两盏灯一起走。','石桥那块角石，挪到了左岸中间。','今晚，谁会先收到灯？','埠前水急，哪里能停一停？'][bayIndex] || (board.limit ? '风向你定，两盏灯一起走。' : '没见过的水路，试试旧办法。')
   for (const button of buttons) button.disabled = comparing || done
   $('#back').hidden = !comparing
   comparison.disabled = !route
   $('#undo').disabled = !route || comparing
   $('#reset').disabled = !route && !comparing
-  $('#next').hidden = !won || comparing || bayIndex === 3
+  $('#next').hidden = !won || comparing || bayIndex === 3 || !!board.limit
+  $('#again').hidden = !board.limit || comparing
   $('#next').textContent = bayIndex < 0 ? '另抽一湾' : '下一湾'
   comparison.textContent = comparing ? '返回原局' : '看收灯对照'
   comparison.setAttribute('aria-pressed',String(comparing))
-  $('#compareText').textContent = comparing ? `仍用原来的${board.normal.cost}阵风。` + (won ? '同一风路仍能送达。' : done ? '同一风路没能送达。' : '只复演已吹过的风。') : ''
+  $('#compareText').textContent = comparing ? `仍用原来的${budget(board)}阵风。` + (won ? '同一风路仍能送达。' : done ? '同一风路没能送达。' : '只复演已吹过的风。') : ''
   if (eligible.length) showMatches()
 }
 function play(path,collect,layout = board) {
@@ -367,7 +469,7 @@ function openBay(index, chosen = coves[index]) {
   render()
 }
 function blow(dir) {
-  if (comparing || arrivals(board,at) === 3 || route.length >= board.normal.cost) return
+  if (comparing || arrivals(board,at) === 3 || route.length >= budget(board)) return
   const previous = at
   at = gust(board,at,dir,false)
   route += dir
@@ -396,11 +498,12 @@ $('#undo').onclick = () => {
 }
 $('#reset').onclick = () => openBay(bayIndex,board)
 $('#next').onclick = () => bayIndex < 0 ? draw() : openBay(bayIndex+1)
-$('#scene').onclick = event => {
-  const night = river.classList.toggle('night')
-  event.currentTarget.textContent = night ? '换暮景' : '换夜景'
-  event.currentTarget.setAttribute('aria-pressed',String(night))
+function setScene(night) {
+  river.classList.toggle('night',night)
+  $('#scene').textContent = night ? '换暮景' : '换夜景'
+  $('#scene').setAttribute('aria-pressed',String(night))
 }
+$('#scene').onclick = () => setScene(!river.classList.contains('night'))
 $('#workshop').ontoggle = event => {
   if (event.target.open && !seedBox.length) catalogue()
 }
@@ -424,6 +527,271 @@ $('#check').onclick = () => {
   board.collected ??= solve(board,true)
   const describe = result => result.routes.size ? `最少 ${result.cost} 阵，` + [...result.routes].map(([order,path])=>`${order} ${path}`).join('；') : '没有可行风路'
   answer.textContent = `当前河湾，按最短路的靠岸先后各举一例。留灯：${describe(board.normal)}。收灯：${describe(board.collected)}。`
+}
+// Workshop snapshots are independent of live lamp positions and later atlas draws.
+const square = cell => 'ABCDE'[cell%5] + (Math.floor(cell/5)+1)
+const sceneName = layout => layout.night ? '夜景' : '暮景'
+const layer = $('#layer'), peer = $('#peer'), limitBox = $('#limit'), shoal = $('#shoal')
+const oldPath = $('#oldPath'), newPath = $('#newPath'), purpose = $('#purpose')
+const tags = {旧解照用:'旧',同解异果:'异',部分重复:'半',需要新解:'新',超预算:'超',不可达:'断'}
+const selection = new Set()
+let base, limit, old, options, chosen
+function pin(source,cap,mode,dest) {
+  base = source
+  const rocks = [...source.rocks].sort((a,b)=>a-b)
+  $('#origin').textContent = `底图 · ${source.seed} 号取材 · ${sceneName(source)}`
+  $('#coordinates').textContent = `河图一版 · 荷 ${square(source.start[0])} 至 ${square(source.docks[0])}，鱼 ${square(source.start[1])} 至 ${square(source.docks[1])}，石 ${rocks.map(square).join('、')}。`
+  limitBox.replaceChildren()
+  for (let n = Math.max(3,source.normal.cost); n <= 6; n++) limitBox.add(new Option(n,n))
+  limitBox.value = String(cap)
+  layer.replaceChildren(...rocks.map(r=>new Option(`只动 ${square(r)} 石`,r)),new Option('只换景色','scene'),new Option('整图对照','peer'))
+  if (mode) layer.value = mode
+  peer.value = String(mode === 'peer' ? dest.seed : source.seed%128+1)
+  prepare(dest)
+}
+function prepare(dest) {
+  limit = Number(limitBox.value)
+  old = winningPaths(base,limit)
+  drawLayer(dest)
+}
+function drawLayer(dest) {
+  const mode = layer.value, single = mode === 'scene' || mode === 'peer'
+  $('#roll').hidden = single
+  $('#other').hidden = mode !== 'peer'
+  $('#locks').textContent = mode === 'scene' ? '锁双灯、双埠和四石，只改天色。'
+    : mode === 'peer' ? '只锁景色和阵数，用另一整张河图。' : '锁双灯、双埠、景色和另三石。虚线为原石，点水格选落点。'
+  options = new Map()
+  if (single) {
+    const layout = dest ?? (mode === 'scene' ? {...base,night:!base.night} : {...chart(Number(peer.value)),night:base.night})
+    options.set(-1,comparePaths(old,layout,limit))
+    paintShoal(layout)
+    choose(-1)
+  } else {
+    const from = Number(mode)
+    for (let to = 0; to < 25; to++) {
+      if (base.rocks.has(to) || base.start.includes(to) || base.docks.includes(to)) continue
+      const rocks = new Set(base.rocks)
+      rocks.delete(from)
+      rocks.add(to)
+      const layout = {seed:base.seed,night:base.night,start:base.start,docks:base.docks,rocks}
+      layout.normal = solve(layout,false)
+      options.set(to,comparePaths(old,layout,limit))
+    }
+    paintShoal(base,from)
+    choose(dest ? [...dest.rocks].find(r=>!base.rocks.has(r)) : options.keys().next().value)
+  }
+  const counts = new Map()
+  for (const {verdict} of options.values()) counts.set(verdict,(counts.get(verdict) ?? 0)+1)
+  $('#tally').textContent = `共 ${options.size} 图（含失败） · ` + [...counts].map(([name,n])=>`${tags[name]}·${name} ${n}`).join('，')
+}
+function paintShoal(layout,from) {
+  shoal.classList.toggle('night',layout.night)
+  shoal.replaceChildren()
+  for (let i = 0; i < 25; i++) {
+    const possible = options.get(i)
+    const tile = document.createElement(possible ? 'button' : 'span')
+    const label = document.createElement('small')
+    label.textContent = square(i)
+    if (possible) {
+      tile.textContent = tags[possible.verdict]
+      tile.setAttribute('aria-label',`移至 ${square(i)} · ${possible.verdict}`)
+      tile.onclick = () => choose(i)
+    } else {
+      const lamp = layout.start.indexOf(i), dock = layout.docks.indexOf(i), isRock = layout.rocks.has(i)
+      if (lamp >= 0 || dock >= 0 || isRock) {
+        const which = Math.max(lamp,dock)
+        const icon = isRock ? '<use href="#rock"/>' : `${dock >= 0 ? '<use href="#dock"/>' : ''}<use href="#${which ? 'fish' : 'lotus'}" stroke="#fff2ce" fill="${dock >= 0 ? 'none' : which ? '#ffae33' : '#ff8990'}"/>`
+        tile.innerHTML = `<svg viewBox="-50 -58 100 108" aria-hidden="true">${icon}</svg>`
+        tile.setAttribute('aria-label',square(i)+(isRock ? ' 石' : (which ? ' 鱼' : ' 荷')+(dock >= 0 ? '埠' : '灯')))
+      }
+      if (i === from) tile.className = 'origin'
+    }
+    tile.append(label)
+    shoal.append(tile)
+  }
+}
+function orderList(paths) {
+  return [...new Set(paths.values())].join('、') || '未送达'
+}
+function choose(cell) {
+  chosen = options.get(cell)
+  for (const key of options.keys()) if (key >= 0) shoal.children[key].setAttribute('aria-pressed',String(key === cell))
+  const {layout,wins,exact,early,reversed,verdict} = chosen
+  const cost = layout.normal.cost
+  $('#changeText').textContent = layer.value === 'scene' ? `${sceneName(base)}换${sceneName(layout)}`
+    : layer.value === 'peer' ? `整图换作 ${layout.seed} 号` : `移石 ${square(Number(layer.value))} → ${square(cell)}`
+  $('#verdict').textContent = verdict
+  $('#trial').disabled = !wins.size
+  updateKeep()
+  $('#overlap').textContent = `旧解 ${old.size} 条，原串送达 ${exact}，提前 ${early}，失效 ${old.size-exact-early}。送达先后改变 ${reversed} 条。`
+  $('#orders').textContent = (Number.isFinite(cost) ? `新图最少 ${cost} 阵` : '遍历可达位置仍不通') + `，限内 ${wins.size} 解，新增 ${wins.size-exact}。底图${orderList(old)}，新图${orderList(wins)}。`
+  layout.collected ??= solve(layout,true)
+  const removed = layout.collected.cost
+  $('#removed').textContent = '若阵末收灯，' + (!Number.isFinite(removed) ? '新图不可达。' : `新图最少 ${removed} 阵，${removed > limit ? '超过限额' : '限内仍有解'}。`)
+  if ($('#evidence').open) showEvidence()
+  else {
+    $('#frames').replaceChildren()
+    $('#turning').textContent = $('#solution').textContent = ''
+    oldPath.replaceChildren()
+    newPath.replaceChildren()
+  }
+}
+function showEvidence() {
+  oldPath.replaceChildren(...[...old].map(([path,order])=>{
+    const used = winningPrefix(chosen.wins,path)
+    const outcome = used ? (used === path ? '' : '提前') + chosen.wins.get(used) : '失效'
+    return new Option(`${path} · ${order} · ${outcome}`,path)
+  }))
+  oldPath.value = chosen.example
+  const paths = [...chosen.wins].sort(([a],[b])=>Number(old.has(a))-Number(old.has(b)) || a.length-b.length)
+  newPath.replaceChildren(...paths.map(([path,order])=>new Option(`${path} · ${order}${old.has(path) ? ' · 共用' : ' · 新增'}`,path)))
+  newPath.disabled = !paths.length
+  if (!paths.length) newPath.add(new Option('限内无解'))
+  showSolution()
+  showReplay()
+}
+function showSolution() {
+  const layout = chosen.layout
+  let pos = layout.start
+  $('#solution').textContent = newPath.disabled ? '' : '阵末荷／鱼　' + [...newPath.value].map(dir=>{
+    pos = gust(layout,pos,dir,false)
+    return pos.map(square).join('/')
+  }).join(' → ')
+}
+function showReplay() {
+  const path = oldPath.value, target = chosen.layout
+  let before = base.start, after = target.start, first, result
+  const frames = $('#frames')
+  frames.replaceChildren()
+  for (let i = 0; i < path.length; i++) {
+    const dir = path[i]
+    before = gust(base,before,dir,false)
+    const row = document.createElement('li')
+    if (result) row.textContent = `${dir} · 新图已送达，停止输入`
+    else {
+      const order = orderNames[arrivals(target,after)]
+      after = gust(target,after,dir,false)
+      if (arrivals(target,after) === 3) result = `${order}（第 ${i+1} 阵）`
+      row.append(`${dir} · `)
+      for (let k = 0; k < 2; k++) {
+        const point = (layout,pos) => square(pos[k]) + (pos[k] === layout.docks[k] ? '系' : '')
+        const a = point(base,before), b = point(target,after)
+        const change = document.createElement(a === b ? 'span' : 'b')
+        change.textContent = `${k ? '鱼' : '荷'} ${a}${a === b ? '' : '→'+b} `
+        if (a !== b) first ??= i+1
+        row.append(change)
+      }
+    }
+    frames.append(row)
+  }
+  $('#turning').textContent = `${old.get(path)} → ${result ?? '未送达'}。` + (first ? `首处分歧在第 ${first} 阵。` : '每阵落点与系灯相同。')
+}
+// Carry both layouts in the link. The seed is provenance, never a substitute for the cells.
+function layoutCode(layout) {
+  return `${layout.seed}${layout.night ? 'n' : 'd'}` + [...layout.start,...layout.docks,...[...layout.rocks].sort((a,b)=>a-b)].map(square).join('')
+}
+function currentDraft() {
+  return {source:base,cap:limit,mode:layer.value,target:chosen.layout,role:purpose.selectedIndex}
+}
+function restore(draft) {
+  purpose.selectedIndex = draft.role
+  pin(draft.source,draft.cap,draft.mode,draft.target)
+}
+function trial(draft) {
+  $('#workshop').open = $('#notes').open = $('#evidence').open = false
+  setScene(draft.target.night)
+  openBay(-1,{...draft.target,limit:draft.cap,draft})
+  $('main').scrollIntoView({block:'start'})
+}
+function draftCode(draft) {
+  return ['1',draft.cap,draft.mode,layoutCode(draft.source),layoutCode(draft.target),draft.role].join('.')
+}
+function updateKeep() {
+  const saved = selection.has(draftCode(currentDraft()))
+  $('#keep').disabled = saved || !chosen.wins.size
+  $('#keep').textContent = saved ? '已留入第二批' : '留入第二批'
+}
+function keep(draft) {
+  const code = draftCode(draft)
+  const entry = document.createElement('div')
+  entry.className = 'picker'
+  const label = document.createElement('span')
+  label.textContent = `${draft.source.seed} 号 · ${$('#changeText').textContent} · ${draft.cap} 阵 · ${chosen.verdict} · ${purpose.value}`
+  entry.append(label)
+  const review = () => {
+    restore(draft)
+    $('#variants').scrollIntoView({block:'start'})
+  }
+  for (const [text,action] of [['重看',review],['试走',()=>trial(draft)],['移除',()=>{selection.delete(code);entry.remove();updateKeep()}]]) {
+    const button = document.createElement('button')
+    button.textContent = text
+    button.onclick = action
+    entry.append(button)
+  }
+  const link = document.createElement('a')
+  link.textContent = '单图链接'
+  link.href = `?bend=${code}`
+  link.target = '_blank'
+  link.rel = 'noopener'
+  entry.append(link)
+  selection.add(code)
+  $('#selection').append(entry)
+  updateKeep()
+}
+function decodeLayout(code) {
+  const match = /^(\d{1,3})(n|d)((?:[A-E][1-5]){8})$/.exec(code)
+  if (!match || +match[1] < 1 || +match[1] > 128) return
+  const cells = match[3].match(/../g).map(([col,row])=>'ABCDE'.indexOf(col)+(row-1)*5)
+  if (new Set(cells).size !== 8) return
+  const layout = {seed:+match[1],night:match[2] === 'n',start:cells.slice(0,2),docks:cells.slice(2,4),rocks:new Set(cells.slice(4))}
+  layout.normal = solve(layout,false)
+  return layout
+}
+function readDraft(code) {
+  const fields = code.split('.')
+  const [version,cap,mode,a,b,role] = fields
+  if (fields.length !== 6 || version !== '1' || !/^[3-6]$/.test(cap) || !/^\d$/.test(role) || !purpose.options[+role]) return
+  const source = decodeLayout(a), target = decodeLayout(b)
+  if (!source || !target || source.normal.cost > cap || target.normal.cost > cap) return
+  if (mode === 'peer') {
+    if (source.night !== target.night) return
+  } else {
+    if (source.seed !== target.seed || String(source.start) !== String(target.start) || String(source.docks) !== String(target.docks)) return
+    const removed = [...source.rocks].filter(r=>!target.rocks.has(r))
+    if (mode === 'scene' ? removed.length || source.night === target.night
+      : removed.length !== 1 || mode !== String(removed[0]) || source.night !== target.night) return
+  }
+  return {source,cap:+cap,mode,target,role:+role}
+}
+function pinCurrent() {
+  pin({seed:board.seed,start:board.start,docks:board.docks,rocks:board.rocks,normal:board.normal,night:river.classList.contains('night')},budget(board))
+}
+$('#variants').ontoggle = event => {
+  if (!event.target.open) return
+  if (!base) pinCurrent()
+  event.target.scrollIntoView({block:'start'})
+}
+$('#pin').onclick = pinCurrent
+layer.onchange = peer.onchange = () => drawLayer()
+limitBox.onchange = () => prepare(chosen.layout)
+$('#roll').onclick = () => {
+  const cells = [...options.keys()].filter(key=>options.get(key) !== chosen)
+  choose(cells[Math.floor(Math.random()*cells.length)])
+}
+$('#evidence').ontoggle = event => {
+  if (!event.target.open) return
+  showEvidence()
+  event.target.scrollIntoView({block:'nearest'})
+}
+oldPath.onchange = showReplay
+newPath.onchange = showSolution
+purpose.onchange = updateKeep
+$('#trial').onclick = () => trial(currentDraft())
+$('#keep').onclick = () => keep(currentDraft())
+$('#again').onclick = () => {
+  restore(board.draft)
+  $('#workshop').open = $('#variants').open = true
+  $('#variants').scrollIntoView({block:'start'})
 }
 window.addEventListener('keydown',event => {
   if (event.target instanceof HTMLSelectElement || event.altKey || event.metaKey || event.ctrlKey) return
@@ -451,6 +819,16 @@ river.onlostpointercapture = event => {
   if (event.pointerId === swipe?.id) swipe = null
 }
 window.addEventListener('blur',() => { swipe = null })
-openBay(0)
+const shared = new URLSearchParams(location.search).get('bend')
+const draft = shared === null ? null : readDraft(shared)
+if (draft) {
+  trial(draft)
+  catalogue()
+  restore(draft)
+  keep(draft)
+} else {
+  openBay(0)
+  if (shared !== null) story.textContent = '这份单图链接无法复原，已打开石桥。'
+}
 </script>
 </html>

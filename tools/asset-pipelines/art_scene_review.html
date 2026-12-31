@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>场景审片 · Game Kit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#13191d;color:#e5e8e4;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(980px,94%);margin:5vh auto}h1,h2,p,figure{margin:0}h1{font-size:25px;letter-spacing:.07em}h2{font-size:16px}small,footer,.note,figcaption{color:#a9b7b7}a{color:#a0e7c8}a:hover{text-decoration-thickness:2px}
+header,.row,figcaption{display:flex;align-items:center;gap:9px 13px;flex-wrap:wrap}header,figcaption,.split{justify-content:space-between}header{margin-bottom:22px}
+button,select{background:#29353c;border:1px solid #425259;border-radius:6px;color:inherit;font:inherit;cursor:pointer;padding:6px 11px;max-width:100%}button:hover:not(:disabled),select:hover{border-color:#a0e7c8}button:disabled{opacity:.5;cursor:default}button[aria-pressed=true],.primary{background:#a0e7c8;color:#123528;font-weight:600}input{accent-color:#a0e7c8;vertical-align:middle}a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffce88;outline-offset:3px}
+section{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;margin:18px 0}figure,aside{min-width:0}.paper{overflow:auto;background:#0c1114;max-height:72vh;display:grid;min-height:160px;align-items:center}.paper>*{display:block;image-rendering:pixelated;margin:auto}.paper.fit>*{max-width:100%;height:auto}figcaption{font-size:14px;margin:8px 0 12px}aside{overflow-wrap:anywhere;border-left:1px solid #334248;padding-left:20px}aside p{margin:8px 0}footer{margin-top:20px;border-top:1px solid #334248;padding-top:12px;font-size:14px}strong{color:#a0e7c8}.warn{color:#ffbf88}.compact{font-size:14px}.group{margin-top:16px}.ramp{height:9px;margin-top:7px;border-radius:3px}input[type=range]{width:100%;margin:12px 0 0;cursor:pointer}
+@media(max-width:850px){main{margin:22px auto}section{grid-template-columns:100%;gap:18px}aside{padding:14px 0 0;border-left:0;border-top:1px solid #334248}button,select{padding:6px 9px}}
+</style>
+<main>
+<header><div><h1 id="heading"></h1><small id="meta"></small></div><nav class="row"><a href="plan.json">制作配方</a><a href="report.json">逐项数据</a></nav></header>
+<script>
+const data = /* REVIEW */;
+const $ = id => document.getElementById(id), [w,h] = data.size;
+function setup(title, description) {
+  document.title = title+' · Game Kit'; $('heading').textContent = title;
+  $('meta').textContent = `${w} × ${h}　·　${description}`;
+  const zoom = document.createElement('select'); zoom.setAttribute('aria-label','查看倍率');
+  for (const [label,value] of [['原大 1×',1],['放大 2×',2],['适应宽度',0]]) zoom.add(new Option(label,value));
+  $('toolbar').append(zoom);
+  function resize(){ $('paper').classList.toggle('fit',zoom.value==='0'); $('view').style.width = `${(+zoom.value||1)*w}px`; }
+  if (w > $('paper').clientWidth) zoom.value='0';
+  zoom.onchange=resize; resize();
+}
+</script>
+<!-- PANEL -->
+</main>
+</html>

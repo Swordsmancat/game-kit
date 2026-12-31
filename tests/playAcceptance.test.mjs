@@ -18,6 +18,19 @@ function prepare(goals) {
     expect: '产生连锁', counterexample: '原地等待' } };
 }
 
+it('links only the selected external game’s active decision, never an unadopted preference', () => {
+  const { dir, args } = prepare(['solvability']);
+  const project = join(dir, 'game');
+  mkdirSync(join(project, '.local/design-memory'), { recursive: true });
+  for (const file of ['package.json', 'src/dev/adapter.ts']) cpSync(join('games', game, file), join(project, file));
+  const chosen = { id: 'aim', project: game, topic: '撞击方向', kind: 'confirmed', origin: 'user', text: '保留方向选择',
+    source: '选稿', version: '1', reason: '方便连锁' };
+  const near = { ...chosen, id: 'near', kind: 'observation', text: '第二张更接近，尚未选定' };
+  saveJson(join(project, '.local/design-memory', game + '.json'), [chosen, near]);
+  expect(linkEvidence(cli, { ...args, project, decision: chosen.id }, []).handoff.decision).toEqual(chosen);
+  expect(() => linkEvidence(cli, { ...args, project, decision: near.id }, [])).toThrow(/有效决定/);
+});
+
 function record(steps) {
   return cli.dispatch({ game, command: 'execute', includeRepro: true,
     plan: { scenario: 'standard', seed: 101, steps: steps.map(action => ({ action })) } }).data.repro;

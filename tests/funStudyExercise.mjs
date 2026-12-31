@@ -15,6 +15,8 @@ const variant = { id: 'express', kind: 'rule', base: build, build: `express:${di
   changed: ['forward'], heldFixed: ['shift', 'opening', 'job'], comparableOutcomes: ['shipped'] };
 const actions = ['none', 'sort', 'load'];
 const fixed = { kind: 'fixed', actions, budget: 1, costUnit: 'worker', objective: { metric: 'shipped', direction: 'max', threshold: 5 } };
+const sorting = { id: 'dispatch', kind: 'choicePayoff', policy: 'baseline', action: 'sort', scope: 'last-round',
+  target: '多运出信件', control: 'automatic', readyPredicate: '已派工分拣', opportunityUnit: '末轮仍有待分拣的信堆' };
 const plan = {
   game: 'post', build, question: '末班派工有没有看信堆换手的价值？', decision: '保留派工，还是先调整末轮目标？',
   preserve: ['shift'], alternatives: ['不变', '改末轮目标', '改转运规则'], referenceAction: 'none',
@@ -26,11 +28,14 @@ const plan = {
     { ...fixed, id: 'five' }, { ...fixed, id: 'repeat', split: 'holdout' },
     { ...fixed, id: 'three', objective: { ...fixed.objective, threshold: 3 } },
     { id: 'crew', kind: 'milestone', event: 'reinforced' },
+    sorting,
     { id: 'express', kind: 'variant', variant: 'express', metric: 'shipped', direction: 'max' },
     { id: 'notice', kind: 'playerObservation', scope: 'five', criterion: '能否指出瓶颈', outcomes: ['yes', 'no'] },
     { id: 'like', kind: 'playerObservation', scope: 'five', criterion: '是否愿意再派一次', outcomes: ['yes', 'no'] },
   ],
   hypotheses: [
+    { id: 'always-sort', scope: 'dispatch', evidenceKind: 'simulation', claim: '派去分拣就能多运信',
+      predicted: 'paidOnce', contrary: 'noChance', onSupport: '复查装船上限', onContrary: '核对派工前的待分拣量' },
     { id: 'one', scope: 'five', evidenceKind: 'simulation', claim: '按同一个按钮就能完成两班五封目标', predicted: 'common', contrary: 'noCommon',
       onSupport: '查哪次换手还能节省投入', onContrary: '查玩家能否读出不同瓶颈' },
     { id: 'signal', scope: 'notice', evidenceKind: 'human-playtest', claim: '没有注意到两处信堆', predicted: 'no', contrary: 'yes',
@@ -99,6 +104,21 @@ const driver = {
   },
 };
 const raw = await collectFunStudy(plan, driver);
+// The page settles in one step. Use the observed no-help control, with no
+// invented animation timing and no measurements borrowed from the variant.
+for (const run of raw.runs) {
+  if (run.origin !== 'normal' || run.steps[0]?.action !== 'sort') continue;
+  const { stock, cells } = shifts.get(run.scenario);
+  const extra = run.steps[0].results.shipped - cells.get('none').shipped;
+  const events = [{ id: 'r', ms: 0, kind: '派工', role: 'ready' }];
+  if (stock.raw) events.push({ id: 'c', ms: 0, kind: '待分拣', role: 'chance' });
+  if (run.steps[0].results.raw < cells.get('none').raw) events.push({ id: 't', ms: 0, kind: '多分拣', role: 'trigger', parent: 'c' });
+  if (extra > 0) events.push({ id: 'i', ms: 0, kind: '多装船', role: 'impact', parent: 't' });
+  const { target, control, readyPredicate, opportunityUnit, scope } = sorting;
+  run.episodes = [{ stepSeq: 0, scope, clock: 'simulation', sourceRef: `${run.scenario}/sort-vs-none`,
+    lab: { build, target, control, readyPredicate, opportunityUnit, clock: 'simulation', objective: { metric: '多运封数', direction: 'max' },
+      runs: [{ id: run.id, source: run.origin, cohort: run.scenario, reached: true, complete: true, durationMs: 0, events, value: extra }] } }];
+}
 saveJson(study, raw);
 const { file, markdown } = JSON.parse(execFileSync(process.execPath, ['scripts/play-evidence/index.mjs', 'fun-study', study,
   '--plan', planPath, '--out', out], { encoding: 'utf8' }));
@@ -110,6 +130,8 @@ for (const id of ['five', 'repeat']) {
   assert.equal(cases(id)[0].detail.visible.met, 2);
 }
 assert.equal(cases('three')[0].code, 'common');
+assert.deepEqual(cases('dispatch').map(c => [c.detail.scenario, c.code, c.detail.value]), [['early', 'paidOnce', 2], ['late', 'noChance', 0]]);
+assert.match(readFileSync(markdown, 'utf8'), /反例 dispatch:1 .*无机会/);
 assert.deepEqual(cases('express').map(c => c.code).sort(), ['improved', 'unchanged']);
 assert.equal(report.search.variants.find(v => v.id === 'night').status, 'designOnly');
 assert.equal(report.next.decisionId, 'watch');

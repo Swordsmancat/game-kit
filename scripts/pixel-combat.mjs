@@ -36,8 +36,8 @@ writeFileSync(join(dir,'index.html'),`<!doctype html><html lang="zh-CN"><meta ch
 <title>雪窑裂瓷 · 潮钟断甲</title><link rel="license" href="./credits.txt">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23253154' d='M2 2h12v12H2z'/%3E%3Cpath fill='%23ff9146' d='M8 1l5 8-3 5H6L3 9z'/%3E%3Cpath fill='%23fff1a8' d='M8 7l2 4-2 2-2-2z'/%3E%3C/svg%3E">
 <style>@font-face{font-family:bell;src:url('./bell.woff2') format('woff2')}
-body{margin:0;background:#100e21;height:100dvh;display:grid;place-items:center}main{width:min(100vw,150.94dvh,1280px);aspect-ratio:640/424;touch-action:none;user-select:none}
+body{margin:0;background:#100e21;height:100dvh;display:grid;place-items:center}main{position:relative;width:min(100vw,150.94dvh,1280px);aspect-ratio:640/424;touch-action:none;user-select:none}
 @media(max-width:639px) and (orientation:portrait){main{width:min(100vw,96.38dvh);aspect-ratio:640/664}}</style>
-<main aria-label="双场景战斗。M 切场，R 挑战，回车演示，空格暂停，句点单步，N 到下一次交手。"></main>
+<main aria-label="双场景战斗。T 换锤，Y 切换同输入对照，Shift 加 Y 原速重放。M 切场，转场时空格暂停，Esc 跳过。R 挑战，回车演示，空格暂停，句点单步，N 到下一次交手。"></main>
 <script type="module" src="./pixel-combat/main.mjs"></script></html>`);
-console.log(JSON.stringify({directory:dir, entry:'index.html', runtime:['@game-kit/plugin-pixel-stage','@game-kit/plugin-pixelfx','pixi.js']}));
+console.log(JSON.stringify({directory:dir, entry:'index.html', runtime:['@game-kit/plugin-runtime','@game-kit/plugin-pixel-stage','@game-kit/plugin-pixelfx','pixi.js']}));

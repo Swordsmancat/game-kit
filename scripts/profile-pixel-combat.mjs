@@ -59,6 +59,7 @@ try {
     if (scene === 'tide') await page.keyboard.press('m');
     const canvas = page.locator(`canvas[data-scene="${scene}"]`);
     await canvas.waitFor();
+    await page.locator('main canvas:not([data-scene])').waitFor({state:'detached'});
     await page.keyboard.press('Enter');
     const active = await sample();
     assert(active.draws > 0 && active.canvasUploads > 0 && active.tick > 0);

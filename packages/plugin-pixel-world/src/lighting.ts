@@ -54,7 +54,7 @@ void main() {
   gl_Position = vec4(position.xy,0.,1.);
 }`;
 
-const sunCode = (air?: PixelAtmosphere) => /* glsl */ `
+export const sunCode = (air?: PixelAtmosphere) => /* glsl */ `
 uniform highp sampler2D solarDepth;
 uniform mat4 solarMatrix;
 uniform vec3 sun;

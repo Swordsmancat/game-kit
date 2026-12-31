@@ -56,15 +56,19 @@ function checkTransitions(work, runTransitions) {
       for (const sample of check.samples) samples.push(sample.errorPx);
     }
   }
-  assert.equal(spans.length, 218);
-  assert.equal(heels.length, 134);
+  assert.equal(spans.length, 300);
+  assert.equal(heels.length, 216);
   assert.ok(Math.max(...spans) <= 1.5);
   assert.equal(Math.max(...heels), 0);
-  const contacts = ['strike-hammer', 'strike-sword'].map(name => moves[name].events.find(e => e.name === 'contact').firstTick);
-  assert.deepEqual(contacts, [21, 10]);
-  assert.equal(edges.length, 6);
+  const contacts = ['strike-hammer', 'strike-sword', 'strike-hammer-recovery', 'strike-hammer-late'].map(name => {
+    const point = moves[name].events.find(e => e.name === 'contact');
+    assert.equal(point.deltaTicks, 0);
+    return point.firstTick;
+  });
+  assert.deepEqual(contacts, [21, 10, 21, 22]);
+  assert.equal(edges.length, 10);
   const pairs = edges.reduce((sum, edge) => sum + edge.pairs.length, 0);
-  assert.equal(pairs, 83);
+  assert.equal(pairs, 107);
   for (const edge of edges) {
     for (const asset of [edge.preview, edge.overlay]) {
       assert.match(asset, /^[\w-]+\.a?png$/);
@@ -75,18 +79,20 @@ function checkTransitions(work, runTransitions) {
   // Override one contact annotation without altering the original sheets or their revision.
   const hammer = rules.moves['strike-hammer'];
   const slip = { ...rules, edges: [rules.edges.find(e => e.from === 'strike-hammer' && e.to === 'swap-hammer')],
-    moves: { 'strike-hammer': { ...hammer, points: { 21: { grip: [0, 0], heel: [117, 158] } } },
+    moves: { 'strike-hammer': { ...hammer, eventTicks: { contact: 22 }, points: { 21: { grip: [0, 0], heel: [117, 158] } } },
       'swap-hammer': rules.moves['swap-hammer'] } };
   writeFileSync(join(work, 'slip.json'), JSON.stringify(slip));
   runTransitions('slip.json', 'negative');
-  const [grip, heel] = json(join(work, 'negative/report.json')).moves['strike-hammer'].geometry;
+  const negative = json(join(work, 'negative/report.json')).moves['strike-hammer'];
+  assert.equal(negative.events[0].deltaTicks, -1);
+  const [grip, heel] = negative.geometry;
   assert.deepEqual(grip.flagged, [21]);
   assert.deepEqual(grip.samples[21].offInk, ['grip']);
   assert.equal(grip.samples[21].outsideTolerance, true);
   assert.deepEqual(heel.flagged, [21]);
   assert.equal(heel.samples[21].errorPx, 3);
   return { pairs, contacts, gripSamples: spans.length, maxGripErrorPx: Math.max(...spans), heelSamples: heels.length,
-    maxHeelErrorPx: Math.max(...heels), negative: { flagged: grip.flagged, heelSlipPx: heel.samples[21].errorPx } };
+    maxHeelErrorPx: Math.max(...heels), negative: { flagged: grip.flagged, heelSlipPx: heel.samples[21].errorPx, deltaTicks: negative.events[0].deltaTicks } };
 }
 
 export async function verifyArtConsumer(game, repoRoot, out) {
@@ -157,7 +163,7 @@ export async function verifyArtConsumer(game, repoRoot, out) {
   // The standalone reviewer must still resolve its sheets after the SDK project is removed.
   const html = readFileSync(join(out, paths.review), 'utf8');
   const sheets = [...html.matchAll(/"sheet"\s*:\s*"([^"]+)"/g)];
-  assert.equal(sheets.length, 7);
+  assert.equal(sheets.length, 9);
   for (const [, sheet] of sheets) {
     assert.match(sheet, /^[\w-]+\.png$/);
     assert.ok(statSync(join(out, 'art/joins', sheet)).size > 0, sheet);

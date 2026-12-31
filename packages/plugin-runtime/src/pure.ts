@@ -20,6 +20,8 @@ export {
   type PlaybackEntry,
 } from './clockPlayback';
 
+export { createTransitionClock, type TransitionClock, type TransitionDurations } from './transitionClock';
+
 export {
   createResourceRegistry,
   type ResourceDescriptor,

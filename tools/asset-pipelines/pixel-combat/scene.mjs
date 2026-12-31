@@ -1,6 +1,6 @@
 import { Sprite, Texture, Graphics } from 'pixi.js'
 import { createContactShadowLayer } from '@game-kit/plugin-pixel-stage'
-import { dangerStart, ground, beastDuration, bossX, heroDuration } from '../tide-bell/src/core/battle.ts'
+import { dangerStart, ground, beastDuration, bossX, heroProgress } from '../tide-bell/src/core/battle.ts'
 import { layer, harborLayers } from '../tide-bell/quay.mjs'
 import { drawTitan } from '../tide-bell/titan.mjs'
 import { drawHero } from '../tide-bell/hero.mjs'
@@ -89,7 +89,7 @@ export async function mountScene(service, kiln) {
     const time=s.tick/60
     body.clear()
     const beast=actors.drawTitan(body.ctx,{x:bossX,y:ground,time,action:s.boss,t:s.phase/beastDuration(s),broken:!s.armor})
-    const hero=actors.drawHero(body.ctx,{x:s.x,y:ground,time,action:s.hero,t:s.age/heroDuration(s),weapon:s.weapon,backward})
+    const hero=actors.drawHero(body.ctx,{x:s.x,y:ground,time,action:s.hero,t:heroProgress(s),weapon:s.weapon,backward})
     return {beast,hero}
   }
   function draw(s,mode,pressed,anchors) {

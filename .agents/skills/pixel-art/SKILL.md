@@ -3,7 +3,9 @@ name: pixel-art
 description: >-
   Author, convert, rig, animate, audit, and export commercial-grade pixel art assets
   (sprites, icons, items, tilesets, props, characters, creatures, bosses, multi-layer
-  scenes, and tangent-space normal maps) in `game-kit` using the bundled MIT-clean
+  scenes, and tangent-space normal maps). Select or reassess Pixel Stage and Pixel
+  World for new pixel games and full visual overhauls, including fixed cameras.
+  Asset tools in `game-kit` include the bundled MIT-clean
   `pxl` DSL (`crsolver/claude-pxl`), `codixel` core (`mankidev/codixel`), and
   `pixel_forge.py`. Use ONLY when a project is locked to a pixel or HD-Pixel art style.
   For pixel VFX, spells, impacts, and hit-stop acts, use the `pixelfx` skill instead.
@@ -20,6 +22,15 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 - **轨道 A 进阶 · 法线图（`_n.png`）与烘焙光照边界** → [pxl-lighting-normals.md](./references/pxl-lighting-normals.md)（仅在需要浮雕法线或静态烘焙场景时阅读）
 - **轨道 B · 参考图转像素、2D 骨骼/脊柱动画与写实自然材质（`codixel`）** → [codixel-ref-and-rig.md](./references/codixel-ref-and-rig.md)
 - **审稿与反 AI 像素套路（通用）** → [pixel-critique.md](./references/pixel-critique.md)（多输入权威、24px 角色/脚底对比线、闪火焰不闪灯光与失误直修表）
+
+**画面反复优化。** 「像素感不够」「继续优化渲染」先[从参考选改法](../game-design/references/art-tech-review.md#从参考选改法)，即使没有指定作品也主动找可比参考。正常尺寸仍看不出收益时，先[决定是否换方向](../game-design/references/art-tech-review.md#什么时候换方向)。三维像素另看[画法实际用了哪些信息](./references/pixel-world.md#核对参考画法)。已定局部修图和纯性能任务按原目标处理。
+
+## 场景选型
+
+**新作或整体美术升级，出图前先读[何时重选](./references/pixel-world.md#何时重选)。** 保护用户认可的风格与镜头，把当前画法当作对照。固定俯视也可以用 Pixel World。按本作需要动态计算的关系选型，比较同一段操作，再[核对实际接入](./references/pixel-world.md#核对实际接入)。局部修图、单件导出和已定技术的制作沿用原工艺。
+
+- **二维 · Pixel Stage**。精灵、分层视差、局部受光和遮罩能表达目标时，直接用手绘或现有图集。从模型预制建筑或环境分层可搭配 Pixel B 离线出图。`npm run pixel:b`（仓外 `npm run gk:pixel-b`）处理匹配的 Sculta GLB 与材质配方。已烘焙的成品不能再当作未受光底色。
+- **三维 · Pixel World**。物体在不同高度互相投影、地形控制遮挡与水线、绕行看背面时，评估 `@game-kit/plugin-pixel-world`（Three.js / WebGL 2）。框架 `npm run pixel:world` 可看样景。水磨坊与第八批预设先核对项目实际版本。
 
 ## 新作同屏制作
 
@@ -45,11 +56,6 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 
 ## 按资产选制作工具
 
-**场景按镜头与交互选[两套像素游戏方案](./references/pixel-world.md)。** 已有游戏沿用原画法与密度。新项目先定地形、前后景和灯光焦点。
-
-- **二维 · Pixel Stage**。固定角度下的平移、缩放、视差和动态受光可用二维图层实现。手绘精灵和现有图集可直接使用。需要从模型预制建筑或环境分层时，再搭配 Pixel B 离线出图。用 `npm run pixel:b`（仓外 `npm run gk:pixel-b`）处理匹配的 Sculta GLB 与材质配方，示例为月叶书店。已烘焙的成品不能再当作未受光底色。
-- **三维 · Pixel World**。需要绕行看背面、跨物体投影或可编辑三维地形时，使用 `@game-kit/plugin-pixel-world`（Three.js / WebGL 2）。可从水磨坊起稿，按需选第八批预设。在框架根目录运行 `npm run pixel:world` 看可操作样例，`npm run verify:pixel-world` 复核。接入见框架 `packages/plugin-pixel-world/README.md`。
-
 **旧图统一画风，先比一件。** 在目标尺寸确认问题不在采样或遮挡。独立 PNG 可用 `gk:art plan` 查现有能力；已有改稿直接 `finish --candidates`，需要本机增强再走 [local-art](../local-art/SKILL.md) 的 `batch --pilot`。同一角色不要只看待机，把实际会接上的姿态和循环接缝交给 `continuity`。离线合成不称实机。已有成套母稿或动作图集沿用原管线，不要求另做一遍。
 
 | 要做的资产 | 首选轨道 | 原因与工具 |
@@ -73,6 +79,10 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 
 ## 色板与光照
 
+**已有分层，同一明度结构换环境色。** 用 `gk:art layers --example snow-kiln --out work/kiln` 试[灰度分层换色](../../../tools/asset-pipelines/README.md#灰度分层换色)。按实际远、中景分别给深浅色阶。两种同亮度材质需要异色时分层或遮罩，灯芯、演员、交互色和可走边留原彩。用 `layers --plan work/kiln/plan.json --out work/next` 重建，单看半透明边，再切原大看远近和落脚。换母稿同步检查灰度与遮罩。原图只有合成层时不能恢复被遮面。
+
+**移动时发闪或滑动。** 用 `gk:art stability --example snow-kiln --out work/motion` 看[相邻帧诊断](../../../tools/asset-pipelines/README.md#运动稳定性与相邻帧)。实际序列用 `stability <帧目录或动画> --plan <方案.json> --out <新目录>`。给固定区、视差层与物件各自的对应关系，转镜要同点投影。排除预警、点火等有意变化，缺对应写未测。按后帧标点回原速检查，并复验正常动作没有被误改。
+
 **方案 B 离线建筑改色 / 布光，默认由 AI 调，不要求用户去调色板猜参数。** 直接理解用户的自然语言或调色台复制的改稿单；这是 `pixel:b`，不是上文的 Codixel 轨道 B。仓外命令换成 `gk:pixel-b`。始终沿用给定的 `--model`、`--recipe`、`--look`。收到改稿单里的完整 JSON 就保存到本轮独立目录作 `--look`，不要回到默认图。
 
 1. `npm run --silent pixel:b -- --inspect` 读实际可见部件 ID、位置、材质、日夜主色、当前受光及局部参数。明确目标、要保留的部件和时段，不按色号猜对象。
@@ -89,7 +99,7 @@ compatibility: Node >= 22.18 (zero external JS deps); Python + Pillow optional f
 
 需要交互查看时 `npm run pixel:studio -- --review <review.json>`（仓外 `gk:pixel-studio`）。两类配方不可混用，不能拿网页草稿当源文件。见 `tools/asset-pipelines/README.md` 的「方案 B 由 AI 改稿」和「局部夜灯」。
 
-**固定机位动态场景**。需要水面、灯影、花木或天气时，先看 `tools/asset-pipelines/README.md` 的「固定机位动态场景」。`npm run pixel:b -- --environment bridge --init <项目新目录>` 复制模型、材质和 `source.json`。用 `--environment <source.json> --out <导出新目录>` 绘制，`npm run pixel:studio -- --environment <导出目录>/scene.json` 同刻看原版、仅水面和完整环境。仓外用 `gk:pixel-b`、`gk:pixel-studio`。只调整风力、水波、天气或开关灯时沿用分层，保存 `pixel-b/environment-look-v1`。游戏使用 `@game-kit/plugin-pixel-stage` 的 `loadPixelEnvironment`、`mountPixelEnvironment`。原尺寸看原速运动与实际遮挡。单张成图不含被遮住的底图，不能直接恢复整套分层。
+**已选二维分层的固定机位动态场景**。需要水面、灯影、花木或天气时，先看 `tools/asset-pipelines/README.md` 的「固定机位动态场景」。`npm run pixel:b -- --environment bridge --init <项目新目录>` 复制模型、材质和 `source.json`。用 `--environment <source.json> --out <导出新目录>` 绘制，`npm run pixel:studio -- --environment <导出目录>/scene.json` 同刻看原版、仅水面和完整环境。仓外用 `gk:pixel-b`、`gk:pixel-studio`。只调整风力、水波、天气或开关灯时沿用分层，保存 `pixel-b/environment-look-v1`。游戏使用 `@game-kit/plugin-pixel-stage` 的 `loadPixelEnvironment`、`mountPixelEnvironment`。原尺寸看原速运动与实际遮挡。单张成图不含被遮住的底图，不能直接恢复整套分层。
 
 **局部移动场景物件**。沿用所选版本的 `project/source.json` 或原项目源，用 `--environment <source.json> --inspect` 核对 `revision`。按调色台的 `pixel-b/environment-edits-v1` 改稿单保留 `base`、目标 `id` 和 `protect`，只改 `changes` 中的 `at`。投影坐标按每米 16 格，和原生像素分开。带同一场景源执行 `--select <改稿单> --out <预览新目录>`，调色台可将 `original/scene.json` 和 `scene.json` 同刻对照并查看差异。确认后以相同输入执行 `--edits <预览目录>/selection.json --out <交付新目录>`。`STALE` 重新预览，`PROTECTED` 排查遮挡和关联落光，不能删除保护项。复用已有交付图和差分，不重复重绘。
 

@@ -73,13 +73,72 @@ npm run --silent gk:art -- dailies work/hero/sprite.png --idle work/breath --bac
 
 收色后需要补水面倒影、招牌笔画、石台反光等手绘细节时，另存同尺寸的二值透明 PNG。透明处沿用 `scene.png`，不透明处是最终颜色。用原参数重跑 `backdrop`，加 `--patch paint.png` 并换新输出目录。合并后仍受 `--colors` 限制。先看无人景，再把新目录给 `dailies --backdrop`，用 `--previous` 与手修前对照。底稿、光源或取景变化后，先确认补画位置与色板仍然匹配。
 
+### 灰度分层换色
+
+```sh
+npm run --silent gk:art -- layers --example snow-kiln --out work/kiln
+npm run --silent gk:art -- layers --plan work/kiln/plan.json --out work/kiln-again
+```
+
+打开 `work/kiln/index.html`，在 640×360 原大切原彩、灰度底稿、松烟青和晚霞紫。先看林线、窑火和雪道交界，再单看窑屋与遮罩。示例采用 [雪窑原分层](snow-kiln/scenery.mjs)。远山和窑屋各有色阶，窑屋按这张画里偏暖的砖、灯、火位置留出黑色保护区，雪道和近栏整层保护。页面默认原彩。用 `report.json` 的 `views[].scene` 取合成图，`views[].layers` 取同顺序的原尺寸 RGBA。分层大小按每套引用的 PNG 合计，保护层在磁盘只存一份。
+
+自己的 `plan.json` 可以沿用导出的配方。每张 PNG 都是同一画布，路径相对配方，放在配方所在目录或其子目录。下面两层同样亮的雪，可分别偏青、偏紫。用独立 `protect` 层保留演员、道具、碰撞边和 UI。
+
+```json
+{
+  "layers": [
+    {"id":"山", "image":"sky.png"},
+    {"id":"屋", "image":"house.png", "gray":"values.png", "mask":"wall.png"},
+    {"id":"路", "image":"floor.png", "protect":true}
+  ],
+  "variants": {
+    "日暮": {
+      "山":[[0,"#101830"],[90,"#436876"],[255,"#acf4ff"]],
+      "屋":[[0,"#150e28"],[80,"#543868"],[255,"#e8caff"]]
+    }
+  }
+}
+```
+
+- `layers` 从后到前。`image` 是原彩，`gray` 只供明度，省略时取原图的 Pillow 灰度。重建时沿用导出的独立灰度图。换母稿时同步换灰度图或删掉对应 `gray` 重新生成，复查遮罩。
+- 每个候选给所有可改层各写一条色阶，保护层不填。灰度从 0 到 255 严格递增，区间内逐通道线性插值，超出两端取端色。原图的透明度保留。`mask` 使用灰度或非全不透明的 alpha 通道，白色全改，黑色不动，中间值只混合颜色。两种同明度材质要用不同颜色时分层，或先用遮罩保护其中一种。
+- 换色和运动诊断都只读本地文件，每次指定新输出目录。离线合成不含游戏额外的受光、攻击或 HUD。选稿前用相同站位、动作和光照回到游戏核对暗处、亮处和繁忙画面。
+
+### 运动稳定性与相邻帧
+
+```sh
+npm run --silent gk:art -- stability --example snow-kiln --out work/kiln-motion
+npm run --silent gk:art -- stability work/kiln-motion --plan work/kiln-motion/plan.json --out work/kiln-replay
+npm run --silent gk:art -- stability work/look1/motion.apng --fixed 2 2 24 24 --out work/corner
+```
+
+打开 `work/kiln-motion/index.html`，先关「标差异」看原速，再选区域和「下一处跳变」。这段 16 帧离线合成刻意让瓦脊在 4 → 5 闪白、5 → 6 恢复，远山在 9 → 10 多向左移一格、10 → 11 回位。固定的冰棱和单独跟踪的近栏可作反例。窑火添柴按有意动画排除，转镜没有同点投影记为未测。逐对数据在 `report.json`，审片目录带按原时长排列的 `atlas.json` 和帧，可供重建。
+
+支持按文件名自然排序的单帧 PNG 目录、`gk:art` 图集或含 `atlas.json` 的目录、APNG、动画 WebP 与 GIF。保留逐帧时长，未定时的图用 `--fps` 或图集帧率，缺省 24。`--fixed X Y W H` 快查声明静止的区域。复杂运动用 `--plan`。下例对应三帧，坐标是原生屏幕像素，向右、向下为正。
+
+```json
+{
+  "jump": 32,
+  "tracks": [
+    {"name":"铭牌", "mode":"fixed", "box":[4,4,32,12]},
+    {"name":"瓦脊", "mode":"pan", "box":[40,85,150,60], "offsets":[[0,0],[-2,0],[-4,0]]},
+    {"name":"石柱", "mode":"turn", "samples":[[[90,80],[92,82]],[[97,79],null],[[103,78],[104,80]]]},
+    {"name":"灯罩", "mode":"object", "box":[35,21,10,8], "offsets":[[0,0],[3,1],[4,1]], "exclude":{"2":"点灯"}}
+  ]
+}
+```
+
+- `box` 是基准区域 `[左,上,宽,高]`。固定层保持屏幕坐标。平移层给每帧相对基准的**累计画面位移**，按两帧重叠区域比较，新露出的边缘不计。各视差层分别给位移。物体须用自己的框和位移，或像转镜一样给同点采样。
+- `samples` 按帧、按固定点序记录同一表面点的屏幕投影。被遮或缺对应时写 `null`，不能把转镜当整屏平移。无投影、无重叠或没有共同可见像素不出稳定结论。`mask` 可指定全画幅可比遮罩，`masks` 如 `{"1":"clear-1.png"}` 再限定该帧。两帧的透明度和遮罩值都大于零才比较。`exclude` 按从零开始的帧序记录原因，排除涉及该帧的所有相邻对。取样范围要避开有意动作和前后景交叠。
+- 帧对只查顺序相邻帧。`jump` 是预乘 RGBA 最大通道绝对差阈值，默认 32。按后帧坐标标记峰值和变化范围。有足够内部像素时，额外试 ±2 像素的整数偏移，只有偏移明确且同一片内部区域误差至少下降四分之三才提示漂移。稀疏投影仅报告采样跳变。重复纹理、细小位移和未标注动作仍需复看，不能据此判定美术质量或自动修帧。
+
 ## 三维模型的两条像素路线
 
 - **二维 · Pixel Stage** 可直接使用手绘图集。从模型预制固定角度素材时，可搭配 **Pixel B** 离线出图。在框架根目录运行 `npm run pixel:b`，新建的仓外 SDK 游戏运行 `npm run gk:pixel-b`。使用 Python、Pillow、NumPy、SciPy，无需运行三维编辑器。默认使用 [月叶书店](pixel-b/shop.glb) 与 [材质配方](pixel-b/shop.json)，在 `.local/pixel-b/` 生成 16、24 像素／米的日夜透明 PNG，锚点为 `(160,272)` 与 `(240,408)`。已有同名输出会被替换。
 - `npm run pixel:b -- --model art/hall.glb --recipe art/hall.json --out .local/hall` 适用于兼容书店命名和缓冲布局的 Sculta 0.5.1 米制、Y 向上建筑。配方控制主坡、窗饰、灯位、门板和材质色阶。渲染保留原来的 45° 方位、30° 俯角及取景范围。未分区的普通 GLB 要先做适配，不能仅改名。日夜 PNG 已烘焙光照。
-- **三维 · [Pixel World](../../packages/plugin-pixel-world/README.md)** 适合绕行看背面或实时计算跨物体投影。在框架根目录运行 `npm run pixel:world`。此路线直接用三维几何，不依赖 Pixel B 的输出或 Python。
+- **三维 · [Pixel World](../../packages/plugin-pixel-world/README.md)** 适合绕行看背面，也适合固定机位中由地形和物体位置决定的遮挡与跨物体投影。新作或整体升级先[同镜头比较](../../.agents/skills/pixel-art/references/pixel-world.md#在同一处比较)。在框架根目录运行 `npm run pixel:world`。此路线直接用三维几何，不依赖 Pixel B 的输出或 Python。
 - 制作新地形和水系时，在上述地址打开 `/mill/`。`npm run pixel:landscape -- --init art/mill` 复制可改的水磨坊，仓外用 `gk:pixel-landscape`。见[搭建新场景](../../packages/plugin-pixel-world/README.md#搭建新场景)和[选型与验收](../../.agents/skills/pixel-art/references/pixel-world.md)。
-- 两套选稿都需显式开启：固定角度选[局部夜灯](#局部夜灯)，实时镜头选 [W3 穿林日色](../../packages/plugin-pixel-world/README.md#可选画法穿林日色)。不改旧项目、不把已经烘焙的夜景再次当作未受光底色。
+- 两套选稿都需显式开启。二维分层选[局部夜灯](#局部夜灯)，三维场景选 [W3 穿林日色](../../packages/plugin-pixel-world/README.md#可选画法穿林日色)。已有项目按需选用，已烘焙夜景不能再当作未受光底色。
 
 ### 固定机位动态场景
 
@@ -825,9 +884,13 @@ npm run gk:art -- transitions work/pack --plan work/rules.json --out work/joins
 
 构建后用 `node scripts/profile-pixel-combat.mjs` 在 Edge 对比空白页、两场开局与暂停时各 24 帧，另验暂停缩放、单步和恢复。可传入另一份离线 `index.html` 路径作对照。输出中的 `intervalMs` 是浏览器动画回调间隔，`callbackMs` 是回调内同步耗时，包含探针开销。`draws` 统计 WebGL 绘制调用，`canvasPixels` 是作为纹理来源的画布像素总量。它们无法直接测量显卡耗时、总线流量或显示器实际刷新率。
 
-已有新版仓外工程需安装 `pixel-stage`、`pixelfx` 和 PixiJS。运行 `npm run gk:pixel-combat -- --init combat`，然后 `npm run dev -- combat`。也可从框架目录用 `npm run pixel:combat -- --init <游戏目录>/combat`，自备字体目录加 `--font-dir <目录>`。输出仅写入新目录，保留 `public/credits.txt`。独立构建用 `npm run build -- combat --base ./`。技能另用 `npm run gk:sync-skills` 同步，遇本地改稿先合并。
+已有新版仓外工程需安装带 `createTransitionClock` 的 `plugin-runtime`、`pixel-stage`、`pixelfx` 和 PixiJS。运行 `npm run gk:pixel-combat -- --init combat`，然后 `npm run dev -- combat`。也可从框架目录用 `npm run pixel:combat -- --init <游戏目录>/combat`，自备字体目录加 `--font-dir <目录>`。输出仅写入新目录，保留 `public/credits.txt`。独立构建用 `npm run build -- combat --base ./`。技能另用 `npm run gk:sync-skills` 同步，遇本地改稿先合并。
 
 两场共用战斗规则。按 M 或点顶部切换《雪窑裂瓷》和《潮钟断甲》。按住 Shift 再按 R 或回车可从暂停状态开始挑战或演示。暂停时可输入招式，句点走一步，Shift 加句点走十步，N 前进到下次交手或最多四秒。先看前甲裂开和反击距离，再在同一帧切 F、G、H，检查重砸尘土、空刺、被打断和接触瞬间。脚线、攻击时序和胜负由项目决定。
+
+按 **Y** 依次看稳击、暴露末步、迎击、撤招、迟撤、连按。按 **T** 保持同一输入帧重放，原锤 `40/22`、延收 `41/22`、迟落 `41/23` 两数分别是总步数与接触步。顶部三个按钮也可点。用 Shift 加 Y 从头原速看当前练习。R 和回车退出练习，沿用所选时序。输入帧从 1 开始，顿帧期间照收命令，最后一次覆盖前面待执行的命令。预输入有九次非冻结判定机会。先看第 66 输入帧有没有裂甲，再看连按第 81 帧的出招能否赶上下一次开放。命中条目末尾为当步特效锚点。`art/joins/index.html` 按 0 起算，三锤接触应在 21、21、22。`art/negative/report.json` 故意把第一锤预期写晚一拍，配合错握点和滑脚检查。
+
+练习中按 M 保留当前输入帧切场。转场时空格暂停或继续，Esc 或点击跳过，系统减动态直接等新场就绪。`@game-kit/plugin-runtime/pure` 的 `createTransitionClock` 提供 `depart`、`wait`、`arrive` 和 `done`，`progress` 是各段线性进度。`pixel-combat/passage.mjs` 按目的地换图案、色带和标题，遮满旧画面才加载一次，完成调用 `ready()`。跳过只省演出，加载完成之前仍遮住舞台。战斗时钟单独推进。
 
 分件使用 `@game-kit/plugin-pixel-stage/pure`。`samplePixelPose` 接收按时间升序的 `[进度,...通道值]`，从 0 到 1，延后通道时保留两端。`cyclePixelPose` 分别指定幅度和相位。`pixelJoint` 解两段肢体，`pixelAnchor` 从关节旋转得到装备端点。`pixelDebris` 按脱落瞬间的位置、归一化进度、横移、向上初速度、终点落差和总旋转弧度求碎片位置。保持画面坐标向右和向下为正。`pixelfx` 默认随舞台更新，固定步可选 `clock: 'manual'`，按实际前进的规则秒数调用 `service.host.advance(dt)`，再从本步接触姿态播放新效果。暂停和顿帧不推进。切场释放宿主，局部重开清空效果。
 

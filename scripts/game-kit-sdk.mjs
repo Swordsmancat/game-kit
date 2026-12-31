@@ -117,6 +117,7 @@ function visualTools(root) {
     'gk:pixel-combat': `node "${toPosix(root)}/scripts/pixel-combat.mjs"`,
     'gk:pixel-b': `${python} "${pipeline}/pixel-b/render.py"`,
     'gk:pixel-studio': `node "${pipeline}/pixel-studio/serve.mjs"`,
+    'gk:pixel-inspect': `node "${toPosix(root)}/scripts/pixel-inspect.mjs"`,
     'gk:pixel-landscape': `node "${toPosix(root)}/scripts/pixel-landscape.mjs"`,
     'gk:prepare-sprite': `${python} "${pipeline}/unify_2d_assets.py"`,
     'gk:audit-visual': `${python} "${pipeline}/audit_visual_readability.py"`,
@@ -279,6 +280,7 @@ export async function initExternalGame(options) {
 - Unknown source: use \`npm run gk:content -- find act\`; for constraints use \`npm run gk:content -- guide rewards act\`. For approval or undo receipts choose \`gk:content\` preview → apply → undo (see \`npm run gk:content -- --help\`). Direct edits have no tool receipt.
 - \`gk:verify\`, \`gk:inspect\` and \`gk:audit\` use the framework workspace. An installed adapter input match does not prove equivalent behavior. Check the actual project separately: install dependencies (\`npm ci\` with a lock, otherwise \`npm install\`), run \`npm run typecheck\` and \`npm run build\`, then test the built game from its normal entry.
 - Start with \`.agents/skills/game-design/SKILL.md\`. Choose gameplay space, camera, art medium and UI treatment independently. Installed plugins are capabilities, not style decisions.
+- For new pixel games and major visual upgrades, read \`.agents/skills/pixel-art/references/pixel-world.md\`. Compare existing rendering, Pixel Stage and Pixel World even at a fixed angle. Keep local art fixes local. Check the actual entry with \`npm run gk:pixel-inspect -- --entry src/main.ts --url <game-url>\` using the game's module and URL. Verify the chosen effect in motion and distinguish it from offline art and package availability.
 - Before playable UI, read \`references/art-direction.md\` and \`references/art-ui.md\` in that skill. Test the same action and a contrasting outcome in the actual scene, including the busiest moment. Avoid dashboard layouts.
 - Before redrawing a batch of existing pixel sprites, check in-game sampling and occlusion, then use \`npm run gk:art -- plan <PNG-or-folder>\` and \`.agents/skills/local-art/SKILL.md\`. Compare one pilot first. Reuse prepared edits or an authorized local model. Check all poses and loop seams; do not infer a game capture or approval from a composite.
 - Compile the project Visual Bible with \`npm run gk:compile-bible\`. For PNGs use \`gk:prepare-sprite\` and \`gk:audit-visual\`; set \`style_anchor.sprite_mode\` to \`smooth\` for painted or vector exports, \`pixel\` for palette-locked sprites. Only use \`pixel-art\` and \`pixelfx\` for the pixel layers of a confirmed pixel/HD-Pixel direction.

@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { saveJson, sealRun } from '../scripts/play-evidence/evidence.mjs';
 import { buildBlindMotionPacket, validateBlindMotionReview } from '../scripts/play-evidence/motionCritic.mjs';
 
@@ -26,10 +27,10 @@ function makeSixFrameWebm() {
   return Buffer.from('18538067bf' + trackInfo + cluster, 'hex');
 }
 
-function createSealedRunDir() {
+function createSealedRunDir(gameVersion = '1') {
   const dir = mkdtempSync(join(tmpdir(), 'blind-motion-run-'));
   const start = {
-    gameVersion: '1',
+    gameVersion,
     contentVersion: 'c1',
     sceneId: 'secret-boss-arena',
     seed: 42,
@@ -60,6 +61,40 @@ function createSealedRunDir() {
   });
   sealRun(dir, { format: 1, game: 'secret-game-name', source: 'auto', recordedAt: '2026-12-22T00:00:00Z', errors: [] });
   return dir;
+}
+
+function resealPacket({ packetSha256, ...payload }) {
+  return { ...payload, packetSha256: createHash('sha256').update(JSON.stringify(payload)).digest('hex') };
+}
+
+function recognitionCase() {
+  const runDir = createSealedRunDir();
+  const root = mkdtempSync(join(tmpdir(), 'motion-events-'));
+  onTestFinished(() => {
+    rmSync(runDir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  });
+  const { packetPath, packet, htmlPath } = buildBlindMotionPacket({ runDir, outDir: join(root, 'blind'), startMs: 100, endMs: 600 });
+  const { packetSha256, sourceRunSha256, sourceWebmSha256, windowMs } = packet;
+  const review = {
+    packetSha256, isolated: true, reviewer: 'blind-critic', playerCauseVisible: 'yes', mysterySymbols: 'none', motionClarity: 'pass',
+    whatHappened: '大嘴咬空，背炮同时打掉了一群虾。',
+    observations: [
+      { frameMs: 200, source: '主嘴', target: '虾群', outcome: '落空' },
+      { frameMs: 200, source: '背炮', target: '一群虾', outcome: '打掉' },
+    ],
+  };
+  const facts = {
+    packetSha256, sourceRunSha256, sourceWebmSha256, windowMs,
+    events: [
+      { observable: true, role: 'primary', frameMs: 200, source: ['自动攻击', '背炮'], target: ['虾群', '一群虾'],
+        outcome: ['清掉', '打掉'], evidence: '命中记录 #12，画面中虾群消失' },
+      { observable: true, role: 'secondary', frameMs: 200, source: '主嘴', target: '虾群', outcome: '落空', evidence: '记录 #13，嘴在群外闭合' },
+      { observable: false, frameMs: 200, outcome: '内部冷却计数减一' },
+    ],
+  };
+  const verify = (answers = review, key = facts) => validateBlindMotionReview(packet, answers, key, runDir);
+  return { runDir, root, packet, packetPath, htmlPath, review, facts, verify };
 }
 
 describe('blind motion-strip critic', () => {
@@ -166,7 +201,7 @@ describe('blind motion-strip critic', () => {
       expect(cleanWithAudioWarn.warnings).toContain('AUDIO_MISSING');
 
       // Clean perception on packet with verified audio signal -> pass
-      const cleanSignalPacket = { ...packet, warnings: [], audio: { ...packet.audio, status: 'signal' } };
+      const cleanSignalPacket = resealPacket({ ...packet, warnings: [], audio: { ...packet.audio, status: 'signal' } });
       const cleanPass = validateBlindMotionReview(cleanSignalPacket, {
         packetSha256: cleanSignalPacket.packetSha256,
         isolated: true,
@@ -185,6 +220,129 @@ describe('blind motion-strip critic', () => {
       rmSync(runDir, { recursive: true, force: true });
       rmSync(outDir, { recursive: true, force: true });
     }
+  });
+
+  it('keeps old sealed packets usable and never counts self-reported clarity or free text as event evidence', () => {
+    const { packet, review, verify } = recognitionCase();
+    const { sourceRunSha256, ...oldPayload } = packet;
+    const legacy = resealPacket(oldPayload);
+    expect(validateBlindMotionReview(legacy, { ...review, packetSha256: legacy.packetSha256 })).toMatchObject({
+      ok: true, recognition: { status: 'not-checked' },
+    });
+    expect(verify({ ...review, observations: undefined })).toMatchObject({
+      ok: false, recognition: { status: 'uncovered', reason: 'OBSERVATIONS_MISSING' },
+    });
+    expect(verify({ ...review, motionClarity: 'fail' })).toMatchObject({
+      ok: false, blockers: ['MOTION_CLARITY_FAIL'], recognition: { status: 'matched' },
+    });
+  });
+
+  it('uses exact private aliases in either order, excludes invisible facts and keeps the key outside the viewer', () => {
+    const { verify, review, facts, packetPath, htmlPath, runDir, root } = recognitionCase();
+    const verdict = verify();
+    expect(verdict.ok).toBe(true);
+    expect(verdict.recognition.events).toEqual([
+      expect.objectContaining({ role: 'primary', status: 'matched', source: '自动攻击', evidence: facts.events[0].evidence, observationIndexes: [1] }),
+      expect.objectContaining({ role: 'secondary', status: 'matched', outcome: '落空', observationIndexes: [0] }),
+    ]);
+    expect(verify({ ...review, observations: [...review.observations].reverse() }).recognition.status).toBe('matched');
+    for (const path of [packetPath, htmlPath]) {
+      expect(readFileSync(path, 'utf8')).not.toMatch(/自动攻击|背炮|落空|命中记录|内部冷却计数/);
+    }
+    expect(() => buildBlindMotionPacket({ runDir, outDir: join(root, 'leak'), facts })).toThrow(/ISOLATION_LEAKAGE/);
+    const leak = verify({ ...review, extra: { facts } });
+    expect(leak.blockers).toContain('ISOLATION_LEAKAGE:facts');
+    expect(leak.recognition.events).toBeUndefined();
+    expect(verify({ ...review, motionClarity: undefined }).recognition.events).toBeUndefined();
+    expect(verify({ ...review, observations: [facts.events[1]] }).recognition.reason).toBe('INVALID_OBSERVATION');
+  });
+
+  it('distinguishes missed main results from attributing the visible consequence to the other actor', () => {
+    const { verify, review } = recognitionCase();
+    const [miss, hit] = review.observations;
+    const missed = verify({ ...review, whatHappened: '看到大嘴在虾群旁边咬空。', observations: [miss] });
+    expect(missed).toMatchObject({ ok: false, recognition: { status: 'mismatch', events: [
+      { role: 'primary', status: 'missed' }, { role: 'secondary', status: 'matched' },
+    ] } });
+    const wrong = verify({ ...review, whatHappened: '主嘴一口杀掉整群虾。', observations: [{ ...hit, source: '主嘴' }] });
+    expect(wrong.recognition.events[0]).toMatchObject({ status: 'misattributed', observationIndexes: [0] });
+    expect(wrong.ok).toBe(false);
+  });
+
+  it('keeps target and consequence attached to their actor instead of treating the frame as a bag of labels', () => {
+    const { verify, review, facts } = recognitionCase();
+    const [miss, hit] = review.observations;
+    const key = { ...facts, events: [facts.events[0], { ...facts.events[1], target: '石头' }] };
+    const check = change => verify({ ...review, observations: [{ ...miss, target: '石头' }, { ...hit, ...change }] }, key);
+    expect(check({ target: '石头' }).recognition.events[0].status).toBe('wrong-target');
+    expect(check({ outcome: '落空' }).recognition.events[0].status).toBe('wrong-outcome');
+  });
+
+  it('leaves unknowns, unlisted synonyms and ambiguous readings open without inferring meaning from substrings', () => {
+    const { verify, review, facts } = recognitionCase();
+    const [miss, hit] = review.observations;
+    for (const source of [null, '背炮旁边的东西']) {
+      const verdict = verify({ ...review, observations: [miss, { ...hit, source }] });
+      expect(verdict).toMatchObject({ ok: false, recognition: { status: 'review' } });
+      expect(verdict.recognition.events[0].status).toBe(source === null ? 'unknown' : 'review');
+    }
+    const unknown = { frameMs: 200, source: null, target: null, outcome: null };
+    const partial = verify({ ...review, observations: [unknown, miss] });
+    expect(partial.recognition.events.map(event => event.status)).toEqual(['unknown', 'matched']);
+    const ambiguous = { ...facts.events[0], role: 'secondary', source: ['另一门炮', '背炮'] };
+    const duplicate = verify(review, { ...facts, events: [...facts.events, ambiguous] });
+    expect(duplicate).toMatchObject({ ok: false, recognition: { status: 'review' } });
+    expect(duplicate.recognition.events.map(event => event.status)).toEqual(['review', 'matched', 'review']);
+  });
+
+  it('does not credit a fabricated success alongside a real miss or pool evidence across frames', () => {
+    const { verify, review, facts } = recognitionCase();
+    const [miss, hit] = review.observations;
+    const missOnly = { ...facts, events: [{ ...facts.events[1], role: 'primary' }] };
+    expect(verify({ ...review, observations: [miss] }, missOnly).ok).toBe(true);
+    expect(verify(review, missOnly).ok).toBe(false);
+    const moved = verify({ ...review, observations: [miss, { ...hit, frameMs: 420 }] });
+    expect(moved).toMatchObject({ ok: false, recognition: { unmatched: [1] } });
+    expect(moved.recognition.events[0].status).toBe('missed');
+  });
+
+  it('requires the same sealed version, unmodified packet, actual sampled frame, exact time window and source clip', () => {
+    const { packet, review, facts, runDir, verify } = recognitionCase();
+    const otherVersion = createSealedRunDir('2'); // Same WebM bytes, different start and replay.
+    onTestFinished(() => rmSync(otherVersion, { recursive: true, force: true }));
+    expect(validateBlindMotionReview(packet, review, facts, otherVersion).recognition.reason).toBe('FACTS_SOURCE_MISMATCH');
+    const changed = validateBlindMotionReview({ ...packet, clipLabel: 'changed' }, review, facts, runDir);
+    expect(changed.blockers).toContain('PACKET_SHA_MISMATCH');
+    expect(changed.recognition.events).toBeUndefined();
+    for (const patch of [
+      { packetSha256: 'another-packet' }, { sourceWebmSha256: 'another-recording' }, { sourceRunSha256: undefined },
+      { windowMs: { start: 0, end: 600 } }, { events: [facts.events[1]] },
+      { events: [{ ...facts.events[0], evidence: ' ' }] }, { events: [{ ...facts.events[0], frameMs: 190 }] },
+      { events: [{ ...facts.events[0], frameMs: 640 }] }, { events: [{ ...facts.events[0], observable: false }] },
+    ]) {
+      expect(verify(review, { ...facts, ...patch })).toMatchObject({ ok: false, recognition: { status: 'uncovered' } });
+    }
+    rmSync(join(runDir, 'play.webm'));
+    expect(verify()).toMatchObject({ ok: false, recognition: { status: 'uncovered', reason: 'RECORDING_MISSING' } });
+  });
+
+  it('accepts external annotations through the CLI and fails closed on missing bindings or conflicting observations', () => {
+    const { root, runDir, packetPath, facts, review } = recognitionCase();
+    const key = join(root, 'private.json');
+    const reviewPath = join(root, 'review.json');
+    const wrongPath = join(root, 'wrong.json');
+    saveJson(key, facts);
+    saveJson(reviewPath, review);
+    saveJson(wrongPath, { ...review, observations: [review.observations[0]] });
+    const run = (file, ...options) => spawnSync(process.execPath,
+      ['scripts/play-evidence/index.mjs', 'verify-motion', packetPath, file, '--facts', key, ...options], { encoding: 'utf8' });
+    const correct = run(reviewPath, '--run-dir', runDir);
+    expect(correct.status, correct.stderr).toBe(0);
+    expect(JSON.parse(correct.stdout).recognition.status).toBe('matched');
+    const wrong = run(wrongPath, '--run-dir', runDir);
+    expect(wrong.status).toBe(1);
+    expect(JSON.parse(wrong.stdout).recognition.status).toBe('mismatch');
+    expect(run(reviewPath).status).toBe(2);
   });
 
   it('exposes blind-motion and verify-motion subcommands through play-evidence CLI', () => {

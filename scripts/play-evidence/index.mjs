@@ -20,7 +20,7 @@ node scripts/play-evidence/index.mjs review DIR_A DIR_B [--project DIR] [--befor
 node scripts/play-evidence/index.mjs retake DIR_A [--project DIR] [--before-project DIR] [--allow PATH ...] [--require FIELD ...] [--out DIR]
   --require: scene, language, camera, speed, reducedMotion, rules (repeat per field)
 node scripts/play-evidence/index.mjs blind-motion RUN_DIR [--frames 6..8] [--start-ms N] [--end-ms N] [--label NAME] [--out DIR]
-node scripts/play-evidence/index.mjs verify-motion PACKET_JSON [REVIEW_JSON]
+node scripts/play-evidence/index.mjs verify-motion PACKET_JSON [REVIEW_JSON [--facts PRIVATE.json --run-dir DIR]]
 node scripts/play-evidence/index.mjs readability TRACKS.json [--out DIR]
 node scripts/play-evidence/index.mjs decision SAMPLES.json [--out DIR]
 node scripts/play-evidence/index.mjs fun-lab TRIALS.json [--out DIR]
@@ -68,6 +68,9 @@ async function main() {
     options.feedback = { type: 'boolean' };
   } else if (command === 'blind-motion') {
     for (const key of ['frames', 'start-ms', 'end-ms', 'label']) options[key] = { type: 'string' };
+  } else if (command === 'verify-motion') {
+    options.facts = { type: 'string' };
+    options['run-dir'] = { type: 'string' };
   }
   const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
   if (Object.values(values).includes('') || (values.auto && (values.seconds || values.feedback))) throw new Error(usage);
@@ -198,7 +201,11 @@ async function main() {
     console.log(JSON.stringify({ dir: outDir, packetPath, htmlPath, packetSha256: packet.packetSha256, frameCount: packet.frameCount,
       sampleTimestampsMs: packet.sampleTimestampsMs, warnings: packet.warnings, status: 'uncovered' }));
   } else if (command === 'verify-motion' && (positionals.length === 1 || positionals.length === 2)) {
-    const verdict = loadAndVerifyBlindMotion(resolve(positionals[0]), positionals[1] ? resolve(positionals[1]) : null);
+    if (Boolean(values.facts) !== Boolean(values['run-dir']) || (values.facts && !positionals[1])) {
+      throw new Error('事件核对需要 REVIEW_JSON、--facts PRIVATE.json 和 --run-dir 原录制目录。');
+    }
+    const verdict = loadAndVerifyBlindMotion(resolve(positionals[0]), positionals[1] ? resolve(positionals[1]) : null,
+      values.facts && resolve(values.facts), values['run-dir'] && resolve(values['run-dir']));
     console.log(JSON.stringify(verdict, null, 2));
     if (!verdict.ok) process.exitCode = 1;
   } else throw new Error(usage);

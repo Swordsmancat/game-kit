@@ -42,6 +42,7 @@ export async function inspectCombat(page,url,out) {
   });
   async function start(name){
     await page.locator(`canvas[data-scene="${name}"]`).waitFor();
+    await page.locator('main canvas:not([data-scene])').waitFor({state:'detached'});
     assert.equal(await canvas.count(),1);
     if(results.length)assert.equal(await page.locator('main').getAttribute('data-released'),'true');
   }
@@ -122,11 +123,61 @@ export async function inspectCombat(page,url,out) {
     await key('Period');await page.keyboard.up('d');
     const stopped=await state();assert.match(stopped.status,/hurt hammer slam 2 5 2/);assert.equal(stopped.event,'hurt');
     await shot(name+'-interrupt');
-    results.push({name,timing,impacts,comparisons,replay,interruptedAt:stopped.tick});
+    const revisions=[];
+    await key('y');
+    for(const [hammer,frame] of [['original',66],['recovery',66],['late',67]]){
+      if(hammer!=='original')await key('t');
+      const before=await state();
+      assert.equal(before.hammer,hammer);assert.equal(before.input,'66');
+      if(frame===67){assert.equal(before.event,'');assert.equal(before.effects,'0');await key('Period')}
+      const view=await state();
+      assert.deepEqual([+view.input,view.event,+view.age],[frame,'dent',frame-44]);
+      assert.equal(view.contact,view.tip);assert(+view.effects>0);
+      assert.match(view.history,/45 按下J .*45 起手J/);
+      revisions.push({hammer,frame,tip:view.tip,history:view.history});
+      await shot(`${name}-${hammer}`);
+    }
+    assert.equal(new Set(revisions.map(r=>r.tip)).size,1);
+    await key('y');await key('Period');
+    assert.equal((await state()).event,'miss');
+    await key('t');assert.equal((await state()).event,'dent');
+    await key('y');const early=await state();assert.match(early.history,/163 挥空/);
+    await key('t');await key('t');const late=await state();
+    assert.match(late.history,/164 打断J/);assert.equal(late.contact,'');assert.equal(late.event,'hurt');
+    await key('y');assert.match((await state()).history,/56 撤招K/);
+    await key('y');assert.match((await state()).history,/66 过期K/);
+    await key('y');assert.match((await state()).history,/90 过期J/);
+    await key('t');const repeat=await state();assert.match(repeat.history,/89 起手J/);
+    await shot(`${name}-buffer`);
+    await key('Shift+y');
+    await page.waitForFunction(()=>{
+      const {input,paused,drill}=document.querySelector('canvas').dataset;
+      return paused==='false'&&drill==='连按'&&+input>45;
+    });
+    await key('Shift+Enter');
+    results.push({name,timing,impacts,comparisons,replay,interruptedAt:stopped.tick,revisions,repeat:repeat.history});
     assert.deepEqual(errors,[]);
     await key('m');
+    if(name==='kiln'){
+      // Locator retries can span the entire 360 ms reveal. Observe every animation frame.
+      await page.waitForFunction(()=>document.querySelector('canvas[data-passage="arrive"]'));
+      await key('Space');
+      const cover=page.locator('canvas[data-passage][data-paused="true"]');await cover.waitFor();
+      await page.screenshot({path:join(out,'passage.png')});
+      assert.equal(await page.locator('canvas[data-scene]').getAttribute('data-tick'),'0');
+      await key('Space');
+    }else await key('Escape');
   }
-  await start('kiln');await key('Shift+Enter');await key('Period');
+  await start('kiln');
+  await key('y');await key('t');const held=await state();
+  await key('m');await key('Escape');await start('tide');
+  const other=await state();
+  for(const field of ['hammer','input','tick','event','status','freeze','age','drill'])assert.equal(other[field],held[field]);
+  assert.equal(other.tip,other.contact);assert(+other.effects>0);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await key('m');await start('kiln');
+  assert.equal((await state()).input,held.input);
+  await key('Shift+Enter');await key('Period');
   assert.equal((await state()).tick,'1');
   await page.setViewportSize({width:375,height:680});
   await page.waitForFunction(()=>{

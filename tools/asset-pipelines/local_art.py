@@ -19,6 +19,7 @@ import art_direction
 import art_finish
 import art_grid
 import art_idle
+import art_layers
 import art_master
 import art_matte
 import art_plan
@@ -28,6 +29,7 @@ import art_rooms
 import art_set
 import art_sheet
 import art_sprite_review
+import art_stability
 import art_stage
 import art_street
 import art_tiles
@@ -46,6 +48,8 @@ def arguments():
     art_master.register(commands)
     art_idle.register(commands)
     art_backdrop.register(commands)
+    art_layers.register(commands)
+    art_stability.register(commands)
     art_dailies.register(commands)
     art_concept.register(commands)
     art_retouch.register(commands)

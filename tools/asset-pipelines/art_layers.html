@@ -1,0 +1,45 @@
+<div class="row split" id="toolbar"><div class="row" id="looks"></div></div>
+<section>
+<figure>
+<div class="paper" id="paper"><img id="view" alt="当前画稿"></div>
+<figcaption><span id="selected"></span><a id="png" download>保存原尺寸 PNG</a></figcaption>
+<div class="row"><label>单看图层　<select id="solo"><option value="-1">完整场景</option></select></label><button id="compare">对照原彩</button></div>
+</figure>
+<aside><h2>从远到近</h2><div id="layers"></div><p class="group note compact" id="total"></p></aside>
+</section>
+<footer>白色遮罩允许换色，黑色保留原彩。半透明仅调整颜色，合成时仍用原透明度。<br>各层计数包含被前景遮住的像素。离线底稿未加入角色、界面和实时光照。</footer>
+<script>
+setup('分层换色', `${data.layers.length} 层　·　${data.views.length-2} 套候选`);
+let active=0, previous=2;
+for(const [i,view] of data.views.entries()) {
+  const button=document.createElement('button'); button.textContent=view.name;
+  button.onclick=()=>{active=i; if(i) previous=i; show()}; $('looks').append(button);
+}
+for(const [i,layer] of data.layers.entries()) $('solo').add(new Option(layer.id,i));
+function show(){
+  const view=data.views[active], index=+$('solo').value;
+  for(const [i,button] of Array.from($('looks').children).entries()) button.setAttribute('aria-pressed',String(i===active));
+  $('view').src=$('png').href=index===-1 ? view.scene : view.layers[index].image;
+  $('selected').textContent=`${view.name} · ${index===-1?'完整场景':data.layers[index].id}`;
+  $('compare').textContent=active?'对照原彩':`看${data.views[previous].name}`;
+  $('layers').replaceChildren();
+  for(const [i,layer] of data.layers.entries()){
+    const block=document.createElement('div'); block.className='group';
+    const row=document.createElement('div'); row.className='row split';
+    const name=document.createElement(i===index?'strong':'span'); name.textContent=layer.id;
+    const detail=document.createElement('small');
+    detail.textContent=layer.protected?'原层保护':active?`改色 ${view.layers[i].changed.toLocaleString()} px`:`可改 ${layer.editable.toLocaleString()} px`;
+    row.append(name,detail);block.append(row);
+    if(view.ramps && !layer.protected){
+      const stops=view.ramps[layer.id], bar=document.createElement('div');bar.className='ramp';
+      bar.style.background=`linear-gradient(to right, ${stops.map(([v,c])=>`${c} ${v/2.55}%`).join(',')})`;
+      bar.title=stops.map(([v,c])=>`${v} ${c}`).join(' · ');block.append(bar);
+    }
+    if(layer.mask){const link=document.createElement('a');link.href=layer.mask;link.textContent='查看遮罩';link.className='compact';block.append(link)}
+    if(layer.translucent){const caption=document.createElement('small');caption.textContent=` 半透明 ${layer.translucent.toLocaleString()} px`;block.append(caption)}
+    $('layers').append(block);
+  }
+  $('total').textContent=`分层 PNG 合计 ${(view.bytes/1024).toFixed(1)} KiB`;
+}
+$('solo').onchange=show; $('compare').onclick=()=>{active=active?0:previous;show()}; show();
+</script>

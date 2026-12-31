@@ -5,7 +5,7 @@ import { journeys, milestoneCoverage } from './fun-journey.mjs';
 import { divergence } from './fun-variants.mjs';
 import { branchPatterns, branchTable, fixedSolutions, sameResult } from './fun-contrasts.mjs';
 import { revealDecision } from './study-view.mjs';
-import { buildContrasts, buildJourneys } from './fun-build.mjs';
+import { buildContrasts, buildJourneys, payoffWindows } from './fun-build.mjs';
 
 const sources = { playerObservation: 'human-playtest', presentation: 'presentation', persona: 'synthetic-persona' };
 const sourceOf = spec => Object.hasOwn(sources, spec.kind) ? sources[spec.kind] : 'simulation';
@@ -15,6 +15,8 @@ const codes = {
   fixed: ['common', 'noCommon'], variant: ['improved', 'worse', 'unchanged'],
   buildTransformation: ['old_action_value_increased', 'old_action_value_decreased', 'old_action_value_reversed', 'unchanged_action'],
   buildJourney: ['notFormed', 'noRecordedInvestment', 'notPaid', 'paidOnce', 'paidAgain', 'probe'],
+  payoffWindow: ['noInvestment', 'closedBeforeInvestment', 'noOpportunity', 'lateOpportunity', 'unusedOpportunity', 'latePayoff', 'onTime'],
+  choicePayoff: ['notOffered', 'notChosen', 'noChance', 'blocked', 'unused', 'noImpact', 'paidOnce', 'paidAgain'],
   agency: ['playerChoice', 'automaticChoice', 'noAlternative', 'unknownActor', 'notReached'],
   capability: ['newCapability', 'alreadyCapable', 'stillUnable', 'capabilityLost'],
 };
@@ -67,6 +69,11 @@ function protocol(plan) {
       check(spec.unit === 'entityLife' && (spec.stepSeq == null || Number.isSafeInteger(spec.stepSeq) && spec.stepSeq >= 0), '存量单位或步骤无效');
     }
     if (spec.kind === 'milestone') text(spec.event, 'milestone.event');
+    if (spec.kind === 'choicePayoff') {
+      for (const field of ['action', 'scope', 'target', 'readyPredicate', 'opportunityUnit']) text(spec[field], `${spec.id}.${field}`);
+      if (spec.policy !== undefined) text(spec.policy, 'policy');
+      check(['player', 'automatic', 'unknown'].includes(spec.control), 'choicePayoff 需要声明触发控制方');
+    }
     if (spec.kind === 'agency') {
       text(spec.event, 'agency.event');
       check(spec.minOptions === undefined || Number.isSafeInteger(spec.minOptions) && spec.minOptions >= 2, 'agency.minOptions 需为至少 2 的整数');
@@ -130,6 +137,46 @@ function variantsFor(input, spec, variant, add, maps) {
   }
 }
 
+// Measure the first offer, not the best later attempt. Only a complete local
+// simulation at this decision can distinguish zero opportunities from no data.
+function choicePayoff(spec, input, byRun, split, add) {
+  const seen = new Set();
+  for (const run of input.runs) {
+    if (run.split !== split || run.origin !== 'normal' || (spec.policy && spec.policy !== run.policy)) continue;
+    const key = JSON.stringify([run.rootId, run.policy]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const summary = byRun.get(run.id);
+    const step = run.steps.find(s => s.offered.includes(spec.action));
+    const detail = { policy: run.policy, scenario: run.scenario, stepSeq: step?.seq ?? null, end: run.end,
+      chosen: step?.action ?? null, actor: step ? actorOf(step, run) : null };
+    const missing = (reason, status = 'uncovered') => add(null, [run.id], { ...detail, reason }, status);
+    if (!run.steps.length || !['won', 'lost', 'natural'].includes(run.end)) {
+      missing(run.reason ?? '开局记录不完整');
+    } else if (!step) add('notOffered', [run.id], detail);
+    else if (!step.accepted || !step.offered.includes(step.action) || detail.actor === 'automatic' || uniqueChoices(step.offered).length < 2) {
+      missing('首次提供时无自主选项或输入未被接收');
+    } else if (step.action !== spec.action) add('notChosen', [run.id], detail);
+    else {
+      const clip = summary.clips.find(c => c.clock === 'simulation' && c.stepSeq === step.seq && c.scope === spec.scope);
+      if (!clip?.measurement) { missing('缺同一步、同范围的局部规则测量'); continue; }
+      const { measurement: m, payoff: p } = clip;
+      detail.sourceRef = clip.sourceRef;
+      detail.clipRef = clip.evidenceRef;
+      if (m.source !== run.origin || m.target !== spec.target || m.footageOnly || p.control !== spec.control ||
+          p.opportunityUnit !== spec.opportunityUnit || p.readyPredicate !== spec.readyPredicate) {
+        missing('样本来源、目标或机会口径不符', 'incomparable');
+        continue;
+      }
+      if (!m.complete || !m.reached || p.readyMs === null) { missing(m.reason ?? '窗口未完成或未成型'); continue; }
+      const code = p.paid ? (p.postPayoff.paid ? 'paidAgain' : 'paidOnce') : p.used ? 'noImpact'
+        : !p.chances ? 'noChance' : p.blocked === p.chances ? 'blocked' : 'unused';
+      add(code, [run.id], { ...detail, chances: p.chances, blocked: p.blocked, used: p.used, paid: p.paid,
+        firstPayoff: p.firstPayoff, postPayoff: p.postPayoff, objective: m.objective, value: m.value }, 'observed', clip.evidenceRef);
+    }
+  }
+}
+
 function observe(spec, ctx) {
   const { input, byRun, branches, variants, observations } = ctx;
   const split = spec.split ?? 'discovery', evidenceKind = sourceOf(spec);
@@ -176,6 +223,19 @@ function observe(spec, ctx) {
     result.transformation = buildContrasts(spec, rows, add);
   } else if (spec.kind === 'buildJourney') {
     buildJourneys(spec, input, split, add);
+  } else if (spec.kind === 'payoffWindow') {
+    result.deadline = spec.deadline;
+    payoffWindows(spec, input, split, add);
+  } else if (spec.kind === 'choicePayoff') {
+    result.action = spec.action;
+    result.scope = spec.scope;
+    result.target = spec.target;
+    result.opportunityUnit = spec.opportunityUnit;
+    choicePayoff(spec, input, byRun, split, add);
+    result.groups = Array.from(Map.groupBy(cases, c => JSON.stringify([c.detail.scenario, c.detail.policy])).values(), group => ({
+      scenario: group[0].detail.scenario, policy: group[0].detail.policy, started: group.length,
+      counts: Object.fromEntries(Array.from(Map.groupBy(group, c => c.code ?? c.status), ([code, rows]) => [code, rows.length])),
+    }));
   } else if (spec.kind === 'agency') {
     const minOptions = spec.minOptions ?? 2;
     for (const run of runs.filter(r => r.origin === 'normal')) {
@@ -362,6 +422,10 @@ export function analyzeFunStudy(input, { traces = new Map(), plan: saved, focus,
   const gaps = [];
   for (const report of reports.values()) {
     if (report.transformation?.uncoveredPairs) gaps.push(`${report.id} 有 ${report.transformation.uncoveredPairs} 组四格缺证，不能推断反转`);
+    if (report.kind === 'payoffWindow') {
+      const missing = report.cases.filter(c => c.status === 'uncovered');
+      if (missing.length) gaps.push(`${report.id} 缺少完整的投入与截止对照，见 ${missing[0].caseId}（${missing[0].detail.reason}）`);
+    }
   }
   const incomplete = journey.runs.filter(run => Object.values(run.stocks).some(s => s.status !== 'observed'));
   if (incomplete.length) gaps.push(`${incomplete.length} 条记录存量缺失或无法核平，相关存量不参与比较`);
@@ -385,6 +449,16 @@ export function analyzeFunStudy(input, { traces = new Map(), plan: saved, focus,
   const feedback = [...reports.values()].filter(r => r.evidenceKind === 'human-playtest').flatMap(r =>
     r.cases.filter(c => c.status === 'observed').map(c => ({ check: r.id, runId: c.ids[0], caseId: c.caseId, code: c.code, ...c.detail })));
   const segmentFeedback = feedback.filter(f => segment && segment.runId === f.runId && segment.decision.seq === f.stepSeq);
+  if (segment) {
+    const payoffs = [];
+    for (const report of reports.values()) {
+      if (report.kind !== 'choicePayoff') continue;
+      const row = report.cases.find(r => r.ids[0] === segment.runId && r.detail.stepSeq === segment.decision.seq);
+      if (row) payoffs.push({ check: report.id, caseId: row.caseId, action: report.action, code: row.code,
+        status: row.status, contraryCaseIds: results.filter(h => h.scope === report.id).flatMap(h => h.contraryCaseIds) });
+    }
+    if (payoffs.length) segment.payoffs = payoffs;
+  }
   if (segment && !segmentFeedback.length) gaps.push('本次选择没有对应步骤的真人意见，其他片段的评价不代入');
   strings(plan.decided ?? [], 'decided');
   return { game, build, question: plan.question, decision: plan.decision, preserve: plan.preserve, alternatives: plan.alternatives,

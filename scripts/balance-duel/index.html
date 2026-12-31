@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>反击之前 · 交锋推演</title>
+<style>
+:root{--ink:#172f32;--jade:#007067;--red:#a33925;--ochre:#d59d45;--line:#c9c7b9;--soft:#546363;--gk-ui-surface:#f9f6ec;--gk-ui-surface-alt:#f0ecdc;--serif:Georgia,"Songti SC",SimSun,serif}
+*{box-sizing:border-box}body{margin:0;background:#e8e5d9;color:var(--ink);font:15px/1.55 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{background:var(--gk-ui-surface);max-width:1120px;margin:24px auto;padding:25px 38px;border-top:5px solid var(--ink)}
+header,nav,.row,.key,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.line,.row{justify-content:space-between}
+h1,h2,p{margin:0}h1,h2,.result{font-family:var(--serif);font-weight:bold}h1{font-size:clamp(30px,4vw,44px);letter-spacing:.06em}h2{font-size:20px}
+header svg{width:144px}header small{font-size:13px;color:var(--jade);letter-spacing:.15em}nav{padding:18px 0;gap:8px;border-bottom:2px solid var(--ink)}
+button,input,select{font:inherit;color:inherit;background:#fffdf7;border:1px solid var(--line);border-radius:2px;min-height:36px;padding:5px 9px}
+button,select,summary{cursor:pointer}button:hover,summary:hover{color:var(--jade);border-color:currentColor}button:active{background:var(--ink);color:white}
+:focus-visible{outline:3px solid var(--ochre);outline-offset:2px}nav button:first-child{color:var(--gk-ui-surface);background:var(--ink)}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:35px;margin-top:20px}form{border-right:1px solid var(--line);padding-right:28px}
+.row{margin:10px 0;gap:6px}.row input{width:88px;text-align:right}.row select{max-width:62%}.pair{display:flex;gap:10px;margin:10px 0}.pair label{flex:1;min-width:0}.pair input{display:block;width:100%;margin-top:4px}
+input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--jade);vertical-align:middle;margin:0 6px 0 0}
+summary{font-weight:bold;padding:10px 0;color:var(--ink)}details,form h2+div{margin-top:8px}details,form .section{border-top:1px solid var(--line)}form .section{margin:16px 0;padding-top:16px}
+[hidden]{display:none!important}#error{color:var(--red);font-weight:bold}.fine,small,footer{color:var(--soft);font-size:13px}.fine{margin-top:6px}
+.result{font-size:clamp(22px,3vw,30px);line-height:1.35;margin-bottom:6px}#reason{color:var(--soft)}
+.key{margin:18px 0 8px;font-size:13px;gap:16px}.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.kill{background:var(--jade)}.risk{background:var(--red)}.stop{background:var(--ochre)}.bar{height:15px;display:flex;overflow:hidden;margin:7px 0 5px;background:#e5e1d6}.bar i{display:block}
+.weapon{margin:13px 0 16px}.weapon b{font-size:17px}.weapon strong{font:700 28px/1.15 var(--serif);color:var(--jade)}.weapon .line:last-child{font-size:14px;gap:6px}.danger{color:var(--red)}
+#chance{border-left:4px solid var(--ochre);background:var(--gk-ui-surface-alt);padding:10px 14px;margin:18px 0;font-size:14px}
+table{width:100%;font-size:14px;text-align:right;border-collapse:collapse;margin-top:8px}td,th{padding:7px 3px;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--soft)}th:first-child,td:first-child{text-align:left}
+#events .deadline{color:var(--red);font-weight:bold}.after{color:var(--soft)}.distribution{display:flex;gap:6px 20px;flex-wrap:wrap;margin-bottom:8px}.distribution b{font-weight:500;color:var(--jade)}
+footer{border-top:2px solid var(--ink);padding-top:14px;margin-top:20px}footer p+p{margin-top:6px}
+@media(max-width:850px){main{margin:0;padding:18px}.layout{grid-template-columns:245px minmax(0,1fr);gap:18px}form{padding-right:16px}}
+@media(max-width:680px){.layout{display:block}form{border:none;padding:0;margin-bottom:15px}header svg{width:84px}nav{gap:6px}nav button{font-size:14px}main{padding:14px}.row{margin:8px 0}.key{gap:10px}#events{font-size:13px}form .section{padding-top:10px;margin:10px 0}header small{letter-spacing:0}.line{gap:4px}}
+</style>
+<main>
+<header><div><small>数值练习　／　交锋推演</small><h1>反击之前</h1></div>
+<svg viewBox="0 0 148 78" aria-hidden="true"><circle cx="93" cy="38" r="33" fill="#d59d45"/><path d="M6 56h30l6-9L134 9l-14 16-76 33-9 9-8-1z" fill="#172f32"/><path d="M38 41l12 28m-10-23 9 20" stroke="#007067" stroke-width="6"/><path d="M52 51l67-33" stroke="#f9f6ec" stroke-width="2"/><path d="M101 45l31-10-3 21-22 12z" fill="#a33925"/><path d="M86 30l4-16m-14 20L55 18m33 31-1 18" stroke="#f9f6ec" stroke-width="3"/></svg></header>
+<nav aria-label="载入例题"><button id="reset">重置例题</button><button id="threshold">敌人剩 15 血</button><button id="tie">第二击撞上反击</button><button id="stun">活着也能打断</button><button id="pity">差一抽保底</button></nav>
+<div class="layout">
+<form id="config" autocomplete="off">
+<h2>交手条件</h2>
+<div class="pair"><label>敌人剩余生命<input name="hp" type="number" min="1" max="9999" required></label><label>反击拍数<input name="counterTick" type="number" min="0" max="999" required></label></div>
+<label class="row">同拍先后<select name="sameTick"><option value="counter-first">敌方先反击</option><option value="attack-first">我方先命中</option></select></label>
+<div class="section">
+<label class="row">乙刀高伤规则<select name="mode"><option value="independent">每击独立</option><option value="prd">连空递增 · PRD</option><option value="pity">软硬保底</option><option value="bag">两签不放回</option></select></label>
+<label id="rate" class="row"><span>高伤概率（%）</span><input name="percent" type="number" min="0" max="100" required></label>
+<label class="row" id="misses">已有连空次数<input name="misses" type="number" min="0" max="1000" required></label>
+<div class="pair" id="guarantee"><label>基础概率维持几抽<input name="soft" type="number" min="0" max="99" required></label><label>第几抽必出<input name="cap" type="number" min="1" max="100" required></label></div>
+<label class="row" id="remaining">袋中余签<select name="bag"><option value="both">高低各一</option><option value="high">只剩高伤</option><option value="low">只剩低伤</option></select></label>
+<label><input name="interrupt" type="checkbox">乙刀高伤可打断本次反击</label>
+</div>
+<details id="tuning"><summary>改伤害、连击与出手时刻</summary>
+<label class="row">甲刀固定伤害<input name="fixed" type="number" min="0" max="999" required></label>
+<div class="pair"><label>乙刀低伤<input name="low" type="number" min="0" max="998" required></label><label>乙刀高伤<input name="high" type="number" min="1" max="999" required></label></div>
+<label class="row">第二击起倍率（%）<input name="comboPercent" type="number" min="0" max="500" required></label>
+<div class="pair"><label>首击拍数<input name="first" type="number" min="0" max="99" required></label><label>间隔拍数<input name="gap" type="number" min="1" max="99" required></label><label>连击数<input name="hits" type="number" min="1" max="12" required></label></div>
+<p class="fine">每击先判高低伤，再乘当击倍率并向下取整。改为 150% 可观察半点伤害落在哪边。</p>
+</details>
+</form>
+<section aria-live="polite">
+<p id="error" role="alert"></p>
+<div id="report">
+<h2 id="verdict" class="result"></h2><p id="reason"></p>
+<div class="key"><span><i class="kill"></i>抢先击杀</span><span><i class="stop"></i>存活但被打断</span><span><i class="risk"></i>遭到反击</span></div>
+<div id="fixed" class="weapon"></div><div id="variable" class="weapon"></div>
+<p id="chance"></p>
+<h2>每一拍发生了什么</h2>
+<table id="events"><thead><tr><th>顺序</th><th>甲首次击杀</th><th>乙首次击杀</th><th>乙未击杀</th></tr></thead><tbody></tbody></table>
+<p class="fine" id="timing"></p>
+<details id="distribution"><summary>查看累计伤害分布</summary><div id="totals"></div><p class="fine">分母为全部路径。计入致命一击的溢出伤害，击杀后停手。截止点以后不再补刀。</p></details>
+</div>
+</section>
+</div>
+<footer><p>试着换手　先只改敌人生命，再让第二击与反击同拍，交换先后。若低伤要等出招后才揭晓，你还能收手、格挡，还是只能承担反击？</p>
+<p>独立教学模型 · 以规则给出的条件概率枚举，无护甲与回血。打断只取消这次反击，仍按原定拍数截止。保留地址栏中 # 后的参数可重现本题。</p></footer>
+</main>
+</html>

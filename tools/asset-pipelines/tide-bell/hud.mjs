@@ -1,4 +1,4 @@
-import { beastDuration, exposed } from './src/core/battle.ts'
+import { beastDuration, exposed, hammers } from './src/core/battle.ts'
 import { layer } from './quay.mjs'
 
 const ink='#19152d', gold='#ffd18b', ivory='#fff1c8', aqua='#9ff9e1', dim='#a7a1b8'
@@ -62,23 +62,39 @@ export function hud(p,s,mode,pressed,cache){
   const compact=p.canvas.height>424
   const note=mode.paused?`暂停  ${s.tick} 帧${mode.scene?'   N 下一次交手':''}` : mode.auto?'自动演示   按 R 挑战':kiln?'雪 窑 裂 瓷':'潮 钟 断 甲'
   const message=compact&&mode.paused?note:hint(s,mode.auto,enemy)
+  const review=mode.drill||mode.scene&&!mode.auto&&mode.paused
+  const history=review?mode.history.join('   '):''
   const warning=s.boss==='windup', banner=s.tick-s.at>45?s.result:null
   // Only the separate HUD texture can retain pixels. The original canvas repaints the world underneath.
   if(cache){
     let buttons=0
     if(pressed.size)for(let i=0;i<controls.length;i++)if(pressed.has(controls[i][0]))buttons|=1<<i
     if(cache.message===message&&cache.note===note&&cache.warning===warning&&cache.banner===banner&&
+      cache.hammer===s.hammer&&cache.drill===mode.drill&&cache.history===history&&(!review||cache.frame===s.frame)&&
       cache.weapon===s.weapon&&cache.hp===s.hp&&cache.armor===s.armor&&cache.heart===s.heart&&
       cache.buttons===buttons&&cache.auto===mode.auto&&cache.fx===mode.fx&&cache.depth===mode.depth&&cache.light===mode.light)return false
     cache.message=message;cache.note=note;cache.warning=warning;cache.banner=banner
+    cache.hammer=s.hammer;cache.drill=mode.drill;cache.history=history;cache.frame=s.frame
     cache.weapon=s.weapon;cache.hp=s.hp;cache.armor=s.armor;cache.heart=s.heart
     cache.buttons=buttons;cache.auto=mode.auto;cache.fx=mode.fx;cache.depth=mode.depth;cache.light=mode.light
     p.clearRect(0,0,640,p.canvas.height)
     p.fillStyle='#17142bc9';p.fillRect(0,318,640,42)
   }
   if(mode.scene){
-    plate(p,248,9,144,28,plain)
-    text(p,320,23,kiln?'雪窑   M 切至潮钟':'潮钟   M 切至雪窑',aqua)
+    const timing=hammers[s.hammer]
+    const variant={original:'原锤',recovery:'延收',late:'迟落'}[s.hammer]
+    plate(p,122,9,114,28,s.hammer==='original'?plain:on)
+    text(p,179,23,`T ${variant} ${timing.length}/${timing.contact}`,gold)
+    plate(p,240,9,126,28,plain)
+    text(p,303,23,kiln?'雪窑  M 去潮钟':'潮钟  M 去雪窑',aqua)
+    plate(p,370,9,92,28,mode.drill?on:plain)
+    text(p,416,23,`Y ${mode.drill?.name??'同招对比'}`,gold)
+    if(review){
+      const phase=s.hero==='strike'?`出招 ${s.age} 步`:s.hero==='hurt'?'受击':s.hero==='dodge'?'闪避':'待招'
+      plate(p,18,42,604,38,plain)
+      text(p,320,53,`输入帧 ${s.frame}   战斗步 ${s.tick}   ${phase}   顿帧 ${s.freeze}    ${mode.drill?'T 换锤   Shift+Y 重放':'Y 同招对比'}`,aqua)
+      text(p,320,69,history||'按 J 出手   K 闪避   L 换武   句点单步',ivory)
+    }
   }
   plate(p,10,9,108,28,plain); weapon(p,16,14,s.weapon==='hammer')
   text(p,48,23,s.weapon==='hammer'?'重锤':'快剑',gold)

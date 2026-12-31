@@ -1,0 +1,54 @@
+[
+  {
+    "project": "pixel-world", "issueId": "scene-style", "scope": "runtime-screen",
+    "id": "edges-plan", "topic": "整景画法", "version": "22", "kind": "proposal", "origin": "designer",
+    "text": "试用跨帧跟踪与明暗边界调整，检验两处高清场景能否用同样的规则收整轮廓。",
+    "reason": "短边也可能是稳定结构，需要比较有无跟踪。",
+    "source": "docs/plans/retro-diffusion-workflow-integration.md#第二十三批跨帧轮廓与明暗形状"
+  },
+  {
+    "project": "pixel-world", "issueId": "scene-style", "scope": "runtime-screen",
+    "id": "edges-try", "topic": "整景画法", "version": "23", "kind": "confirmed", "origin": "user",
+    "text": "同意试验第二十三批。",
+    "reason": "只确定试验范围，美术另选。",
+    "source": "docs/plans/retro-diffusion-workflow-integration.md#第二十三批跨帧轮廓与明暗形状"
+  },
+  {
+    "project": "pixel-world", "issueId": "scene-style", "scope": "runtime-screen",
+    "id": "edges-result", "topic": "整景画法", "version": "23", "kind": "verified", "origin": "inspection",
+    "text": "池塘微转单开历史相对关闭仅少 45 次同格灰差超过 32 的反向变化。池塘静止重绘 GPU 中位数为原版 1.217 ms、整套试验 7.266 ms。",
+    "reason": "开关对照与整套成本有不同基准。只测本机高清制作场景，不能推断用户偏好。",
+    "source": "docs/plans/retro-diffusion-workflow-integration.md#第二十三批跨帧轮廓与明暗形状"
+  },
+  {
+    "project": "pixel-world", "issueId": "scene-style", "scope": "runtime-screen",
+    "id": "edges-stop", "topic": "整景画法", "version": "23", "kind": "rejected", "origin": "user",
+    "text": "整景渲染优化到此结束，保留原画法。",
+    "reason": "对比原版改善有限，性能代价过大。",
+    "source": "docs/plans/retro-diffusion-workflow-integration.md#第二十三批跨帧轮廓与明暗形状",
+    "example": {"file":"test-results/pixel-environment/twenty-third/pond-sun-final.png","goal":"用同一套算法整理整景轮廓和明暗","subject":"森林池塘综合版","camera":"晴日临水 F72","size":"1440x810","limits":"历史对照为池塘原版。停止整景试验不等于否决每种材质。"}
+  },
+  {
+    "project": "pixel-world", "issueId": "scene-style", "scope": "runtime-screen",
+    "id": "edges-review", "topic": "整景画法", "version": "23", "kind": "proposal", "origin": "designer",
+    "text": "下次若同类修线只改善局部统计，先查造型和受光所需信息，保留认可版。",
+    "reason": "在同一镜头提出能改变整体取舍的新证据前，不继续叠加高成本的通用修线。",
+    "review": {"recommendation":"edges-plan","choice":"edges-try","result":"edges-result","feedback":"edges-stop"},
+    "source": "docs/plans/pixel-world-trees.md#为什么晴坡这次变化更明显"
+  },
+  {
+    "project": "pixel-world", "issueId": "scene-style", "scope": "runtime-screen",
+    "id": "meadow-light", "topic": "晴坡画法", "version": "meadow-1", "kind": "verified", "origin": "inspection",
+    "text": "同机位从原版切到仅草地已见大片明暗。保持新版草地，仅关闭根点取光，斜影边界变平，大块颜色仍在。",
+    "reason": "根点取光影响影缘。草簇形状、配色、疏密和自投影未分别隔离。",
+    "source": "docs/plans/pixel-world-trees.md#工作区实景与复验"
+  },
+  {
+    "project": "pixel-world", "issueId": "scene-style", "scope": "runtime-screen",
+    "id": "meadow-keep", "topic": "晴坡画法", "version": "meadow-1", "kind": "confirmed", "origin": "user",
+    "text": "认可晴坡树、石、草整套画法，可以替代样景原版。侧面树冠、岩石切面与草花造型三项先记录。",
+    "reason": "选稿针对整套画法，未指定某一项是决定因素。",
+    "source": "docs/plans/pixel-world-trees.md#晴坡选稿与后续优化",
+    "example": {"file":"test-results/pixel-polish/meadow-before/trial.png","goal":"树、岩石和草地像精心绘制的像素画","subject":"晴坡全开","camera":"晴坡 F0 3°","size":"1280x720","limits":"精修前选稿，640×360 逻辑画幅。对照为普通种植器，不能与池塘异景排名，未确认水面或通用默认。"}
+  }
+]

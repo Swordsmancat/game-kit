@@ -15,6 +15,30 @@ node scripts/authoring-bench/index.mjs grade price --project .local/outpost-a
 
 每次判卷重启独立进程，从源码加载规则，另开浏览器从正常页面点击并重开。空白题直接以页面输入、两条成功路线、失败和重开判断。检查文件增删、非目标字段、判卷中写入和回退后的文件字节。只忽略根目录 `.local/game-kit-content/<UUID>.json` 的事务记录和空目录。无收据时在副本逆向恢复题目允许的文件。加 `--undo RECEIPT.json` 会核对当前目录、收据、备份与版本，在新副本重放改动，再用新收据原路撤销。两种检查都保留交卷目录。通过代表这些用例成立，不证明玩法有趣或资产文件已实际播放。
 
+## 玩法与美术判断对照
+
+`judgment` 用一对独立作品或两份选择记录回答一道题。先看[三类题的区分](../../.agents/skills/game-design/evals/quality.md#分开检验选案创作与返修)。只用有权处理的本地材料，目录放在 `.local/`。每件交一个非空、自包含、同扩展名的文件，例如可玩的单页、归档、整屏 PNG 或原速片段。先去除文件正文、画面和元数据中的作者、版本、答案等提示。工具仅随机更换外部文件名、核对摘要，不打开作品执行代码，也不会识别内部泄漏。
+
+```json
+{"issueId":"landing-read","mode":"select","scope":"runtime-screen","prompt":"哪版更适合看清落点？","group":"harbor","split":"holdout","calibrationGroups":["ridge"]}
+```
+
+`issueId` 与 `scope` 沿用[设计记忆](../../docs/DESIGN_WORKFLOW.md#按问题找正反例)。同一场景或近似版本用同一 `group`，把已用于调校的组列入 `calibrationGroups`。旧题用 `split: regression`。`holdout` 不得与已知组重合。工具按声明检查，不能识别换名的重复材料。题面与预算在创作前约定。
+
+```powershell
+$t = 'scripts/authoring-bench/index.mjs'
+$p = node $t judgment prepare plan.json .local/pair first.png second.png | ConvertFrom-Json
+# 只把 $p.publicDir 单独交给评审。两个会话独立，回执和私有答案留在评审环境之外。
+$f = node $t judgment freeze .local/pair $p.privateSha256 before.json after.json | ConvertFrom-Json
+# 单独保管 $f.freezeSha256。获得同意、实际看过作品后按原顺序填 ballot.json。
+node $t judgment reveal .local/pair $f.freezeSha256 .local/pair/ballot.json
+```
+
+- **选案**用 `select`。两位评审看同一个 `blind/`，从 `task.json` 取 `packetSha256`。两份记录按旧流程、新流程的顺序提交，例如 `{"packetSha256":"实际摘要","session":"s1","model":"实际型号","protocol":"相同预算与权限标识","pick":"A","rejected":[],"reason":"转身时仍能看清脚边","preserve":"逆光姿态","disconfirm":"落水时认错目标"}`。`pick` 可用 `A/B/both/none/unknown`，分别表示偏爱一版、并列保留、全拒、未知。只有明确淘汰才写入 `rejected`，全拒默认淘汰两份。两份记录的模型与协议相同，会话不同。
+- **创作**用 `create`。`prepare` 依次传旧流程、新流程的作品。两份作者记录用本人的 `workSha256`（文件字节摘要）和正整数 `attempts` 替代选案的 `packetSha256,pick,rejected`，保留其他字段。**返修**用 `revise`。题面另列 `fix` 和 `protect`，`prepare` 最后再传原版文件，每份作者记录加 `originalSha256`。三个模式都可带下文 `metrics` 的累计成本，未测留空。准备命令需用新目录，封存不可覆盖。
+- **反馈**在独立评审先完成自由描述后再核对私有判据。获准才填 `consented:true`，逐件填 `seen` 和 `keep`，未看过的 `keep` 留 `null`。两件候选的实际差异 `distinct` 取 `true/false/null`，`pick` 同上。返修还要看 `original`，分别给三件的 `fix` 与 `protect` 填目标是否成立，附简短匿名 `evidence`。未看完时 `pick` 留 `unknown`、`distinct` 留 `null`。没有获准反馈就停在封存。工具不验证声明的时序、独立性和同意。
+- **解读**先看 `anyKept`、`distinct`。选案的 `change` 只计有差异且双方明确的取舍变化，`missed` 只列明确错杀，`recommendedRejected` 列误推。制作看 `preferredArm`，另看 `repaired` 与 `regression`。原问题未建立或保护项原来就未知时相应结论留空。同题同时有修复和退步时两项都保留。不要把不同范围、不同题或未知合成一个总分。
+
 ## 独立会话对照
 
 用同一初始副本、模型、权限和时限分别准备两组。若原项目仍在修改，先 `prepare price --project .local/frozen`，之后每次 `prepare` 和 `grade` 都传 `--baseline .local/frozen`。`--protocol` 是操作者记录的相同权限与预算条件。会话身份、模型和费用取自真实运行记录，CLI 不调用模型。以下参数用实际标识和记录替换。

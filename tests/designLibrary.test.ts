@@ -624,6 +624,9 @@ describe('game-design distillation library (library.py)', () => {
     ['换了图也局局那几招', 'mastery-transfer'],
     ['预测骨牌倒下的先后次序', 'emergent-depth'],
     ['开场就只能等它播完', 'evolving-affordances'],
+    ['能躲开但一躲就断连，硬吃伤害更划算', 'meaningful-choice'],
+    ['操作马上恢复，每次还得重新跑图', 'productive-failure'],
+    ['升级了也没感觉，每次强化都没怪可打', 'earned-payoff'],
   ])('finds a relevant reading for %s without a profile', (question, id) => {
     const result = run(['search', '--text', question]);
     expect(result.out.principles).toContainEqual(expect.objectContaining({ id, matchBasis: expect.any(Array) }));

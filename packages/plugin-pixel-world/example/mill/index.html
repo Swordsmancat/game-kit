@@ -14,11 +14,14 @@ h1{font:600 21px Georgia,'SimSun',serif;margin:0;color:var(--lit);letter-spacing
 canvas{display:block}#river:active{cursor:grabbing}button,select{font:inherit;white-space:nowrap;cursor:pointer;color:var(--paper);background:var(--gk-ui-surface);border:0;padding:7px 11px;border-radius:3px;min-height:36px}
 button:hover,select:hover{background:#305657}button[aria-pressed=true]{background:var(--lit);color:#15292d}
 :focus-visible{outline:2px solid var(--lit);outline-offset:2px}output{font-size:13px;color:var(--muted)}
+[hidden]{display:none}a{color:var(--muted);text-underline-offset:4px}#study{gap:2px;background:#102527;padding:3px;border-radius:5px}#study button{min-height:32px;padding:5px 12px}#study button[aria-pressed=true]{background:#99e0c1;color:#102527}
 @media(max-width:720px){header,footer{padding:9px}button,select{padding:7px 9px}nav,.row{justify-content:center}output{text-align:center;overflow-wrap:anywhere}}
+@media(max-width:520px){#study:not([hidden]):has([data-mode=crafted]){display:grid;grid-template-columns:repeat(4,1fr)}#study button:nth-child(n+5){grid-column:span 2}}
 </style>
 </head>
 <body><main>
 <header><h1>溪谷水磨坊</h1>
+<a id="try" href="?study=crafted">画法对照</a><nav hidden id="study" aria-label="水磨坊画法对照"><button data-mode="original">原版</button><button data-mode="trees">仅树</button><button data-mode="water">仅水</button><button data-mode="both">树与水</button><button data-mode="painted">晴坡与晴汀</button><button data-mode="crafted">水轮拨水</button></nav>
 <nav aria-label="天气"><button data-sky="sun">晴日</button><button data-sky="rain">雨中</button><button data-sky="after">雨后</button><button data-sky="night">雨夜</button></nav>
 <div class="row"><select id="density" aria-label="逻辑分辨率"><option value="1">480 × 270</option><option value="2">960 × 540</option><option value="3" selected>1440 × 810</option></select><button id="pause">暂停</button><button id="step">单帧</button><button id="home">回到原位</button></div></header>
 <div id="river"></div>

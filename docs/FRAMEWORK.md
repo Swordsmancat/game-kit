@@ -60,7 +60,7 @@ flowchart TD
 
 ### 渲染与资产方向
 
-框架的[像素游戏方案](../GLOSSARY.md#像素游戏方案)按运行时分为两套。先看游戏中哪些空间关系需要实时计算，再选素材制作工具。使用三维模型离线制作的镜水庭院仍属二维方案。即使镜头固定，若场景需要根据三维几何实时计算物体之间的遮挡和投影，也可选三维方案。
+框架的[像素游戏方案](../GLOSSARY.md#像素游戏方案)按运行时分为两套。新游戏或整体美术升级时，[把当前实现和两套方案放在同一段操作中比较](../.agents/skills/pixel-art/references/pixel-world.md#在同一处比较)。保留角色和固定镜头也可以选 Pixel World，依据是高差、光影与遮挡需要哪些实时计算。使用三维模型离线制作的镜水庭院仍属二维方案。局部修图、指定导出和单独升级 SDK 沿用既有选择。
 
 | 维度 | 二维 · Pixel Stage | 三维 · Pixel World |
 | --- | --- | --- |
@@ -73,6 +73,19 @@ flowchart TD
 其他画风独立选型。渲染选型先看目标设备上能否交付完整交互和画面，再看帧时间、内存、包体、资源工具和维护成本。未选定后端前，项目无需引入 3D 依赖。无需预先建立跨引擎的材质、节点或全能渲染接口。
 
 横版像素战斗可从[双场景 SDK 示例](../tools/asset-pipelines/README.md#双场景战斗与-sdk)取材。先用 [三套同屏参考](../.agents/skills/pixel-art/SKILL.md#三套同屏参考与实机复验)校对密度、接触点与明暗。Pixel Stage 提供分件姿态采样、附着点、阴影和局部光，PixelFX 按确认事件呈现前后层，游戏自己的规则决定命中。两场共用合法输入，适合换形体后复查表现。
+
+#### 核对游戏实际用到的渲染能力
+
+从游戏 HTML 找到玩家入口实际加载的 JS/TS 模块。在框架根目录执行下列命令，替换游戏目录、模块和地址。仓外项目已有 `gk:pixel-inspect` 时可直接在游戏根运行，省略 `--project`。
+
+```sh
+npm run pixel:inspect -- --project ../my-game --entry src/main.ts --url http://127.0.0.1:5173/ --canvas "#game canvas"
+```
+
+- 不带 `--entry` 或 `--url` 也可以只查 `packages`。区别项目声明、项目根 `node_modules` 内的版本、同伴依赖和选定的包根导出。`sdkVersion` 来自项目关联记录。脚手架选了插件也要在游戏中接线。[水磨坊](../packages/plugin-pixel-world/README.md#画法与拨水)用 `createPixelLandscape` 的 `painted` 选项和 `createPixelWheelSpray`，两项都要核对。工作区可在框架根检查样例，仓外不能借框架已装包推断项目能力。
+- `--entry` 用 esbuild 静态解析本地导入图，列出 `imports` 的来源、包路径和动态分支。未检查传递包内部、运行分支、Vite 专属解析或生产包裁剪。只用 `/pure` 不会创建舞台。项目实际构建和[锁包核对](plans/external-game-consumption.md#已有项目接入与回退)各自验证。
+- `--url` 在独立 Edge 页面采样可见画布，`--canvas` 可选。`canvases` 包含创建与首次绘制调用栈，五秒内没有观察到匹配绘制则退出码为 1。采样不会点击进入关卡，不覆盖子帧、Worker 或所有绘图 API。混淆后的栈可能难以定位。多画布请点名场景画布。只对可信的本地游戏做采样，页面会正常运行，计时另用无采样版本。
+- `renderer` 保持 `unverified`。导入、单个画布调用或样例都无法单独证明最终场景采用了某个插件。核对正常入口、创建与逐帧调用，再用[同镜头实机复验](../.agents/skills/pixel-art/references/pixel-world.md#核对实际接入)说明哪些变化玩家真的能看到。交付分开写开发包、离线素材、实际画法与未测项。
 
 ## AI 持续生产的工作方式
 

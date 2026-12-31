@@ -1,8 +1,12 @@
 import { mixSeed, Rng } from '@game-kit/core';
 import {
-  BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Vector3, Vector4,
-  type ShaderMaterial, type Vector3Like,
+  BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Vector3,
+  type ShaderMaterial,
 } from 'three';
+import { bindLeafFocus, createPixelFocus, type PixelCrownFocus, type PixelFocus } from './focus';
+import { bindFoliage } from './foliage';
+import { woodPath } from './timber';
+import { woodlandCrown } from './woodlandCrown';
 import type { PixelPaint } from './material';
 import type { PixelTerrain } from './terrainMesh';
 import type { PixelWorld } from './world';
@@ -11,8 +15,7 @@ import { samplePixelGrass, type PixelGroveOptions, type PixelGroveTree } from '.
 const TAU = 2 * Math.PI;
 const random = (rng: Rng) => rng.nextU32() / 0x100000000;
 const colors = (...hex: number[]) => hex.map(value => new Color(value));
-const bark = colors(0x433345, 0x62454a, 0x735744, 0x8b7646);
-const summer = colors(0x33715e, 0x418964, 0x75b458, 0x97c550, 0xb9cf54);
+const summer = colors(0x193943, 0x246052, 0x468d53, 0x86b64b, 0xbcd760);
 const meadow = colors(0x75b162, 0x88bd59, 0x93bf53, 0xb6cb60);
 const blades = colors(0x68a5a9, 0xc5eecc, 0xffffff);
 const petals = colors(0xfff5c9, 0xff973c, 0xc1a4ff);
@@ -21,9 +24,9 @@ const pollen = new Color(0xffce49);
 function crownColors(color?: number): Color[] {
   if (color === undefined) return summer;
   const mid = new Color(color);
-  const shade = new Color(0x452943), sun = new Color(0xffdf68);
-  return [mid.clone().lerp(shade, 0.78), mid.clone().lerp(shade, 0.46), mid,
-    mid.clone().lerp(sun, 0.26), mid.clone().lerp(sun, 0.58)];
+  const shade = new Color(0x382640), sun = new Color(0xffdf68);
+  return [mid.clone().lerp(shade, .87), mid.clone().lerp(shade, .53), mid,
+    mid.clone().lerp(sun, .19), mid.clone().lerp(sun, .53)];
 }
 
 /** Bake local coordinates into one indexed mesh, retaining the authored normal field. */
@@ -58,26 +61,21 @@ class Batch {
 
   limb(x: number, y: number, z: number, radius: number,
     tx: number, ty: number, tz: number, tip: number): void {
-    // Horizontal sections join at bends and flatten into spreading buttress roots.
-    let first = 0;
-    for (let i = 0; i < 7; i++) {
-      const dx = Math.cos(i * TAU / 7), dz = Math.sin(i * TAU / 7);
-      const color = bark[(i * 3) % bark.length]!;
-      const a = this.vertex(x + dx * radius, y, z + dz * radius, dx, 0.08, dz, color, 0);
-      this.vertex(tx + dx * tip, ty, tz + dz * tip, dx, 0.08, dz, color, 0);
-      if (i === 0) first = a;
-      const b = i === 6 ? first : a + 2;
-      this.indices.push(a, a + 1, b, b, a + 1, b + 1);
-    }
+    woodPath(this, [[x, y, z, radius], [tx, ty, tz, tip]], 6, .16);
   }
 
-  geometry(): BufferGeometry {
+  geometry(treeEnd?: number): BufferGeometry {
     const mesh = new BufferGeometry();
     mesh.setIndex(this.indices);
     mesh.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
     mesh.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
     mesh.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
     mesh.setAttribute('sway', new Float32BufferAttribute(this.sway, 1));
+    if (treeEnd !== undefined) {
+      const parts = new Int8Array(this.vertexCount);
+      for (let i = 0; i < treeEnd; i++) parts[i] = this.sway[i]! > 0 ? 1 : -1;
+      mesh.setAttribute('plantPart', new BufferAttribute(parts, 1));
+    }
     if (this.crownRanges) {
       const tags = new Uint8Array(this.vertexCount);
       for (let i = 0; i < this.crownRanges.length; i += 3) {
@@ -89,93 +87,41 @@ class Batch {
   }
 }
 
-function spray(batch: Batch, rng: Rng, x: number, y: number, z: number, yaw: number,
-  rise: number, color: Color, sway: number): void {
-  for (let i = -1; i <= 1; i++) {
-    const angle = yaw + i * 0.94 + random(rng) * 0.32;
-    const dx = Math.cos(angle), dz = Math.sin(angle);
-    const length = 0.13 + random(rng) * 0.14, width = length * 0.32;
-    const lift = length * (rise + random(rng) * 0.65 - 0.25);
-    const mx = x + dx * length * 0.5, mz = z + dz * length * 0.5, my = y + lift * 0.62 + 0.02;
-    const ny = 0.85 + rise;
-    const a = batch.vertex(x, y, z, dx, ny, dz, color, sway);
-    batch.vertex(mx - dz * width, my, mz + dx * width, dx, ny, dz, color, sway + 0.08);
-    batch.vertex(x + dx * length, y + lift, z + dz * length, dx, ny, dz, color, sway + 0.16);
-    batch.vertex(mx + dz * width, my, mz - dx * width, dx, ny, dz, color, sway + 0.08);
-    batch.indices.push(a, a + 1, a + 2, a, a + 2, a + 3);
+function tree(batch: Batch, rng: Rng, site: PixelGroveTree, heightAt: PixelGroveOptions['heightAt'],
+  drawCrown = woodlandCrown, mask?: number[]): void {
+  const yaw = random(rng) * TAU, x = Math.cos(yaw) * .16, z = Math.sin(yaw) * .16;
+  const { origin, scale } = batch;
+  // Sample away from the centre in world metres, then return to tree-local space.
+  function ground(dx: number, dz: number) {
+    const y = heightAt(origin.x + dx * scale, origin.z + dz * scale);
+    return y === undefined ? undefined : (y - origin.y) / scale;
   }
-}
-
-function crown(batch: Batch, rng: Rng, palette: Color[], x: number, y: number, z: number,
-  radius: number, height: number): void {
-  const level = y > 3.1 ? 1 : 0;
-  const yaw = random(rng) * TAU, depth = radius * (0.83 + 0.3 * random(rng));
-  const sway = y * 0.18;
-  const bottom = batch.vertex(x, y - height, z, 0, -1, 0, palette[level]!, sway - 0.12);
-  const top = batch.vertex(x, y + height, z, 0, 1, 0, palette[level + 3]!, sway + 0.12);
-  const shell: number[] = [];
-  for (let row = 0; row < 3; row++) {
-    for (let i = 0; i < 8; i++) {
-      const angle = yaw + (i + row * 0.35 + random(rng) * 0.26) * TAU / 8;
-      const dx = Math.cos(angle), dz = Math.sin(angle);
-      const rise = (row - 1) * 0.61 + (random(rng) - 0.5) * 0.3;
-      const reach = Math.sqrt(1 - rise * rise) * (0.85 + random(rng) * 0.27);
-      const px = x + dx * radius * reach, py = y + rise * height, pz = z + dz * depth * reach;
-      // Bias the field upward so a whole lobe catches light together across its facets.
-      const weight = sway + rise * 0.12;
-      shell.push(batch.vertex(px, py, pz, dx, rise * 1.65 + 0.35, dz, palette[level + row]!, weight));
-      if (random(rng) < (row === 0 ? 0.29 : 0.68)) {
-        const tint = Math.min(4, level + row + (rng.chance(22) ? 2 : 1));
-        spray(batch, rng, px, py, pz, angle, rise * 0.65, palette[tint]!, weight);
-      }
-    }
-  }
-  // Custom-colour trees, bark, and flowers keep the original lighting.
-  if (palette === summer) batch.tag(bottom);
-  for (let i = 0; i < 8; i++) {
-    const j = (i + 1) % 8;
-    batch.indices.push(bottom, shell[i]!, shell[j]!, top, shell[j + 16]!, shell[i + 16]!);
-    for (let row = 0; row < 16; row += 8) {
-      const a = shell[i + row]!, b = shell[j + row]!, c = shell[i + row + 8]!, d = shell[j + row + 8]!;
-      batch.indices.push(a, c, b, b, c, d);
-    }
-  }
-}
-
-function tree(batch: Batch, rng: Rng, site: PixelGroveTree, drawCrown?: PixelPlanting['crown'], mask?: number[]): void {
-  const palette = crownColors(site.color);
-  const yaw = random(rng) * TAU, x = Math.cos(yaw) * 0.16, z = Math.sin(yaw) * 0.16;
   for (let i = 0; i < 5; i++) {
-    const angle = yaw + i * TAU / 5, reach = 0.42 + random(rng) * 0.26;
-    batch.limb(Math.cos(angle) * reach, -0.06, Math.sin(angle) * reach, 0.08, 0, 0.36, 0, 0.17);
+    const angle = yaw + i * TAU / 5, reach = .49 + random(rng) * .36;
+    const dx = Math.cos(angle), dz = Math.sin(angle), side = i % 2 ? .1 : -.08;
+    const tx = dx * reach, tz = dz * reach;
+    const end = ground(tx, tz);
+    if (end === undefined || Math.abs(end) > reach * .78) continue;
+    const mx = .57 * tx - dz * side, mz = .57 * tz + dx * side;
+    const mid = ground(mx, mz);
+    if (mid === undefined || Math.abs(mid) > reach * .45 || Math.abs(end - mid) > reach * .42) continue;
+    woodPath(batch, [[0, .48 + .07 * (i % 3), 0, .15], [dx * .24, .24 + mid * .4, dz * .24, .14],
+      [mx, mid + .09, mz, .088], [tx, end - .08, tz, .036]], 6, -.32);
   }
   const forkY = 1.42;
-  batch.limb(0, -0.08, 0, 0.31, -x * 0.5, 0.64, -z * 0.5, 0.19);
-  batch.limb(-x * 0.5, 0.64, -z * 0.5, 0.19, x, forkY, z, 0.16);
-  batch.limb(x, forkY, z, 0.16, 0, 2.86, 0, 0.075);
-  if (drawCrown) {
-    const first = batch.vertexCount;
-    drawCrown(batch, rng, site, palette, x, forkY, z);
-    mask?.push(first, batch.vertexCount);
-    return;
+  woodPath(batch, [[0, -.11, 0, .34], [-x * .62, .46, -z * .62, .235],
+    [-x * .37 + z * .45, .84, -z * .37 - x * .45, .199], [x, forkY, z, .168],
+    [x * .72 - z * .62, 2.08, z * .72 + x * .62, .125], [0, 2.86, 0, .075]], 9, .31);
+  // Two buttresses twist up opposite faces, merging below the first branches.
+  for (let side = -1; side <= 1; side += 2) {
+    woodPath(batch, [[side * z * 2, -.09, -side * x * 2, .135],
+      [side * z * 1.35 - .6 * x, .35, -side * x * 1.35 - .6 * z, .102],
+      [side * (z + .32 * x) - .37 * x, .87, side * (-x + .32 * z) - .37 * z, .059],
+      [x, forkY, z, .04]], 5, -.18);
   }
-  crown(batch, rng, palette, 0, 2.88, 0, 0.93, 0.75);
-  const forks = rng.range(5, 6);
-  for (let i = 0; i < forks; i++) {
-    const angle = yaw + (i + random(rng) * 0.33) * TAU / forks;
-    const dx = Math.cos(angle), dz = Math.sin(angle), reach = 0.85 + random(rng) * 0.21;
-    const elbow = 1.65 + random(rng) * 0.47, y = elbow + 0.76 + random(rng) * 0.26;
-    batch.limb(x, forkY, z, 0.115, dx * 0.67, elbow, dz * 0.67, 0.083);
-    batch.limb(dx * 0.67, elbow, dz * 0.67, 0.083, dx * reach, y, dz * reach, 0.037);
-    crown(batch, rng, palette, dx * reach, y, dz * reach, 0.59 + random(rng) * 0.18, 0.47 + random(rng) * 0.15);
-    if (rng.chance(64)) crown(batch, rng, palette, dx * 1.33 - dz * 0.23, y - 0.14, dz * 1.33 + dx * 0.23, 0.37, 0.3);
-  }
-  for (let i = 0; i < 4; i++) {
-    const angle = yaw + (i + 0.36) * TAU / 4, reach = 0.53 + random(rng) * 0.28;
-    crown(batch, rng, palette, Math.cos(angle) * reach, 3.2 + random(rng) * 0.33,
-      Math.sin(angle) * reach, 0.64 + random(rng) * 0.16, 0.53);
-  }
-  crown(batch, rng, palette, x, 3.67, z, 0.79, 0.61);
+  const first = batch.vertexCount;
+  drawCrown(batch, rng, site, crownColors(site.color), x, forkY, z);
+  mask?.push(first, batch.vertexCount);
 }
 
 function grassShape(): BufferGeometry {
@@ -229,23 +175,16 @@ export interface PixelPlanting {
 }
 
 function treeMaterial(paint: PixelPaint, tagged: boolean) {
-  return paint({ vertexColors: true, wind: 0.12, grain: 0.23, ink: 0.16, doubleSided: true,
+  const material = paint({ vertexColors: true, wind: 0.12, grain: 0.23, ink: 0.16, doubleSided: true,
     surfaceTag: tagged ? 'attribute' : undefined });
+  bindFoliage(material);
+  return material;
 }
 
-export const PIXEL_CROWN_FOCUS_LIMIT = 4;
+export { createPixelFocus, PIXEL_CROWN_FOCUS_LIMIT, type PixelCrownFocus, type PixelFocus } from './focus';
 
-export interface PixelCrownFocus {
-  /** Actor's ground anchor and optional posed weapon endpoint, both in world metres. */
-  readonly foot: Vector3Like;
-  readonly bladeTip?: Vector3Like;
-}
-
-export interface PixelCrownCutout {
+export interface PixelCrownCutout extends PixelFocus {
   readonly planting: PixelPlanting;
-  /** Replace all foci by value after posing the actors and before rendering. */
-  setFocus(actors: readonly PixelCrownFocus[]): void;
-  clear(): void;
   /** Only for early release after removing all tiles; world.dispose also owns the material. */
   dispose(): void;
 }
@@ -256,27 +195,16 @@ export function createPixelCrownCutout(world: PixelWorld, terrain: PixelTerrain)
   const base = world.woodland.planting(terrain);
   const material = treeMaterial(world.paint, true);
   const planting: PixelPlanting = { ...base, cutoutMaterial: material };
-  const feet = Array.from({ length: PIXEL_CROWN_FOCUS_LIMIT }, () => new Vector4());
-  const tips = Array.from({ length: PIXEL_CROWN_FOCUS_LIMIT }, () => new Vector3());
-  const count = { value: 0 };
-  material.defines.CROWN_FOCUS_LIMIT = PIXEL_CROWN_FOCUS_LIMIT;
-  Object.assign(material.uniforms, { focusFoot: { value: feet }, focusTip: { value: tips }, focusCount: count });
+  const focus = createPixelFocus();
+  bindLeafFocus(material, focus);
   let disposed = false;
-  function clear() { count.value = 0; }
-  material.addEventListener('dispose', () => { disposed = true; clear(); });
+  material.addEventListener('dispose', () => { disposed = true; focus.clear(); });
   function setFocus(actors: readonly PixelCrownFocus[]) {
     if (disposed) throw new Error('Crown cutout has been disposed');
-    if (actors.length > PIXEL_CROWN_FOCUS_LIMIT) throw new RangeError('Too many crown foci');
-    for (let i = 0; i < actors.length; i++) {
-      const { foot, bladeTip } = actors[i]!;
-      feet[i]!.set(foot.x, foot.y, foot.z, bladeTip ? 1 : 0);
-      if (bladeTip) tips[i]!.copy(bladeTip);
-    }
-    count.value = actors.length;
+    focus.setFocus(actors);
   }
-  // The world owns paint materials; early release is for permanently removed tiles.
   function dispose() { if (!disposed) material.dispose(); }
-  return { planting, setFocus, clear, dispose };
+  return { ...focus, planting, setFocus, dispose };
 }
 
 /** One instanced grass draw and one merged tree/flower draw, with wind entirely on the GPU. */
@@ -290,8 +218,9 @@ export function createPixelGrove(options: PixelGroveOptions, paint: PixelPaint, 
     if (y === undefined || scale <= 0) continue;
     batch.origin.set(x, y, z);
     batch.scale = scale;
-    tree(batch, new Rng(mixSeed(seed, Math.round(x * 1000), Math.round(z * 1000))), site, planting?.crown, mask);
+    tree(batch, new Rng(mixSeed(seed, Math.round(x * 1000), Math.round(z * 1000))), site, heightAt, planting?.crown, mask);
   }
+  const treeEnd = batch.vertexCount;
   const tufts = samplePixelGrass(options);
   if (!tufts.length && !batch.indices.length) return group;
   // Plain and tagged trees can coexist; their vertex layouts are not interchangeable.
@@ -338,7 +267,7 @@ export function createPixelGrove(options: PixelGroveOptions, paint: PixelPaint, 
     group.add(grass);
   }
   if (batch.indices.length) {
-    const mesh = new Mesh(batch.geometry(), material);
+    const mesh = new Mesh(batch.geometry(mask ? undefined : treeEnd), material);
     // Not a colour tag: include fork branches and custom-colour crowns without
     // changing their ramp. Trunks, roots, flowers and grass are never eligible.
     if (mask) {

@@ -8,6 +8,7 @@ import {
   createResourceRegistry,
   createRuntimePlugin,
   createSceneManager,
+  createTransitionClock,
   createVersionedSaveStore,
   type RuntimeService,
 } from '@game-kit/plugin-runtime';
@@ -19,6 +20,42 @@ import {
 } from '@game-kit/sim-tools';
 
 describe('@game-kit/plugin-runtime shared P1 capabilities', () => {
+  it('keeps a loading scene covered through loops, suspension and repeated ready signals', () => {
+    const clock = createTransitionClock({ departMs: 100, loopMs: 60, arriveMs: 80 });
+    clock.advance(235);
+    expect([clock.phase, clock.progress]).toEqual(['wait', .25]);
+    clock.pause();
+    clock.advance(400);
+    clock.ready();
+    expect([clock.phase, clock.progress]).toEqual(['wait', .25]);
+    clock.resume();
+    clock.advance(20);
+    clock.ready();
+    expect([clock.phase, clock.progress]).toEqual(['arrive', .25]);
+    clock.advance(60);
+    clock.ready();
+    expect([clock.phase, clock.progress]).toEqual(['done', 1]);
+  });
+
+  it('handles early loading, long frames and skipping before the destination is safe to show', () => {
+    const durations = { departMs: 80, loopMs: 100, arriveMs: 120 };
+    const early = createTransitionClock(durations);
+    early.ready();
+    early.advance(110);
+    expect([early.phase, early.progress]).toEqual(['arrive', .25]);
+    early.skip();
+    expect(early.phase).toBe('done');
+    const late = createTransitionClock(durations);
+    late.pause();
+    late.skip();
+    late.advance(1000);
+    expect(late.phase).toBe('wait');
+    late.ready();
+    late.skip();
+    expect(late.phase).toBe('done');
+    expect(() => createTransitionClock({ ...durations, loopMs: 0 })).toThrow(RangeError);
+    expect(() => late.advance(NaN)).toThrow(RangeError);
+  });
   it('routes device input to semantic intents with modal exclusivity, press-once, and blur cleanup', () => {
     const stack = createInputFocusStack<'move_up' | 'confirm' | 'cancel'>({
       KeyW: 'move_up',

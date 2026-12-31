@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { packLocalSdk } from '../scripts/pack-local-sdk.mjs';
-import { runNpm, tsc } from '../scripts/sdk-consumer.mjs';
+import { runNpm, seedRegistryLock, tsc } from '../scripts/sdk-consumer.mjs';
 import { digest } from '../scripts/sdkProject.mjs';
 import {
   adoptExternalGame,
@@ -152,7 +152,21 @@ describe('external game SDK decoupling & multi-project sync', () => {
     expect(game.dependencies.three).toBe(peer);
     expect(game.devDependencies['@types/three']).toBe(peer);
     expect(game.dependencies['pixi.js']).toBeUndefined();
-  });
+
+    // Selecting a plugin for installation does not wire it into the starter's entry.
+    const inspect = () => JSON.parse(execSync('npm run --silent gk:pixel-inspect -- --entry src/main.ts', { cwd: targetDir, encoding: 'utf8' }));
+    const name = '@game-kit/plugin-pixel-world';
+    const before = inspect();
+    expect(before.packages[name]).toMatchObject({ declared: { dependencies: game.dependencies[name] }, installed: null });
+    seedRegistryLock(repoRoot, targetDir, game);
+    await runNpm(targetDir, ['install', '--no-audit', '--no-fund', '--omit=dev']);
+    const after = inspect();
+    expect(after.packages[name]).toMatchObject({ installed: v1.version, exports: {
+      createPixelWorld: true, createPixelLandscape: true, createPixelWheelSpray: true,
+    } });
+    expect(after.imports).toEqual([]);
+    expect(after.renderer).toBe('unverified');
+  }, 20_000);
   it('packs local tarballs, scaffolds an external game, runs --project inspect/audit, and upgrades versions', async () => {
     const extGameDir = join(tmpRoot, 'balatro-like');
     expect(v1.version).toBe('0.9.0-test');

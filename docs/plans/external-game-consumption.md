@@ -132,6 +132,7 @@ npm run sdk:init -- E:\games\harbor-trial --release-root <候选根目录> --ver
 | --- | --- |
 | 开发中的改动是否符合项目登记的检查 | `gk:verify`，使用工作区框架别名；不是成品 |
 | 游戏安装了什么 | 项目自身的类型检查、构建和运行；`node scripts/sdk-consumption.mjs --project DIR` 补查适配器实际加载的 SDK 入口，不覆盖其他运行入口、类型导入或业务结果等价 |
+| 场景实际用了哪些像素能力 | [核对项目包、指定入口与画布](../FRAMEWORK.md#核对游戏实际用到的渲染能力)。新脚手架用 `gk:pixel-inspect`，已有项目可从框架只读检查。`adopt` 按需选择 `--scripts pixel-inspect`。技能同步不修改依赖、脚本或绘制代码 |
 | 玩家拿到哪个版本 | 对实际输出目录跑[无开发桥验收](framework-distillation.md#使用与验收边界)，桌面、安装升级和在线渠道各验自己的发行物 |
 
 新项目按需选择 `ui-kit`、`pixel-stage`、`pixelfx`，不从插件猜画风。`gk:prepare-sprite` 和 `gk:audit-visual` 使用 [2D 资产管线](../../tools/asset-pipelines/README.md)。框架脚手架生成的项目显式升级补齐缺失的这两个命令，保留项目同名脚本及自写规则；通过 `adopt` 接入的项目显式选脚本。`sdk:sync-skills` 不会重写项目的 UI 约定；如旧约定无条件要求 `--pixel`，先由项目确认 UI 工艺再调整。工具脚本直连本地框架，不随 `.tgz` 一起冻结。

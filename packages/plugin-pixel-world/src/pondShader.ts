@@ -101,10 +101,8 @@ export const contactWaves = /* glsl */ `
     c+=vec3(.44,.73,.77)*foam*(.49+.35*step(.39,crest));
   }`;
 
-const water = (contacts: number) => /* glsl */ `
-#ifdef WATER${contacts ? `
-uniform int pondContactCount;
-uniform vec4 pondContacts[${contacts}];` : ''}
+export const pondReflections = bank + reflections;
+export const rainRings = /* glsl */ `
 float rings(vec2 p,float strength) {
   // Each expanding ring stays within its world tile until the last crest.
   vec2 tile=floor(p*.74);
@@ -116,9 +114,128 @@ float rings(vec2 p,float strength) {
   float outer=1.-smoothstep(.012,.047,abs(edge));
   float inner=1.-smoothstep(.011,.037,abs(edge+.113));
   return (outer+.45*inner+.91*step(r,.054)*step(age,.1))*(1.-age)*(.41+.59*cell(seed+6.));
+}`;
+
+const water = (contacts: number) => /* glsl */ `
+#ifdef WATER${contacts ? `
+uniform int pondContactCount;
+uniform vec4 pondContacts[${contacts}];` : ''}
+${rainRings}
+uniform float pondShoreLevel;
+#ifdef QUADRATIC_SHORE
+uniform vec3 shoreProfile; // horizontal width, vertical depth, high-water Y
+uniform vec2 shoreScale;
+float bankFraction(float y) {
+  return sqrt(max(0.,1.+(y-shoreProfile.z)/shoreProfile.y));
 }
+#endif
+float bedSample(vec2 uv,float center) {
+  float y=textureLod(pondMap,uv,0.).g;
+  return y < -1e19 ? center : y;
+}
+float shoreDistance(vec2 pos,vec4 bed) {
+  // The baked chamfer is exact for the original view. Only moving water
+  // needs the extra taps, sampled at the map's actual X/Z resolution.
+  if(pondLevel==pondShoreLevel) return bed.r;
+  if(bed.g>=pondLevel) return 0.;
+  if(bed.g < -1e19) return 4.;
+  vec2 uv=(pos-pondRegion.xy)/pondRegion.zw;
+  vec2 texel=1./vec2(textureSize(pondMap,0));
+  vec2 dx=vec2(texel.x,0.), dz=vec2(0.,texel.y);
+  vec2 grade=vec2(bedSample(uv+dx,bed.g)-bedSample(uv-dx,bed.g),
+                  bedSample(uv+dz,bed.g)-bedSample(uv-dz,bed.g))/(2.*texel*pondRegion.zw);
+  float steepness=length(grade);
+  #ifdef QUADRATIC_SHORE
+    if(pondLevel<=shoreProfile.z && pondLevel>shoreProfile.z-shoreProfile.y) {
+      float scale=steepness>.0001 ? length(grade*shoreScale)/steepness : 1.;
+      float span=shoreProfile.x*scale;
+      float surface=bankFraction(pondLevel), bottom=bankFraction(bed.g);
+      float nearEdge=span*(surface-bottom);
+      // The flat bed has no unique inverse. Shift the previous contour in
+      // the deep pool, preserving saturated distances far from the bank.
+      float retreat=span*(bankFraction(pondShoreLevel)-surface);
+      float pool=bed.r>=4. ? 4. : max(0.,bed.r-retreat);
+      return mix(pool,nearEdge,smoothstep(.01,.18,bottom));
+    }
+  #endif
+  // Approximate an arbitrary bank by its local tangent. On a terrace use
+  // the mean slope to the previous shore when that shore was in range.
+  float depth=pondLevel-bed.g;
+  if(steepness<.0001 && bed.r>0. && bed.r<4.) steepness=(pondShoreLevel-bed.g)/bed.r;
+  return min(4.,depth/max(.0001,steepness));
+}
+#ifdef RIVER
+uniform sampler2D riverMap;
+uniform float riverDepth;
+// Short, staggered strokes. Advect the pattern, never the light sources,
+// bed or shoreline. Both phases sample the same rest coordinates at reset.
+vec3 currentStrokes(vec2 p) {
+  float bank=field(p*vec2(.94,1.52));
+  p.y+=.27*bank+.055*sin(2.62*p.x+bank*4.);
+  float ripple=field(p*vec2(2.17,11.4));
+  float fine=field(p*vec2(3.76,23.)+vec2(0.,1.81*ripple));
+  return vec3(bank,ripple,fine);
+}
+vec3 riverWater(vec3 p,vec2 axis,float slope,float edge,float depth) {
+  vec2 pos=p.xz;
+  vec4 stream=textureLod(riverMap,(pos-pondRegion.xy)/pondRegion.zw,0.);
+  if(depth<=0.) stream.b=0.;
+  vec2 velocity=(stream.rg*255.-128.)/63.5*smoothstep(.0,.32,depth);
+  float wind=waves.y, clarity=waves.z;
+  vec2 q=pos+wind*vec2(.06,.12)*sin(1.69*pos.y+1.36*pos.x+phase*waves.x);
+  float a=fract(phase*.5+.13*field(pos*.66)), b=fract(a+.5);
+  vec3 marks=mix(currentStrokes(q-velocity*2.*(a-.5)),currentStrokes(q-velocity*2.*(b-.5)),abs(a*2.-1.));
+  float flow=marks.x, comb=marks.y, curl=marks.z*2.-1.;
+  float crest=clamp(.24*flow+.76*comb+.16*curl,0.,1.);
+  float bend=clamp((comb-.5)*1.52+.37*curl+.32*(flow-.5),-1.,1.);
+  float shallows=1.-smoothstep(.04,1.02,depth+.1*(field(pos*1.45)-.5));
+  vec3 mid=mix(deepWater,shoals,.43)*vec3(.79,1.04,.98);
+  vec3 c=mix(deepWater*vec3(.81,.88,.96),mid,smoothstep(.02,.53,shallows));
+  c=mix(c,shoals*vec3(1.12,.95,.87),smoothstep(.47,.99,shallows));
+  c*=.89+.075*floor(flow*3.)+.043*floor(crest*3.);
+  if (shallows>.12) {
+    vec2 peb=pos*vec2(3.7,5.1)+.054*bend;
+    float grain=cell(floor(peb));
+    float chip=length((fract(peb)-.5)*vec2(.76,1.13));
+    float sand=step(chip,.17+.24*grain)*step(.36,grain);
+    c+=shallows*clarity*sand*mix(vec3(-.11,-.14,-.09),vec3(.28,.18,.05),step(.71,grain));
+  }
+  float hit=0.;
+  if(pondRain>0.) hit=rings(pos,pondRain);
+  if(pondRain>1.) hit=max(hit,rings(pos+vec2(7.34,-3.82),pondRain-1.));${contacts ? contactWaves : ''}
+  float shade=0.;
+  if (pondReflection>0.) {
+    vec2 broken=pos+vec2(.23,-.32)*bend*(.55+wind);
+    vec4 crown=bankAt(broken-axis*slope*3.92);
+    vec4 low=bankAt(broken-axis*slope*2.55);
+    float high=smoothstep(3.16,4.9,crown.b-pondLevel);
+    float lower=smoothstep(2.1,3.68,low.b-pondLevel);
+    shade=max(high,.85*lower);
+    vec3 leaves=mix(vec3(.027,.156,.168),vec3(.42,.25,.145),high>lower ? crown.a : low.a);
+    vec3 reflected=leaves*(.28+.72*pondDay)+vec3(.017,.037,.085)+.06*step(.64,crest);
+    c=mix(c,reflected,min(.83,pondReflection*shade*(.36+.36*clarity)));
+    float foot=textureLod(riverMap,(broken-axis*min(.57,.27*slope)-pondRegion.xy)/pondRegion.zw,0.).a;
+    c*=1.-min(.56,pondReflection*(.4*foot+.27*stream.a));
+  }
+  float run=smoothstep(.08,.72,length(velocity));
+  float streak=smoothstep(.66,.83,comb+.13*curl)*(.095+.13*run);
+  vec3 sky=mix(vec3(.45,.86,.89),pondSky,.31);
+  c+=sky*(streak+.29*step(.83,crest)*step(.52,flow))*(1.-.66*shade)*(1.-.48*shallows);
+  float lip=1.-smoothstep(.013,.083,abs(edge-.084-.061*bend));
+  float latch=step(.43,comb+.15*curl)*(.25+.55*step(.34,flow));
+  float foam=stream.b*(.57+.78*step(.37,crest))+.45*stream.b*step(.69,marks.z);
+  c+=vec3(.52,.81,.78)*min(1.,foam+.59*lip*latch)*(.55+.45*pondDay);
+  if(pondReflection>0.) c+=glints(p,axis,slope,crest,bend,hit)*pondReflection;
+  return c+vec3(.38,.63,.74)*hit*(.32+.68*min(1.,pondRain));
+}
+#endif
 vec3 pondWater(vec3 p,vec2 axis,float slope) {
   vec2 pos=p.xz;
+  vec4 bed=bankAt(pos);
+  float edge=shoreDistance(pos,bed);
+  #ifdef RIVER
+    if (riverDepth>0.) return riverWater(p,axis,slope,edge,max(0.,pondLevel-bed.g)/riverDepth);
+  #endif
   float t=phase*waves.x, wind=waves.y, clarity=waves.z;
   // Still water has no bulk transport. Wavelets displace a stationary bed.
   vec2 q=pos;
@@ -128,7 +245,6 @@ vec3 pondWater(vec3 p,vec2 axis,float slope) {
   float curl=sin(q.y*13.5+q.x*1.74+flow*4.1);
   float bend=clamp((comb-.5)*1.37+.47*curl+.28*(flow-.5),-1.,1.);
   float crest=clamp(.24*flow+.69*comb+.15*curl,0.,1.);
-  float edge=bankAt(pos).r;
   float shallow=1.-smoothstep(.12,2.24,edge+.38*(flow-.5));
   vec3 c=mix(deepWater,shoals,.055+.86*shallow);
   c*=.78+.105*floor(flow*3.)+(.047+.057*wind)*floor(crest*3.);
@@ -170,8 +286,7 @@ ${paint}
 #undef main
 #define POND_LIGHTS ${lights}
 #define POND_BOXES ${boxes}
-${bank}
-${reflections}
+${pondReflections}
 ${water(contacts)}
 void main(){
   paintBase();

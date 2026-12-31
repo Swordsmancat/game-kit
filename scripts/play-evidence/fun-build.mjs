@@ -41,6 +41,43 @@ export function buildJourneys(spec, input, split, add) {
   }
 }
 
+// A target can disappear before the investment. Keep the first deadline even
+// if a later cycle would make the same purchase look timely.
+export function payoffWindows(spec, input, split, add) {
+  const events = [spec.invest, spec.opportunity, spec.payoff, spec.deadline];
+  for (const name of events) text(name, 'payoffWindow 里程碑');
+  check(new Set(events).size === events.length, '投入、机会、兑现和截止须使用不同里程碑');
+  if (spec.policy !== undefined) text(spec.policy, 'policy');
+  const seen = new Set();
+  for (const run of input.runs) {
+    if (run.origin !== 'normal' || run.split !== split || spec.policy && spec.policy !== run.policy) continue;
+    const root = key([run.rootId, run.policy]);
+    if (seen.has(root)) continue;
+    seen.add(root);
+    let invest = null, opportunity = null, payoff = null, deadline = null;
+    for (const { accepted, seq, milestones } of run.steps) {
+      if (!accepted || !milestones?.length) continue;
+      if (milestones.includes(spec.deadline)) deadline ??= seq;
+      if (milestones.includes(spec.invest)) invest ??= seq;
+      if (invest === null) continue;
+      if (milestones.includes(spec.opportunity)) opportunity ??= seq;
+      if (milestones.includes(spec.payoff)) payoff ??= seq;
+    }
+    const detail = { scenario: run.scenario, policy: run.policy, invest, opportunity, payoff, deadline, end: run.end };
+    const missing = reason => add(null, [run.id], { ...detail, reason }, 'uncovered');
+    if (!terminal.has(run.end)) missing(run.reason);
+    else if (deadline === null) missing('未记录目标截止');
+    else if (payoff !== null && (opportunity === null || payoff < opportunity)) missing('兑现前缺少对应机会');
+    else if ([invest, opportunity, payoff].includes(deadline)) missing('与截止同一步，需按实际结算顺序拆步');
+    else {
+      const code = invest === null ? 'noInvestment' : invest > deadline ? 'closedBeforeInvestment'
+        : opportunity === null ? 'noOpportunity' : opportunity > deadline ? 'lateOpportunity'
+        : payoff === null ? 'unusedOpportunity' : payoff > deadline ? 'latePayoff' : 'onTime';
+      add(code, [run.id], detail);
+    }
+  }
+}
+
 function validateLoadout(loadout) {
   check(Array.isArray(loadout), '构筑前后需给出实际配置');
   for (const part of loadout) text(part, 'loadout');

@@ -71,8 +71,11 @@ vec3 surfaceRamp(int tag, vec3 rgb, vec3 base, vec3 n, float direct, float sky, 
     vec3 olive = mix(vec3(.10,.264,.375),vec3(.39,.688,.245),noon);
     vec3 light = mix(vec3(.252,.48,.565),vec3(.919,.911,.335),noon);
     vec3 dark = mix(shade,jade,sky*.78+.20*base.g)*skyTint;
-    vec3 sunlit = mix(olive,light,smoothstep(.41,1.,direct))*sunTint;
-    vec3 leaves = mix(dark,sunlit,lit)*(.48+.74*base.g);
+    // A lit branch still has a green body. Reserve the yellow crest for its
+    // brightest upward strokes and the few sprays that transmit the sun.
+    float crest = smoothstep(.48,1.,direct) * smoothstep(.48,.92,base.g);
+    vec3 sunlit = mix(olive,light,crest)*sunTint;
+    vec3 leaves = mix(dark,sunlit,lit)*(.52+.65*base.g);
     if (tip) {
       float through = smoothstep(-.05,.62,-dot(n,sun));
       if (through>0.) {

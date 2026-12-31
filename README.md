@@ -15,7 +15,7 @@ game-kit 面向创作者与 AI 协作开发，近期重点是 **2D、2.5D 游戏
 | 调试一款游戏 | `node scripts/game-kit.mjs inspect --game p1-2d-outpost`。先看支持的动作、场景和模式，再选 [execute、回放](docs/AI_GAME_TOOLS.md) 或 [audit](docs/AUDIT_PROFILES.md) | 省略游戏名列出全部游戏与实验；常驻多项目用 MCP / daemon |
 | 排查动态遮挡或选择价值 | `node scripts/play-evidence/index.mjs readability 轨迹.json` 或 `decision 样本.json` | [采样、输入示例与复验](docs/PLAY_EVIDENCE.md#动态可读性与决策收益)。只分析已采数据，不给游戏打分 |
 | 外部独立建商业游戏（推荐） | 选已有兼容版本，`npm run sdk:init -- E:\games\my-game --version <版本> --install`。没有兼容包时先[隔离试包](docs/plans/external-game-consumption.md#日常多项目协同命令速查) | `latest` 指本机制品，不是当前源码。不要为新建项目覆盖旧版本或发布正式版。按需追加 `--plugins audio,pixel-stage,pixelfx,feel` |
-| 选择像素渲染路线 | 固定机位素材 `npm run pixel:b`；三维交互场景 `npm run pixel:world` | 现有 PixiJS 二维舞台保留。三维项目可选 `--plugins audio,pixel-world`。见[相机、光照、地形、植被和动画接入](packages/plugin-pixel-world/README.md) |
+| 新像素游戏或整体美术升级 | [同镜头选型](.agents/skills/pixel-art/references/pixel-world.md#何时重选)。二维分层可搭配 `npm run pixel:b` 离线出图。几何遮挡和跨物体投影看 `npm run pixel:world` | 固定镜头也能用三维。可选 `--plugins audio,pixel-world`。[核对包、入口与画布](docs/FRAMEWORK.md#核对游戏实际用到的渲染能力)用 `npm run pixel:inspect -- --project <游戏目录> --entry src/main.ts` |
 | 已有游戏接入，不重建工程 | `npm run sdk:adopt -- --project E:\games\my-game --version 0.2.0 --pkgs dev-console` 默认只预览 | 选择已打包版本。确认差异后追加 `--apply`，安装另加 `--install`。[适配器、脚本、回退与技能同步](docs/plans/external-game-consumption.md#已有项目接入与回退) |
 | 建框架内实验/模板项目 | `npm run new:game -- ember-tactics --dev-tools`；不需要开发桥时省略末项 | 共享音轨、手感、界面等按需[组合插件](docs/ARCHITECTURE.md)；抖音另用 [douyin-game](templates/douyin-game/package.json) |
 | 统一已有像素素材 | `npm run gk:art -- plan <PNG或目录>` 只读，先选代表作，不启动模型 | [试稿、批量归格、跨帧和实际加载](tools/asset-pipelines/README.md#既有像素精灵改版)。原图清楚但实机糊先查采样与缩放 |

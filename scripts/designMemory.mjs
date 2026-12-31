@@ -10,6 +10,8 @@ const channels = {
   proposal: ['designer'],
 };
 const fields = ['id', 'topic', 'kind', 'text', 'reason', 'source', 'origin', 'version'];
+const optionalFields = ['project', 'supersedes', 'requires', 'guard', 'issueId', 'scope', 'example', 'review', 'method'];
+const scopes = ['concept-single', 'concept-screen', 'runtime-single', 'runtime-screen', 'gameplay'];
 const decisions = new Set(['confirmed', 'rejected']);
 const contracts = new Set(['locked_invariant', 'hard_ban', 'ux_contract']);
 const userOwned = new Set([...decisions, ...contracts]);
@@ -47,10 +49,57 @@ function validateGuard(guard, fail) {
   fail('unknown guard type');
 }
 
+export function checkIssue(issueId, scope) {
+  checkId(issueId);
+  if (!scopes.includes(scope)) throw new Error(`scope 需选用 ${scopes.join(' / ')}`);
+}
+
+function requireTextFields(value, name, keys, fail) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(k => !keys.includes(k))) {
+    fail(`${name} 仅支持 ${keys.join(' / ')}`);
+  }
+  for (const key of keys) {
+    if (typeof value[key] !== 'string' || !value[key].trim()) fail(`缺少 ${name}.${key}`);
+  }
+}
+
+function validateIssue(row, records, fail) {
+  const { issueId, scope, example, review, method } = row;
+  if (issueId === undefined && scope === undefined && example === undefined && review === undefined && method === undefined) return;
+  checkIssue(issueId, scope);
+  if (example !== undefined) {
+    if (!decisions.has(row.kind)) fail('example 只能随用户明确确认或否决的对象记录');
+    requireTextFields(example, 'example', ['file', 'goal', 'subject', 'camera', 'size', 'limits'], fail);
+    if (/^[\\/]|:|(?:^|[\\/])\.\.(?:[\\/]|$)|\0/.test(example.file)) fail('example.file 需为项目内相对路径');
+  }
+  if (method !== undefined) {
+    if (row.kind !== 'verified') fail('method 只记录已验证的判断方法');
+    requireTextFields(method, 'method', ['procedure', 'limits'], fail);
+  }
+  if (review !== undefined) {
+    if (row.kind !== 'proposal') fail('review 是设计者的复盘判断，请单独记录为 proposal');
+    requireTextFields(review, 'review', ['recommendation', 'choice', 'result', 'feedback'], fail);
+    // 复盘按当时的 ID 核对。即使选择已被后来的反馈取代，也不能改指新记录。
+    const lookup = (key, kinds) => {
+      const prior = records.get(checkId(review[key]));
+      if (!prior || prior.issueId !== issueId || prior.scope !== scope || !kinds.includes(prior.kind) || prior.review) {
+        fail(`review.${key} 必须引用同一问题和范围内先前的 ${kinds.join(' / ')} 记录`);
+      }
+      return prior;
+    };
+    lookup('recommendation', ['proposal']);
+    lookup('choice', ['confirmed']);
+    const result = lookup('result', ['verified']);
+    const feedback = lookup('feedback', ['confirmed', 'rejected']);
+    if (review.choice === review.feedback) fail('review.feedback 需独立记录改后反馈');
+    if (result.version !== feedback.version) fail('review.result 与 review.feedback 版本不符');
+  }
+}
+
 // Input is an ordered log for one project. Only explicit links retire a record.
 export function summarizeMemory(project, entries) {
   checkId(project);
-  const active = new Map();
+  const records = new Map();
   const retired = new Map();
   for (const row of entries) {
     checkId(row?.id);
@@ -59,7 +108,7 @@ export function summarizeMemory(project, entries) {
     for (const field of fields) {
       if (typeof row[field] !== 'string' || !row[field].trim()) fail(`missing ${field}`);
     }
-    if (Object.keys(row).some(k => !fields.includes(k) && !['project', 'supersedes', 'requires', 'guard'].includes(k))) {
+    if (Object.keys(row).some(k => !fields.includes(k) && !optionalFields.includes(k))) {
       fail('unknown field');
     }
     if (row.requires !== undefined && (row.kind !== 'question' || !channels.verified.includes(row.requires))) {
@@ -70,20 +119,23 @@ export function summarizeMemory(project, entries) {
       if (!contracts.has(row.kind)) fail('guard is only allowed on contract records');
       validateGuard(row.guard, fail);
     }
-    if (active.has(row.id) || retired.has(row.id)) fail('duplicate ID');
+    if (records.has(row.id)) fail('duplicate ID');
+    validateIssue(row, records, fail);
     if (row.supersedes !== undefined) {
-      const old = active.get(checkId(row.supersedes));
-      if (!old || old.topic !== row.topic) fail('expected active predecessor on same topic');
+      const old = records.get(checkId(row.supersedes));
+      if (!old || retired.has(old.id) || old.topic !== row.topic) fail('expected active predecessor on same topic');
+      if (old.issueId !== undefined && (old.issueId !== row.issueId || old.scope !== row.scope)) {
+        fail('supersedes 需保留原记录的 issueId 和 scope');
+      }
       if (userOwned.has(old.kind) && !userOwned.has(row.kind)) fail('only a user decision can replace a decision');
       if (!userOwned.has(old.kind) && !unresolved.has(old.kind)) fail('preserve measured evidence separately');
       if (unresolved.has(old.kind) && row.kind === 'observation') fail('an observation cannot close a question');
       if (old.requires && (row.kind !== 'verified' || row.origin !== old.requires)) {
         fail(`requires verification by ${old.requires}`);
       }
-      active.delete(old.id);
       retired.set(old.id, row.id);
     }
-    active.set(row.id, row);
+    records.set(row.id, row);
   }
   const result = {
     project,
@@ -93,18 +145,58 @@ export function summarizeMemory(project, entries) {
     evidence: [],
     history: [],
   };
-  for (const entry of active.values()) {
-    if (decisions.has(entry.kind)) result.decisions.push(entry);
+  for (const entry of entries) {
+    if (retired.has(entry.id)) result.history.push({ ...entry, replacedBy: retired.get(entry.id) });
+    else if (decisions.has(entry.kind)) result.decisions.push(entry);
     else if (entry.kind === 'locked_invariant') result.contracts.lockedInvariants.push(entry);
     else if (entry.kind === 'hard_ban') result.contracts.hardBans.push(entry);
     else if (entry.kind === 'ux_contract') result.contracts.uxContracts.push(entry);
     else if (unresolved.has(entry.kind)) result.open.push(entry);
     else result.evidence.push(entry);
   }
-  for (const row of entries) {
-    if (retired.has(row.id)) result.history.push({ ...row, replacedBy: retired.get(row.id) });
-  }
   return result;
+}
+
+// 只从仍有效的明确选择中找素材。缺图不改变用户决定，也不能从复盘推测用户偏好。
+export function recallIssue(memory, issueId, scope, { available, camera, size }) {
+  checkIssue(issueId, scope);
+  const matches = row => row.issueId === issueId && row.scope === scope;
+  const decisions = memory.decisions.filter(matches);
+  const open = memory.open.filter(matches);
+  const unavailable = [];
+  const latest = kind => decisions.findLast(row => {
+    const example = row.example;
+    if (row.kind !== kind || !example) return false;
+    if (camera !== undefined && example.camera !== camera) return false;
+    if (size !== undefined && example.size !== size) return false;
+    if (available(example.file)) return true;
+    unavailable.push(row.id);
+    return false;
+  }) ?? null;
+  return {
+    project: memory.project, issueId, scope,
+    reviews: open.filter(row => row.review),
+    positive: latest('confirmed'), negative: latest('rejected'), unavailable,
+    decisions, open: open.filter(row => !row.review), evidence: memory.evidence.filter(matches),
+    contracts: Object.values(memory.contracts).flat().filter(matches), history: memory.history.filter(matches),
+  };
+}
+
+export function recurringMethods(memories) {
+  const groups = new Map();
+  const seen = new Set();
+  for (const { project, evidence } of memories) {
+    if (seen.has(project)) continue;
+    seen.add(project);
+    for (const { id, kind, scope, method } of evidence) {
+      if (kind !== 'verified' || !method) continue;
+      const { procedure, limits } = method;
+      const key = JSON.stringify([scope, procedure, limits]);
+      if (!groups.has(key)) groups.set(key, { scope, procedure, limits, references: [] });
+      groups.get(key).references.push({ project, id });
+    }
+  }
+  return [...groups.values()].filter(g => g.references.some(r => r.project !== g.references[0].project));
 }
 
 export function recurringDecisions(memories) {

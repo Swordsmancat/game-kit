@@ -91,6 +91,39 @@ it('keeps whole-game and off-step opinions out of local decisions and requires a
   expect(() => analyzeFunStudy(data)).toThrow(/整作/);
 });
 
+it('separates an expired target, late access and late settlement on the first ordinary route', () => {
+  const route = (seed, ...events) => ({ ...opening(`run-${seed}`, seed), steps: events.map((e, i) => step(i, e.split(' '))) });
+  const data = input([
+    route(1, 'close', 'invest open', 'pay', 'close'), route(1, 'invest open', 'pay', 'close'),
+    route(2, 'invest', 'close', 'open pay'), route(3, 'invest open', 'close', 'pay'),
+    route(4, 'open pay', 'invest', 'close'), route(5, 'invest open', 'close'), route(6, 'close'),
+    route(7, 'invest open', 'pay', 'close'), { ...route(8, 'invest open pay', 'close'), origin: 'probe' },
+    { ...route(9, 'invest open pay', 'close'), split: 'holdout' },
+  ]);
+  data.runs[1].id = 'retry';
+  data.plan.checks.push({ id: 'time', kind: 'payoffWindow', invest: 'invest', opportunity: 'open', payoff: 'pay', deadline: 'close' });
+  data.plan.hypotheses.push({ ...data.plan.hypotheses[0], id: 'ready', scope: 'time', predicted: 'onTime', contrary: 'closedBeforeInvestment' });
+  const report = analyzeFunStudy(data);
+  expect(report.checks.at(-1).cases.map(c => c.code)).toEqual(['closedBeforeInvestment', 'lateOpportunity', 'latePayoff',
+    'noOpportunity', 'unusedOpportunity', 'noInvestment', 'onTime']);
+  expect(report.hypotheses.at(-1)).toMatchObject({ status: 'mixed', contraryCaseIds: ['time:0'], caseIds: ['time:6'] });
+});
+
+it('keeps an ambiguous or incomplete deadline out of the measured returns', () => {
+  const data = input([opening('tie'), opening('missing', 2), opening('refused', 3), opening('short', 4), opening('wrong', 5)]);
+  data.runs[0].steps = [step(0, ['offer', 'access']), step(1, ['launch', 'deadline'])];
+  data.runs[2].steps = [step(0, ['offer']), { ...step(1, ['access']), accepted: false }, step(2, ['launch']), step(3, ['deadline'])];
+  Object.assign(data.runs[3], { end: 'cutoff', reason: 'max-level' });
+  data.runs[4].steps = [step(0, ['offer']), step(1, ['launch']), step(2, ['access']), step(3, ['deadline'])];
+  const spec = { id: 'due', kind: 'payoffWindow', invest: 'offer', opportunity: 'access', payoff: 'launch', deadline: 'deadline' };
+  data.plan.checks.push(spec);
+  const report = analyzeFunStudy(data);
+  expect(report.checks.at(-1).cases.map(c => c.status)).toEqual(Array(5).fill('uncovered'));
+  expect(report.gaps.join()).toContain('due:0');
+  spec.deadline = 'offer';
+  expect(() => analyzeFunStudy(data)).toThrow(/不同里程碑/);
+});
+
 it('counts independent first openings, keeps unknowns and separates an achieved build from a granted one', () => {
   const data = input([opening('one'), opening('retry'), { ...opening('interrupted', 2), end: 'cutoff', reason: 'budget', steps: [] },
     { ...opening('prebuilt', 3), origin: 'probe' }, opening('granted', 4), opening('notYet', 5)]);
@@ -107,6 +140,61 @@ it('counts independent first openings, keeps unknowns and separates an achieved 
   expect(result.hypotheses.at(-1)).toMatchObject({ status: 'unresolved', coverage: { total: 4, observed: 2, unknown: 1 } });
   data.plan.hypotheses.at(-1).minRate = 0.5;
   expect(analyzeFunStudy(data).hypotheses.at(-1).status).toBe('supported');
+});
+
+it('links a first offer to its own payoff window, never a retry, other objective or pre-choice encounter', () => {
+  const spec = { id: 'hook', kind: 'choicePayoff', action: 'keep', scope: 'until-upgrade', target: 'win contested food',
+    control: 'automatic', opportunityUnit: 'one contested piece', readyPredicate: 'hook equipped' };
+  const take = (id, seed, roles) => {
+    const events = [{ id: 'ready', kind: 'equip', role: 'ready', ms: 0 }];
+    for (const role of roles) {
+      const seq = events.length;
+      events.push({ id: String(seq), kind: role === 'impact' ? 'swallow' : role, role, ms: seq,
+        ...(role !== 'chance' && { parent: String(seq - 1) }) });
+    }
+    return { ...opening(id, seed), episodes: [{ scope: spec.scope, stepSeq: 0, clock: 'simulation', sourceRef: `receipt/${id}`,
+      lab: { build: '1', clock: 'simulation', target: spec.target, readyPredicate: spec.readyPredicate,
+        control: spec.control, opportunityUnit: spec.opportunityUnit, objective: { metric: 'food', direction: 'max' },
+        runs: [{ id, durationMs: 10, reached: true, complete: true, source: 'normal', cohort: 'river', events,
+          value: roles.filter(role => role === 'impact').length }] } }] };
+  };
+  const paid = ['chance', 'trigger', 'impact'];
+  const skipped = opening('skip', 6), notOffered = opening('none', 7), wrong = take('wrong', 8, paid);
+  skipped.steps[0].action = 'move';
+  for (const s of notOffered.steps) { s.offered = ['move']; s.action = 'move'; }
+  wrong.episodes[0].lab.target = 'any food';
+  const offStep = take('elsewhere', 9, paid);
+  offStep.episodes[0].stepSeq = 1;
+  const partial = take('partial', 10, paid);
+  Object.assign(partial.episodes[0].lab.runs[0], { complete: false, reason: 'cut short' });
+  const data = input([take('gone', 1, []), take('retry', 1, paid), take('eaten', 2, [...paid, ...paid]),
+    take('miss', 3, ['chance', 'trigger']), take('passed', 4, ['chance']), take('denied', 5, ['chance', 'blocked']),
+    skipped, notOffered, wrong, offStep, partial, { ...take('probe', 11, paid), origin: 'probe' },
+    { ...take('later', 12, paid), split: 'holdout' }, { ...opening('incomplete', 13), end: 'cutoff', reason: 'budget' }]);
+  data.plan.checks.push(spec);
+  data.plan.hypotheses.push({ ...data.plan.hypotheses[0], id: 'again', scope: 'hook', claim: 'take more food',
+    predicted: 'paidAgain', contrary: 'noChance' });
+  const focus = { runId: 'eaten', stepSeq: 0 };
+  const { previewSha256 } = studyDecisionPreview(data, focus);
+  const dir = mkdtempSync(join(tmpdir(), 'choice-'));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'study.json'), prediction = join(dir, 'prediction.json');
+  writeFileSync(path, JSON.stringify(data));
+  writeFileSync(prediction, JSON.stringify({ previewSha256, intent: 'eat', action: 'keep', expected: 'twice', disconfirm: 'empty', cues: [0] }));
+  const { report, markdown } = studyHandoff(path, { focus, prediction });
+  const check = report.checks.at(-1);
+  expect(report.segment.payoffs).toEqual([{ check: 'hook', caseId: 'hook:1', action: 'keep', code: 'paidAgain',
+    status: 'observed', contraryCaseIds: ['hook:0'] }]);
+  expect(check.groups[0]).toMatchObject({ started: 11, counts: { paidAgain: 1, noChance: 1, notChosen: 1,
+    notOffered: 1, unused: 1, blocked: 1, noImpact: 1, incomparable: 1, uncovered: 3 } });
+  expect(report.hypotheses.at(-1)).toMatchObject({ status: 'mixed', caseIds: ['hook:1'], contraryCaseIds: ['hook:0'] });
+  expect(check.cases[1].detail).toMatchObject({ stepSeq: 0, value: 2, paid: 2, postPayoff: { paid: 1 } });
+  expect(markdown).toContain('选前期待 twice');
+  expect(markdown).toContain('food 实收 2');
+  expect(markdown).toContain('反例 hook:0 / gone，无机会');
+  expect(markdown).not.toContain('receipt/elsewhere');
+  delete spec.opportunityUnit;
+  expect(() => analyzeFunStudy(data)).toThrow(/opportunityUnit/);
 });
 
 it('retains four cell evidence, old contributions, nonstandard solutions and missing controls by split', () => {
